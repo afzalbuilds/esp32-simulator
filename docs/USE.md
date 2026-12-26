@@ -62,7 +62,7 @@ A key is like a password. Do not write it into a sketch.
 1. Start the simulator once. It makes the file `secrets/arduino_secrets.h`.
 2. Open this file with a simple text editor and put your own values between the quotes. Save it.
 3. Leave the first two lines as they are. They are the simulated router.
-4. In your sketch, write `#include "arduino_secrets.h"` and use the names from the file, for example `SECRET_DEVICE_KEY`.
+4. In your sketch, use the names from the file, for example `SECRET_DEVICE_KEY`. For the Arduino IDE, also write `#include "arduino_secrets.h"`.
 
 The tab **Keys (hidden)** shows which names you have. It shows dots instead of your own values. The Serial Monitor hides them too, but a sketch that changes a key first can still show it. So never print a key.
 
@@ -80,6 +80,8 @@ Never send the folder `secrets` to anybody. Git ignores it.
 6. Press **Save as…** with the same name, then **Start**.
 
 Do not copy the tab with your secrets into the page. The file in the folder `secrets` replaces it.
+
+`Error: 5` in the Serial Monitor means: the server refused the login. Check the device ID and the key. `Error: -2` means: the board did not reach the server.
 
 ## Two boards
 

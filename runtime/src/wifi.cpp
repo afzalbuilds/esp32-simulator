@@ -81,9 +81,15 @@ IPAddress WiFiClass::gatewayIP() { return status() == WL_CONNECTED ? IPAddress(1
 IPAddress WiFiClass::subnetMask() { return status() == WL_CONNECTED ? IPAddress(255, 255, 255, 0) : IPAddress(); }
 IPAddress WiFiClass::dnsIP(uint8_t) { return gatewayIP(); }
 String WiFiClass::macAddress() { return "02:5A:5E:00:00:01"; }
+/** Without internet the board asks for the address of a name four times. It gives up after seven seconds, and loop() waits so long. */
+static bool internet() {
+  for (uint32_t t = millis(); !reachable(); delay(50)) if (WiFi.status() != WL_CONNECTED || millis() - t > 7000) return false;
+  return true;
+}
 int WiFiClass::hostByName(const char *host, IPAddress &result) {
-  if (!host || !reachable()) return 0;
+  if (!host) return 0;
   if (result.fromString(host)) return 1;
+  if (!internet()) return 0;
   uint32_t ip;
   if (!port::findHost(host, &ip)) return 0;
   result = IPAddress(ip);
@@ -111,7 +117,7 @@ int NetworkClient::connect(const char *host, uint16_t port) {
   stop();
   tlsCode = 0;
   tlsError.clear();
-  if (!host || !reachable()) { tlsCode = -1; return 0; }
+  if (!host || !internet()) { tlsCode = -1; return 0; }
   auto s = std::make_shared<Socket>(sim::openServer(request(host, port)));
   if (s->fd < 0) return 0;
   std::string answer;

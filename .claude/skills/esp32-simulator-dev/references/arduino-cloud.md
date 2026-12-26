@@ -37,4 +37,9 @@ Do not call the simulator "works with Arduino Cloud" until a user has seen the l
 
 - `ARDUINO_ARCH_ESP32` selects `BOARD_ESP`, `BOARD_HAS_SECRET_KEY` and `HAS_TCP` in `AIoTC_Config.h`, and also switches on wireless updates (OTA). Updates over the air are not simulated: the headers must exist, the functions must report "not supported".
 - From 2.x on the library needs `Arduino_CloudUtils` (CBOR, SHA-256, retry timing).
+- The library expects from `Arduino.h` alone: `esp_partition_t` (through `Esp.h`), `PRIu32` and the functions of `WCharacter.h`. Without the first one, the compiler shows about 40 errors about `ArduinoIoTCloudTCP`, which have nothing to do with the cause.
+- `open_memstream.c` in `Arduino_CloudUtils` has a branch for macOS that new versions of clang refuse. The build allows it for C files of libraries. Nobody calls the function.
+- On an ESP32 the library checks the certificate of the server (`setCACert(AIoTUPCert)`). `test/cloud.mjs` is only reached because `Session.servers` switches the check off for this one address.
+- Rules that surprise people, read in the source and seen in the tests: after every new login the last value of the cloud wins (`CLOUD_WINS`); a Read Only value is sent once at the first login, also when it is still 0; `On change` sends at most every 500 ms; the callback runs only for values from the cloud; `CloudSchedule::isActive()` asks the internet for the time as long as it has none, so do not call it in every `loop()`.
+- 2.10.0 still prints `Arduino IoT Cloud - 2.9.0` at the start. That is the text of the library, not an old copy.
 - The library has its own network requirements page: [Configure your network for Arduino Cloud](https://support.arduino.cc/hc/en-us/articles/360017279260-Configure-your-network-for-Arduino-Cloud).

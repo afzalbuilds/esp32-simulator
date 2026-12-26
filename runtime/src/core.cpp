@@ -6,6 +6,7 @@
 #include <thread>
 
 #include "../include/Arduino.h"
+#include "../include/Ticker.h"
 #include "../include/WiFi.h"
 #include "../include/esp_task_wdt.h"
 #include "port.h"
@@ -166,6 +167,25 @@ void configTime(long gmtOffset, int daylightOffset, const char *server1, const c
 }
 void configTzTime(const char *tz, const char *, const char *, const char *) { port::setTimeZone(tz); }
 bool getLocalTime(struct tm *info, uint32_t) { time_t now = time(nullptr); localtime_r(&now, info); return true; }
+
+// ---------- Ticker ----------
+struct Ticker::State { std::atomic<bool> on{true}; };
+void Ticker::start(uint64_t us, callback_function_t f, bool again) {
+  detach();
+  auto state = state_ = std::make_shared<State>();
+  if (us < 50) us = 50;   // the smallest time on the board too
+  std::thread([state, us, f = std::move(f), again] {
+    for (uint64_t next = realMicros() + us;; next += us) {
+      for (uint64_t now; state->on && (now = realMicros()) < next;) port::sleep(min<uint64_t>(next - now, 100000));
+      if (!state->on) return;
+      if (!again) state->on = false;
+      f();
+      if (!again) return;
+    }
+  }).detach();
+}
+void Ticker::detach() { if (state_) state_->on = false; state_.reset(); }
+bool Ticker::active() const { return state_ && state_->on; }
 
 // ---------- pins ----------
 static bool badPin(uint8_t pin, const char *what) {

@@ -27,6 +27,7 @@ export class Session extends EventEmitter {
     super();
     this.id = id; this.project = project.replace(/[^\w-]/g, '') || 'sketch';
     this.router = { on: true, internet: true, rssi: -52, ssid: 'Simulator-WiFi', password: '12345678' };
+    this.servers = {};   // only for tests: { 'name:port': { host, port, rejectUnauthorized } }
     this.monitorBaud = 115200; this.sketchBaud = 0;
     this.status = 'stopped'; this.wifi = 'off'; this.hints = []; this.levels = {}; this.crashes = [];
     this.circuit = new Circuit(); this.pending = false; this.log = '';
@@ -54,6 +55,10 @@ export class Session extends EventEmitter {
     let count = 0;
     const result = await build({ ...files, 'arduino_secrets.h': this.secrets.text }, dir, (step, file) => { if (file) count++; this.say('progress', { step, count }); });
     if (turn !== this.turn) return { ok: false, cancelled: true };
+    for (const m of result.errors || []) {
+      const name = /undeclared|not declared/.test(m.text) && /'(SECRET_\w+)'/.exec(m.text)?.[1];
+      if (name) m.text = `${name} is missing in the file ${this.secrets.file}. Add this line there: #define ${name} "your value"`;
+    }
     for (const m of [...(result.errors || []), ...(result.warnings || [])]) m.text = this.secrets.mask(m.text);
     this.say('build', { ok: result.ok, seconds: result.seconds, errors: result.errors, warnings: result.warnings || [], libraries: result.libraries });
     if (!result.ok) { this.setStatus('error'); return result; }
@@ -74,7 +79,7 @@ export class Session extends EventEmitter {
       channel.setEncoding('utf8');
       channel.on('data', d => { const lines = (rest + d).split('\n'); rest = lines.pop(); for (const l of lines) { if (l[0] === 'X') next = l.slice(2); else if (this.child === child) this.fromSketch(l); } });
       channel.resume();
-    });
+    }, (name, port) => this.servers[`${name}:${port}`]);
     await Promise.all([bridge.ready, mkdir(nvs, { recursive: true })]);
     if (turn !== this.turn) return bridge.close();   // somebody pressed Stop in the meantime
     this.bridge = bridge;

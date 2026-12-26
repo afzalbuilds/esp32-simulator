@@ -3,6 +3,7 @@
 #pragma once
 #include <algorithm>
 #include <cctype>
+#include <cinttypes>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -13,6 +14,7 @@
 #include <time.h>
 
 #include "WString.h"
+#include "WCharacter.h"
 #include "Print.h"
 #include "Stream.h"
 #include "IPAddress.h"

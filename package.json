@@ -10,6 +10,7 @@
     "start": "node simulator.mjs",
     "test": "node test/run.mjs",
     "check-real": "node test/check-real.mjs",
+    "check-cloud": "node test/check-cloud.mjs",
     "check-release": "node test/check-release.mjs"
   }
 }

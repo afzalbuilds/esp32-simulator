@@ -18,7 +18,8 @@ const words = {
 
 const badCertificate = /^(CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS_CERT)/;
 
-export function openBridge(online, channel) {
+/** elsewhere(name, port): only the tests use it. It sends a name to a small server on this computer. */
+export function openBridge(online, channel, elsewhere = () => null) {
   const open = new Set(), token = randomBytes(16).toString('hex');
   const server = net.createServer(sketch => {
     let head = Buffer.alloc(0);
@@ -37,9 +38,9 @@ export function openBridge(online, channel) {
       sketch.on('close', () => open.delete(sketch));
       const name = Buffer.from(host || '', 'hex').toString(), no = (why, code) => sketch.end(`${badCertificate.test(code) ? 'certificate' : 'no'} ${why}\n`);
       if (!online()) return no('the board has no internet');
-      const options = { host: name, port: +port };
+      const other = elsewhere(name, +port), options = { host: name, port: +port, ...other };
       const remote = kind === 'tcp' ? net.connect(options) : tls.connect({ ...options, servername: net.isIP(name) ? undefined : name, minVersion: 'TLSv1.2', allowPartialTrustChain: true,
-        rejectUnauthorized: kind !== 'tls-insecure', ...(ca && ca !== '-' ? { ca: Buffer.from(ca, 'hex').toString() } : {}) });
+        rejectUnauthorized: kind !== 'tls-insecure', ...(ca && ca !== '-' ? { ca: Buffer.from(ca, 'hex').toString() } : {}), ...other });
       let ready = false, timer;
       const limit = ms => { clearTimeout(timer); if (ms > 0 && ms < 2 ** 31) timer = setTimeout(() => remote.destroy(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' })), ms); };
       limit(+(connectMs ?? 10000));

@@ -8,15 +8,16 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 - Wi-Fi: connect, wrong password, lost router, reconnect, signal strength
 - Encrypted connections with certificate check, to the Arduino Cloud server and others
 - Arduino's own Wi-Fi library `Arduino_ConnectionHandler` 1.2.0, with a router break
+- The complete library `ArduinoIoTCloud` 2.10.0 with `Arduino_ConnectionHandler` 1.3.0 and `Arduino_CloudUtils` 1.2.1, **up to the login**. With placeholder keys the server answers `Error: 5` (not authorized), as it should
+- The same library with a small stand-in for Arduino Cloud on this computer: values in both directions, colors, schedules, a break of the connection, and two boards that share a value
 - DHT22 with the library from Adafruit 1.4.6
-- `Preferences`, `ESP.restart`, reason of the restart, watchdog
+- `Preferences`, `ESP.restart`, reason of the restart, watchdog, `Ticker`
 - PubSubClient 2.8 with `WiFiClientSecure`, the right and a wrong certificate
 - Interrupts from a pin, and UDP as a client
 - Two boards in two browser windows
 
 ## Not tested yet
 
-- **The complete library ArduinoIoTCloud.** 23 of its 36 files (together with `Arduino_ConnectionHandler`) compile. The rest needs `Arduino_CloudUtils`, which was not installed on the test computer
 - A login to Arduino Cloud with a real key
 - **Windows, Linux and Macs with an Intel chip.** The code is written for them, but it has never run there
 - Safari and Firefox
@@ -41,6 +42,7 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 | Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V |
 | Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
 | Wi-Fi | One simulated router, 2.4 GHz | Your router |
+| Router without internet | Each connection fails after seven seconds. `loop()` waits so long | The same, but it can also take much longer. It depends on your router |
 | ADC2 pins (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
 | Time from the internet | The clock is right at once, so a sketch that waits for it shows no dots | Needs some seconds after `configTime` |

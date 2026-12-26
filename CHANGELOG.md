@@ -1,5 +1,15 @@
 # Changes
 
+## Next version (not released yet)
+
+- **Arduino Cloud:** the complete library `ArduinoIoTCloud` 2.10.0 builds and runs. In 0.1.0 it did not compile. With placeholder keys, the Arduino server refuses the login, as it should. A login with a real key is not tested yet.
+- New: `Ticker`, a clock that works beside `loop()`.
+- New: `isDigit()`, `isSpace()` and the other questions about one character.
+- **Router without internet:** a connection now fails after seven seconds, about as long as on a real board. In 0.1.0 it failed at once, so a sketch looked faster than it is.
+- The names from `secrets/arduino_secrets.h` work without an `#include` line, as in Arduino Cloud. If a name is missing there, the message says which line to add.
+- For developers: the tests have a small stand-in for Arduino Cloud (`test/cloud.mjs`), so cloud sketches are tested without a key. `npm run check-cloud` tries a login at the real server with your own key.
+- The page shows compiler warnings only for your own lines, not for the inside of a library.
+
 ## 0.1.0 (26 December 2026)
 
 First working version: board, 12 parts, Serial Monitor, Wi-Fi, encrypted connections, saved settings, watchdog, 14 examples. Tested on a Mac with an Apple chip. The code for Windows and Linux is written, but not tested.

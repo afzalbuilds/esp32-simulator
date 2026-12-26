@@ -9,6 +9,7 @@ import { root } from '../server/build.mjs';
 import { open } from '../server/http.mjs';
 import { prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
+import { Cloud } from './cloud.mjs';
 
 const args = process.argv.slice(2), offline = args.includes('--offline'), names = args.filter(a => !a.startsWith('--'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -21,6 +22,8 @@ async function check(name) {
   let log = '', from = 0, built = null;
   s.on('event', e => { if (e.type === 'serial') log += e.text; if (e.type === 'build') built = e; });
   s.setCircuit(project.circuit);
+  const cloud = test.cloud ? await new Cloud({ things: test.cloud.things }).start() : null;   // see test/cloud.mjs
+  if (cloud) { s.servers['iot.arduino.cc:8884'] = cloud.address; for (const [n, v] of Object.entries(test.cloud.values || {})) cloud.set(n, v); }
   const until = async (ok, ms, say) => { const end = Date.now() + ms; while (!ok()) { if (Date.now() > end) throw new Error(say()); await sleep(10); } };
   const start = async () => { const r = await s.run(project.files); if (r.missingLibraries?.length) throw Object.assign(new Error(''), { missing: r.missingLibraries }); if (!r.ok) throw new Error(`does not compile: ${r.errors.map(e => `${e.file}:${e.line} ${e.text}`).join(' | ')}`); };
   let n = 0;
@@ -36,11 +39,12 @@ async function check(name) {
       } else if (step.never) {
         await sleep(step.for);
         if (log.indexOf(step.never, from) >= 0) throw new Error(`"${step.never}" came, but it must not`);
-      } else if (step.part || step.pin) {
-        const read = () => { if (step.pin) return s.circuit.board.levels?.[step.pin]; const [id, key] = step.part.split('.'); return s.circuit.byId.get(id).view[key]; };
+      } else if (step.part || step.pin || step.arrives) {
+        const read = () => { if (step.arrives) return cloud.value(step.arrives); if (step.pin) return s.circuit.board.levels?.[step.pin]; const [id, key] = step.part.split('.'); return s.circuit.byId.get(id).view[key]; };
         const fits = v => ('is' in step ? JSON.stringify(v) === JSON.stringify(step.is) : true) && ('above' in step ? v > step.above : true) && ('below' in step ? v < step.below : true);
-        await until(() => fits(read()), step.within ?? 400, () => `${step.part || step.pin} is ${JSON.stringify(read())}`);
+        await until(() => fits(read()), step.within ?? 400, () => `${step.part || step.pin || step.arrives} is ${JSON.stringify(read())}`);
       } else if (step.set) { const [id, key] = step.set.split('.'); s.setInput(id, key, step.to); if (s.circuit.byId.get(id).input[key] !== step.to) throw new Error(`cannot set ${step.set}`); }
+      else if (step.dashboard) for (const [n, v] of Object.entries(step.dashboard)) cloud.set(n, v);
       else if (step.pulse) s.pulse(...step.pulse.split('.'));
       else if (step.cut) { const c = project.circuit; s.setCircuit({ ...c, parts: s.circuit.parts.map(p => ({ ...p })), wires: c.wires.filter(w => w.from !== step.cut && w.to !== step.cut) }); }
       else if (step.hint) await until(() => s.hints.some(h => h.includes(step.hint)), within, () => `no hint with "${step.hint}", only ${JSON.stringify(s.hints)}`);
@@ -57,7 +61,7 @@ async function check(name) {
     if (missing.length) throw new Error(`library not used: ${missing.join(', ')}`);
     if (built.warnings.length) throw new Error(`compiler warning: ${built.warnings[0].file}:${built.warnings[0].line} ${built.warnings[0].text}`);
     return { name, ok: true, seconds: built.seconds, steps: n };
-  } catch (e) { if (e.missing) return { name, skipped: `not tested, library missing: ${e.missing.join(', ')}` }; return { name, ok: false, error: `step ${n}: ${e.message}${s.hints.length ? ` Hints: ${s.hints.join(' | ')}` : ''}`, step: test.steps[n - 1] }; } finally { s.close(); }
+  } catch (e) { if (e.missing) return { name, skipped: `not tested, library missing: ${e.missing.join(', ')}` }; return { name, ok: false, error: `step ${n}: ${e.message}${s.hints.length ? ` Hints: ${s.hints.join(' | ')}` : ''}`, step: test.steps[n - 1] }; } finally { s.close(); cloud?.stop(); }
 }
 
 let bad = 0;

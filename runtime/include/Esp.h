@@ -1,6 +1,7 @@
 #pragma once
 #include "WString.h"
 #include "esp_system.h"
+#include "esp_partition.h"
 
 class EspClass {
  public:

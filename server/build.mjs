@@ -111,9 +111,16 @@ export async function build(files, dir, report = () => {}) {
     if (isSource(target)) mine.push(target);
   }
 
+  // As in Arduino Cloud: a sketch can use the names SECRET_... without an include line for them.
+  const secrets = 'arduino_secrets.h', texts = Object.entries(files).filter(([name]) => name !== secrets).map(([, text]) => text).join('\n');
+  const keys = files[secrets] && /\bSECRET_\w/.test(texts) && !/^[ \t]*#[ \t]*include[ \t]*["<]arduino_secrets\.h/m.test(texts) ? ['-include', slash(join(dir, 'src', secrets))] : [];
+
   report('Looking for libraries');
   const all = await libraries(), used = [], base = [`-I${slash(join(runtime, 'include'))}`, `-I${slash(join(dir, 'src'))}`];
-  const includes = () => [...base, ...used.flatMap(l => [`-I${slash(l.src)}`, ...(l.flat && existsSync(join(l.src, 'utility')) ? [`-I${slash(join(l.src, 'utility'))}`] : [])])];
+  const folders = () => used.flatMap(l => [l.src, ...(l.flat && existsSync(join(l.src, 'utility')) ? [join(l.src, 'utility')] : [])]).map(slash);
+  const includes = () => [...base, ...folders().map(d => `-I${d}`)];
+  // For the sketch, the libraries count as part of the system. Then the compiler only warns about the student's own lines.
+  const quiet = () => [...base, ...folders().flatMap(d => ['-isystem', d])];
   let check = [...mine], unknown = new Map();
   for (let round = 0; round < 20 && check.length; round++) {
     const missing = new Map();
@@ -141,8 +148,8 @@ export async function build(files, dir, report = () => {}) {
     const own = mine.includes(file), s = own ? hash(...Object.entries(files).flat()) : (await stat(file)).mtimeMs;
     const object = join(cache, 'obj', `${basename(file)}-${hash(file, s, headerStamp, used.map(l => l.src).join())}.o`);
     if (!existsSync(object)) {
-      const r = await limited(() => run(program(file), [...flags(file), ...defines, ...includes(), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections',
-        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(compiler.clang || extname(file) === '.c' ? [] : ['-fpermissive'])]), '-c', slash(file), '-o', slash(object)]));
+      const r = await limited(() => run(program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : includes()), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections',
+        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) !== '.c' ? compiler.clang ? [] : ['-fpermissive'] : compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file), '-o', slash(object)]));
       report(null, basename(file));
       return { file, object, ok: r.ok, text: r.stderr };
     }

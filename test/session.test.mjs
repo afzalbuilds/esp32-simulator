@@ -43,6 +43,21 @@ test('a missing library is named', async () => {
   assert.match(r.errors[0].text, /"NoSuchLibrary\.h" was not found/);
 });
 
+test('questions about one character answer as in the Arduino reference', async () => {
+  const b = board('t-characters');
+  await b.run(`void setup() {
+  Serial.begin(115200);
+  Serial.printf("digit %d%d letter %d%d both %d%d\\n", isDigit('7'), isDigit('x'), isAlpha('x'), isAlpha('7'), isAlphaNumeric('7'), isAlphaNumeric('-'));
+  Serial.printf("space %d%d white %d%d%d hex %d%d ascii %d%d\\n", isSpace('\\n'), isSpace('x'), isWhitespace(' '), isWhitespace('\\t'), isWhitespace('\\n'), isHexadecimalDigit('f'), isHexadecimalDigit('g'), isAscii('x'), isAscii(200));
+  Serial.printf("partition %d\\n", esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, NULL) == nullptr);
+}
+void loop() {}
+`);
+  await b.until(() => b.all.log.includes('partition 1'));
+  assert.match(b.all.log, /digit 10 letter 10 both 10/);
+  assert.match(b.all.log, /space 10 white 110 hex 10 ascii 10/);
+});
+
 test('a missing loop() is explained', async () => {
   const b = board('t-loop'), r = await b.run('void setup() {}\n');
   b.s.close();
@@ -57,6 +72,44 @@ test('a crash restarts the board, and endless crashes stop it', async () => {
   b.s.close();
   assert.match(b.s.hints.join(), /memory that it does not own/);
   assert.match(b.s.hints.join(), /again and again/);
+});
+
+test('a Ticker works while the sketch waits', async () => {
+  const b = board('t-ticker');
+  await b.run(`#include <Ticker.h>
+Ticker beat, stop;
+volatile int n = 0;
+void off() { beat.detach(); }
+void add(int x) { n = n + x; }
+void setup() {
+  Serial.begin(115200);
+  beat.attach_ms(20, add, 2);
+  stop.once(0.5, off);
+  Serial.println(stop.active() && beat.active() ? "both run" : "wrong");
+  delay(1200);
+  Serial.printf("%d beats, %d\\n", n / 2, stop.active() || beat.active());
+}
+void loop() {}
+`);
+  await b.until(() => b.all.log.includes('beats'));
+  assert.match(b.all.log, /both run/);
+  const [, beats, still] = /(\d+) beats, (\d)/.exec(b.all.log);
+  assert.ok(beats >= 15 && beats <= 25, beats);
+  assert.equal(still, '0');
+});
+
+test('a sketch copied from Arduino Cloud needs no include line for its keys', async () => {
+  const file = join(root, 'secrets', 't-names.h');
+  writeFileSync(file, '#define SECRET_SSID "Simulator-WiFi"\n');
+  try {
+    const b = board('t-names'), sketch = '#include "thingProperties.h"\nvoid setup() { Serial.begin(115200); Serial.println(SSID); }\nvoid loop() {}\n';
+    await b.run({ 'sketch.ino': sketch, 'thingProperties.h': 'const char SSID[] = SECRET_SSID;\n' });
+    await b.until(() => b.all.log.includes('Simulator-WiFi'));
+    const wrong = await b.run({ 'sketch.ino': sketch, 'thingProperties.h': 'const char SSID[] = SECRET_SSID;\nconst char PASS[] = SECRET_PASS;\n' });
+    assert.equal(wrong.ok, false);
+    assert.match(wrong.errors[0].text, /^SECRET_PASS is missing in the file secrets.t-names\.h\. Add this line there: #define SECRET_PASS "your value"$/);
+    assert.deepEqual([wrong.errors[0].file, wrong.errors[0].line], ['thingProperties.h', 2]);
+  } finally { rmSync(file); }
 });
 
 test('keys are never shown', async () => {
@@ -87,14 +140,17 @@ test('two boards run at the same time and do not mix', async () => {
   a.s.close(); b.s.close();
 });
 
-test('without internet at the router a connection fails', async () => {
+test('without internet at the router a connection fails after about seven seconds', async () => {
   const b = board('t-internet');
   b.s.router.internet = false;
   await b.run(`#include <WiFi.h>
 WiFiClient c;
-void setup() { Serial.begin(115200); WiFi.begin("Simulator-WiFi", "12345678"); while (WiFi.status() != WL_CONNECTED) delay(50); Serial.printf("open %d\\n", c.connect("example.com", 80)); }
+void setup() { Serial.begin(115200); WiFi.begin("Simulator-WiFi", "12345678"); while (WiFi.status() != WL_CONNECTED) delay(50); IPAddress a; int named = WiFi.hostByName("192.168.4.1", a); uint32_t t = millis(); int ok = c.connect("example.com", 80); Serial.printf("address %d open %d after %lu ms.\\n", named, ok, (unsigned long)(millis() - t)); }
 void loop() {}`);
-  await b.until(() => b.all.log.includes('open 0'));
+  await b.until(() => b.all.log.includes(' ms.'), 20000);
+  const [, named, ok, ms] = b.all.log.match(/address (\d) open (\d) after (\d+) ms/);
+  assert.equal(named, '1');   // an address with numbers needs no search
+  assert.equal(ok, '0'); assert.ok(+ms >= 6900 && +ms < 9000, `after ${ms} ms`);
   b.s.close();
 });
 
