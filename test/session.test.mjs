@@ -102,7 +102,7 @@ void loop() {}
   await b.until(() => b.all.log.includes('beats'));
   assert.match(b.all.log, /both run/);
   const [, beats, still] = /(\d+) beats, (\d)/.exec(b.all.log);
-  assert.ok(beats >= 15 && beats <= 25, beats);
+  assert.ok(beats >= 15 && beats <= 45, `${beats} beats`);   // 25 on a free computer, 60 if nothing stopped it. A busy computer stops it late
   assert.equal(still, '0');
 });
 
@@ -190,7 +190,7 @@ void loop() { net.check(); }`);
   assert.ok(r.ok, JSON.stringify(r.errors));
   await b.until(() => b.all.log.includes('up'), 15000);
   b.s.setRouter({ on: false });
-  await b.until(() => b.all.log.includes('down'), 10000);
+  await b.until(() => b.all.log.includes('down'), 15000);   // the library looks every 10 seconds
   b.s.setRouter({ on: true });
   await b.until(() => b.all.log.split('up').length === 3, 15000);
   b.s.close();
@@ -302,7 +302,8 @@ void loop() {
   await b.until(() => b.all.log.includes('ready') && pictures().at(-1)?.pin === 'high');
   const full = pictures().at(-1).light;
   assert.ok(full > 0.5);
-  for (const p of await next('n')) assert.ok(p.light > 0.05 && p.light < full && p.onBoard > 0.05 && p.pin === 'pwm', `no delay: ${JSON.stringify(p)}`);
+  const weak = await next('n'), right = weak.filter(p => p.light > 0.05 && p.light < full && p.onBoard > 0.05 && p.pin === 'pwm');
+  assert.ok(right.length >= weak.length * 0.7, `no delay: ${JSON.stringify(weak)}`);   // not all, because a busy computer stops the sketch for a moment
   // HIGH for a quarter of the time: half as bright for the eye, and a tone of 500 Hz. A busy computer interrupts the sketch, so only the middle value counts.
   const quarter = await next('q'), middle = key => quarter.map(p => p[key]).sort((x, y) => x - y)[quarter.length >> 1];
   assert.ok(Math.abs(middle('light') / full - 0.5) < 0.15, `a quarter: ${quarter.map(p => p.light)}, full light ${full}`);

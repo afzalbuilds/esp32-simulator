@@ -4,6 +4,7 @@
 //   npm test -- --offline       skip the tests that need the internet
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { root } from '../server/build.mjs';
 import { open } from '../server/http.mjs';
@@ -13,6 +14,8 @@ import { Cloud } from './cloud.mjs';
 
 const args = process.argv.slice(2), offline = args.includes('--offline'), names = args.filter(a => !a.startsWith('--'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Many tests look at the time. A small computer, like the ones of GitHub, must not do everything at once, or they come too late.
+const small = availableParallelism() < 6;
 await prepareSecrets();
 
 async function check(name) {
@@ -64,17 +67,22 @@ async function check(name) {
   } catch (e) { if (e.missing) return { name, skipped: `not tested, library missing: ${e.missing.join(', ')}` }; return { name, ok: false, error: `step ${n}: ${e.message}${s.hints.length ? ` Hints: ${s.hints.join(' | ')}` : ''}`, step: test.steps[n - 1] }; } finally { s.close(); cloud?.stop(); }
 }
 
+const all = readdirSync(join(root, 'examples')).filter(n => existsSync(join(root, 'examples', n, 'test.json')) && (!names.length || names.includes(n))).sort();
+if (names.length && all.length !== names.length) { console.error(`There is no example ${names.filter(n => !all.includes(n)).join(', ')}.`); process.exit(1); }
+
+// First only the compiler works, and then the tests. What it made stays in .cache, so the tests do not wait for it.
+await Promise.all(all.map(async name => { const project = await open('examples', name); await new Session(`test${name}`, `test-${name}`).run(project.files, { start: false }); }));
+
 let bad = 0;
 if (!names.length) {
   const files = readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs')).map(f => join(root, 'test', f));
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...files], { encoding: 'utf8' });
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : []), ...files], { encoding: 'utf8' });
   if (r.status) { bad++; console.log(r.stdout, r.stderr); }
   console.log(`${r.status ? 'FAILED' : 'ok    '}  small tests of the parts (${files.length} files)`);
   for (const [, name, why] of r.stdout.matchAll(/^\s*﹣ (.+?) \([\d.]+ms\) # (.+)$/gm)) console.log(`skip    ${name}: ${why}`);
 }
-const all = readdirSync(join(root, 'examples')).filter(n => existsSync(join(root, 'examples', n, 'test.json')) && (!names.length || names.includes(n))).sort();
-if (names.length && all.length !== names.length) { console.error(`There is no example ${names.filter(n => !all.includes(n)).join(', ')}.`); process.exit(1); }
-const results = await Promise.all(all.map(check));
+const results = [], waiting = all.entries(), lane = async () => { for (const [i, name] of waiting) results[i] = await check(name); };
+await Promise.all(Array.from({ length: small ? 3 : all.length }, lane));
 for (const r of results) {
   if (!r.ok && !r.skipped) bad++;
   console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}`);

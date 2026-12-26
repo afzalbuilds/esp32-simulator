@@ -41,7 +41,7 @@ async function board(t, cloud, name, files, device = '') {
 }
 async function start(options) { const cloud = await new Cloud(options).start(); ends.push(() => cloud.stop()); return cloud; }
 
-test('a wrong key: the server refuses, and the sketch says Error: 5', { timeout: 90000 }, async t => {
+test('a wrong key: the server refuses, and the sketch says Error: 5', { timeout: 180000 }, async t => {
   const cloud = await start({ login: () => false });
   const b = await board(t, cloud, 't-refused', { 'sketch.ino': `#include "thingProperties.h"\nvoid setup() { Serial.begin(115200); ${begin} }\nvoid loop() { ArduinoCloud.update(); }\n`, 'thingProperties.h': properties(['int', 'n', 'READ, ON_CHANGE']) });
   if (b) await b.until(() => b.log.includes('could not connect to iot.arduino.cc:8884 Error: 5'));

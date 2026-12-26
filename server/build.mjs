@@ -2,7 +2,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +44,15 @@ const queue = [];
 async function limited(job) {
   if (free <= 0) await new Promise(r => queue.push(r)); else free--;
   try { return await job(); } finally { const next = queue.shift(); if (next) next(); else free++; }
+}
+
+// Two sketches can need the same file of a library at the same time. Then it is compiled once, and the other one waits for it.
+const compiling = new Map();
+async function compile(object, tool, args) {
+  const file = compiler.clang ? object : `${object}.${process.pid}`;   // GCC writes into the file itself, and another program could read it too early
+  const r = await run(tool, [...args, '-o', slash(file)]);
+  if (r.ok && file !== object) await rename(file, object);
+  return r;
 }
 
 async function walk(dir, deep = true) {
@@ -149,8 +158,9 @@ export async function build(files, dir, report = () => {}) {
     const own = mine.includes(file), s = own ? hash(...Object.entries(files).flat()) : (await stat(file)).mtimeMs;
     const object = join(cache, 'obj', `${basename(file)}-${hash(file, s, headerStamp, used.map(l => l.src).join())}.o`);
     if (!existsSync(object)) {
-      const r = await limited(() => run(program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : includes()), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections',
-        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) !== '.c' ? compiler.clang ? [] : ['-fpermissive'] : compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file), '-o', slash(object)]));
+      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : includes()), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections',
+        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) !== '.c' ? compiler.clang ? [] : ['-fpermissive'] : compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)])).finally(() => compiling.delete(object)));
+      const r = await compiling.get(object);
       report(null, basename(file));
       return { file, object, ok: r.ok, text: r.stderr };
     }

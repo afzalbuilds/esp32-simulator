@@ -43,7 +43,8 @@ export class Session extends EventEmitter {
   hint(text) { text = this.secrets ? this.secrets.mask(text) : text; if (this.hints.includes(text)) return; this.hints.push(text); this.say('hint', { text }); }
   hintOver(text) { this.hints = this.hints.filter(h => h !== text); this.say('hintOver', { text }); }
 
-  async run(files) {
+  /** Builds the sketch and starts it. With { start: false } it only builds. */
+  async run(files, { start = true } = {}) {
     const turn = this.turn = (this.turn || 0) + 1;
     this.stop(false);
     this.hints = []; this.crashes = []; this.log = '';
@@ -63,7 +64,7 @@ export class Session extends EventEmitter {
     this.say('build', { ok: result.ok, seconds: result.seconds, errors: result.errors, warnings: result.warnings || [], libraries: result.libraries });
     if (!result.ok) { this.setStatus('error'); return result; }
     this.binary = result.binary;
-    await this.start('power');
+    if (start) await this.start('power'); else this.setStatus('stopped');
     return result;
   }
 
