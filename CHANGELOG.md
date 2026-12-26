@@ -4,6 +4,7 @@
 
 - **Arduino Cloud:** the complete library `ArduinoIoTCloud` 2.10.0 builds and runs. In 0.1.0 it did not compile. With placeholder keys, the Arduino server refuses the login, as it should. A login with a real key is not tested yet.
 - **Windows, Linux, Mac with an Intel chip:** all tests pass there now. They run on GitHub's computers after every change.
+- **Mac:** `delay()` is exact now. macOS saves energy and made short pauses longer: `delay(20)` took 28 milliseconds, and in energy saving mode up to 170.
 - **Linux:** the simulator finds the libraries now. In 0.1.0 a sketch with a library did not compile there.
 - New: `Ticker`, a clock that works beside `loop()`.
 - New: `isDigit()`, `isSpace()` and the other questions about one character.

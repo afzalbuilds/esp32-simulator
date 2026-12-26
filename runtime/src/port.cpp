@@ -18,6 +18,9 @@
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
+#ifdef __APPLE__
+#include <sys/event.h>
+#endif
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -111,6 +114,17 @@ void port::begin() {
 }
 void port::quit(int code) { _exit(code); }
 void port::sleep(uint64_t us) {
+#ifdef __APPLE__
+  // To save energy, macOS lets nanosleep(20 ms) take 28 ms, and in a program without a window sometimes 170 ms. A "critical" timer is exact.
+  static thread_local struct Queue { int id = kqueue(); ~Queue() { ::close(id); } } queue;
+  struct kevent timer, done;
+  EV_SET(&timer, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, NOTE_USECONDS | NOTE_CRITICAL, static_cast<intptr_t>(us), nullptr);
+  for (int changes = 1;; changes = 0) {   // after an interruption, the timer still runs
+    int n = kevent(queue.id, &timer, changes, &done, 1, nullptr);
+    if (n > 0 && !(done.flags & EV_ERROR)) return;
+    if (n >= 0 || errno != EINTR) break;
+  }
+#endif
   timespec t = {static_cast<time_t>(us / 1000000), static_cast<long>(us % 1000000 * 1000)};
   while (nanosleep(&t, &t) && errno == EINTR) {}
 }

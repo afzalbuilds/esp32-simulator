@@ -82,6 +82,23 @@ test('a crash restarts the board, and endless crashes stop it', async () => {
   assert.match(b.s.hints.join(), /again and again/);
 });
 
+test('delay() waits as long as it says', async () => {
+  const b = board('t-delay');
+  await b.run(`void setup() {
+  Serial.begin(115200);
+  unsigned long waited[25];
+  for (int i = 0; i < 25; i++) { unsigned long t = micros(); delay(20); waited[i] = micros() - t; }
+  for (int i = 0; i < 25; i++) Serial.printf("%lu ", waited[i]);
+  Serial.println("done");
+}
+void loop() {}
+`);
+  await b.until(() => b.all.log.includes('done'));
+  const waited = b.all.log.match(/^(\d+ )+done/m)[0].split(' ').slice(0, 25).map(Number).sort((x, y) => x - y);
+  // The middle value, because a busy computer makes some of them longer. macOS saves energy and made all of them longer: 28 or even 170 ms.
+  assert.ok(waited[0] >= 20000 && waited[12] < 25000, `microseconds: ${waited}`);
+});
+
 test('a Ticker works while the sketch waits', async () => {
   const b = board('t-ticker');
   await b.run(`#include <Ticker.h>
