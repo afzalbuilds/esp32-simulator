@@ -1,0 +1,10 @@
+{
+  "title": "Serial Monitor",
+  "about": "Type \"on\" or \"off\" in the Serial Monitor. Also try a wrong speed.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 }
+  ],
+  "wires": [
+
+  ]
+}

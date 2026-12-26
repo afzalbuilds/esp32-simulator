@@ -1,0 +1,20 @@
+{
+  "steps": [
+    { "wait": "Type on or off" },
+    { "type": "on\n" },
+    { "wait": "The light is on" },
+    { "part": "board.led", "above": 0.5 },
+    { "type": "off\r\n" },
+    { "wait": "The light is off" },
+    { "part": "board.led", "is": 0 },
+    { "type": "dance\n" },
+    { "wait": "I do not know: dance" },
+    { "baud": 9600 },
+    { "restart": true },
+    { "hint": "sends with 115200 baud" },
+    { "never": "Type on or off", "for": 500 },
+    { "baud": 115200 },
+    { "type": "on\n" },
+    { "wait": "The light is on" }
+  ]
+}

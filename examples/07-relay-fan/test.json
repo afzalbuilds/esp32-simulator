@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "Fan is OFF" },
+    { "part": "relay1.on", "is": false },
+    { "part": "fan1.on", "is": false },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Fan is ON" },
+    { "part": "relay1.on", "is": true },
+    { "part": "fan1.on", "is": true },
+    { "set": "button1.pressed", "to": false },
+    { "pause": 100 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Fan is OFF" },
+    { "part": "fan1.on", "is": false }
+  ]
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 Simulator</title>
+  <link rel="icon" href="/web/icon.svg">
+  <link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+  <header>
+    <h1>ESP32 Simulator</h1>
+    <label class="picker"><span class="hidden">Project</span><select id="project"></select></label>
+    <button id="save" class="quiet">Save as…</button>
+    <p id="status" role="status"><i></i><span>Stopped</span></p>
+    <div class="run">
+      <button id="restart" class="quiet" disabled>Restart</button>
+      <button id="run"><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg><span>Start</span></button>
+    </div>
+  </header>
+  <main>
+    <section id="code" aria-label="Sketch">
+      <div id="tabs" role="tablist"></div>
+      <div id="editor"><pre id="lines" aria-hidden="true"></pre><div id="page"><pre id="colors" aria-hidden="true"></pre><textarea id="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code" wrap="off"></textarea></div></div>
+      <div id="problems" hidden></div>
+    </section>
+    <section id="bench" aria-label="Board and parts">
+      <div id="tools">
+        <div class="menu"><button id="add" class="quiet" aria-expanded="false" aria-controls="parts">Add part</button><div id="parts" hidden></div></div>
+        <div id="inspector" role="group" aria-label="Settings of the selected part" hidden></div>
+        <fieldset id="router"><legend class="hidden">Wi-Fi router</legend>
+          <label><input type="checkbox" id="wifi-on" checked> Wi-Fi router</label>
+          <label><input type="checkbox" id="internet-on" checked> Internet</label>
+          <label class="signal">Signal <input type="range" id="rssi" min="-95" max="-30" value="-52"> <output id="rssi-text">−52 dBm</output></label>
+          <span id="wifi-state"><span>Board: Wi-Fi</span> <span id="wifi-now">off</span></span>
+        </fieldset>
+        <label class="sound"><input type="checkbox" id="sound" checked> Sound</label>
+      </div>
+      <svg id="circuit" role="group" aria-label="Circuit"><g id="layer-parts"></g><g id="layer-wires"></g><g id="layer-pins"></g></svg>
+      <div id="hints" role="status" aria-live="polite"></div>
+    </section>
+    <section id="serial" aria-label="Serial Monitor">
+      <div class="bar"><h2>Serial Monitor</h2>
+        <form id="send"><input id="line" autocomplete="off" aria-label="Text for the board" placeholder="Text for the board"><button class="quiet">Send</button></form>
+        <label>Speed <select id="baud"><option>9600</option><option>19200</option><option>57600</option><option selected>115200</option></select> baud</label>
+        <button id="clear" class="quiet">Clear</button></div>
+      <pre id="log" tabindex="0" aria-label="Output"></pre>
+    </section>
+  </main>
+  <script type="module" src="/web/app.mjs"></script>
+</body>
+</html>

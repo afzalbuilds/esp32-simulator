@@ -1,0 +1,10 @@
+{
+  "title": "Wi-Fi",
+  "about": "Connects to the simulated router. Switch the router off and on, and move the signal slider.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 }
+  ],
+  "wires": [
+
+  ]
+}

@@ -1,0 +1,30 @@
+// Looks through every file that would be published: keys, private paths, forgotten files.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { root } from '../server/build.mjs';
+
+const problems = [], ignored = /^(\.cache|secrets|projects|local|node_modules|\.git)(\/|$)|^libraries\/(?!README\.md)|(^|\/)\.DS_Store$|\.log$/;
+const files = (function walk(dir) { return readdirSync(dir, { withFileTypes: true }).flatMap(e => { const p = join(dir, e.name), r = relative(root, p).replaceAll('\\', '/'); return ignored.test(r) ? [] : e.isDirectory() ? walk(p) : [r]; }); })(root);
+const rules = [
+  [/\/Users\/(?!name\b)\w+|\/home\/(?!name\b)\w+|\/Volumes\/\w+|C:\\Users\\/, 'private path'],
+  [/[\w.+-]+@(?!example\.com)[\w-]+\.(com|org|net|cc|io|de)\b/, 'e-mail address'],
+  [/-----BEGIN (RSA |EC |)PRIVATE KEY-----|\bgh[pousr]_\w{30}|\bsk-[\w-]{20}|\bAKIA[0-9A-Z]{16}\b/, 'key'],
+  [/SECRET_DEVICE_KEY\s+"(?!placeholder-not-a-real-key")[^"]+"/, 'device key'],
+  [/\b(udemy|coursera)\b/i, 'name of a course platform']
+];
+for (const f of files) {
+  if (statSync(join(root, f)).size > 1.5e6) problems.push(`${f}: bigger than 1.5 MB`);
+  if (/\.(png|jpg|ico)$/.test(f) || f === 'test/check-release.mjs' || f === 'test/session.test.mjs') continue;
+  readFileSync(join(root, f), 'utf8').split('\n').forEach((line, i) => { for (const [r, what] of rules) if (r.test(line)) problems.push(`${f}:${i + 1}: ${what}: ${line.trim().slice(0, 90)}`); });
+}
+for (const f of ['README.md', 'LICENSE', 'THIRD-PARTY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/INSTALL.md', 'docs/USE.md', 'docs/PARTS.md', 'docs/LIMITS.md', 'docs/screenshot.png', '.gitignore', 'secrets.example.h']) if (!existsSync(join(root, f))) problems.push(`${f} is missing`);
+for (const n of readdirSync(join(root, 'examples'))) for (const f of ['sketch.ino', 'circuit.json', 'test.json']) if (!existsSync(join(root, 'examples', n, f))) problems.push(`examples/${n}/${f} is missing`);
+for (const f of files.filter(f => f.endsWith('.md'))) for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\]\((?!https?:|#)([^)\s]+)\)/g)) {
+  const [file, part] = m[1].split('#'), to = join(root, f, '..', file);
+  const heads = () => readFileSync(to, 'utf8').split('\n').filter(l => /^#+ /.test(l)).map(l => l.replace(/^#+ /, '').toLowerCase().replace(/[^\w -]/g, '').replaceAll(' ', '-'));
+  if (!existsSync(to) || (part && !heads().includes(part))) problems.push(`${f}: the link ${m[1]} goes nowhere`);
+}
+const { parts } = await import('../parts/index.mjs'), used = new Set(readdirSync(join(root, 'examples')).flatMap(n => JSON.parse(readFileSync(join(root, 'examples', n, 'circuit.json'))).parts.map(p => p.type)));
+for (const t of Object.keys(parts)) if (!used.has(t)) problems.push(`the part ${t} has no example`);
+console.log(problems.length ? problems.join('\n') : `Nothing found in ${files.length} files.`);
+process.exit(problems.length ? 1 : 0);

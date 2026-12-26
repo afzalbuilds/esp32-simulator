@@ -1,0 +1,54 @@
+# What the simulator can and cannot do
+
+The simulator does not copy the chip. It compiles your sketch for your computer and answers the calls to the ESP32 itself. **A sketch that works here should still be tried on a real board.**
+
+## Tested
+
+- `setup`, `loop`, `delay`, `millis`, digital and analog pins, PWM, `tone`, Serial, `String`
+- Wi-Fi: connect, wrong password, lost router, reconnect, signal strength
+- Encrypted connections with certificate check, to the Arduino Cloud server and others
+- Arduino's own Wi-Fi library `Arduino_ConnectionHandler` 1.2.0, with a router break
+- DHT22 with the library from Adafruit 1.4.6
+- `Preferences`, `ESP.restart`, reason of the restart, watchdog
+- PubSubClient 2.8 with `WiFiClientSecure`, the right and a wrong certificate
+- Interrupts from a pin, and UDP as a client
+- Two boards in two browser windows
+
+## Not tested yet
+
+- **The complete library ArduinoIoTCloud.** 23 of its 36 files (together with `Arduino_ConnectionHandler`) compile. The rest needs `Arduino_CloudUtils`, which was not installed on the test computer
+- A login to Arduino Cloud with a real key
+- **Windows, Linux and Macs with an Intel chip.** The code is written for them, but it has never run there
+- Safari and Firefox
+- Windows 11 with **Smart App Control** switched on. It blocks programs without a signature, and a freshly built sketch has none. The way with WSL is in [INSTALL.md](INSTALL.md#if-it-does-not-work-on-windows)
+
+## Does not work
+
+- **MicroPython.** The simulator only runs Arduino sketches in C++. Use a real board for it
+- `FreeRTOS` tasks (`xTaskCreate`). Only `vTaskDelay` and `xTaskGetTickCount` are there
+- I2C, SPI, displays, servo motors, SD cards, `HTTPClient`, web servers on the board, ESP-NOW
+- Bluetooth, camera, deep sleep, touch pins, the DAC
+- Updates over Wi-Fi (OTA). The simulated board says that it has no space for them
+
+## Different from a real board
+
+| Topic | Here | Real board |
+|---|---|---|
+| Speed | The sketch runs as fast as your computer, but a `loop()` that switches no pin runs at most about 8000 times per second | 240 MHz, a short `loop()` runs much more often |
+| Memory | As much as your computer has. `ESP.getFreeHeap()` gives an invented number | About 300 KB. Big sketches can fail there |
+| Exact timing | Not exact below about one millisecond | Exact to microseconds |
+| A pin that switches very fast | The page draws about 30 pictures a second and shows the average, so an LED is weaker. In a `loop()` without any delay the brightness is only an estimate | The eye sees the average too |
+| Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V |
+| Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
+| Wi-Fi | One simulated router, 2.4 GHz | Your router |
+| ADC2 pins (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
+| `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
+| Time from the internet | The clock is right at once, so a sketch that waits for it shows no dots | Needs some seconds after `configTime` |
+| UDP | Can only send and get answers. Nobody can call the board | Both directions |
+| Summer time (`configTzTime`) | On Windows it can be wrong, because Windows does not know rules like `M3.5.0` | Right, also with such rules |
+
+## Good to know
+
+- One browser can have about five simulator windows open at the same time.
+- A sketch that switches a pin in every `loop()` without any delay keeps one processor core of your computer busy.
+- Keys are hidden in the Serial Monitor when they appear as they are. A sketch that changes a key first, for example prints it backwards, can still show it. So do not print keys.

@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "Waiting for motion" },
+    { "part": "buzzer1.on", "is": false },
+    { "pulse": "pir1.motion" },
+    { "wait": "Motion! Alarm is ON", "within": 1000 },
+    { "part": "buzzer1.on", "is": true },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Alarm is OFF" },
+    { "part": "buzzer1.on", "is": false }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "network": true,
+  "libraries": ["ArduinoIoTCloud","Arduino_ConnectionHandler","DHT sensor library"],
+  "steps": [
+    { "wait": "24.0 C, 45 %", "within": 15000 },
+    { "wait": "Connected to", "within": 15000 },
+    { "wait": "could not connect", "within": 40000 }
+  ]
+}

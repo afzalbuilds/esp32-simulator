@@ -1,0 +1,267 @@
+// Mistakes that beginners make, hidden keys, and two boards at the same time.
+import assert from 'node:assert/strict';
+import { createSocket } from 'node:dgram';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import { join } from 'node:path';
+import { afterEach, test } from 'node:test';
+import { root } from '../server/build.mjs';
+import { prepareSecrets } from '../server/secrets.mjs';
+import { Session } from '../server/session.mjs';
+import { findFunctions, toCpp } from '../server/sketch.mjs';
+
+await prepareSecrets();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const open = [];
+afterEach(() => { for (const s of open.splice(0)) s.close(); });   // also after a failed test, or the run would never end
+function board(name) {
+  const s = new Session(name, name), all = { log: '', events: [] };
+  open.push(s);
+  s.on('event', e => { all.events.push(e); if (e.type === 'serial') all.log += e.text; });
+  const until = async (ok, ms = 8000) => { for (const end = Date.now() + ms; !ok();) { if (Date.now() > end) throw new Error(`waited too long. Log: ${all.log.slice(-200)} Hints: ${s.hints}`); await sleep(10); } };
+  return { s, all, until, run: code => s.run(typeof code === 'string' ? { 'sketch.ino': code } : code) };
+}
+
+test('functions get prototypes, and line numbers stay right', () => {
+  const code = 'int a;\nvoid setup() { hello(1); }\n/* void no() {} */\nvoid loop() {}\nvoid hello(int x) { if (x) { a = 1; } }\n';
+  assert.deepEqual(findFunctions(code).map(f => f.prototype), ['void setup();', 'void loop();', 'void hello(int x);']);
+  assert.match(toCpp('s.ino', code), /#line 5 "s\.ino"\nvoid hello\(int x\);/);
+});
+
+test('a missing semicolon is reported with its line', async () => {
+  const b = board('t-semicolon'), r = await b.run('void setup() {\n  Serial.begin(9600)\n}\nvoid loop() {}\n');
+  b.s.close();
+  assert.equal(r.ok, false);
+  assert.equal(r.errors[0].file, 'sketch.ino');
+  assert.equal(r.errors[0].line, 2);
+  assert.match(r.errors[0].text, /expected ';'/);
+});
+
+test('a missing library is named', async () => {
+  const b = board('t-library'), r = await b.run('#include <NoSuchLibrary.h>\nvoid setup() {}\nvoid loop() {}\n');
+  b.s.close();
+  assert.match(r.errors[0].text, /"NoSuchLibrary\.h" was not found/);
+});
+
+test('a missing loop() is explained', async () => {
+  const b = board('t-loop'), r = await b.run('void setup() {}\n');
+  b.s.close();
+  assert.match(r.errors[0].text, /loop\(\) is missing/);
+});
+
+test('a crash restarts the board, and endless crashes stop it', async () => {
+  const b = board('t-crash');
+  await b.run('int *nothing = nullptr;\nvoid setup() { Serial.begin(115200); Serial.printf("reason %d\\n", esp_reset_reason()); delay(20); *nothing = 1; }\nvoid loop() {}\n');
+  await b.until(() => b.all.log.includes('reason 4'));
+  await b.until(() => b.s.status === 'stopped');
+  b.s.close();
+  assert.match(b.s.hints.join(), /memory that it does not own/);
+  assert.match(b.s.hints.join(), /again and again/);
+});
+
+test('keys are never shown', async () => {
+  const file = join(root, 'secrets', 't-keys.h');
+  assert.ok(!existsSync(file));
+  writeFileSync(file, '#define SECRET_SSID "Simulator-WiFi"\n#define SECRET_DEVICE_KEY "invented-key-for-this-test"\n');
+  const b = board('t-keys');
+  try {
+    await b.run('#include "arduino_secrets.h"\nvoid setup() { Serial.begin(115200); Serial.println(SECRET_DEVICE_KEY); for (const char *c = SECRET_DEVICE_KEY; *c; c++) { Serial.print(*c); delay(30); } Serial.println(); Serial.println(SECRET_SSID); Serial.println("inv"); }\nvoid loop() {}\n');
+    await b.until(() => b.all.log.includes('inv\n'));
+    assert.equal(b.all.log.match(/••••••••/g).length, 2);
+    assert.match(b.all.log, /••••••••/);
+    assert.ok(!JSON.stringify(b.all.events).includes('invented-key'));
+    const wrong = await b.run('#include "arduino_secrets.h"\nint x = SECRET_DEVICE_KEY;\nvoid setup() {}\nvoid loop() {}\n');
+    assert.equal(wrong.ok, false);
+    assert.ok(!JSON.stringify([wrong, b.all.events]).includes('invented-key'));
+  } finally { b.s.close(); rmSync(file); }
+});
+
+test('two boards run at the same time and do not mix', async () => {
+  const a = board('t-one'), b = board('t-two'), code = n => `void setup() { Serial.begin(115200); pinMode(4, OUTPUT); digitalWrite(4, ${n}); }\nvoid loop() { Serial.println("board ${n}"); delay(50); }\n`;
+  await Promise.all([a.run(code(0)), b.run(code(1))]);
+  await Promise.all([a.until(() => a.all.log.includes('board 0')), b.until(() => b.all.log.includes('board 1'))]);
+  await sleep(100);
+  assert.ok(!a.all.log.includes('board 1') && !b.all.log.includes('board 0'));
+  assert.equal(a.s.circuit.board.levels.D4, 'low');
+  assert.equal(b.s.circuit.board.levels.D4, 'high');
+  a.s.close(); b.s.close();
+});
+
+test('without internet at the router a connection fails', async () => {
+  const b = board('t-internet');
+  b.s.router.internet = false;
+  await b.run(`#include <WiFi.h>
+WiFiClient c;
+void setup() { Serial.begin(115200); WiFi.begin("Simulator-WiFi", "12345678"); while (WiFi.status() != WL_CONNECTED) delay(50); Serial.printf("open %d\\n", c.connect("example.com", 80)); }
+void loop() {}`);
+  await b.until(() => b.all.log.includes('open 0'));
+  b.s.close();
+});
+
+test('a server that never answers: the sketch goes on after its limit, with a hint', async t => {
+  const silent = net.createServer(s => s.on('error', () => {})); await new Promise(r => silent.listen(0, '127.0.0.1', r)); t.after(() => silent.close());
+  const b = board('t-silent');
+  await b.run(`#include <WiFi.h>
+#include <WiFiClientSecure.h>
+WiFiClientSecure c;
+void setup() { Serial.begin(115200); WiFi.begin("Simulator-WiFi", "12345678"); while (WiFi.status() != WL_CONNECTED) delay(50); c.setInsecure(); c.setHandshakeTimeout(1); uint32_t t = millis(); int ok = c.connect("127.0.0.1", ${silent.address().port}); Serial.printf("open %d after %lu ms.\\n", ok, (unsigned long)(millis() - t)); }
+void loop() {}`);
+  await b.until(() => b.all.log.includes(' ms.'));
+  const [, ok, ms] = b.all.log.match(/open (\d) after (\d+) ms/);
+  assert.equal(ok, '0'); assert.ok(+ms >= 950 && +ms < 5000, `after ${ms} ms`);
+  assert.ok(b.s.hints.some(h => h.includes('no answer from the server')), JSON.stringify(b.s.hints));
+});
+
+test("Arduino's own Wi-Fi library connects, and connects again after a break", async t => {
+  const b = board('t-handler'), r = await b.run(`#include <WiFi.h>
+#include <Arduino_ConnectionHandler.h>
+WiFiConnectionHandler net("Simulator-WiFi", "12345678");
+void setup() {
+  Serial.begin(115200);
+  net.addCallback(NetworkConnectionEvent::CONNECTED, []() { Serial.println("up"); });
+  net.addCallback(NetworkConnectionEvent::DISCONNECTED, []() { Serial.println("down"); });
+}
+void loop() { net.check(); }`);
+  if (r.missingLibraries?.length) { b.s.close(); return t.skip(`library missing: ${r.missingLibraries}`); }
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  await b.until(() => b.all.log.includes('up'), 15000);
+  b.s.setRouter({ on: false });
+  await b.until(() => b.all.log.includes('down'), 10000);
+  b.s.setRouter({ on: true });
+  await b.until(() => b.all.log.split('up').length === 3, 15000);
+  b.s.close();
+});
+
+test('packets over UDP go out and come back', async () => {
+  const echo = createSocket('udp4');
+  echo.on('message', (m, from) => echo.send(`you said ${m}`, from.port, from.address));
+  await new Promise(r => echo.bind(0, '127.0.0.1', r));
+  const b = board('t-udp');
+  await b.run(`#include <WiFi.h>
+#include <WiFiUdp.h>
+WiFiUDP udp;
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin("Simulator-WiFi", "12345678");
+  while (WiFi.status() != WL_CONNECTED) delay(50);
+  udp.begin(2390);
+  udp.beginPacket("127.0.0.1", ${echo.address().port});
+  udp.print("hello");
+  udp.endPacket();
+}
+void loop() { if (udp.parsePacket()) Serial.println(udp.readString() + " from " + udp.remoteIP().toString()); }`);
+  await b.until(() => b.all.log.includes('you said hello from 127.0.0.1'));
+  b.s.close(); echo.close();
+});
+
+test('an interrupt runs its function, and small number functions work', async () => {
+  const b = board('t-interrupt');
+  b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'b1', type: 'button', x: 400, y: 0 }], wires: [{ from: 'b1.1a', to: 'board.D4' }, { from: 'b1.2a', to: 'board.GND.2' }] });
+  await b.run(`volatile int presses = 0;
+void IRAM_ATTR pressed() { presses = presses + 1; }
+void setup() {
+  Serial.begin(115200);
+  pinMode(4, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(4), pressed, FALLING);
+  char a[40], b[40], c[40];
+  Serial.printf("%s %s %s ready\\n", itoa(-42, a, 10), utoa(255, b, 16), dtostrf(3.14159, 7, 2, c));
+}
+void loop() { static int last = 0; if (presses != last) { last = presses; Serial.printf("pressed %d\\n", last); } delay(5); }`);
+  await b.until(() => b.all.log.includes('-42 ff    3.14 ready'));
+  b.s.setInput('b1', 'pressed', true);
+  await b.until(() => b.all.log.includes('pressed 1'));
+  b.s.close();
+});
+
+test('a program that the computer refuses to start is explained, and the board can start again', async () => {
+  const b = board('t-refused'), broken = join(root, '.cache', process.platform === 'win32' ? 't-refused.exe' : 't-refused');
+  await b.run('void setup() { Serial.begin(115200); Serial.println("fine"); }\nvoid loop() { delay(10); }');
+  await b.until(() => b.all.log.includes('fine'));
+  const good = b.s.binary;
+  try {
+    for (const mode of [0o755, 0o644]) {   // the first one throws at once, the second one reports an error later
+      rmSync(broken, { force: true }); writeFileSync(broken, '\x01\x02 no program', { mode });
+      b.s.binary = broken; b.s.hints = []; b.all.events.length = 0;
+      await b.s.restart();
+      await b.until(() => b.s.hints.some(h => h.includes('The computer did not start the sketch')));
+      assert.equal(b.all.events.filter(e => e.type === 'status').at(-1).status, 'error');
+    }
+  } finally { rmSync(broken, { force: true }); }
+  b.s.binary = good; b.all.log = '';
+  await b.s.restart();
+  await b.until(() => b.all.log.includes('fine'));
+  b.s.close();
+});
+
+test('a pin that switches very fast gives a weaker, steady light, and a short flash is seen', async () => {
+  const b = board('t-fast'), pictures = () => b.all.events.filter(e => e.type === 'state').map(e => ({ light: e.parts.led.view.light, onBoard: e.parts.board.view.led, pin: e.levels.D2, tone: e.parts.buzzer.view.hz }));
+  const next = async (letter, wait = 200) => { b.s.serialIn(letter); await sleep(wait); b.all.events.length = 0; await b.until(() => pictures().length >= 11); return pictures(); };
+  b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'r', type: 'resistor', x: 300, y: 200 }, { id: 'led', type: 'led', x: 300, y: 0 }, { id: 'buzzer', type: 'buzzer', x: 500, y: 0, props: { kind: 'passive' } }],
+    wires: [{ from: 'board.D2', to: 'r.a' }, { from: 'r.b', to: 'led.anode' }, { from: 'led.cathode', to: 'board.GND.2' }, { from: 'buzzer.plus', to: 'board.D4' }, { from: 'buzzer.minus', to: 'board.GND.2' }] });
+  await b.run(`void setup() { Serial.begin(115200); pinMode(4, OUTPUT); pinMode(2, OUTPUT); digitalWrite(2, HIGH); Serial.println("ready"); }
+void loop() {
+  static char what = ' ';
+  if (Serial.available()) what = Serial.read();
+  if (what == 'n') { digitalWrite(2, HIGH); digitalWrite(2, LOW); }
+  if (what == 'q') { digitalWrite(2, HIGH); digitalWrite(4, HIGH); delayMicroseconds(500); digitalWrite(2, LOW); digitalWrite(4, LOW); delayMicroseconds(1500); }
+  if (what == 'f') { digitalWrite(2, HIGH); delay(5); digitalWrite(2, LOW); delay(150); }
+  if (what == 'h') { digitalWrite(2, LOW); digitalWrite(2, HIGH); delay(60000); }
+}`);
+  await b.until(() => b.all.log.includes('ready') && pictures().at(-1)?.pin === 'high');
+  const full = pictures().at(-1).light;
+  assert.ok(full > 0.5);
+  for (const p of await next('n')) assert.ok(p.light > 0.05 && p.light < full && p.onBoard > 0.05 && p.pin === 'pwm', `no delay: ${JSON.stringify(p)}`);
+  // HIGH for a quarter of the time: half as bright for the eye, and a tone of 500 Hz. A busy computer interrupts the sketch, so only the middle value counts.
+  const quarter = await next('q'), middle = key => quarter.map(p => p[key]).sort((x, y) => x - y)[quarter.length >> 1];
+  assert.ok(Math.abs(middle('light') / full - 0.5) < 0.15, `a quarter: ${quarter.map(p => p.light)}, full light ${full}`);
+  assert.ok(middle('tone') > 250 && middle('tone') < 520, `tone ${quarter.map(p => p.tone)}`);
+  const flash = await next('f');
+  assert.ok(flash.some(p => p.light > 0.05) && flash.some(p => p.light === 0), `flash ${flash.map(p => p.light)}`);
+  b.s.serialIn('h');                 // the last level stays, also after many changes
+  await b.until(() => pictures().at(-1)?.pin === 'high' && pictures().at(-1).light === full);
+  await sleep(150);
+  assert.equal(pictures().at(-1).light, full);
+  b.s.close();
+});
+
+test('a restart by the sketch works while a pin switches fast', async () => {
+  const b = board('t-restart');
+  await b.run('void setup() { Serial.begin(115200); pinMode(2, OUTPUT); Serial.printf("reason %d\\n", esp_reset_reason()); }\nvoid loop() { digitalWrite(2, HIGH); digitalWrite(2, LOW); if (millis() > 150) ESP.restart(); }');
+  await b.until(() => (b.all.log.match(/reason 3/g) || []).length >= 3);
+  assert.equal(b.s.hints.length, 0);
+});
+
+test('at the wrong speed the board receives nonsense, and answers', async () => {
+  const b = board('t-nonsense');
+  await b.run(`void setup() { Serial.begin(115200); Serial.println("ready"); }
+void loop() { if (Serial.available()) { String s = Serial.readStringUntil('\\n'); delay(500); Serial.println(s == "off" ? "good" : "nonsense"); } }`);
+  await b.until(() => b.all.log.includes('ready'));
+  b.s.setBaud(9600); b.s.serialIn('off\n'); await sleep(300); b.s.setBaud(115200);   // the answer comes later, so it can be read
+  await b.until(() => b.all.log.includes('nonsense'));
+  b.s.serialIn('off\n'); await b.until(() => b.all.log.includes('good'));
+});
+
+test('the hint about a wrong speed disappears when both speeds are the same', async () => {
+  const b = board('t-speed'), last = () => b.all.events.filter(e => e.type === 'hint' || e.type === 'hintOver').at(-1);
+  b.s.setBaud(9600);
+  await b.run('void setup() { Serial.begin(115200); }\nvoid loop() { delay(10); }');
+  await b.until(() => last()?.type === 'hint' && last().text.includes('sends with 115200 baud, but the Serial Monitor listens with 9600'));
+  const { text } = last();
+  b.s.setBaud(115200);
+  assert.deepEqual([last().type, last().text, b.s.hints], ['hintOver', text, []]);
+  b.s.setBaud(9600);
+  assert.deepEqual([last().type, b.s.hints], ['hint', [text]]);
+  await b.s.restart();
+  await b.until(() => b.s.sketchBaud === 115200);
+  assert.deepEqual(b.s.hints, [text], 'after a restart the speeds are still different');
+  b.s.setBaud(115200);
+  assert.deepEqual(b.s.hints, []);
+  b.s.close();
+});
+
+test('text from printf() appears at once and in the right order', async () => {
+  const b = board('t-printf');
+  await b.run('void setup() { Serial.begin(115200); Serial.println("one"); printf("two %d\\n", 2); Serial.println("three"); }\nvoid loop() { delay(10); }');
+  await b.until(() => b.all.log.includes('one\ntwo 2\nthree') || b.all.log.includes('one\r\ntwo 2\nthree'));
+  b.s.close();
+});

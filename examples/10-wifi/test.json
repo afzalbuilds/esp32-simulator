@@ -1,0 +1,17 @@
+{
+  "steps": [
+    { "wait": "Connecting to Simulator-WiFi" },
+    { "wait": "Connected. IP address: ", "within": 8000 },
+    { "wait": "Signal -", "within": 3000 },
+    { "router": {"rssi": -80} },
+    { "wait": "Signal -8", "within": 5000 },
+    { "router": {"on": false} },
+    { "wait": "Connection lost", "within": 5000 },
+    { "router": {"on": true} },
+    { "wait": "Connected. IP address: ", "within": 15000 },
+    { "router": {"password": "other-password"} },
+    { "restart": true },
+    { "hint": "password" },
+    { "never": "Connected.", "for": 3000 }
+  ]
+}

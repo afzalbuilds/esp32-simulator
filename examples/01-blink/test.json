@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "wait": "Hello from the ESP32" },
+    { "wait": "LED is ON" },
+    { "part": "led1.light", "above": 0.5 },
+    { "part": "board.led", "above": 0.5 },
+    { "pin": "D2", "is": "high" },
+    { "wait": "LED is OFF" },
+    { "part": "led1.light", "is": 0 },
+    { "pin": "D2", "is": "low" },
+    { "wait": "LED is ON", "after": 900, "within": 1200 }
+  ]
+}

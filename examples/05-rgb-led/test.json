@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "red" },
+    { "part": "rgb1.rgb", "is": [255,0,0] },
+    { "wait": "green" },
+    { "part": "rgb1.rgb", "is": [0,255,0] },
+    { "wait": "blue" },
+    { "part": "rgb1.rgb", "is": [0,0,255] },
+    { "wait": "orange" },
+    { "part": "rgb1.light", "above": 0.5 }
+  ]
+}

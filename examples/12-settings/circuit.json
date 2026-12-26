@@ -1,0 +1,12 @@
+{
+  "title": "Settings that stay",
+  "about": "The number stays after a restart. A click on the board and then \"Erase flash\" deletes it.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 },
+    { "id": "button1", "type": "button", "x": 660, "y": 200, "props": {"color": "blue", "name": "Count"} }
+  ],
+  "wires": [
+    { "from": "board.D18", "to": "button1.1a", "color": "yellow" },
+    { "from": "button1.2a", "to": "board.GND.2", "color": "black" }
+  ]
+}

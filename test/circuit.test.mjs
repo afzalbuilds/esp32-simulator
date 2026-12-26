@@ -1,0 +1,68 @@
+// Checks the circuit solver with numbers that can be calculated by hand.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Circuit } from '../server/circuit.mjs';
+
+const near = (a, b, d, what) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a} is not about ${b}`);
+const w = (from, to) => ({ from, to });
+const OUTPUT = 3, PULLUP = 5, INPUT = 1;
+
+test('LED with resistor: current follows Ohm\'s law, brightness follows PWM', () => {
+  const c = new Circuit({ parts: [{ id: 'l', type: 'led' }, { id: 'r', type: 'resistor' }], wires: [w('board.D4', 'r.a'), w('r.b', 'l.anode'), w('l.cathode', 'board.GND.1')] });
+  const led = c.byId.get('l');
+  c.setPin(4, { mode: OUTPUT, output: 1 }); c.solve();
+  const full = led.view.light;
+  near(full, Math.sqrt((3.3 - 1.8) / (25 + 220 + 15) * 1000 / 6), 0.01, 'light');
+  c.setPin(4, { duty: 0.25, frequency: 1000 }); c.solve();
+  near(led.view.light, full / 2, 0.01, 'light at 25 % duty (square root)');
+  c.setPin(4, { duty: undefined, output: 0 }); c.solve();
+  assert.equal(led.view.light, 0);
+});
+test('a pin that switches faster than the page draws: average in the picture, real level for the sketch', () => {
+  const c = new Circuit({ parts: [{ id: 'l', type: 'led' }, { id: 'r', type: 'resistor' }], wires: [w('board.D4', 'r.a'), w('r.b', 'l.anode'), w('l.cathode', 'board.GND.1'), w('board.D4', 'board.D18')] });
+  const led = c.byId.get('l');
+  c.setPin(18, { mode: INPUT }); c.setPin(4, { mode: OUTPUT, output: 1 }); c.solve();
+  const full = led.view.light;
+  c.setPin(4, { share: 0.25, hertz: 5000 });
+  assert.equal(c.solve().pins[18].level, 1);
+  c.picture(); near(led.view.light, full / 2, 0.01, 'light'); assert.equal(c.board.levels.D4, 'pwm');
+  c.setPin(4, { output: 0 }); assert.equal(c.solve().pins[18].level, 0, 'the picture changed nothing for the sketch');
+  c.setPin(4, { share: undefined }); c.solve(); c.picture(); assert.equal(led.view.light, 0); assert.equal(c.board.levels.D4, 'low');
+});
+test('LED mistakes: no resistor, reversed, no ground', () => {
+  const at = wires => { const c = new Circuit({ parts: [{ id: 'l', type: 'led' }], wires }); c.setPin(4, { mode: OUTPUT, output: 1 }); c.solve(); return c.byId.get('l').view; };
+  assert.match(at([w('board.D4', 'l.anode'), w('l.cathode', 'board.GND.1')]).warn, /resistor/);
+  const back = at([w('board.D4', 'l.cathode'), w('l.anode', 'board.GND.1')]);
+  assert.match(back.warn, /wrong way/); assert.equal(back.light, 0);
+  assert.equal(at([w('board.D4', 'l.anode')]).light, 0);
+});
+test('Button with pull-up, and floating without', () => {
+  const c = new Circuit({ parts: [{ id: 'b', type: 'button' }], wires: [w('board.D18', 'b.1a'), w('b.2a', 'board.GND.1')] });
+  c.setPin(18, { mode: PULLUP }); assert.equal(c.solve().pins[18].level, 1);
+  c.byId.get('b').input.pressed = true; assert.equal(c.solve().pins[18].level, 0);
+  c.byId.get('b').input.pressed = false; c.setPin(18, { mode: INPUT }); assert.equal(c.solve().pins[18].level, 2);
+});
+test('Slider and soil sensor give the right millivolts', () => {
+  const c = new Circuit({ parts: [{ id: 'p', type: 'potentiometer', input: { value: 25 } }, { id: 's', type: 'soil', input: { moisture: 50 } }],
+    wires: [w('p.vcc', 'board.3V3'), w('p.gnd', 'board.GND.1'), w('p.sig', 'board.D34'), w('s.vcc', 'board.3V3'), w('s.gnd', 'board.GND.2'), w('s.out', 'board.D35')] });
+  const { pins } = c.solve();
+  near(pins[34].mv, 825, 3, 'slider'); near(pins[35].mv, 1850, 5, 'soil');
+});
+test('Relay switches a fan that has its own supply', () => {
+  const c = new Circuit({ parts: [{ id: 'r', type: 'relay' }, { id: 'f', type: 'fan' }, { id: 's', type: 'supply' }],
+    wires: [w('r.vcc', 'board.VIN'), w('r.gnd', 'board.GND.1'), w('r.in', 'board.D23'), w('s.plus', 'r.com'), w('r.no', 'f.plus'), w('f.minus', 's.minus')] });
+  c.setPin(23, { mode: OUTPUT, output: 0 }); c.solve(); assert.equal(c.byId.get('f').view.on, false);
+  c.setPin(23, { output: 1 }); c.solve(); assert.equal(c.byId.get('r').view.on, true); assert.equal(c.byId.get('f').view.on, true);
+});
+test('RGB LED: three PWM pins at the same time', () => {
+  const c = new Circuit({ parts: [{ id: 'l', type: 'rgb-led' }, ...['r', 'g', 'b'].map(k => ({ id: `r${k}`, type: 'resistor' }))],
+    wires: [w('l.gnd', 'board.GND.1'), w('board.D25', 'rr.a'), w('rr.b', 'l.r'), w('board.D26', 'rg.a'), w('rg.b', 'l.g'), w('board.D27', 'rb.a'), w('rb.b', 'l.b')] });
+  c.setPin(25, { mode: OUTPUT, duty: 1, frequency: 1000 }); c.setPin(26, { mode: OUTPUT, duty: 0.3, frequency: 1000 }); c.setPin(27, { mode: OUTPUT, duty: 0, frequency: 1000 }); c.solve();
+  const [r, g, b] = c.byId.get('l').view.rgb;
+  assert.ok(r > 245 && g > 120 && g < 175 && b === 0, `rgb ${[r, g, b]}`);
+});
+test('Dangerous wires are reported', () => {
+  const c = new Circuit({ wires: [w('board.D4', 'board.VIN')] });
+  c.setPin(4, { mode: INPUT }); assert.match(c.solve().faults.join(), /5\.0 V/);
+  const s = new Circuit({ wires: [w('board.3V3', 'board.GND.1')] }); assert.match(s.solve().faults.join(), /Short circuit/);
+});

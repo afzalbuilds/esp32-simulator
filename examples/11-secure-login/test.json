@@ -1,0 +1,9 @@
+{
+  "network": true,
+  "libraries": ["ArduinoMqttClient"],
+  "steps": [
+    { "wait": "Wi-Fi is connected", "within": 8000 },
+    { "wait": "The connection is encrypted", "within": 15000 },
+    { "wait": "Login refused, code ", "within": 20000 }
+  ]
+}

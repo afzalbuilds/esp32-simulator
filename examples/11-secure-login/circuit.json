@@ -1,0 +1,10 @@
+{
+  "title": "Encrypted login (is refused)",
+  "about": "A real encrypted connection to Arduino Cloud with an invented key. The server must say no.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 }
+  ],
+  "wires": [
+
+  ]
+}

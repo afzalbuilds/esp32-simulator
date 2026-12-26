@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "wait": "Press the button" },
+    { "part": "led1.light", "is": 0 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Pressed 1 times", "within": 500 },
+    { "part": "led1.light", "above": 0.5 },
+    { "set": "button1.pressed", "to": false },
+    { "part": "led1.light", "is": 0 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Pressed 2 times", "within": 500 }
+  ]
+}

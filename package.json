@@ -1,0 +1,15 @@
+{
+  "name": "esp32-simulator",
+  "version": "0.1.0",
+  "description": "Runs Arduino sketches for the ESP32 on your computer, with a board and parts in the browser. No hardware needed.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node simulator.mjs",
+    "test": "node test/run.mjs",
+    "check-real": "node test/check-real.mjs",
+    "check-release": "node test/check-release.mjs"
+  }
+}

@@ -1,0 +1,9 @@
+.cache/
+libraries/*
+!libraries/README.md
+secrets/
+projects/
+local/
+node_modules/
+.DS_Store
+*.log

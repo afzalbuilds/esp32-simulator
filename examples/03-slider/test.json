@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "value " },
+    { "part": "led1.light", "above": 0.2, "below": 0.95 },
+    { "set": "slider1.value", "to": 0 },
+    { "wait": "value 0, brightness 0" },
+    { "part": "led1.light", "is": 0 },
+    { "set": "slider1.value", "to": 100 },
+    { "wait": "value 4095, brightness 255" },
+    { "part": "led1.light", "above": 0.6 }
+  ]
+}

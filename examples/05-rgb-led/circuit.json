@@ -1,0 +1,20 @@
+{
+  "title": "RGB light",
+  "about": "One LED with three colors. The sketch mixes them.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 },
+    { "id": "rgb1", "type": "rgb-led", "x": 40, "y": 50 },
+    { "id": "r3", "type": "resistor", "x": 170, "y": 219, "props": {"ohms": "220"} },
+    { "id": "r2", "type": "resistor", "x": 170, "y": 302, "props": {"ohms": "220"} },
+    { "id": "r1", "type": "resistor", "x": 170, "y": 385, "props": {"ohms": "220"} }
+  ],
+  "wires": [
+    { "from": "rgb1.r", "to": "r1.a", "color": "red", "via": [[60,401]] },
+    { "from": "r1.b", "to": "board.D27", "color": "red" },
+    { "from": "rgb1.g", "to": "r2.a", "color": "green", "via": [[100,318]] },
+    { "from": "r2.b", "to": "board.D26", "color": "green" },
+    { "from": "rgb1.b", "to": "r3.a", "color": "blue", "via": [[120,235]] },
+    { "from": "r3.b", "to": "board.D25", "color": "blue" },
+    { "from": "rgb1.gnd", "to": "board.GND.1", "color": "black", "via": [[80,470], [300,470], [300,453]] }
+  ]
+}

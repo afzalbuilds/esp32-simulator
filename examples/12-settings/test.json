@@ -1,0 +1,22 @@
+{
+  "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "Saved number: 0" },
+    { "wait": "Reason of this start: 1" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "New number: 1" },
+    { "set": "button1.pressed", "to": false },
+    { "pause": 80 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "New number: 2" },
+    { "set": "button1.pressed", "to": false },
+    { "restart": true },
+    { "wait": "Saved number: 2" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "New number: 3" },
+    { "set": "button1.pressed", "to": false },
+    { "wait": "Saved number: 3" },
+    { "wait": "Reason of this start: 3" }
+  ]
+}

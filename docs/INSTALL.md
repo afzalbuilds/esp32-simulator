@@ -1,0 +1,248 @@
+# Install the simulator
+
+You need two free programs: **Node.js** (runs the simulator) and a **C++ compiler** (translates your sketch). Then you download the simulator itself. It has no installer and changes nothing else on your computer.
+
+| Your computer | State |
+|---|---|
+| Mac with an Apple chip | Tested |
+| Windows 10 or 11 | **Not tested yet.** The code for it is written, but it has never run on a Windows computer |
+| Linux | **Not tested yet** |
+| Mac with an Intel chip | **Not tested yet** |
+
+Go to your system: [Windows](#windows) · [Mac](#mac) · [Linux](#linux). Problems? See [Usual errors](#usual-errors).
+
+## Windows
+
+### Before you start: one check on Windows 11
+
+Windows 11 can have a protection with the name **Smart App Control**. It blocks programs that have no signature. The simulator builds your sketch as such a program on your own computer, so this protection will probably block it.
+
+1. Press the Windows key, type `Windows Security` and press Enter.
+2. Open **App & browser control** and look for **Smart App Control**.
+3. Is it **Off**, **Evaluation**, or not there? Go on with step 1. In evaluation it blocks nothing, but Windows can switch it on later.
+4. Is it **On**? Leave it on, it protects you. Use [the way with WSL](#if-it-does-not-work-on-windows).
+
+### 1. Open a terminal
+
+Press the Windows key, type `powershell` and press Enter. A window with text opens. This is the terminal. You type a command there and press Enter.
+
+### 2. Install the two programs
+
+```powershell
+winget install -e --id OpenJS.NodeJS.LTS
+```
+
+```powershell
+winget install -e --id MartinStorsjo.LLVM-MinGW.UCRT
+```
+
+- At the first use, `winget` asks if you agree to the terms of its source. Read them. Type `Y` and press Enter if you agree.
+- Windows can ask if the Node.js installer may make changes. Node.js needs that.
+- The compiler is a download of about 180 MB.
+
+### 3. Check that it worked
+
+**Close the terminal and open a new one.** An old window does not know the new programs.
+
+```powershell
+node --version
+```
+
+```powershell
+c++ --version
+```
+
+The first answer must be `v22` or a higher number. The second answer is some lines with the word `clang`.
+
+### 4. Download the simulator
+
+1. Open the page of this project on GitHub.
+2. Press the green button **Code**, then **Download ZIP**.
+3. Open your folder **Downloads**. Right-click the ZIP file and choose **Extract All…**, then **Extract**.
+
+Do not start it inside the ZIP file. Extract it first.
+
+### 5. Start
+
+1. Open the new folder until you see the file `simulator.mjs`. Often there is a folder with the same name inside of the folder.
+2. Open a terminal there. **Windows 11:** right-click an empty place and choose **Open in Terminal**. **Windows 10:** click into the address bar at the top, type `powershell` and press Enter.
+3. Run:
+
+```powershell
+node simulator.mjs
+```
+
+Your browser opens the simulator. Leave the terminal open while you use it.
+
+### If it does not work on Windows
+
+Use Linux inside of Windows. Microsoft calls it WSL. It needs Windows 11, or Windows 10 version 2004 or newer.
+
+1. Press the Windows key, type `powershell`, right-click **Windows PowerShell** and choose **Run as administrator**.
+2. Run this command, then restart the computer:
+
+   ```powershell
+   wsl --install
+   ```
+
+3. Open **Ubuntu** from the start menu. It asks you to choose a user name and a password.
+4. Follow the part [Linux](#linux) in that window. If no browser opens, copy the address from the terminal into your browser.
+
+This way is **not tested** either.
+
+## Mac
+
+### 1. Open a terminal
+
+Press Command and Space, type `terminal` and press Enter. You type a command there and press Enter.
+
+### 2. Install the two programs
+
+1. **Node.js:** open [nodejs.org](https://nodejs.org), download the installer for macOS (the version with the letters LTS) and open it.
+2. **C++ compiler:** run this command. A window opens. Press **Install** and wait until it is finished.
+
+```bash
+xcode-select --install
+```
+
+If the answer says that the command line tools are already installed, you have them.
+
+### 3. Check that it worked
+
+Close the terminal and open a new one.
+
+```bash
+node --version
+```
+
+```bash
+c++ --version
+```
+
+The first answer must be `v22` or a higher number. The second answer starts with `Apple clang version`.
+
+### 4. Download the simulator
+
+1. Open the page of this project on GitHub.
+2. Press the green button **Code**, then **Download ZIP**.
+3. Open your folder **Downloads**. If you see a ZIP file, double-click it. Safari often unpacks it for you.
+
+### 5. Start
+
+1. In the terminal, type `cd` and a space. Do not press Enter yet.
+2. Drag the folder of the simulator from the Finder into the terminal window. Now press Enter.
+3. Run:
+
+```bash
+node simulator.mjs
+```
+
+macOS can ask if the terminal may open files in your folder Downloads. Press **Allow**. Your browser opens the simulator. Leave the terminal open while you use it.
+
+## Linux
+
+These commands are for Ubuntu and Debian.
+
+### 1. Install the two programs
+
+Open a terminal with Ctrl+Alt+T.
+
+```bash
+sudo apt update
+```
+
+```bash
+sudo apt install g++ curl unzip
+```
+
+The Node.js of your system can be too old. [nvm](https://github.com/nvm-sh/nvm) installs a new one in your own folder:
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.42.0/install.sh | bash
+```
+
+Close the terminal, open a new one, and run:
+
+```bash
+nvm install --lts
+```
+
+### 2. Check that it worked
+
+```bash
+node --version
+```
+
+```bash
+c++ --version
+```
+
+The first answer must be `v22` or a higher number. The second answer starts with `c++`.
+
+### 3. Download and start
+
+1. Open the page of this project on GitHub. Press **Code**, then **Download ZIP**.
+2. Unpack the ZIP file. Open the folder where you see the file `simulator.mjs`.
+3. Right-click an empty place and choose **Open in Terminal**. Run:
+
+```bash
+node simulator.mjs
+```
+
+Your browser opens the simulator. If not, open the address that the terminal shows.
+
+## Every day
+
+| To do this | Do that |
+|---|---|
+| Start | Open a terminal in the folder of the simulator and run `node simulator.mjs` |
+| Stop | Click into the terminal and press Ctrl+C (also on a Mac). Closing the terminal also stops it |
+| Open the page again | Open the address from the terminal, usually `http://127.0.0.1:8032/` |
+
+The first start of an example takes longer, because the compiler translates everything once. Later starts are faster.
+
+Is everything right? This command builds all examples and tests them. It needs about one minute on a fast computer, and longer on a slow one:
+
+```bash
+node test/run.mjs
+```
+
+At the end it says `Everything that ran passed.` An example is skipped if you do not have its library, and the test of the page is skipped if you do not have Chrome.
+
+## Update
+
+1. Stop the simulator.
+2. Download the new ZIP file and unpack it.
+3. Copy these folders from the old folder into the new one, if you have them: `projects` (your work), `secrets` (your keys), `libraries` (libraries that you copied there).
+4. Start the simulator in the new folder. If everything is there, delete the old folder.
+
+## Remove
+
+Copy the folder `projects` to another place if you want to keep your work. Then delete the folder of the simulator. Your keys are in it too, in `secrets`, so also empty the trash.
+
+Remove the two programs only if you do not need them for something else. Windows:
+
+```powershell
+winget uninstall --id MartinStorsjo.LLVM-MinGW.UCRT
+```
+
+```powershell
+winget uninstall --id OpenJS.NodeJS.LTS
+```
+
+## Usual errors
+
+| You see | What to do |
+|---|---|
+| `node : The term 'node' is not recognized…` or `command not found: node` | Close **all** terminals and open a new one. If it stays, install Node.js again |
+| `winget : The term 'winget' is not recognized…` | Install or update **App Installer** from the [Microsoft Store](https://apps.microsoft.com/detail/9nblggh4nns1), then open a new terminal |
+| `Error: Cannot find module '…simulator.mjs'` | The terminal is in the wrong folder. Open it in the folder where you see `simulator.mjs` |
+| `This simulator needs Node.js 22 or newer.` | Install the LTS version of Node.js, then open a new terminal |
+| `The C++ compiler is missing.` | Run the command that is shown there, then open a new terminal |
+| `npm.ps1 cannot be loaded because running scripts is disabled on this system` | You do not need `npm`. Use `node simulator.mjs` and `node test/run.mjs` |
+| The address ends with `8033` instead of `8032` | The simulator is already running in another terminal. Both work. Stop the one that you do not need |
+| The page says `The simulator is not running any more.` | The terminal was closed or stopped. Start the simulator again, then load the page again |
+| `The library "…" is missing.` | See [Libraries](USE.md#libraries) |
+| `The computer did not start the sketch:` | A security program can block the freshly built sketch, for example [Smart App Control](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) in Windows 11. Do not switch your protection off for this. Use [the way with WSL](#if-it-does-not-work-on-windows) |
+
+Something else? Open an issue on GitHub. Write your system, the exact error text and what you did. **Never copy a key into an issue.**

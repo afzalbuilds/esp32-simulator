@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "Moisture " },
+    { "part": "pump1.on", "is": false },
+    { "set": "soil1.moisture", "to": 10 },
+    { "wait": "Pump ON: soil is dry", "within": 1500 },
+    { "part": "relay1.on", "is": true },
+    { "part": "pump1.on", "is": true },
+    { "set": "soil1.moisture", "to": 80 },
+    { "wait": "Pump OFF: soil is wet", "within": 1500 },
+    { "part": "pump1.on", "is": false },
+    { "set": "soil1.moisture", "to": 5 },
+    { "wait": "Pump ON: soil is dry", "within": 5000 },
+    { "wait": "Pump OFF: safety time", "within": 6000 }
+  ]
+}

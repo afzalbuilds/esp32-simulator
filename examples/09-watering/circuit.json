@@ -1,0 +1,22 @@
+{
+  "title": "Watering a plant",
+  "about": "Make the soil dry with the slider. The relay starts the pump.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 },
+    { "id": "soil1", "type": "soil", "x": 50, "y": 300, "input": {"moisture": 50} },
+    { "id": "relay1", "type": "relay", "x": 650, "y": 270, "props": {"active": "HIGH"} },
+    { "id": "supply1", "type": "supply", "x": 650, "y": 60 },
+    { "id": "pump1", "type": "pump", "x": 880, "y": 90 }
+  ],
+  "wires": [
+    { "from": "soil1.out", "to": "board.D34", "color": "yellow", "via": [[200,183]] },
+    { "from": "soil1.vcc", "to": "board.3V3", "color": "red", "via": [[155,15], [585,15], [585,480]] },
+    { "from": "soil1.gnd", "to": "board.GND.1", "color": "black", "via": [[110,285], [280,285], [280,453]] },
+    { "from": "board.D5", "to": "relay1.in", "color": "green", "via": [[612,291], [612,360]] },
+    { "from": "relay1.gnd", "to": "board.GND.2", "color": "black", "via": [[634,332], [634,453]] },
+    { "from": "relay1.vcc", "to": "board.VIN", "color": "red", "via": [[600,304], [600,545], [300,545], [300,480]] },
+    { "from": "supply1.plus", "to": "relay1.com", "color": "red", "via": [[695,230], [850,230], [850,332]] },
+    { "from": "relay1.no", "to": "pump1.plus", "color": "orange", "via": [[922,304]] },
+    { "from": "pump1.minus", "to": "supply1.minus", "color": "black", "via": [[958,256], [735,256]] }
+  ]
+}
