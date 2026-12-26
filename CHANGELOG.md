@@ -3,6 +3,7 @@
 ## Next version (not released yet)
 
 - **Arduino Cloud:** the complete library `ArduinoIoTCloud` 2.10.0 builds and runs. In 0.1.0 it did not compile. With placeholder keys, the Arduino server refuses the login, as it should. A login with a real key is not tested yet.
+- **Linux:** the simulator finds the libraries now. In 0.1.0 a sketch with a library did not compile there.
 - New: `Ticker`, a clock that works beside `loop()`.
 - New: `isDigit()`, `isSpace()` and the other questions about one character.
 - **Router without internet:** a connection now fails after seven seconds, about as long as on a real board. In 0.1.0 it failed at once, so a sketch looked faster than it is.

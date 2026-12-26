@@ -235,7 +235,8 @@ test('a program that the computer refuses to start is explained, and the board c
   await b.until(() => b.all.log.includes('fine'));
   const good = b.s.binary;
   try {
-    for (const mode of [0o755, 0o644]) {   // the first one throws at once, the second one reports an error later
+    // The first one throws at once, the second one reports an error later. Linux gives a broken file to its shell instead of refusing it, so there is only the second one.
+    for (const mode of process.platform === 'linux' ? [0o644] : [0o755, 0o644]) {
       rmSync(broken, { force: true }); writeFileSync(broken, '\x01\x02 no program', { mode });
       b.s.binary = broken; b.s.hints = []; b.all.events.length = 0;
       await b.s.restart();

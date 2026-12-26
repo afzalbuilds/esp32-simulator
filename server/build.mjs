@@ -90,9 +90,9 @@ const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17',
 const program = file => extname(file) === '.c' ? compiler.cc : compiler.cxx;
 /** Reads the list that the compiler makes for "make". Headers that it did not find are in it without a folder. */
 export const missingHeaders = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replaceAll('\\ ', ' ')).filter(h => h && !isAbsolute(h) && !/^[A-Za-z]:\//.test(h));
-/** Asks the compiler which headers a file really needs. Headers behind #if for other boards are not in the answer. */
+/** Asks the compiler which headers a file really needs. Headers behind #if for other boards are not in the answer. It must be -M, because with -MM the GCC of Linux leaves out a missing <Header.h>. */
 async function headersOf(file, includes) {
-  const r = await limited(() => run(program(file), [...flags(file), ...defines, ...includes, '-w', '-MM', '-MG', slash(file)]));
+  const r = await limited(() => run(program(file), [...flags(file), ...defines, ...includes, '-w', '-M', '-MG', slash(file)]));
   return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)) };
 }
 

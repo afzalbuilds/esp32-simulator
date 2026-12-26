@@ -54,7 +54,7 @@ jobs:
           cd "$RUNNER_TEMP"
           curl -sSfL --retry 3 -O "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$name.zip"
           echo "$sum  $name.zip" | sha256sum -c -
-          unzip -q "$name.zip"
+          "$SYSTEMROOT/System32/tar.exe" -xf "$name.zip"    # Git Bash has no unzip, but this tar of Windows opens ZIP files
           echo "$RUNNER_TEMP\\$name\\bin" >> "$GITHUB_PATH"
 
       # The same versions that were tested on a Mac.
