@@ -34,8 +34,9 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal.
 
 | System | State |
 |---|---|
-| Mac with an Apple chip | Tested |
-| Windows 10 and 11, Linux, Mac with an Intel chip | **Not tested yet.** The code is written for them, but it has never run there |
+| Mac with an Apple chip | Tested. The simulator is made and used on such a Mac |
+| Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
+| Windows 10, other Linux systems | **Not tested yet** |
 
 ## The examples
 

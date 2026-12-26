@@ -15,11 +15,13 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 - PubSubClient 2.8 with `WiFiClientSecure`, the right and a wrong certificate
 - Interrupts from a pin, and UDP as a client
 - Two boards in two browser windows
+- All of this on Windows, Ubuntu and both kinds of Mac, on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml) after every change
 
 ## Not tested yet
 
 - A login to Arduino Cloud with a real key
-- **Windows, Linux and Macs with an Intel chip.** The code is written for them, but it has never run there
+- **A Windows or Linux computer at home.** The tests on GitHub's computers do not show what a virus scanner does with a freshly built sketch
+- Windows 10, and Linux systems other than Ubuntu
 - Safari and Firefox
 - Windows 11 with **Smart App Control** switched on. It blocks programs without a signature, and a freshly built sketch has none. The way with WSL is in [INSTALL.md](INSTALL.md#if-it-does-not-work-on-windows)
 
@@ -45,7 +47,7 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 | Router without internet | Each connection fails after seven seconds. `loop()` waits so long | The same, but it can also take much longer. It depends on your router |
 | ADC2 pins (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
-| Time from the internet | The clock is right at once, so a sketch that waits for it shows no dots | Needs some seconds after `configTime` |
+| Time from the internet | It comes from the clock of your computer and is right at once, also where the network blocks time servers | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
 | UDP | Can only send and get answers. Nobody can call the board | Both directions |
 | Summer time (`configTzTime`) | On Windows it can be wrong, because Windows does not know rules like `M3.5.0` | Right, also with such rules |
 

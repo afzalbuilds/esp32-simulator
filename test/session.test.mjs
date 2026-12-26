@@ -218,6 +218,33 @@ void loop() { if (udp.parsePacket()) Serial.println(udp.readString() + " from " 
   b.s.close(); echo.close();
 });
 
+test('a question for the time gets the clock of this computer, also where the network blocks time servers', async () => {
+  const b = board('t-time');
+  await b.run(`#include <WiFi.h>
+#include <WiFiUdp.h>
+WiFiUDP udp;
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin("Simulator-WiFi", "12345678");
+  while (WiFi.status() != WL_CONNECTED) delay(50);
+  udp.begin(2390);
+  uint8_t question[48] = { 0b11100011 };
+  udp.beginPacket(IPAddress(192, 0, 2, 1), 123);   // this address never answers
+  udp.write(question, 48);
+  udp.endPacket();
+}
+void loop() {
+  if (udp.parsePacket() != 48) return;
+  uint8_t a[48];
+  udp.read(a, 48);
+  uint32_t seconds = (uint32_t)a[40] << 24 | (uint32_t)a[41] << 16 | (uint32_t)a[42] << 8 | a[43];
+  Serial.printf("time %lu mode %d\\n", (unsigned long)(seconds - 2208988800UL), a[0] & 7);
+}`);
+  await b.until(() => /time \d+ mode 4\s/.test(b.all.log));
+  assert.ok(Math.abs(+b.all.log.match(/time (\d+)/)[1] - Date.now() / 1000) < 5);
+  b.s.close();
+});
+
 test('an interrupt runs its function, and small number functions work', async () => {
   const b = board('t-interrupt');
   b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'b1', type: 'button', x: 400, y: 0 }], wires: [{ from: 'b1.1a', to: 'board.D4' }, { from: 'b1.2a', to: 'board.GND.2' }] });

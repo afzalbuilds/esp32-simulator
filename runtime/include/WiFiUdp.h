@@ -24,7 +24,7 @@ class NetworkUDP : public UDP {
 
  private:
   int fd_ = -1;
-  std::string in_, out_;
+  std::string in_, out_, time_;   // time_: the answer to a question for the time
   size_t at_ = 0;
   IPAddress toIp_, fromIp_;
   uint16_t toPort_ = 0, fromPort_ = 0;

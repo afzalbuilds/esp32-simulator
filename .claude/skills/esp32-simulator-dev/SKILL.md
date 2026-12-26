@@ -95,6 +95,7 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 
 `npm test` builds and runs each example without a browser. `test.json` lists steps: wait for Serial text, press a button, set a value, check a pin or a part. Rules:
 - Wait for a condition with a time limit, never for a fixed time.
+- GitHub runs all tests on Windows, Linux and macOS after a push to `next` or `main`. Push to `next` first: students download `main`.
 - Tests that need the internet are marked `"network": true` and are skipped with `--offline`.
 - The page itself is tested in `test/page.test.mjs` with an installed Chrome, without a window. Chrome only marks text or pulls things when `mouseMoved` says `button: 'left'`, so a test with other events finds nothing. Break the page once in a copy to see that a new test really fails.
 - Report what was really run. "Compiles" and "works" are two different results.

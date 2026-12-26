@@ -1,4 +1,5 @@
 // Wi-Fi, TCP, TLS and UDP.
+#include <chrono>
 #include <mutex>
 
 #include "../include/Arduino.h"
@@ -163,12 +164,32 @@ uint8_t NetworkClient::connected() {
 // ---------- UDP ----------
 // The port number of the sketch is not used: nobody outside could reach the simulated address anyway.
 uint8_t NetworkUDP::begin(uint16_t) { stop(); fd_ = port::udpSocket(); return fd_ >= 0; }
-void NetworkUDP::stop() { if (fd_ >= 0) port::closeSocket(fd_); fd_ = -1; in_.clear(); out_.clear(); at_ = 0; }
+void NetworkUDP::stop() { if (fd_ >= 0) port::closeSocket(fd_); fd_ = -1; in_.clear(); out_.clear(); time_.clear(); at_ = 0; }
 int NetworkUDP::beginPacket(IPAddress ip, uint16_t port) { if (fd_ < 0 && !begin(0)) return 0; toIp_ = ip; toPort_ = port; out_.clear(); return reachable(); }
 int NetworkUDP::beginPacket(const char *host, uint16_t port) { IPAddress ip; return WiFi.hostByName(host, ip) ? beginPacket(ip, port) : 0; }
-int NetworkUDP::endPacket() { return fd_ >= 0 && reachable() && port::sendTo(fd_, static_cast<uint32_t>(toIp_), toPort_, out_.data(), out_.size()); }
+/** The answer of a time server, made from the clock of this computer. Some networks block the real ones, and Arduino Cloud needs the time for the login. */
+static std::string timeAnswer(const std::string &question) {
+  std::string a(48, '\0');
+  auto now = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+  uint64_t stamp = (static_cast<uint64_t>(now / 1000000) + 2208988800ULL) << 32 | (static_cast<uint64_t>(now % 1000000) << 32) / 1000000;   // since 1900
+  a[0] = static_cast<char>((question[0] & 0x38) | 4);   // the version of the question, "I am a server"
+  a[1] = 2;
+  for (int start : {16, 32, 40}) for (int i = 0; i < 8; i++) a[start + i] = static_cast<char>(stamp >> (56 - 8 * i));
+  a.replace(24, 8, question, 40, 8);
+  return a;
+}
+int NetworkUDP::endPacket() {
+  if (fd_ < 0 || !reachable()) return 0;
+  if (toPort_ == 123 && out_.size() >= 48) { time_ = timeAnswer(out_); return 1; }
+  return port::sendTo(fd_, static_cast<uint32_t>(toIp_), toPort_, out_.data(), out_.size());
+}
 int NetworkUDP::parsePacket() {
   if (fd_ < 0) return 0;
+  if (!time_.empty()) {
+    in_.swap(time_); time_.clear();
+    at_ = 0; fromIp_ = toIp_; fromPort_ = 123;
+    return static_cast<int>(in_.size());
+  }
   char buffer[2000];
   uint32_t ip;
   int n = port::receiveFrom(fd_, buffer, sizeof buffer, &ip, &fromPort_);

@@ -4,10 +4,10 @@ You need two free programs: **Node.js** (runs the simulator) and a **C++ compile
 
 | Your computer | State |
 |---|---|
-| Mac with an Apple chip | Tested |
-| Windows 10 or 11 | **Not tested yet.** The code for it is written, but it has never run on a Windows computer |
-| Linux | **Not tested yet** |
-| Mac with an Intel chip | **Not tested yet** |
+| Mac with an Apple chip | Tested. The simulator is made and used on such a Mac |
+| Windows 11 | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml): Windows 11 on ARM, and Windows Server 2025 with the install steps of this page. Nobody has used it on a normal PC yet |
+| Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on GitHub's computers. Nobody has used it on a normal computer with these systems yet |
+| Windows 10, other Linux systems | **Not tested yet** |
 
 Go to your system: [Windows](#windows) · [Mac](#mac) · [Linux](#linux). Problems? See [Usual errors](#usual-errors).
 
@@ -88,7 +88,7 @@ Use Linux inside of Windows. Microsoft calls it WSL. It needs Windows 11, or Win
 3. Open **Ubuntu** from the start menu. It asks you to choose a user name and a password.
 4. Follow the part [Linux](#linux) in that window. If no browser opens, copy the address from the terminal into your browser.
 
-This way is **not tested** either.
+This way is **not tested** yet. Ubuntu itself passes all tests on GitHub's computers.
 
 ## Mac
 

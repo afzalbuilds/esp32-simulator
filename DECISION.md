@@ -27,7 +27,7 @@ The sketch talks to the simulator over TCP connections inside of the computer, w
 
 The compiler for Windows is [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw). `winget` can install it with one command, and it is a Clang like on the Mac, so the error messages are nearly the same. The user installs it. It is not part of this repository.
 
-**Not tested:** nothing of this has run on a Windows computer yet. If it fails there, WSL (Linux inside of Windows) is the other way.
+**Update, 27 December 2026:** all tests pass on GitHub's Windows computers, also after an installation with the steps of `docs/INSTALL.md`. Not tested: a PC with Smart App Control or another virus scanner. If it fails there, WSL (Linux inside of Windows) is the other way.
 
 ## The ways compared
 
