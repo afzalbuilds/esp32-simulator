@@ -37,6 +37,14 @@ test('a missing semicolon is reported with its line', async () => {
   assert.match(r.errors[0].text, /expected ';'/);
 });
 
+test('int variables in a list of small numbers are a warning, not an error, as on the real board', async () => {
+  const b = board('t-narrow'), r = await b.run('void setup() {\n  int r = 10, g = 20;\n  uint8_t color[] = { r, g };\n  Serial.begin(115200);\n  Serial.println(color[1]);\n}\nvoid loop() { delay(10); }\n');
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  assert.equal(r.warnings[0].line, 3);
+  await b.until(() => b.all.log.includes('20'));
+  b.s.close();
+});
+
 test('a missing library is named', async () => {
   const b = board('t-library'), r = await b.run('#include <NoSuchLibrary.h>\nvoid setup() {}\nvoid loop() {}\n');
   b.s.close();

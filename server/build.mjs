@@ -86,7 +86,8 @@ function findLibrary(all, header) {
   return hits.find(l => plain(l.name) === want) || hits.sort((a, b) => a.name.length - b.name.length)[0];
 }
 
-const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17', '-include', slash(join(runtime, 'include', 'board_strings.h'))];
+// { r, g, b } with int variables for a list of small numbers: a warning on the real board, but an error in Clang.
+const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17', ...(compiler.clang ? ['-Wno-error=c++11-narrowing'] : []), '-include', slash(join(runtime, 'include', 'board_strings.h'))];
 const program = file => extname(file) === '.c' ? compiler.cc : compiler.cxx;
 /** Reads the list that the compiler makes for "make". Headers that it did not find are in it without a folder. */
 export const missingHeaders = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replaceAll('\\ ', ' ')).filter(h => h && !isAbsolute(h) && !/^[A-Za-z]:\//.test(h));
