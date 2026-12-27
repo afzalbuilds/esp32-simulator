@@ -1,6 +1,6 @@
 # Changes
 
-## Next version (not released yet)
+## 0.2.0 (27 December 2026)
 
 **The big one: Docker, 53 parts, 50 examples, Bluetooth, and web pages on the board.**
 
