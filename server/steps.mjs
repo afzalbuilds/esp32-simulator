@@ -1,0 +1,230 @@
+// The steps of a test.json: what a hand does with a board, and what an eye sees there.
+// test/run.mjs tests the examples with them, and agent.mjs gives them to AI agents. docs/MCP.md has the list.
+import { createServer } from 'node:http';
+import { gpioOf } from '../parts/board.mjs';
+import { parts } from '../parts/index.mjs';
+import { ways } from './faults.mjs';
+import { getFile } from './files.mjs';
+import { Session } from './session.mjs';
+
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const names = list => [...list].join(', ') || 'none';
+
+/** One simulated board, and the text that it sent. */
+export class Board {
+  /** project: { name, files, circuit }. source: its folder, for the files that go into the memory of the board. */
+  constructor(id, project, source) {
+    this.log = ''; this.gone = 0; this.from = 0;   // gone: letters at the start of the text that were thrown away. from: the next "wait" looks from here
+    this.built = null; this.project = project; this.patience = 1;
+    const s = this.s = new Session(id, project.name);
+    s.keys = project.keys;   // the project that the file with the keys belongs to, when it is another one
+    s.source = source; s.servers = {};
+    s.on('event', e => { if (e.type === 'serial') this.hear(e.text); if (e.type === 'build') this.built = e; });
+    s.setCircuit(project.circuit);
+  }
+  hear(text) { this.log += text; if (this.log.length > 4e6) { this.gone += this.log.length - 2e6; this.log = this.log.slice(-2e6); } }
+  /** How many letters came until now. */
+  get end() { return this.gone + this.log.length; }
+  since(at) { return this.log.slice(Math.max(0, at - this.gone)); }
+  /** Is this text there, after the last one that was found? */
+  find(text, go = true) {
+    const at = this.log.indexOf(text, Math.max(0, this.from - this.gone));
+    if (at >= 0 && go) this.from = this.gone + at + text.length;
+    return at >= 0;
+  }
+  async start() {
+    const r = await this.s.run(this.project.files);
+    if (r.missingLibraries?.length) throw Object.assign(new Error(`library missing: ${r.missingLibraries.join(', ')}`), { missing: r.missingLibraries });
+    if (r.cancelled) throw new Error('the board was stopped, or started again by somebody else');
+    if (!r.ok) throw Object.assign(new Error(`does not compile: ${r.errors.map(e => `${e.file}:${e.line} ${e.text}`).join(' | ')}`), { errors: r.errors });
+  }
+  /** A reason to end the steps at once, or ''. waiting: a step waits for something that only a running board can do. */
+  halt(waiting) { return ''; }
+  look(waiting, say) { const why = this.halt(waiting); if (why) throw new Error(say ? `${say()}. ${why}` : why); }
+  async sleep(ms) { for (const end = Date.now() + ms; Date.now() < end;) { this.look(); await pause(Math.min(50, Math.max(1, end - Date.now()))); } }
+  async until(ok, ms, say) { for (const end = Date.now() + ms * this.patience; !await ok();) { this.look(true, say); if (Date.now() > end) throw new Error(say()); await pause(10); } }
+}
+
+/** A server of the internet, played by the test: { "api.example.com:80": { "text": "the answer" } } */
+export async function answers(list, servers) {
+  const open = [];
+  for (const [name, { text }] of Object.entries(list || {})) {
+    const server = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'close' }).end(text)).listen(0, '127.0.0.1');
+    await new Promise(r => server.once('listening', r));
+    servers[name] = { host: '127.0.0.1', port: server.address().port }; open.push(server);
+  }
+  return open;
+}
+
+/** The part that a step names, for example "led1.light" → its part and "light". */
+function partOf(b, path) {
+  const [id, ...key] = String(path).split('.'), p = b.s.circuit.byId.get(id);
+  if (!p) throw new Error(`there is no part "${id}". The parts are: ${names(b.s.circuit.byId.keys())}`);
+  return { p, id, key: key.join('.') };
+}
+function inputOf(b, path) {
+  const { p, id, key } = partOf(b, path);
+  if (!(key in p.input)) throw new Error(`${id} has no input "${key}". Its inputs are: ${names(Object.keys(p.input))}`);
+  return { p, id, key };
+}
+function pointOf(b, id) { const { p } = partOf(b, id); if (!parts[p.type].pixel) throw new Error(`${id} has no single points. This works with the parts oled and tft`); return p; }
+/** "D4", "4", 4 and "GPIO4" are the same pin. */
+export function pinName(pin) {
+  const text = String(pin).trim().replace(/^GPIO\s*/i, ''), number = /^\d+$/.test(text) ? +text : null;
+  const found = Object.keys(parts.board.pins).find(n => number === null ? n.toLowerCase() === text.toLowerCase() : gpioOf(n) === number);
+  if (!found || gpioOf(found) === null) throw new Error(`the board has no pin "${pin}"`);
+  return found;
+}
+/** Waits until a value fits, and returns it. Without "is", "above" and "below" it only reads the value. */
+async function compare(b, step, name, read) {
+  const fits = v => (!('is' in step) || JSON.stringify(v) === JSON.stringify(step.is)) && (!('above' in step) || v > step.above) && (!('below' in step) || v < step.below);
+  await b.until(() => fits(read()), step.within ?? 400, () => `${name} is ${JSON.stringify(read())}`);
+  return read();
+}
+
+/** Every kind of step. `b` is the board, `step` the step, `within` the time that it may need, in milliseconds. */
+export const kinds = {
+  async wait(b, step, within) {
+    const began = Date.now();
+    await b.until(() => b.find(step.wait), within, () => `"${step.wait}" did not come within ${within} ms. Last text: ${JSON.stringify(b.log.slice(-160))}`);
+    if (step.after && Date.now() - began < step.after) throw new Error(`"${step.wait}" came after ${Date.now() - began} ms, too early`);
+  },
+  async never(b, step) { await b.sleep(step.for ?? 1000); if (b.find(step.never, false)) throw new Error(`"${step.never}" came, but it must not`); },
+  // A value: of a part (led1.light), of a pin, or what a display shows.
+  part(b, step) {
+    const { p, id, key } = partOf(b, step.part);
+    if (!(key in p.view) && !('is' in step || 'above' in step || 'below' in step)) throw new Error(`${id} has no value "${key}". Its values are: ${names(Object.keys(p.view))}`);
+    return compare(b, step, step.part, () => b.s.circuit.byId.get(id).view[key]);
+  },
+  pin(b, step) { const pin = pinName(step.pin); return compare(b, step, step.pin, () => b.s.circuit.board.levels?.[pin]); },
+  lit(b, step) { const p = pointOf(b, step.lit), [x, y, w, h] = step.area; return compare(b, step, step.lit, () => Array.from({ length: w * h }, (_, i) => parts[p.type].pixel(p, x + i % w, y + Math.floor(i / w))).filter(Boolean).length); },
+  pixel(b, step) { const p = pointOf(b, step.pixel); return compare(b, step, step.pixel, () => parts[p.type].pixel(p, ...step.at)); },
+  colors(b, step) { const { p } = partOf(b, step.colors); return compare(b, step, step.colors, () => `#${(p.view.colors || '').slice(step.led * 6, step.led * 6 + 6)}`); },
+  hint: (b, step, within) => b.until(() => b.s.hints.some(h => h.includes(step.hint)), within, () => `no hint with "${step.hint}", only ${JSON.stringify(b.s.hints)}`),
+  // What a hand does.
+  set(b, step) { const { p, id, key } = inputOf(b, step.set); b.s.setInput(id, key, step.to); if (step.keep !== false && key !== parts[p.type].sends && (p.hand || p.input)[key] !== step.to) throw new Error(`cannot set ${step.set}`); },
+  /** Presses a button or a key, and lets it go: { "press": "button1.pressed" } or { "press": "keypad1.key", "to": "5" } */
+  async press(b, step) { const { p, id, key } = inputOf(b, step.press), rest = typeof p.input[key] === 'string' ? '' : false; b.s.setInput(id, key, step.to ?? true); try { await b.sleep(step.for ?? 150); } finally { b.s.setInput(id, key, rest); } },
+  pulse(b, step) { const { id, key } = inputOf(b, step.pulse); b.s.pulse(id, key); },
+  cut(b, step) { const c = b.project.circuit; b.s.setCircuit({ ...c, parts: b.s.circuit.parts.map(p => ({ ...p })), wires: c.wires.filter(w => w.from !== step.cut && w.to !== step.cut) }); },
+  async type(b, step, within) { await b.until(() => b.s.sketchBaud, within, () => 'the sketch did not call Serial.begin(), so it cannot get text'); b.s.serialIn(step.type); },
+  router: (b, step) => b.s.setRouter(step.router),
+  /** Something goes wrong on purpose, see faults.mjs: { "break": "dht1", "how": "silent" }. With "for" it is good again after this time. */
+  async break(b, step) {
+    if (step.break === 'power') b.from = b.end;   // the board may restart: what it says then is what counts
+    await b.s.faults.break(step.break, step.how, step.by);
+    if (step.for !== undefined) try { await b.sleep(step.for); } finally { b.s.faults.end(step.break); }
+  },
+  repair: (b, step) => b.s.faults.repair(step.repair),
+  baud: (b, step) => b.s.setBaud(step.baud),
+  async restart(b) { b.from = b.end; await b.s.restart(); },
+  erase: b => b.s.eraseFlash(),
+  run: b => b.start(),
+  pause: (b, step) => b.sleep(step.pause),
+  /** The phone of the page: a text that it must show, or something to do: connect, say, read, write, listen ... see phone.mjs */
+  async phone(b, { phone }, within) {
+    if (typeof phone === 'string') return b.until(() => JSON.stringify(b.s.phone.view).includes(phone), within, () => `the phone does not show "${phone}", only ${JSON.stringify(b.s.phone.view)}`);
+    if (phone.what === 'connect') await b.until(() => b.s.phone.view.finds.some(f => f.kind === phone.kind), within, () => `the phone finds nothing of the kind ${phone.kind}`);
+    b.s.phone.do(phone);
+  },
+  /** Somebody opens the web page of the board, or sends it a form or a file. */
+  async visit(b, step, within) {
+    if (!String(step.visit).startsWith('/')) throw new Error('visit needs a path on the board, for example "/" or "/data"');
+    const door = await openedDoor(b, step, within), file = step.upload && new FormData();
+    file?.append('file', new Blob([step.upload.text]), step.upload.name);
+    const seen = await fetch(`http://127.0.0.1:${door.address}${step.visit}`, { ...(step.form || file ? { method: 'POST', body: file || new URLSearchParams(step.form) } : {}), headers: { ...(step.user ? { Authorization: `Basic ${btoa(step.user)}` } : {}), ...(step.browser ? { Accept: 'text/html,*/*' } : {}) }, signal: AbortSignal.timeout(within * b.patience) }).then(async r => ({ status: r.status, text: await r.text() }), e => ({ status: 0, text: e.message }));
+    if (seen.status !== (step.status || 200) || (step.has && !seen.text.includes(step.has))) throw new Error(`${step.visit} answered ${seen.status}: ${seen.text.slice(0, 200)}`);
+    return seen.text;
+  },
+  /** A page opens a WebSocket to the board, sends a text and gets an answer. */
+  async socket(b, step, within) {
+    if (!String(step.socket).startsWith('/')) throw new Error('socket needs a path on the board, for example "/ws"');
+    const door = await openedDoor(b, step, within), socket = new WebSocket(`ws://127.0.0.1:${door.address}${step.socket}`, step.protocol || []);
+    let got = '';
+    socket.onmessage = m => { got += `${m.data}\n`; };
+    try {
+      await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = () => no(new Error('the WebSocket does not open')); setTimeout(() => no(new Error('the WebSocket does not open in time')), within * b.patience); });
+      if (step.send) socket.send(step.send);
+      await b.until(() => step.has ? got.includes(step.has) : got, within, () => `the WebSocket got ${JSON.stringify(got)}`);
+      return got;
+    } finally { socket.close(); }
+  },
+  /** A file on the board or on its card, for example "sd-card1/log.csv". */
+  async file(b, step, within) {
+    const [place, ...path] = String(step.file).split('/');
+    let text = null;
+    await b.until(async () => { text = await getFile(b.s.project, place, path.join('/')).then(String, () => null); return text !== null && text.includes(step.has ?? ''); }, within, () => text === null ? `there is no file ${step.file} on the board` : `${step.file} contains ${JSON.stringify(text.slice(0, 200))}`);
+    return text;
+  }
+};
+async function openedDoor(b, step, within) {
+  const port = step.port || 80, door = () => b.s.state().doors.find(d => d.port === port);
+  await b.until(door, within, () => `the board has no server at port ${port}`);
+  return door();
+}
+
+/** The words that can stand next to the name of a step. */
+const details = new Set(['within', 'for', 'after', 'is', 'above', 'below', 'to', 'keep', 'area', 'at', 'led', 'has', 'status', 'form', 'upload', 'user', 'browser', 'port', 'protocol', 'send', 'board', 'how', 'by']), times = ['within', 'for', 'after', 'pause'];
+/** What is wrong with the form of a step, or ''. longest: the most milliseconds that one step may take. */
+export function badStep(step, { more = [], longest = 6e5 } = {}) {
+  const all = [...Object.keys(kinds), ...more];
+  if (!step || typeof step !== 'object' || Array.isArray(step)) return 'a step is an object, for example {"wait": "Ready"}';
+  const words = Object.keys(step), named = words.filter(k => all.includes(k)), unknown = words.find(k => !all.includes(k) && !details.has(k));
+  if (unknown) return `a step has no word "${unknown}". The steps are: ${names(all)}. Next to them can be: ${names(details)}`;
+  if (named.length !== 1) return `a step does one thing. ${named.length ? `This one has ${named.join(' and ')}, so make two steps` : `It has one of these names: ${names(all)}`}`;
+  const time = times.find(k => k in step && !(typeof step[k] === 'number' && step[k] >= 0 && step[k] <= longest));
+  if (time) return `"${time}" is a number of milliseconds, at most ${longest}`;
+  if (named[0] === 'lit' && !(Array.isArray(step.area) && step.area.length === 4)) return 'lit needs "area": [x, y, width, height]';
+  if (named[0] === 'pixel' && !(Array.isArray(step.at) && step.at.length === 2)) return 'pixel needs "at": [x, y]';
+  if (named[0] === 'colors' && !Number.isInteger(step.led)) return 'colors needs "led", the number of the light, from 0';
+  if (['wait', 'never', 'part', 'pin', 'hint', 'set', 'press', 'pulse', 'type', 'visit', 'socket', 'file', 'cut', 'break', 'repair'].includes(named[0]) && (typeof step[named[0]] !== 'string' || !step[named[0]]) && !(named[0] === 'pin' && typeof step.pin === 'number')) return `${named[0]} needs a text`;
+  const how = Object.values(ways).flatMap(Object.keys);
+  if ('how' in step && !(named[0] === 'break' && how.includes(step.how))) return named[0] === 'break' ? `"how" is one of: ${names(how)}` : '"how" belongs to break';
+  return '';
+}
+
+/** Does the steps one after the other. An error has `step`, the number of the step. read(number, step, value) hears every value that a step saw. */
+export async function runSteps(boards, steps, { more = {}, read = () => {} } = {}) {
+  const all = { ...kinds, ...more };
+  let n = 0;
+  for (const step of steps) {
+    n++;
+    try {
+      const kind = Object.keys(all).find(k => k in step), b = boards[(step.board || 1) - 1];
+      if (!kind) throw new Error(`unknown step ${JSON.stringify(step)}. A step has one of these names: ${names(Object.keys(all))}`);
+      if (!b) throw new Error(`there is no board ${step.board} in this test`);
+      b.look();
+      const value = await all[kind](b, step, step.within ?? 4000);
+      if (value !== undefined) read(n, step, value);
+    } catch (e) { throw Object.assign(e, { step: n }); }
+  }
+  return n;
+}
+
+/** A test.json has "steps", or several "tests", each with a name and steps of its own. */
+export const casesOf = test => Array.isArray(test?.tests) ? test.tests.map((t, i) => ({ ...test, tests: undefined, ...t, name: String(t?.name || `test ${i + 1}`) })) : [{ ...test }];
+
+/**
+ * Builds a project, starts it and does the steps of its test. Returns { ok, steps, seconds } or { ok: false, error, step }, or { skipped } when a library is missing.
+ * Kind: another class of board. made(boards): before the start. after(boards): a last look when all steps were good, it may throw. more: other kinds of steps. fresh: the memory of the board and its cards are empty at the start.
+ */
+export async function runTest({ id, name = id, Kind = Board, project, source, test, more, made = () => {}, after = () => {}, fresh = false }) {
+  const steps = test?.steps;
+  if (!Array.isArray(steps) || !steps.length) return { ok: false, error: 'test.json has no steps' };
+  const boards = Array.from({ length: Math.min(4, test.boards || 1) }, (_, i) => { const n = i ? `-${i + 1}` : ''; return new Kind(`${id}${n}`, { ...project, name: `${name}${n}` }, source); });
+  const hints = () => { const all = boards.flatMap(b => b.s.hints); return all.length ? ` Hints: ${all.join(' | ')}` : ''; };
+  let servers = [], began = Date.now();
+  try {
+    await made(boards);
+    servers = await answers(test.answers, boards[0].s.servers);
+    if (fresh) for (const b of boards) await b.s.eraseFlash(true);
+    if (!steps[0].erase) for (const b of boards) await b.start();
+    began = Date.now();
+    const done = await runSteps(boards, steps, { more });
+    after(boards);
+    return { ok: true, steps: done, seconds: (Date.now() - began) / 1000, build: boards[0].built.seconds };
+  } catch (e) {
+    if (e.missing) return { ok: false, skipped: `not tested, library missing: ${e.missing.join(', ')}`, missing: e.missing };
+    return { ok: false, error: `step ${e.step || 0}: ${e.message}${hints()}`, step: e.step || 0, errors: e.errors, log: boards.map(b => b.log.slice(-2000)).join('\n') };
+  } finally { for (const b of boards) b.s.close(); for (const server of servers) server.close(); }
+}

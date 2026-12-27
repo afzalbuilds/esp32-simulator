@@ -1,7 +1,7 @@
 // Keys live in secrets/arduino_secrets.h, or in secrets/<project>.h for a second board.
 // They go into the compiler and nowhere else: every text for the page is masked first.
 import { existsSync } from 'node:fs';
-import { chmod, copyFile, mkdir, readFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Transform } from 'node:stream';
 import { home, root } from './build.mjs';
@@ -12,12 +12,15 @@ export async function prepareSecrets() {
   const file = join(folder, 'arduino_secrets.h');
   if (!existsSync(file)) { await copyFile(join(root, 'secrets.example.h'), file); await chmod(file, 0o600); }
 }
-export async function loadSecrets(project) {
+const keysIn = text => [...text.matchAll(/^\s*#define\s+(\w+)\s+"((?:[^"\\]|\\.)*)"/gm)].map(m => ({ name: m[1], value: m[2] }));
+/** The keys of a project. all: also hide the keys of all other projects, for AI agents. */
+export async function loadSecrets(project, all = false) {
   const own = join(folder, `${String(project).replace(/[^\w-]/g, '')}.h`), file = existsSync(own) ? own : join(folder, 'arduino_secrets.h');
-  const text = await readFile(file, 'utf8').catch(() => ''), found = [...text.matchAll(/^\s*#define\s+(\w+)\s+"((?:[^"\\]|\\.)*)"/gm)].map(m => ({ name: m[1], value: m[2] }));
+  const text = await readFile(file, 'utf8').catch(() => ''), found = keysIn(text);
+  const others = all ? (await Promise.all((await readdir(folder).catch(() => [])).filter(f => f.endsWith('.h')).map(f => readFile(join(folder, f), 'utf8').catch(() => '')))).flatMap(keysIn) : [];
   const example = await readFile(join(root, 'secrets.example.h'), 'utf8').catch(() => '');
-  // The start values of the example file are not secret. Hiding them would only confuse.
-  const hidden = found.filter(s => s.value.length >= 4 && !example.includes(`"${s.value}"`)).map(s => s.value).sort((a, b) => b.length - a.length);
+  // The start values of the example file are not secret. Hiding them would only confuse. A key with \" or \\ in it looks different in the sketch, so both forms are hidden.
+  const hidden = [...found, ...others].filter(s => s.value.length >= 4 && !example.includes(`"${s.value}"`)).flatMap(s => [s.value, s.value.replace(/\\(.)/g, '$1')]).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => b.length - a.length);
   const bytes = hidden.map(v => Buffer.from(v));
   /** For files, and for web pages that the sketch makes: stars in place of the key. The length stays the same. */
   const cover = data => { for (const key of bytes) for (let at = data.indexOf(key); at >= 0; at = data.indexOf(key, at)) data.fill('*', at, at + key.length); return data; };

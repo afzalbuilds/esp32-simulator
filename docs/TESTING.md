@@ -1,0 +1,265 @@
+# Test your own projects
+
+A test does by itself what you would do by hand: it starts the board, presses a button, sets a sensor, and looks at the result. You write it once. After that, one command shows if everything still works.
+
+You can also **break things on purpose**: a sensor gives no answer, the Wi-Fi goes away, the battery is weak. On a real board that is hard to try.
+
+- [Your first test](#your-first-test)
+- [All steps](#all-steps)
+- [Break things on purpose](#break-things-on-purpose)
+- [The command](#the-command)
+- [On GitHub, after every change](#on-github-after-every-change)
+- [Other systems, with Docker](#other-systems-with-docker)
+- [Keys](#keys)
+- [What a test cannot tell you](#what-a-test-cannot-tell-you)
+
+## Your first test
+
+A project is a folder with these files:
+
+| File | What is in it |
+|---|---|
+| `my-lamp.ino` | The sketch. The name does not matter, and there can be more files with `.ino`, `.h` and `.cpp` |
+| `circuit.json` | The parts and the wires. Without this file there is only the board |
+| `test.json` | The test |
+
+You do not write `circuit.json` by hand. Draw the circuit in the page, press **Save as…**, and take the file from the folder `projects`. Or press **More**, then **Download**: the ZIP file has it, too.
+
+This `test.json` tests a button that switches a light:
+
+```json
+{
+  "steps": [
+    { "wait": "Ready" },
+    { "press": "button1.pressed" },
+    { "wait": "On" },
+    { "part": "led1.light", "above": 0.5 }
+  ]
+}
+```
+
+`button1` and `led1` are the names of the parts in `circuit.json`. Now run it, in the folder of the simulator:
+
+```bash
+node simulator.mjs --test path/to/my-lamp
+```
+
+```text
+ok      my-lamp (4 steps, 2.8 s)
+
+1 of 1 tests passed.
+```
+
+When something is wrong, you see the step, the reason, and the last lines of the Serial Monitor.
+
+### Several tests in one project
+
+Each test gets a name. Each one starts with a new board: the flash memory and the memory card are empty.
+
+```json
+{
+  "tests": [
+    { "name": "the button works", "steps": [{ "wait": "Ready" }, { "press": "button1.pressed" }, { "wait": "On" }] },
+    { "name": "the sensor is broken", "steps": [{ "break": "dht1" }, { "wait": "no answer", "within": 8000 }] }
+  ]
+}
+```
+
+## All steps
+
+The steps run one after the other. When a step fails, the test ends. A step waits until it is true: for a text at most 4 seconds, for a value 0.4 seconds. `"within": 10000` makes that longer. All times are in milliseconds.
+
+**Look and wait**
+
+| Step | What it does |
+|---|---|
+| `{ "wait": "Ready" }` | Waits for this text in the Serial Monitor. It looks only at text that came after the last text it found |
+| `{ "never": "Error", "for": 2000 }` | This text must not come in the next 2 seconds |
+| `{ "part": "led1.light", "above": 0.5 }` | A value of a part. Also `"below"` and `"is"` |
+| `{ "pin": "D4", "is": "high" }` | A pin of the board: `high`, `low`, `pwm` or `float` |
+| `{ "lit": "oled1", "area": [0, 0, 128, 16], "above": 20 }` | How many points of a display are on in this area |
+| `{ "pixel": "tft1", "at": [10, 20], "is": "#ff0000" }` | The color of one point |
+| `{ "colors": "strip1", "led": 0, "is": "#00ff00" }` | The color of one light of a strip |
+| `{ "file": "littlefs/log.txt", "has": "start" }` | A file in the flash memory or on a memory card (`sd-card1/log.csv`) |
+| `{ "visit": "/led?on=1", "has": "The light is on" }` | Opens a web page of the board. Also with `"form": { … }` or `"status": 404` |
+| `{ "socket": "/ws", "send": "on", "has": "ok" }` | Opens a WebSocket of the board |
+| `{ "hint": "INPUT_PULLUP" }` | A hint of the simulator, as in the yellow bar of the page |
+| `{ "pause": 500 }` | Just waits |
+
+**Do something**
+
+| Step | What it does |
+|---|---|
+| `{ "press": "button1.pressed", "for": 300 }` | Presses a button and lets it go again. For a keypad: `{ "press": "pad1.key", "to": "5" }` |
+| `{ "set": "dht1.celsius", "to": 30 }` | Sets a value of a part, like the slider in the page |
+| `{ "pulse": "pir1.motion" }` | Starts something that ends by itself, such as a movement |
+| `{ "type": "on\n" }` | Writes into the Serial Monitor |
+| `{ "phone": { "what": "connect", "kind": "ble" } }` | Uses the phone. The examples `43-bluetooth-serial` and `44-bluetooth-le` show more |
+| `{ "restart": true }` | Presses the EN button |
+| `{ "erase": true }` | Stops the board and deletes its flash memory. `{ "run": true }` starts it again |
+| `{ "router": { "on": false } }` | Changes the router. Also `"internet"`, `"ssid"`, `"password"`, `"rssi"` |
+| `{ "cut": "led1.anode" }` | Takes the wires off a pin until the next start |
+| `{ "baud": 9600 }` | Changes the speed of the Serial Monitor. At the start it is the speed in the sketch |
+
+The examples have a `test.json` for every part of the simulator. They are a good place to copy from.
+
+## Break things on purpose
+
+`break` makes a fault, and `repair` ends it. The best question for a test is: *what does my sketch do now, and does it go on when the fault is over?*
+
+```json
+{ "steps": [
+  { "wait": "21.0 C" },
+  { "break": "dht1" },
+  { "wait": "Sensor: no answer", "within": 8000 },
+  { "repair": "dht1" },
+  { "wait": "it answers again", "within": 8000 }
+] }
+```
+
+| What | `"how"` | What happens |
+|---|---|---|
+| A part, for example `"dht1"` | `"silent"` (usual) | It gives no answer, as when all its wires are off |
+| | `"loose"` | A loose contact: it goes away and comes back, every second or so |
+| | `"stuck"` | Its values do not change any more |
+| | `"noisy"` | Its values jump. `"by": 3` means: up to 3 more or less |
+| `"wifi"` | `"off"` (usual) | The router is gone |
+| | `"drops"` | Gone for 2 seconds, there for 5 seconds, again and again |
+| | `"no internet"` | The Wi-Fi is there, but the internet is not |
+| | `"slow"` | Answers from the internet come late. `"by": 5000` means 5 seconds. Usual: 2 seconds |
+| `"power"` | `"dip"` (usual) | The voltage falls for a moment, and the board restarts. `esp_reset_reason()` says `ESP_RST_BROWNOUT` |
+| | `"low"` | A weak battery: less voltage at all pins. `"by": 2.6` sets the volts. Usual: 2.8 |
+
+- `{ "break": "wifi", "for": 3000 }` repairs itself after 3 seconds. The next step comes after that.
+- `{ "repair": "all" }` ends all faults.
+- The faults always come in the same rhythm. So a test that passed once also passes the next time.
+
+**In the page** you find the same faults: click on a part and choose a **Fault**. For the voltage and the Wi-Fi, click on the board.
+
+The example **When things break** (`51-when-things-break`) shows a sketch that lives through a broken sensor, a lost Wi-Fi and a weak battery, with three tests.
+
+## The command
+
+```bash
+node simulator.mjs --test folder another/folder
+```
+
+- A folder can have many projects. Every folder in it with a `test.json` is tested, up to 6 levels deep.
+- The name of a project in the page works too, for example `--test my-lamp`. Without a name, all projects of the page are tested.
+- Your files stay as they are. The board of a test has a memory of its own.
+
+| Option | What it does |
+|---|---|
+| `--junit report.xml` | Writes a report in the JUnit form. Jenkins, GitLab and most other systems can read it |
+| `--json report.json` | The same as JSON, also with the last text of the Serial Monitor |
+| `--limit 300` | The most seconds for one test |
+| `--patience 3` | All steps may wait 3 times longer. Good for a slow computer |
+
+With `-` in place of a file name, the report goes to the output.
+
+| The command ends with | That means |
+|---|---|
+| `0` | All tests passed |
+| `1` | At least one test failed, or a sketch does not compile |
+| `2` | Nothing was tested: a wrong folder or a wrong option |
+
+A sketch that needs a library tells you how to install it. In a script, install the libraries first. A text file with one name in each line works too, and `@2.1.4` chooses a version:
+
+```bash
+node simulator.mjs --install "DHT sensor library" "RTClib@2.1.4"
+```
+
+```bash
+node simulator.mjs --install libraries.txt
+```
+
+## On GitHub, after every change
+
+Write this into the file `.github/workflows/esp32.yml` of your repository. GitHub then tests your sketches after every push:
+
+```yaml
+name: ESP32
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: afzalbuilds/esp32-simulator@main
+        with:
+          path: sketches
+          libraries: |
+            DHT sensor library
+            RTClib@2.1.4
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: esp32-report
+          path: esp32-report.xml
+```
+
+A failed test shows up as a red cross. A mistake in a sketch is marked at its line in the pull request, and the page of the run has a table with all tests.
+
+`@main` always takes the newest simulator. Write a version from the [list of releases](https://github.com/afzalbuilds/esp32-simulator/releases) in its place, if nothing should change by itself.
+
+| Input | What it is | Without it |
+|---|---|---|
+| `path` | Folders with projects, one in each line | The whole repository |
+| `libraries` | Libraries, one in each line, or a text file with them | None |
+| `report` | The file for the JUnit report | `esp32-report.xml` |
+| `limit` | The most seconds for one test | 300 |
+| `patience` | How many times longer the steps may wait | 3 |
+
+It is made for `ubuntu-latest` and `macos-latest`. With Windows it was not tried.
+
+## Other systems, with Docker
+
+The image has everything in it, also the libraries of the examples. This tests all projects in the folder where you are, and writes `report.xml`:
+
+```bash
+docker run --rm -v "$PWD":/work:ro afzalbuilds/esp32-simulator node simulator.mjs --test /work --junit - > report.xml
+```
+
+GitLab, in the file `.gitlab-ci.yml`:
+
+```yaml
+esp32:
+  image:
+    name: afzalbuilds/esp32-simulator
+    entrypoint: [""]
+  script:
+    - node /app/simulator.mjs --test . --junit report.xml --patience 3
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+```
+
+## Keys
+
+A test needs no real keys. `#include "arduino_secrets.h"` works without a file of yours: `SECRET_SSID` and `SECRET_OPTIONAL_PASS` are then the simulated router.
+
+- **Do not put a file with real keys into your repository.**
+- Your own keys from `secrets/` are never in the output or in a report. You see `••••••••` in their place. This protects you from accidents. A sketch that wants to show a key can still do it, for example backwards.
+- **On GitHub, a test can run a sketch from a stranger's pull request.** With `on: pull_request`, as above, GitHub gives such a run no keys. Do not use `pull_request_target` for this.
+
+## What a test cannot tell you
+
+- **It is not the real board.** A project that passes here should still be tried on real hardware. [LIMITS.md](LIMITS.md) has the details.
+- **The voltage is simple here.** With `low`, the pins and the parts get less voltage. The simulator does not know at which voltage a certain sensor stops, and the board itself goes on. A real board can restart by itself long before that.
+- `slow` holds back the answers of the internet. The network at home, UDP and the web page of the board stay fast.
+- Examples that need Arduino Cloud cannot be tested with this command.
+
+### What was tried
+
+| Where | Result |
+|---|---|
+| Mac with an Apple chip, December 2026 | The command, all faults, both reports |
+| Linux, in the Docker image | The same, and both ways to use Docker from above |
+| The GitHub Action | Every command in it was tried on a Mac, in the form that GitHub uses. **It did not run on GitHub yet** |
+| GitLab, Jenkins | **Not tested yet** |
+| Windows | **Not tested yet** |

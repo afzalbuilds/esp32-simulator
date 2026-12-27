@@ -5,12 +5,14 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 ![A door lock with a code: the sketch, a keypad, the board, a servo motor and the Serial Monitor](docs/screenshot.png)
 
 - Write a sketch, press **Start**, and watch the parts react.
-- **53 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **50 examples** show how to use them.
+- **53 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **51 examples** show how to use them.
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
 - It finds typical mistakes: a missing resistor, a missing `pinMode`, a wrong Serial speed.
 - It works with the real Arduino libraries, without changes. You install more of them in the page.
+- **Test your projects with one command**, also on GitHub after every change. **Break things on purpose:** a silent sensor, a lost Wi-Fi, a weak battery.
+- **AI agents can use it.** Claude Code, Codex, Cursor and others build a project, run it, press its buttons and correct their own mistakes.
 
 This is an early version. Please read [what it cannot do](docs/LIMITS.md).
 
@@ -49,6 +51,10 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 
 **[Use the simulator](docs/USE.md)**: first sketch, own circuit, Wi-Fi, Bluetooth, files, libraries, keys, Arduino Cloud, two boards.
 
+**[Test your own projects](docs/TESTING.md)**: write a test, break a sensor or the Wi-Fi on purpose, and run everything on GitHub.
+
+**[Use it with an AI agent](docs/MCP.md)**: how to connect Claude Code, Claude Desktop, Cursor, VS Code, Codex and others.
+
 | System | State |
 |---|---|
 | Mac with an Apple chip | Tested, with and without Docker. The simulator is made and used on such a Mac |
@@ -67,21 +73,23 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Input | Door lock with a code · Door with a card · Remote control · More inputs with a chip |
 | Internet | Wi-Fi · Encrypted login (is refused) · Weather from the internet · Clock from the internet · A web page on the board · A network of its own · Arduino Cloud |
 | Bluetooth and two boards | Bluetooth Serial · Bluetooth LE thermometer · Two boards talk · Two boards with ESP-NOW |
-| Inside of the board | Settings that stay · Files on the board · Data logger · Deep sleep · Watchdog · Two tasks at once |
+| Inside of the board | Settings that stay · Files on the board · Data logger · Deep sleep · Watchdog · Two tasks at once · When things break |
 
 All parts are listed in [docs/PARTS.md](docs/PARTS.md).
 
 ## Is it safe?
 
-The simulator compiles sketches and runs them as normal programs on your computer. **Run only sketches that you trust**, as with any other program. With Docker, the sketches run in a closed box and do not see the files of your computer. The page can be opened only from your own computer.
+The simulator compiles sketches and runs them as normal programs on your computer. **Run only sketches that you trust**, as with any other program. With Docker, the sketches run in a closed box and do not see the files of your computer. The page can be opened only from your own computer. An [AI agent](docs/MCP.md#is-it-safe) that uses the simulator runs sketches in the same way.
 
 ## Tests
+
+For your own projects, see [docs/TESTING.md](docs/TESTING.md). This tests the simulator itself:
 
 ```bash
 npm test
 ```
 
-This builds every example, presses the buttons, moves the sliders and checks the result. If Chrome is installed, it also tries the page with a real mouse, in a Chrome that you do not see. `npm test -- --offline` skips the tests that need the internet. `npm run check-real` compiles the examples with the official ESP32 tools, to be sure that they also fit a real board.
+It builds every example, presses the buttons, moves the sliders and checks the result. If Chrome is installed, it also tries the page with a real mouse, in a Chrome that you do not see. `npm test -- --offline` skips the tests that need the internet. `npm run check-real` compiles the examples with the official ESP32 tools, to be sure that they also fit a real board.
 
 The tests need the libraries of the examples, and a few more. This command installs them:
 

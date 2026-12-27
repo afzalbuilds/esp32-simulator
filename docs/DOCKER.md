@@ -38,6 +38,14 @@ What the parts of the command mean:
 
 In Docker Desktop you can also press the buttons **Start** and **Stop** in the list **Containers**.
 
+## With an AI agent
+
+Claude Code, Cursor and others can use the simulator in the container. Give them the address `http://localhost:8032/mcp`. **[Use the simulator with an AI agent](MCP.md)** has the steps for each program.
+
+## Test your own projects
+
+One command tests all projects in the folder where you are, without a page. **[Test your own projects](TESTING.md#other-systems-with-docker)** has it.
+
 ## Update
 
 Your projects stay, because they are not in the container but in `esp32-simulator:/data`.

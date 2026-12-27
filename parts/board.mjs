@@ -13,18 +13,19 @@ pins.D0 = { x: 162, y: 402, side: 'right', label: 'D0', hidden: true };   // onl
 export default {
   type: 'board', label: 'ESP32 DevKit V1', group: null, size: [width, 482], pins, props: {}, input: { boot: false },
   solve(c, p) {
+    const plus = p.volts ?? 3.3;   // less with an empty battery, see server/faults.mjs
     c.resistor('GND.1', 'GND.2', 0.01);
-    c.source('3V3', 'GND.1', 3.3, 0.2);
-    c.source('VIN', 'GND.1', 5, 0.3);
-    c.source('EN', 'GND.1', 3.3, 10000);
-    c.source('D0', 'GND.1', 3.3, 10000);
+    c.source('3V3', 'GND.1', plus, 0.2);
+    c.source('VIN', 'GND.1', p.volts ? plus + 0.5 : 5, 0.3);
+    c.source('EN', 'GND.1', plus, 10000);
+    c.source('D0', 'GND.1', plus, 10000);
     if (p.input.boot) c.resistor('D0', 'GND.1', 0.1);
     for (const [name] of Object.entries(pins)) {
       const n = gpioOf(name), io = n === null ? null : p.gpio[n];
       if (!io) continue;
       if (io.volts !== undefined) c.source(name, 'GND.1', io.volts, 50);
-      else if (io.drive !== null) c.source(name, 'GND.1', io.drive ? 3.3 : 0, 25);
-      else if (io.pull === 'up') c.source(name, 'GND.1', 3.3, 45000);
+      else if (io.drive !== null) c.source(name, 'GND.1', io.drive ? plus : 0, 25);
+      else if (io.pull === 'up') c.source(name, 'GND.1', plus, 45000);
       else if (io.pull === 'down') c.resistor(name, 'GND.1', 45000);
       c.probe(name);
     }

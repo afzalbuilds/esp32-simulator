@@ -1,0 +1,59 @@
+# Tests Arduino sketches for the ESP32 on a simulated board, on GitHub's computers. How to use it: docs/TESTING.md
+name: ESP32 Simulator
+description: Builds your ESP32 sketches, runs them on a simulated board, and does the steps of their test.json.
+branding:
+  icon: cpu
+  color: green
+
+inputs:
+  path:
+    description: Folders with projects, one in each line. Every folder with a test.json is tested.
+    default: .
+  libraries:
+    description: Arduino libraries, one in each line, for example "RTClib@2.1.4". Or a text file with such lines.
+    default: ''
+  report:
+    description: The file for the report in the JUnit form.
+    default: esp32-report.xml
+  limit:
+    description: The most seconds for one test.
+    default: '300'
+  patience:
+    description: How many times longer the steps may wait. GitHub's computers are slower than yours.
+    default: '3'
+
+runs:
+  using: composite
+  steps:
+    - name: Is Node.js new enough?
+      id: node
+      shell: bash
+      run: if node -e 'process.exit(Number(parseInt(process.versions.node) < 22))'; then echo old=no; else echo old=yes; fi >> "$GITHUB_OUTPUT"
+    - name: Get Node.js
+      if: steps.node.outputs.old == 'yes'
+      uses: actions/setup-node@v7
+      with:
+        node-version: lts/*
+    # What people write in their workflow comes in as variables, so no part of it can become a command.
+    - name: Install the libraries
+      if: inputs.libraries != ''
+      shell: bash
+      env:
+        LIBRARIES: ${{ inputs.libraries }}
+        SIMULATOR_DATA: ${{ runner.temp }}/esp32-simulator
+      run: |
+        names=()
+        while read -r name; do if [ -n "$name" ]; then names+=("$name"); fi; done <<< "$LIBRARIES"
+        node "$GITHUB_ACTION_PATH/simulator.mjs" --install "${names[@]}"
+    - name: Test the projects
+      shell: bash
+      env:
+        FOLDERS: ${{ inputs.path }}
+        REPORT: ${{ inputs.report }}
+        LIMIT: ${{ inputs.limit }}
+        PATIENCE: ${{ inputs.patience }}
+        SIMULATOR_DATA: ${{ runner.temp }}/esp32-simulator
+      run: |
+        folders=()
+        while read -r folder; do if [ -n "$folder" ]; then folders+=("$folder"); fi; done <<< "$FOLDERS"
+        node "$GITHUB_ACTION_PATH/simulator.mjs" --test "${folders[@]}" --junit "$REPORT" --limit "$LIMIT" --patience "$PATIENCE"

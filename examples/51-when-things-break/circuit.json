@@ -1,0 +1,18 @@
+{
+  "title": "When things break",
+  "about": "Click on the sensor or on the board, and choose a fault: no answer, a weak battery, bad Wi-Fi. The red light goes on, and the sketch goes on, too.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 },
+    { "id": "dht1", "type": "dht22", "x": 660, "y": 70, "input": { "celsius": 21, "humidity": 45 } },
+    { "id": "r1", "type": "resistor", "x": 150, "y": 303, "props": { "ohms": 220 } },
+    { "id": "alarm", "type": "led", "x": 40, "y": 300, "props": { "color": "red" } }
+  ],
+  "wires": [
+    { "from": "dht1.vcc", "to": "board.3V3", "color": "red", "via": [[720, 480]] },
+    { "from": "dht1.data", "to": "board.D4", "color": "yellow", "via": [[755, 372]] },
+    { "from": "dht1.gnd", "to": "board.GND.2", "color": "black", "via": [[790, 453]] },
+    { "from": "board.D26", "to": "r1.b", "color": "green" },
+    { "from": "r1.a", "to": "alarm.anode", "color": "green" },
+    { "from": "alarm.cathode", "to": "board.GND.1", "color": "black" }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "libraries": ["DHT sensor library", "Adafruit Unified Sensor"],
+  "tests": [
+    { "name": "the sensor gives no answer", "steps": [
+      { "wait": "21.0 C" },
+      { "break": "dht1" },
+      { "wait": "21.0 C (old value)", "within": 5000 },
+      { "wait": "Sensor: no answer", "within": 5000 },
+      { "part": "alarm.light", "above": 0.4 },
+      { "set": "dht1.celsius", "to": 25 },
+      { "repair": "dht1" },
+      { "wait": "it answers again", "within": 5000 },
+      { "wait": "25.0 C\n", "within": 5000 }
+    ] },
+    { "name": "the Wi-Fi goes away", "steps": [
+      { "wait": "Wi-Fi: connected", "within": 8000 },
+      { "part": "alarm.light", "is": 0 },
+      { "break": "wifi" },
+      { "wait": "Wi-Fi: lost", "within": 5000 },
+      { "part": "alarm.light", "above": 0.4 },
+      { "wait": "21.0 C\n", "within": 5000 },
+      { "repair": "wifi" },
+      { "wait": "Wi-Fi: connected", "within": 15000 }
+    ] },
+    { "name": "the battery is weak", "steps": [
+      { "wait": "21.0 C" },
+      { "break": "power" },
+      { "wait": "restart number 1." },
+      { "break": "dht1" },
+      { "break": "power" },
+      { "wait": "restart number 2." },
+      { "wait": "No value until now.", "within": 5000 },
+      { "repair": "all" },
+      { "wait": "21.0 C\n", "within": 5000 }
+    ] }
+  ]
+}

@@ -7,6 +7,7 @@
 // The password is new for every run. Without it, other programs and web pages get nothing.
 import { randomBytes } from 'node:crypto';
 import net from 'node:net';
+import { Transform } from 'node:stream';
 import tls from 'node:tls';
 import { translator } from './visitor.mjs';
 
@@ -20,8 +21,15 @@ const words = {
 
 const badCertificate = /^(CERT_|UNABLE_TO_|SELF_SIGNED|DEPTH_ZERO|ERR_TLS_CERT)/;
 
-/** elsewhere(name, port): only the tests use it. It sends a name to a small server on this computer. */
-export function openBridge(online, channel, elsewhere = () => null, cover = null, all = () => []) {
+/** Everything comes later, by the milliseconds that late() says at that moment. */
+function delayed(from, late) {
+  const due = new WeakMap(), slow = new Transform({ transform(piece, _, done) { const ms = (due.get(piece) || 0) - Date.now(); if (ms > 0) setTimeout(() => done(null, piece), ms); else done(null, piece); } });
+  from.on('data', piece => { const ms = late(); if (ms) due.set(piece, Date.now() + ms); });
+  return from.pipe(slow).on('error', () => {});
+}
+
+/** elsewhere(name, port): only the tests use it. It sends a name to a small server on this computer. late: how slow the internet is, see faults.mjs */
+export function openBridge(online, channel, elsewhere = () => null, cover = null, all = () => [], late = () => 0) {
   const open = new Set(), inside = new Set(), token = randomBytes(16).toString('hex'), visitors = new Map();   // inside: visitors that the sketch has taken
   let number = 0;
   const server = net.createServer(sketch => {
@@ -57,18 +65,23 @@ export function openBridge(online, channel, elsewhere = () => null, cover = null
       const other = elsewhere(name, +port), options = { host: name, port: +port, ...other };
       const remote = kind === 'tcp' ? net.connect(options) : tls.connect({ ...options, servername: net.isIP(name) ? undefined : name, minVersion: 'TLSv1.2', allowPartialTrustChain: true,
         rejectUnauthorized: kind !== 'tls-insecure', ...(ca && ca !== '-' ? { ca: Buffer.from(ca, 'hex').toString() } : {}), ...(key ? { cert: Buffer.from(cert, 'hex').toString(), key: Buffer.from(key, 'hex').toString() } : {}), ...other });
-      let ready = false, timer;
+      let ready = false, timer, answers;
       const limit = ms => { clearTimeout(timer); if (ms > 0 && ms < 2 ** 31) timer = setTimeout(() => remote.destroy(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' })), ms); };
       limit(+(connectMs ?? 10000));
       remote.once('connect', () => limit(+(handshakeMs ?? 0)));
       remote.once(kind === 'tcp' ? 'connect' : 'secureConnect', () => {
-        ready = true; clearTimeout(timer);
-        sketch.write('ok\n');
-        if (rest.length) remote.write(rest);
-        sketch.pipe(remote); remote.pipe(sketch);
+        const go = () => {
+          if (ready || sketch.destroyed) return;
+          ready = true; clearTimeout(timer);
+          if (remote.destroyed) return no('the server closed the connection');
+          sketch.write('ok\n');
+          if (rest.length) remote.write(rest);
+          sketch.pipe(remote); answers = delayed(remote, late); answers.pipe(sketch);
+        };
+        if (late()) setTimeout(go, late()); else go();
       });
       remote.on('error', e => { clearTimeout(timer); if (ready) sketch.destroy(); else { ready = true; no(words[e.code] || String(e.message).split('\n')[0].slice(0, 160), e.code); } });
-      remote.on('close', () => { clearTimeout(timer); if (ready) sketch.end(); });   // the last bytes still arrive
+      remote.on('close', () => { clearTimeout(timer); if (answers) answers.end(); else if (ready) sketch.end(); });   // the last bytes still arrive
       sketch.on('close', () => { clearTimeout(timer); remote.destroy(); });
     };
     sketch.on('data', read);

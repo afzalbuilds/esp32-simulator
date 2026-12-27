@@ -64,7 +64,7 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 #circuit.pulled { cursor: grabbing; }
 #zoom { grid-area: 2 / 1; place-self: end; display: flex; margin: 0 14px 12px 0; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 #zoom button { background: none; border-radius: 0; padding: 5px 12px; font-size: 16px; color: var(--soft); } #zoom button:hover { background: var(--mat); color: var(--ink); } #zoom [data-zoom=fit] { min-width: 72px; border: solid var(--line); border-width: 0 1px; }
-#inspector, #inspector form { display: flex; align-items: center; gap: 16px; } #inspector form { gap: 8px; } #inspector h3 { margin: 0; font-size: 18px; } #inspector label { display: flex; align-items: center; gap: 8px; } #inspector input { width: 130px; } #inspector input[inputmode] { width: 72px; } #inspector .bad { color: var(--stop); }
+#inspector, #inspector form { display: flex; align-items: center; gap: 16px; } #inspector select { width: 7.4em; } #inspector label { white-space: normal; line-height: 1.15; } #inspector form { gap: 8px; } #inspector h3 { margin: 0; font-size: 18px; } #inspector label { display: flex; align-items: center; gap: 8px; } #inspector input { width: 130px; } #inspector input[inputmode] { width: 72px; } #inspector .bad { color: var(--stop); }
 #hints { display: grid; gap: 6px; padding: 0 12px; } #hints:not(:empty) { padding: 0 12px 10px; }
 #hints p { background: var(--hint); border: 1px solid var(--hint-line); border-radius: 9px; padding: 9px 8px 9px 14px; font-size: 17px; font-weight: 500; display: flex; gap: 10px; align-items: start; }
 #hints button { background: none; padding: 0 8px; font-size: 20px; line-height: 1.1; margin-left: auto; }
@@ -95,7 +95,7 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 /* The drawing */
 .part { cursor: grab; } .part.selected > .frame { stroke: var(--focus); stroke-width: 2.5; stroke-dasharray: 7 5; }
 .frame { fill: transparent; stroke: none; }
-.part.off > .art { opacity: .8; }
+.part.off > .art { opacity: .8; } .part.broken > .art { opacity: .5; }
 .part-text { font: 500 15px "Avenir Next", "Segoe UI", "Liberation Sans", Arial, system-ui, sans-serif; fill: var(--ink); pointer-events: none; }
 .part-text.small { font-size: 14px; } .part-text.strong { font-weight: 700; } .part-text.light { fill: #fff; } .part-text.board-name { font-size: 25px; font-weight: 700; } .part-text.pin-name { font-size: 15px; font-weight: 600; }
 .part-text.chip { font-weight: 700; paint-order: stroke; stroke: var(--mat); stroke-width: 5px; }

@@ -1,5 +1,19 @@
 # Changes
 
+## Next version (not released yet)
+
+- **AI agents can use the simulator.** Claude Code, Claude Desktop, Cursor, VS Code, Codex and other programs connect with MCP: `node simulator.mjs --mcp`, or the address `http://localhost:8032/mcp` when the simulator runs, for example in Docker. With 12 tools an agent finds examples and parts, writes a project, checks the wires, reads the errors of the compiler, runs the sketch, presses buttons, sets sensors, looks at the displays and runs tests. See [docs/MCP.md](docs/MCP.md).
+- **Watch the agent:** it gets a link to a page that shows its board. You can use the buttons there, too.
+- An agent never sees your keys, and it works only in the folder `projects`.
+- **Test your own projects with one command:** `node simulator.mjs --test my-folder`. It writes reports for GitHub, GitLab, Jenkins and others. See [docs/TESTING.md](docs/TESTING.md).
+- **A GitHub Action** runs these tests after every change and marks a mistake at its line.
+- **Break things on purpose:** a part gives no answer, has a loose contact, gets stuck or gives jumping values. The Wi-Fi goes away, comes and goes, is slow or has no internet. The voltage falls for a moment or stays too low. In a test, in the page, and for AI agents.
+- One project can have several tests, each with a name.
+- New example: **When things break**.
+- `--install` also takes a text file with one library in each line.
+- Tests: the new step `press` presses a button and lets it go again.
+- A key with a quotation mark or a backslash is now covered in the Serial Monitor, too.
+
 ## 0.2.0 (27 December 2026)
 
 **The big one: Docker, 53 parts, 50 examples, Bluetooth, and web pages on the board.**

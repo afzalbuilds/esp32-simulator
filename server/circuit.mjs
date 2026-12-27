@@ -31,6 +31,7 @@ export class Circuit {
     this.node = new Map();
     const ground = root(`${this.board.id}.GND.1`);
     for (const k of parent.keys()) { const r = root(k); if (r !== ground && !index.has(r)) index.set(r, index.size); this.node.set(k, r === ground ? -1 : index.get(r)); }
+    for (const p of this.parts) if (p.dead) for (const pin of Object.keys(pinsOf(p))) { this.node.set(`${p.id}.${pin}`, index.size); index.set(p.id + index.size, index.size); }   // a broken part, see faults.mjs. The wires that meet at its pins still hold together
     this.size = index.size;
     this.gpioAt = new Map();
     for (const pin of Object.keys(parts.board.pins)) {

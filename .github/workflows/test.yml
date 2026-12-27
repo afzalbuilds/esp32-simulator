@@ -113,6 +113,32 @@ jobs:
           if (-not ((c++ --version) -match 'clang')) { throw 'This is not the compiler of the install guide.' }
           node test/run.mjs
 
+  action:
+    name: The action for the projects of other people
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          path: |
+            examples/02-button
+            examples/51-when-things-break
+          libraries: DHT sensor library
+      - run: grep 'tests="4" failures="0"' esp32-report.xml
+
+      - name: A sketch with a mistake
+        run: |
+          mkdir broken
+          echo 'void setup() { int x = 1 } void loop() {}' > broken/broken.ino
+          echo '{ "steps": [{ "wait": "Ready" }] }' > broken/test.json
+      - uses: ./
+        id: broken
+        continue-on-error: true
+        with:
+          path: broken
+      - run: test "${{ steps.broken.outcome }}" = failure
+
   release:
     name: No keys, no private paths, no broken links
     runs-on: ubuntu-latest

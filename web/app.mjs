@@ -4,7 +4,8 @@ import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
 
 const $ = s => document.querySelector(s), svg = $('#circuit');
-const session = `s${crypto.randomUUID().slice(0, 12)}`;
+// With "?board=…" the page watches the board of an AI agent, see docs/MCP.md. Then the project comes from there, and the page never sends its own.
+const watching = new URLSearchParams(location.search).get('board'), session = watching || `s${crypto.randomUUID().slice(0, 12)}`;
 const colors = { green: '#2fae5b', yellow: '#f0b429', blue: '#3c7ff0', orange: '#ee7d22', purple: '#9b5de0', white: '#eef2f0', red: '#e23b32', black: '#2a3237' };
 let project = { name: 'sketch', folder: 'examples', files: {}, circuit: { parts: [], wires: [] } }, current = 'sketch.ino', items = new Map(), wires = [], selected = null, status = 'stopped', saved = true;
 
@@ -17,6 +18,18 @@ async function api(action, data = {}) {
 const quiet = (action, data) => api(action, data).catch(e => hint(e.message));
 const isOn = () => status === 'running' || status === 'sleeping', isBusy = () => isOn() || status === 'building';
 const panels = makePanels({ api, quiet, hint, project: () => project, running: isOn, cards: () => [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id) }), { print } = panels;
+
+// ---------- faults on purpose, see server/faults.mjs ----------
+let broken = {};
+const faultWords = { silent: 'no answer', loose: 'loose contact', stuck: 'value is stuck', noisy: 'values jump', low: 'weak battery', drops: 'comes and goes', slow: 'slow internet' };
+/** A list of faults for the settings of a part. what: its name, "power" or "wifi". */
+const faultList = (what, label, good, ways) => `<label>${label}<select data-fault="${esc(what)}">${['', ...ways].map(w => `<option value="${w}"${w === (broken[what] || '') ? ' selected' : ''}>${w ? faultWords[w] : good}</option>`).join('')}</select></label>`;
+function showFaults(now) {
+  if (JSON.stringify(now) === JSON.stringify(broken)) return;
+  broken = now;
+  for (const it of items.values()) refresh(it);
+  for (const s of document.querySelectorAll('[data-fault]')) if (s !== document.activeElement) s.value = broken[s.dataset.fault] || '';
+}
 
 // ---------- code ----------
 const editor = makeEditor(value => { project.files[current] = value; saved = false; });
@@ -118,7 +131,8 @@ function refresh(it) {
   if (!el) return;
   parts[p.type].update?.(el, p);
   el.classList.toggle('off', !!p.view.off && isOn());
-  const warn = isOn() ? p.view.warn || '' : '';
+  el.classList.toggle('broken', p.id in broken);
+  const warn = broken[p.id] ? `Fault: ${faultWords[broken[p.id]]}` : isOn() ? p.view.warn || '' : '';
   if (it.warn !== warn) {
     it.warn = warn;
     const tag = el.querySelector('.warn-tag');
@@ -147,10 +161,10 @@ function inspect() {
   const box = $('#inspector'), it = selected?.part && items.get(selected.part);
   for (const e of svg.querySelectorAll('.part')) e.classList.toggle('selected', e.dataset.part === selected?.part);
   if (it?.part.type === 'board') {
-    box.innerHTML = '<h3>ESP32 board</h3><button class="quiet" data-erase>Erase flash</button><span>Deletes what the sketch saved</span>';
+    box.innerHTML = '<h3>ESP32 board</h3><button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>' + faultList('power', 'Power', 'good', ['low']) + '<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip</button>' + faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow']);
   } else if (it) {
     const kind = parts[it.part.type];
-    box.innerHTML = `<h3>${esc(kind.label)}</h3>${kind.sends ? `<form data-sends="${kind.sends}"><input autocomplete="off" aria-label="Text to send" placeholder="Text to send"><button class="quiet">Send</button></form>` : ''}${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}<button class="quiet bad" data-delete>Remove part</button>`;
+    box.innerHTML = `<h3>${esc(kind.label)}</h3>${kind.sends ? `<form data-sends="${kind.sends}"><input autocomplete="off" aria-label="Text to send" placeholder="Text to send"><button class="quiet">Send</button></form>` : ''}${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}${faultList(it.part.id, 'Fault', 'none', ['silent', 'loose', ...(Object.keys(it.part.input).length ? ['stuck'] : []), ...(/data-(slide|pad)=/.test(kind.draw(it.part)) ? ['noisy'] : [])])}<button class="quiet bad" data-delete>Remove part</button>`;
   } else if (selected?.wire !== undefined && wires[selected.wire]) {
     const w = wires[selected.wire];
     box.innerHTML = `<h3>Wire</h3><span>${esc(w.from)} to ${esc(w.to)}</span><label>Color<select data-color>${Object.keys(colors).map(c => `<option${c === w.color ? ' selected' : ''}>${c}</option>`).join('')}</select></label><button class="quiet bad" data-delete>Remove wire</button>`;
@@ -160,12 +174,13 @@ function inspect() {
 $('#inspector').addEventListener('submit', e => { e.preventDefault(); const field = e.target.querySelector('input'); quiet('input', { part: selected.part, key: e.target.dataset.sends, value: field.value }); field.value = ''; });
 $('#inspector').addEventListener('change', e => {
   const it = items.get(selected?.part);
+  if ('fault' in e.target.dataset) return quiet('fault', { what: e.target.dataset.fault, how: e.target.value });
   if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
   if (e.target.dataset.prop && it) { it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value; drawAll(false); }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
   circuitChanged();
 });
-$('#inspector').addEventListener('click', e => { if ('delete' in e.target.dataset) removeSelected(); if ('erase' in e.target.dataset) { quiet('erase'); hint('The flash memory is empty now.'); } });
+$('#inspector').addEventListener('click', e => { if ('delete' in e.target.dataset) removeSelected(); if ('dip' in e.target.dataset) quiet('fault', { what: 'power', how: 'dip' }); if ('erase' in e.target.dataset) { quiet('erase'); hint('The flash memory is empty now.'); } });
 function removeSelected() {
   if (selected?.wire !== undefined) wires.splice(selected.wire, 1);
   else if (selected?.part && items.get(selected.part)?.part.type !== 'board') { items.delete(selected.part); wires = wires.filter(w => ![w.from, w.to].some(e => e.split('.')[0] === selected.part)); } else return;
@@ -375,6 +390,7 @@ const handle = {
   status: e => setStatus(e.status),
   progress: e => { if (status === 'building') $('#status span').textContent = e.count ? `Building… ${e.count} files` : 'Building…'; },
   build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- Built in ${e.seconds.toFixed(1)} seconds ---\n${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
+  project: e => { if (!saved) return hint('The agent has changed this project. This window still shows your version, because it is not saved.'); events.close(); fillPicker().then(() => openProject(e.folder, e.name)); },
   serial: e => print(e.text), hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text),
   state: e => {   // only the parts that changed are in it
     for (const [id, s] of Object.entries(e.parts)) {
@@ -387,7 +403,7 @@ const handle = {
     const board = [...items.values()].find(i => i.part.type === 'board');
     if (board) { board.part.levels = isOn() ? e.levels : {}; refresh(board); }
     beep(isOn() ? Math.max(0, ...[...items.values()].map(i => i.part.view.hz || 0)) : 0);
-    showNetwork(e);
+    showNetwork(e); showFaults(e.faults);
     if (document.activeElement !== $('#rssi')) $('#rssi').value = e.router.rssi;
     $('#wifi-on').checked = e.router.on; $('#internet-on').checked = e.router.internet; $('#rssi-text').textContent = `−${Math.abs(e.router.rssi)} dBm`;
     if (e.phone) panels.phone(e.phone);
@@ -400,9 +416,14 @@ function showNetwork(e) {
   $('#wifi-now').last = key; $('#wifi-now').title = e.network ? `Own network of the board: ${e.network}` : '';
   $('#wifi-now').innerHTML = doors.length ? doors.map(d => `<a href="http://${location.hostname}:${d.address}/" target="_blank" rel="noopener">${doors.length > 1 ? `port ${d.port}` : 'Open web page'}</a>`).join(' ') : esc(text);
 }
-const events = new EventSource(`/api/events?session=${session}`);
-events.onmessage = m => { const e = JSON.parse(m.data); handle[e.type]?.(e); };
-events.onerror = () => { setStatus('stopped'); hint('The simulator is not running any more. Start it again, then load this page again.'); };
+let events;
+function listen() {
+  events?.close();
+  events = new EventSource(`/api/events?session=${encodeURIComponent(session)}`);
+  events.onmessage = m => { const e = JSON.parse(m.data); handle[e.type]?.(e); };
+  events.onerror = () => { setStatus('stopped'); hint(watching ? 'This board is gone. The agent has stopped it.' : 'The simulator is not running any more. Start it again, then load this page again.'); };
+}
+if (!watching) listen();   // else after the parts are drawn: the first message brings all their values
 
 // ---------- buttons ----------
 $('#run').addEventListener('click', () => {
@@ -449,17 +470,19 @@ async function fillPicker() {
 async function openProject(folder, name) {
   const r = await fetch(`/api/open?folder=${folder}&name=${encodeURIComponent(name)}`);
   if (!r.ok) return hint('This project does not exist.');
-  if (isBusy()) await quiet('stop');
+  if (isBusy() && !watching) await quiet('stop');
+  if (Object.keys(broken).length && !watching) await quiet('fault', { what: 'all' });
   project = await r.json(); selected = null; saved = true;
   items = new Map(project.circuit.parts.map(p => [p.id, { part: create(p) }])); wires = project.circuit.wires;
   $('#project').value = `${folder}/${name}`; document.title = `${project.circuit.title || name} – ESP32 Simulator`;
-  history.replaceState(null, '', `?${folder === 'projects' ? 'project' : 'example'}=${name}`);
+  history.replaceState(null, '', `?${folder === 'projects' ? 'project' : 'example'}=${name}${watching ? `&board=${watching}` : ''}`);
   panels.empty(); $('#hints').replaceChildren(); problems([], '');
   $('#about').textContent = $('#about').title = project.circuit.about || ''; if (project.circuit.about) print(`${project.circuit.about}\n`, 'said');
   showFile(Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();
   past = []; undone = []; last = JSON.stringify(circuit());
-  quiet('circuit', { circuit: circuit() }); panels.project();
+  if (watching) { print('You watch the board of an AI agent. You can use its buttons and sensors, too.\n', 'said'); listen(); } else quiet('circuit', { circuit: circuit() });
+  panels.project();
 }
-$('#project').addEventListener('change', e => { const [folder, name] = e.target.value.split('/'); if (!leave()) { $('#project').value = `${project.folder}/${project.name}`; return; } openProject(folder, name); });
+$('#project').addEventListener('change', e => { const [folder, name] = e.target.value.split('/'); if (watching && leave()) { location.search = `?${folder === 'projects' ? 'project' : 'example'}=${name}`; return; } if (!leave()) { $('#project').value = `${project.folder}/${project.name}`; return; } openProject(folder, name); });
 const all = await fillPicker(), query = new URLSearchParams(location.search);
 await openProject(query.has('project') ? 'projects' : 'examples', query.get('project') || query.get('example') || all.examples[0].name);

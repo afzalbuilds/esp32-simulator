@@ -80,7 +80,8 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
       await page.width(width, 787);
       await page.js(`document.querySelector('#wifi-now').textContent = 'network not found'`); await inside(`long Wi-Fi state, ${width}`);
       await page.click('[data-part^=soil] text'); await page.until(`document.querySelector('#inspector').textContent.includes('Volts when dry')`); await inside(`settings of the soil sensor, ${width}`);
-      await page.click({ x: width - 20, y: 560 });
+      await page.click('[data-part=board] .board-name'); await page.until(`document.querySelector('#inspector').textContent.includes('Short dip')`); await inside(`settings of the board, ${width}`);
+      await page.click(await page.js(`(() => { const r = document.querySelector('#circuit').getBoundingClientRect(); return { x: r.right - 12, y: r.top + 12 }; })()`)); await page.until(`!document.querySelector('#router').hidden`);   // an empty corner, not the buttons for the size
     }
   });
 
@@ -220,6 +221,29 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.equal(zip.start, 'PK'); assert.equal(zip.name, 'my-files-2');
     await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').value === 'examples/01-blink'`);
     assert.equal(await page.js(`!!document.querySelector('option[value="projects/my-files"]')`), false);
+  });
+
+  await t.test('a page watches the board of an AI agent, uses it, and sees when the agent changes the project', async () => {
+    const tool = (name, args) => page.js(`fetch('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: ${JSON.stringify(name)}, arguments: ${JSON.stringify(args)} } }) }).then(r => r.json()).then(r => r.result.structuredContent)`);
+    await tool('write_project', { project: 'of-an-agent', copy_from: 'examples/02-button' });
+    const started = await tool('start_board', { project: 'of-an-agent' }), query = new URL(started.watch).search, lines = JSON.stringify(started.serial.trim().split('\n').pop());
+    await page.go((await page.js('location.origin')) + '/' + query); await page.until(`document.querySelector('#status')?.className === 'running' && document.querySelector('#log').textContent.includes(${lines})`);
+    await page.press('[data-part=button1] [data-hold]'); await page.until(`+document.querySelector('[data-part=led1] [data-id=glow]').style.opacity > 0.2`);
+    assert.equal((await tool('read_board', {})).parts.button1.pressed, true); await page.release('[data-part=button1] [data-hold]');
+    await tool('run_steps', { steps: [{ set: 'button1.pressed', to: true }, { part: 'led1.light', above: 0.5 }] }); await page.until(`+document.querySelector('[data-part=led1] [data-id=glow]').style.opacity > 0.2`);
+    await tool('write_project', { project: 'of-an-agent', files: [{ name: 'sketch.ino', text: 'void setup() { Serial.begin(115200); Serial.println("New version"); }\nvoid loop() { delay(10); }\n' }], circuit: { parts: [{ id: 'relay1', type: 'relay' }], wires: [] } });
+    await tool('start_board', { project: 'of-an-agent' }); await page.until(`document.querySelector('#log').textContent.includes('New version') && !!document.querySelector('[data-part=relay1]') && document.querySelector('#text').value.includes('New version')`);
+    await tool('stop_board', {}); await page.until(`document.querySelector('#status').className === 'stopped'`);
+  });
+
+  await t.test('a part and the power can break on purpose, and another project starts without faults', async () => {
+    const choose = (what, how) => page.js(`(() => { const s = document.querySelector('[data-fault="${what}"]'); s.value = '${how}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`), says = text => page.until(`document.querySelector('#log').textContent.includes('${text}')`, 20000);
+    await page.open('29-gas-alarm'); await page.click('#run'); await says('The light is on');
+    await page.click('[data-part=light1] .frame, [data-part=light1] text'); await choose('light1', 'silent'); await page.until(`document.querySelector('[data-part=light1]').classList.contains('broken') && document.querySelector('[data-part=light1] .warn-tag').textContent.includes('no answer')`);
+    await choose('light1', ''); await page.until(`!document.querySelector('.broken') && !document.querySelector('[data-part=light1] .warn-tag').textContent`);
+    await page.click('[data-part=board] .board-name'); await page.click('[data-dip]'); await says('the voltage was too low');
+    await choose('power', 'low'); await choose('wifi', 'slow'); await page.until(`document.querySelector('[data-fault=power]').value === 'low' && document.querySelector('[data-part=board]').isConnected`);
+    await page.open('29-gas-alarm'); await page.click('[data-part=board] .board-name'); assert.equal(await page.js(`document.querySelector('[data-fault=power]').value`), '');
   });
 
   await t.test('a missing library: its button is there, and an unknown header can be searched', async () => {

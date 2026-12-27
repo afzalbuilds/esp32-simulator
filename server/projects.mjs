@@ -1,0 +1,228 @@
+// Projects, parts and circuits as an AI agent reads and writes them (agent.mjs). It gets clear errors, and nothing outside of the project folders.
+import { createHash } from 'node:crypto';
+import { cp, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { gpioOf } from '../parts/board.mjs';
+import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
+import { root } from './build.mjs';
+import { Circuit } from './circuit.mjs';
+import { walk } from './files.mjs';
+import { base, isCode, list, open, save } from './http.mjs';
+import { Logic } from './logic.mjs';
+import { inputsOf } from './inputs.mjs';
+import { badStep, casesOf } from './steps.mjs';
+
+const dots = '••••••••', most = 1e6, isName = n => /^[\w-]{1,60}$/.test(n);
+const names = all => [...all].join(', ');
+/** Words that look like the wrong one, for the message of an error. */
+function near(word, all) {
+  const w = String(word).toLowerCase().replace(/[^a-z0-9]/g, ''), plain = [...all].map(a => [a, a.toLowerCase().replace(/[^a-z0-9]/g, '')]);
+  const hits = plain.filter(([, a]) => w && (a.includes(w) || w.includes(a))).map(([a]) => a);
+  return hits.length ? ` Do you mean ${hits.slice(0, 4).join(' or ')}?` : '';
+}
+
+/** "examples/01-blink" or "my-lamp" → its folder and its name. */
+export function parse(ref) {
+  const [, folder, name] = /^(?:(examples|projects)\/)?([^/]*)$/.exec(String(ref).trim()) || [];
+  if (!name || !isName(name)) throw new Error(`"${ref}" is not the name of a project. A name has only letters, numbers, - and _, for example "my-lamp". An example is written "examples/01-blink".`);
+  return { folder: folder || 'projects', name, ref: folder === 'examples' ? `examples/${name}` : name };
+}
+/** The place of a file in a project. A link in the file system could lead to any place of the computer, so links are refused. */
+async function place(dir, ...path) {
+  let at = dir;
+  for (const p of ['', ...path]) {
+    at = join(at, p);
+    const s = await lstat(at).catch(() => null);
+    if (!s) break;
+    if (s.isSymbolicLink()) throw new Error(`"${path.join('/') || 'This project'}" is a link to another place. Only files inside of the project folders can be used.`);
+  }
+  return join(dir, ...path);
+}
+const stampOf = p => createHash('sha1').update(JSON.stringify([p.files, p.circuit, p.test, p.extra])).digest('hex');
+
+/** Everything of a project: code, circuit, test, the names of files for the memory of the board, and the names of the keys. */
+export async function load(ref) {
+  const { folder, name } = parse(ref), dir = join(base(folder), name);
+  await place(dir);
+  for (const f of await readdir(dir).catch(() => [])) if (isCode(f) || ['circuit.json', 'test.json', 'data', 'sd'].includes(f)) await place(dir, f);
+  const p = await open(folder, name).catch(e => { throw new Error(`The files of "${ref}" cannot be read: ${e.message}`); });
+  if (!p) {
+    const all = [...(await list('projects')).map(p => p.name), ...(await list('examples')).map(p => `examples/${p.name}`)];
+    throw new Error(`There is no project "${ref}".${near(name, all) || ' list_projects shows all of them.'}`);
+  }
+  const text = await readFile(join(dir, 'test.json'), 'utf8').catch(() => null), extra = [];
+  for (const f of ['data', 'sd']) extra.push(...(await walk(join(dir, f))).map(x => ({ file: `${f}${x.path}`, size: x.size })));
+  let test = null;
+  try { test = text && JSON.parse(text); } catch (e) { throw new Error(`test.json of "${ref}" is not correct JSON: ${e.message}`); }
+  const out = { ref: folder === 'examples' ? `examples/${name}` : name, folder, name, dir, files: p.files, circuit: p.circuit, test, extra, keys: [...p.secrets.matchAll(/#define (\w+)/g)].map(m => m[1]) };
+  return { ...out, stamp: stampOf(out) };
+}
+
+const isPlace = p => [p.x, p.y].every(v => Number.isFinite(v) && Math.abs(v) <= 4000);
+/** Finds the mistakes in a circuit, and adds what may be missing: the board, places for the parts, and colors of the wires. */
+export function tidy(circuit, old = null) {
+  const bad = [], before = new Map((old?.parts || []).map(p => [p.id, p])), all = [], byId = new Map(), added = [];
+  if (!Array.isArray(circuit?.parts) || !Array.isArray(circuit?.wires ?? [])) return { bad: ['A circuit needs "parts": [ … ] and "wires": [ … ].'] };
+  for (const p of circuit.parts) {
+    const id = String(p?.id ?? ''), kind = Object.hasOwn(parts, p?.type) && parts[p.type];
+    if (!/^[A-Za-z][\w-]{0,40}$/.test(id)) { bad.push(`A part needs an "id" of letters and numbers, for example "led1". This one has ${JSON.stringify(p?.id)}.`); continue; }
+    if (byId.has(id)) { bad.push(`Two parts have the id "${id}".`); continue; }
+    if (!kind) { bad.push(`${id}: there is no part type "${p.type}".${near(p.type, Object.keys(parts)) || ' describe_parts shows all types.'}`); continue; }
+    if (p.type === 'board' && all.some(q => q.type === 'board')) { bad.push('A circuit has only one board.'); continue; }
+    const props = {};
+    for (const [k, v] of Object.entries(p.props || {})) {
+      const s = kind.props?.[k];
+      if (!s) { bad.push(`${id}: ${p.type} has no setting "${k}". It has: ${names(Object.keys(kind.props || {})) || 'none'}.`); continue; }
+      props[k] = s.options ? String(v) : typeof s.value === 'number' ? +v : String(v);
+      if (s.options && !s.options.includes(props[k])) bad.push(`${id}: "${k}" cannot be ${JSON.stringify(v)}. It can be: ${names(s.options)}.`);
+      if (typeof s.value === 'number' && !Number.isFinite(props[k])) bad.push(`${id}: "${k}" must be a number.`);
+    }
+    for (const k of Object.keys(p.input || {})) if (!(k in (kind.input || {}))) bad.push(`${id}: ${p.type} has no input "${k}". It has: ${names(Object.keys(kind.input || {})) || 'none'}.`);
+    const was = before.get(id), at = isPlace(p) ? p : was?.type === p.type && isPlace(was) ? was : p.type === 'board' ? { x: 320, y: 40 } : null;
+    if ((p.x ?? p.y) !== undefined && !isPlace(p)) bad.push(`${id}: x and y are numbers from -4000 to 4000. Leave them out, and the part gets a free place.`);
+    const part = { id, type: p.type, ...(at ? { x: at.x, y: at.y } : {}), ...(Object.keys(props).length ? { props } : {}), ...(Object.keys(p.input || {}).length ? { input: p.input } : {}) };
+    all.push(part); byId.set(id, part);
+  }
+  if (!all.some(p => p.type === 'board')) { const was = [...before.values()].find(p => p.type === 'board'), b = { id: was?.id || 'board', type: 'board', ...(was && isPlace(was) ? { x: was.x, y: was.y } : { x: 320, y: 40 }) }; if (byId.has(b.id)) bad.push(`The id "${b.id}" belongs to the ESP32 board.`); else { all.unshift(b); byId.set(b.id, b); } }
+  if (bad.length) return { bad };
+  const wires = [], oldWires = new Map((old?.wires || []).map(w => [`${w.from} ${w.to}`, w]));
+  for (const w of circuit.wires || []) {
+    for (const end of [w?.from, w?.to]) {
+      const [id, ...pin] = String(end ?? '').split('.'), p = byId.get(id);
+      if (!p) { bad.push(`Wire ${w?.from} – ${w?.to}: there is no part "${id}". The parts are: ${names(byId.keys())}.`); continue; }
+      const has = Object.keys(pinsOf(create(p)));
+      if (!has.includes(pin.join('.'))) bad.push(`Wire ${w.from} – ${w.to}: ${id} (${p.type}) has no pin "${pin.join('.')}". Its pins are: ${names(has)}.`);
+    }
+    const was = oldWires.get(`${w?.from} ${w?.to}`), via = Array.isArray(w?.via) ? w.via : was?.via;
+    wires.push({ from: w?.from, to: w?.to, color: typeof w?.color === 'string' ? w.color : was?.color || wireColor(w?.from, w?.to, wires.length), ...(via ? { via } : {}) });
+  }
+  if (bad.length) return { bad };
+  for (const p of all) if (p.x === undefined) { Object.assign(p, freePlace(p, all, wires)); added.push(p.id); }
+  return { bad, added, circuit: { title: String(circuit.title ?? old?.title ?? ''), about: String(circuit.about ?? old?.about ?? ''), parts: all, wires } };
+}
+const wireColor = (a, b, n) => { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][n % 5]; };
+/** A free place on the side of the board where the wires of the part go to. */
+function freePlace(part, all, wires) {
+  const board = all.find(p => p.type === 'board'), [bw] = sizeOf(create(board)), [w, h] = sizeOf(create(part)), pins = pinsOf(create(board));
+  const seen = new Set([part.id]), found = [];
+  for (const id of seen) for (const q of wires) for (const [a, b] of [[q.from, q.to], [q.to, q.from]]) if (a.split('.')[0] === id) { const [other, ...pin] = b.split('.'); if (other !== board.id) seen.add(other); else if (!/GND|3V3|VIN/.test(b)) found.push(pins[pin.join('.')]); }
+  const right = found.filter(q => q.side === 'right').length >= found.length / 2, wanted = board.y + (found.length ? found.reduce((sum, q) => sum + q.y, 0) / found.length : 200) - h / 2;
+  const others = all.filter(p => p.x !== undefined).map(p => { const [ow, oh] = sizeOf(create(p)); return [p.x - 24, p.y - 24, p.x + ow + 24, p.y + oh + 24]; });
+  const free = (x, y) => others.every(([x0, y0, x1, y1]) => x + w <= x0 || x >= x1 || y + h <= y0 || y >= y1);
+  for (let far = 70; far < 12000; far += 40) for (let off = 0; off <= 320; off += 20) for (const y of [wanted + off, wanted - off]) { const x = right ? board.x + bw + far : board.x - far - w; if (y >= Math.min(-40, board.y) && free(x, y)) return { x: Math.round(x), y: Math.round(y) }; }
+  return { x: board.x, y: board.y };   // cannot happen, but this must end in any case
+}
+
+/** Looks at a circuit without a sketch: which GPIO leads where, and what is wrong already now. */
+export function inspect(json) {
+  const { bad, circuit } = tidy(json);
+  if (!circuit) return { problems: bad, warnings: [], pins: {} };
+  const c = new Circuit(circuit), warnings = [], pins = {}, own = `${c.board.id}.`;
+  const logic = new Logic(c, { send() {}, hint: t => warnings.push(t), changed() {}, show() {}, level() {}, ports: () => [] });
+  c.solve(); logic.volts(c);
+  warnings.push(...c.solve().faults);
+  const wired = new Set(c.wires.flatMap(w => [w.from.split('.')[0], w.to.split('.')[0]])), at = k => [...c.node].filter(([, n]) => n === k).map(([end]) => end);
+  for (const p of c.parts) if (p !== c.board) { if (!wired.has(p.id)) warnings.push(`${p.id} (${p.type}) has no wires.`); else if (p.view.off) warnings.push(`${p.id} (${p.type}) has no power. Check its wires to a power pin and to GND.`); else if (p.view.warn) warnings.push(`${p.id} (${p.type}): ${p.view.warn}`); }
+  for (const pin of Object.keys(pinsOf(c.board))) {
+    if (gpioOf(pin) === null) continue;
+    const k = c.node.get(own + pin), ends = [], behind = [];
+    for (const end of at(k)) {
+      if (end === own + pin) continue;
+      ends.push(end);
+      const [id, leg] = end.split('.'), p = c.byId.get(id);
+      if (p.type === 'resistor') { const k2 = c.node.get(`${id}.${leg === 'a' ? 'b' : 'a'}`); behind.push(...(k2 === -1 ? ['GND'] : at(k2).filter(e => e.split('.')[0] !== id)).map(e => `${e} (through ${id}, ${p.props.ohms} ohm)`)); }
+    }
+    if (k === -1) pins[pin] = ['GND']; else if (ends.length) pins[pin] = [...ends, ...behind];
+  }
+  return { problems: [], warnings: [...new Set(warnings)], pins };
+}
+
+/** Writes a project. Everything is checked first, so a mistake changes nothing. known: what the agent saw last, so that it does not overwrite work that it does not know. */
+export async function change({ project, copy_from: from, title, about, files = [], edits = [], circuit, test, remove = [] }, known = () => null) {
+  const { folder, name } = parse(project), dir = join(base('projects'), name), bad = [];
+  if (folder === 'examples') throw new Error(`Examples stay as they are. Make a copy: {"project": "my-${name.replace(/^\d+-/, '')}", "copy_from": "${project}"}.`);
+  await place(dir);
+  const there = await lstat(dir).then(() => true, () => false), old = there ? await load(name) : from ? await load(from) : null;
+  if (there && from) throw new Error(`The project "${name}" exists already. A copy needs a new name.`);
+  if (there && !known(name)) throw new Error(`The project "${name}" exists already. Look at it first with read_project, or take another name.`);
+  if (there && known(name) !== old.stamp) throw new Error(`The project "${name}" was changed by somebody else since you read it. Look at it again with read_project.`);
+  const now = { ...old?.files }, extra = {};
+  for (const { name: f, text } of files) {
+    const path = String(f).split('/');
+    if (String(text).includes(dots)) bad.push(`${f}: the dots ${dots} stand for a key that you cannot see. Use the name of the key instead, for example SECRET_WIFI_PASSWORD.`);
+    else if (Buffer.byteLength(String(text)) > most) bad.push(`${f}: a file can have 1 MB.`);
+    else if (/^arduino_secrets\.h$/i.test(f)) bad.push('arduino_secrets.h: only the user writes the keys. A sketch uses them with #include "arduino_secrets.h" and names such as SECRET_WIFI_PASSWORD.');
+    else if (/^(circuit|test)\.json$/i.test(f)) bad.push(`${f}: use the field "${f.split('.')[0]}" of this tool.`);
+    else if (isCode(f)) now[f] = String(text);
+    else if (['data', 'sd'].includes(path[0]) && path.length > 1 && path.length < 7 && path.slice(1).every(p => /^[^\\:*?"<>|\x00-\x1f]{1,80}$/.test(p) && !/^\.+$/.test(p))) extra[f] = String(text);
+    else bad.push(`${f}: this file name is not allowed. A project has code files (.ino, .h, .hpp, .cpp, .c), and files for the memory of the board in data/ and for a memory card in sd/.`);
+  }
+  for (const { file, old_text: a, new_text: b } of edits) {
+    const text = now[file], count = text === undefined ? 0 : text.split(a).length - 1;
+    if (/^(circuit|test)\.json$/i.test(file)) bad.push(`${file}: give all of it in the field "${file.split('.')[0]}" of this tool.`);
+    else if (text === undefined) bad.push(`${file}: this project has no such code file. It has: ${names(Object.keys(now)) || 'none'}.`);
+    else if (!a || count !== 1) bad.push(`${file}: old_text is ${count ? `${count} times` : 'not'} in this file. It must be there exactly once: ${JSON.stringify(String(a).slice(0, 120))}`);
+    else if (String(b).includes(dots)) bad.push(`${file}: the dots ${dots} stand for a key that you cannot see.`);
+    else now[file] = text.replace(a, () => b);
+  }
+  for (const f of remove) { if (f in now) delete now[f]; else if (!old?.extra.some(x => x.file === f) && !(f === 'test.json' && old?.test)) bad.push(`${f}: this project has no such file.`); }
+  if (!Object.keys(now).some(f => f.endsWith('.ino'))) bad.push('A project needs a sketch, for example the file "sketch.ino".');
+  const tidied = tidy({ ...(circuit || old?.circuit || { parts: [] }), title: title ?? circuit?.title ?? (there ? old.circuit.title : name), about: about ?? circuit?.about ?? old?.circuit.about ?? '' }, old?.circuit);
+  bad.push(...tidied.bad);
+  if (test) for (const { name: n, steps } of casesOf(test).length ? casesOf(test) : [{}]) {
+    const at = n ? `test "${n}"` : 'test';
+    if (!Array.isArray(steps) || !steps.length) bad.push(`${at}: it needs "steps": [ … ], the same steps as in run_steps.`);
+    else steps.forEach((s, i) => { const why = badStep(s); if (why) bad.push(`${at}, step ${i + 1}: ${why}.`); });
+  }
+  if (bad.length) throw new Error(`Nothing was changed.\n- ${bad.join('\n- ')}`);
+
+  for (const f of [...Object.keys(now), ...Object.keys(extra), ...remove, 'circuit.json', 'test.json']) await place(dir, ...f.split('/'));
+  await save({ name, files: now, circuit: tidied.circuit, from: from && parse(from) });
+  for (const f of remove) await rm(join(dir, ...f.split('/')), { force: true });
+  for (const [f, text] of Object.entries(extra)) { const file = join(dir, ...f.split('/')); await mkdir(dirname(file), { recursive: true }); await writeFile(file, text); }
+  if (test) await writeFile(join(dir, 'test.json'), `${JSON.stringify(test, null, 2)}\n`);
+  else if (from && old.test) await cp(join(old.dir, 'test.json'), join(dir, 'test.json'));
+  return { ...await load(name), placed: tidied.added };
+}
+
+// ---------- parts ----------
+/** The example with the fewest parts that uses this part: its wires are tested. */
+let used = null;
+export async function exampleOf(type) {
+  used ||= (async () => {
+    const all = new Map();
+    for (const { name } of await list('examples')) {
+      const circuit = JSON.parse(await readFile(join(root, 'examples', name, 'circuit.json'), 'utf8')), test = JSON.parse(await readFile(join(root, 'examples', name, 'test.json'), 'utf8').catch(() => '{}'));
+      for (const p of circuit.parts) if ((all.get(p.type)?.circuit.parts.length ?? Infinity) > circuit.parts.length) all.set(p.type, { name, circuit, libraries: test.libraries });
+    }
+    return all;
+  })();
+  return (await used).get(type);
+}
+/** What the names of the pins do not tell, for agents. For people it is in docs/PARTS.md. */
+const divider = 'It is only a resistor. Build a voltage divider: 3V3, this part, a GPIO with an analog input, a resistor of 10 kΩ, GND.';
+export const notes = {
+  board: 'ESP32 DevKit V1, 30 pins. D4 is GPIO 4. TX2 is GPIO 17, RX2 is 16, VP is 36, VN is 39. D34, D35, VP and VN can only read. 3V3 gives 3.3 V, VIN gives 5 V. A pin allows 3.3 V and about 40 mA. With Wi-Fi on, analogRead works only with D32 to D35, VP and VN.',
+  led: 'It needs a resistor of about 220 to 330 Ω in its line.', 'rgb-led': 'Common minus. Each color needs its own resistor.', neopixel: 'Connect dout with the next din for a longer chain.', buzzer: 'A passive one needs tone(), an active one only HIGH.',
+  button: '1a and 1b are one side, 2a and 2b the other one. Between a GPIO with INPUT_PULLUP and GND it reads LOW while it is pressed.', 'slide-switch': 'com is connected with a, and with b when it is on.', joystick: 'vrx and vry are analog, sw is LOW while it is pressed (INPUT_PULLUP).', touch: 'For touchRead(): a low number when it is touched.',
+  ds18b20: 'dq needs a resistor of 4.7 kΩ to vcc.', ldr: divider, ntc: divider, soil: 'out is analog. Wet soil gives a LOWER voltage.', pir: 'It needs 5 V (VIN).', hcsr04: 'The 5 V type gives 5 V at echo, too much for the ESP32. Choose the type HC-SR04P with 3V3.',
+  'light-sensor': 'ao is analog, and HIGHER when it is darker (not a straight line). do is digital: HIGH when the light is below the setting "limit", else LOW.', gas: 'It needs 5 V (VIN). ao is analog, and higher with more gas. do is digital: LOW when the gas is above the setting "limit", else HIGH with 5 V, too much for a GPIO: use a voltage divider.',
+  relay: 'It needs 5 V (VIN). com is connected with nc, and with no when the relay is on.', fan: 'Too much for a GPIO. Use a relay or a transistor.', pump: 'Too much for a GPIO. Use a relay or a transistor.', servo: 'It needs 5 V (VIN).', 'step-driver': 'vmot needs its own supply of 8 V or more.', transistor: 'The base needs a resistor of about 1 kΩ. A motor also needs a diode.', supply: 'Connect its minus with GND of the board.',
+  oled: 'Look at it with read_board and "pictures". Steps: lit counts the points that are on, pixel reads one point.', tft: 'Connect led with 3V3, or it stays dark. Look at it with read_board and "pictures". Steps: pixel reads the color of one point.', lcd: 'It needs 5 V (VIN). Its text is the value "text".', 'lcd-wires': 'It needs 5 V (VIN). Connect rw with GND. Its text is the value "text".',
+  'seven-segment': 'Each segment needs a resistor.', max7219: 'It needs 5 V (VIN).', '74hc595': 'oe needs GND, mr needs 3V3.', '74hc165': 'ce needs GND.', rfid: 'Only 3.3 V.'
+};
+export async function describe(type) {
+  const kind = parts[type], ex = await exampleOf(type), p = create({ id: 'x', type }), inputs = inputsOf(type), one = ex?.circuit.parts.find(q => q.type === type);
+  const wires = one && type !== 'board' ? ex.circuit.wires.filter(w => [w.from, w.to].some(e => e.split('.')[0] === one.id)).map(w => [w.from, w.to].sort((a, b) => b.startsWith(`${one.id}.`) - a.startsWith(`${one.id}.`)).join(' - ')) : [];
+  // Some values are only there when the part has power. The example shows them.
+  const values = new Set(Object.keys(kind.view?.({}, p, { png: () => '' }) || {}));
+  if (ex) { const c = new Circuit(ex.circuit), l = new Logic(c, { send() {}, hint() {}, changed() {}, show() {}, level() {}, ports: () => [] }); c.solve(); l.volts(c); c.solve(); for (const k of Object.keys(c.byId.get(one.id).view)) values.add(k); }
+  for (const k of ['warn', 'off', 'image', ...Object.keys(p.input)]) values.delete(k);
+  return { type, label: kind.label, ...(notes[type] ? { about: notes[type] } : {}),
+    pins: Object.entries(pinsOf(p)).filter(([, q]) => !q.hidden).map(([n, q]) => q.label && q.label.toLowerCase() !== n.toLowerCase() && type !== 'board' ? `${n} (${q.label})` : n),
+    ...(Object.keys(kind.props || {}).length ? { settings: Object.fromEntries(Object.entries(kind.props).map(([k, s]) => [k, { about: s.label, start: s.value, ...(s.options ? { options: s.options } : {}) }])) } : {}),
+    ...(Object.keys(inputs).length ? { inputs } : {}), ...(values.size ? { values: [...values] } : {}),
+    ...(ex ? { example: { project: `examples/${ex.name}`, ...(wires.length ? { wires } : {}), ...(ex.libraries ? { libraries: ex.libraries } : {}) } } : {}) };
+}
+/** All parts in one short list. */
+export const catalog = () => Object.fromEntries([['Board', [parts.board]], ...Map.groupBy(Object.values(parts).filter(p => p.group), p => p.group)].map(([g, all]) => [g, all.map(p => `${p.type}: ${p.label}`)]));

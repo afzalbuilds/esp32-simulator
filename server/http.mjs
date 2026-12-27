@@ -12,15 +12,15 @@ import { readZip, writeZip } from './zip.mjs';
 
 const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8' };
 const sessions = new Map();
-const cleanName = n => String(n || '').replace(/[^\w-]/g, '').slice(0, 60);
+export const cleanName = n => String(n || '').replace(/[^\w-]/g, '').slice(0, 60);
 const notCode = new Set(['circuit.json', 'test.json', 'arduino_secrets.h']);
 export const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 /** In a container the server must listen to the outside of the container. The owner of the computer decides who gets there, see docs/DOCKER.md. */
 export const host = process.env.SIMULATOR_HOST || '127.0.0.1';
 const alsoAllowed = (process.env.SIMULATOR_NAMES || '').split(/[\s,]+/).filter(Boolean);
 
-const base = folder => join(folder === 'projects' ? home : root, folder === 'projects' ? 'projects' : 'examples');
-async function list(folder) {
+export const base = folder => join(folder === 'projects' ? home : root, folder === 'projects' ? 'projects' : 'examples');
+export async function list(folder) {
   const out = [];
   for (const e of (await readdir(base(folder), { withFileTypes: true }).catch(() => [])).filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     const c = JSON.parse(await readFile(join(base(folder), e.name, 'circuit.json'), 'utf8').catch(() => 'null'));
@@ -34,8 +34,8 @@ export async function open(folder, name, dir = join(base(folder), cleanName(name
   for (const f of await readdir(dir)) if (/\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f)) files[f] = await readFile(join(dir, f), 'utf8');
   return { name: cleanName(name), folder, files, circuit: JSON.parse(await readFile(join(dir, 'circuit.json'), 'utf8')), secrets: (await loadSecrets(cleanName(name))).page };
 }
-const isCode = f => /^[\w-][\w.-]*\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f);
-async function save({ name, files, circuit, from }) {
+export const isCode = f => /^[\w-][\w.-]*\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f);
+export async function save({ name, files, circuit, from }) {
   name = cleanName(name);
   if (!name) throw new Error('Give the project a name with letters or numbers.');
   const dir = join(base('projects'), name), old = from && join(base(from.folder), cleanName(from.name));
@@ -81,9 +81,12 @@ function session(id, project) {
   id = String(id || '').replace(/[^\w-]/g, '').slice(0, 40);
   if (!id) throw new Error('No session.');
   let s = sessions.get(id);
+  if (!s && id.startsWith('agent-')) throw new Error('This board is not running any more.');
   if (!s) { s = new Session(id, cleanName(project)); s.listeners_ = 0; sessions.set(id, s); }
   return s;
 }
+/** The board of an AI agent, see agent.mjs. A page can look at it, and it goes on when the page is closed. */
+export function share(s, on = true) { if (!on) sessions.delete(s.id); else { s.listeners_ = 0; s.agent = true; sessions.set(s.id, s); } }
 /** Stops all boards. The result comes when their programs are gone: Windows deletes no folder that a program still uses. */
 export function closeBoards() {
   const all = [...sessions.values()];
@@ -95,7 +98,7 @@ const actions = {
   run: (s, m) => { s.project = cleanName(m.project) || 'sketch'; s.source = join(base(m.folder), s.project); s.setCircuit(m.circuit); s.run(m.files).catch(e => { s.hint(`The simulator had a problem: ${e.message}`); s.setStatus('error'); }); },
   stop: s => s.stop(), restart: s => s.restart(), erase: s => s.eraseFlash(),
   input: (s, m) => s.setInput(m.part, m.key, m.value), pulse: (s, m) => s.pulse(m.part, m.key),
-  router: (s, m) => s.setRouter(m.change || {}), serial: (s, m) => s.serialIn(String(m.text)), baud: (s, m) => s.setBaud(m.baud),
+  router: (s, m) => s.setRouter(m.change || {}), fault: async (s, m) => { if (m.how) await s.faults.break(m.what, m.how); else if (m.what === 'all') s.faults.repair(); else s.faults.end(m.what); }, serial: (s, m) => s.serialIn(String(m.text)), baud: (s, m) => s.setBaud(m.baud),
   phone: (s, m) => s.phone.do(m), save: (s, m) => save(m),
   deleteProject: async (s, m) => { const name = cleanName(m.name); if (!name) throw new Error('Which project?'); s.stop(); await rm(join(base('projects'), name), { recursive: true, force: true }); },
   deleteFile: (s, m) => deleteFile(cleanName(m.project) || 'sketch', m.place, m.path),
@@ -118,6 +121,7 @@ export async function serve(port) {
     try {
       if (!allowed(req, server.address().port)) return reply(403, { error: 'Only pages of this simulator may do this. Open it with the address http://localhost, and see docs/DOCKER.md.' });
       const url = new URL(req.url, `http://${req.headers.host}`), q = url.searchParams;
+      if (url.pathname === '/mcp') return await (await import('./mcp.mjs')).overHttp(req, res);   // for AI agents, see docs/MCP.md
       if (req.method === 'POST' && url.pathname === '/api/do') {
         if (!String(req.headers['content-type']).startsWith('application/json')) return reply(415, { error: 'JSON only' });
         let body = '';
@@ -152,7 +156,8 @@ export async function serve(port) {
         const send = e => res.write(`data: ${JSON.stringify(e)}\n\n`);
         s.on('event', send); s.listeners_++; clearTimeout(s.goodbye);
         send({ type: 'state', ...s.state() });
-        req.on('close', () => { s.off('event', send); if (--s.listeners_ === 0 && sessions.has(s.id)) s.goodbye = setTimeout(() => { s.close(); sessions.delete(s.id); }, 8000); });   // the window was closed
+        if (s.agent) { send({ type: 'status', status: s.status }); if (s.log) send({ type: 'serial', text: s.log }); for (const text of s.hints) send({ type: 'hint', text }); }   // this board may run for a while already
+        req.on('close', () => { s.off('event', send); if (--s.listeners_ === 0 && !s.agent && sessions.has(s.id)) s.goodbye = setTimeout(() => { s.close(); sessions.delete(s.id); }, 8000); });   // the window was closed
         return;
       }
       const path = posix.normalize(url.pathname === '/' ? '/web/index.html' : url.pathname);

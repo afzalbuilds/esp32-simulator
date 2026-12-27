@@ -18,15 +18,16 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 | Memory | `Preferences`, `EEPROM`, files in the flash (LittleFS, SPIFFS, FFat), microSD card |
 | Many things at once | FreeRTOS tasks, queues, semaphores, event groups, timers |
 | Sleep | Deep sleep and light sleep. The board wakes up by time, by a pin or by touch. `RTC_DATA_ATTR` keeps its values |
-| Trouble | Watchdog, reason of the restart, `ESP.restart` |
+| Trouble | Watchdog, reason of the restart, `ESP.restart`. Parts, Wi-Fi and voltage can break on purpose, see [TESTING.md](TESTING.md#break-things-on-purpose), also for the limits of that |
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
+| AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 50 examples for these things.
+There are 51 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 50 examples also compile with the original tools for the real ESP32 (core 3.3.7), without an error.
+- All 51 examples also compile with the original tools for the real ESP32 (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions) after every change.
 

@@ -22,11 +22,14 @@ It is **not** an emulator: the machine code is not ESP32 code. Say so wherever a
 
 | Path | What is in it |
 |---|---|
-| `simulator.mjs` | The one start command. `--install <names…>` gets libraries (`examples` and `tests` are lists), `--prepare` compiles all examples, `--port`, `--no-open` |
+| `simulator.mjs` | The one start command. `--install <names…>` gets libraries (`examples` and `tests` are lists), `--prepare` compiles all examples, `--test <folders…>` tests the projects of a user, `--mcp` is for AI agents, `--port`, `--no-open` |
 | `server/` | Build, run, circuit solver, network bridge, HTTP. Node built-in modules only. `explain.mjs` translates usual errors of old code, `visitor.mjs` leads a browser to the web page of a board |
+| `server/mcp.mjs`, `agent.mjs`, `projects.mjs`, `steps.mjs` | For AI agents: the protocol, the tools, the safe way to the files, and the steps of a test, which `test/run.mjs` uses as well. See `docs/MCP.md` |
 | `runtime/` | C++ headers and sources that replace the ESP32 core. `runtime/compat/<library>.h` is read before the files of that library, for the few that need help |
 | `parts/` | One file per part: electrical model and drawing together |
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
+| `server/faults.mjs`, `inputs.mjs` | Faults on purpose: what can break and how, and what a hand can set. The steps, the page and AI agents use them |
+| `server/testing.mjs`, `action.yml` | The command `--test` with its reports, and the GitHub Action around it. See `docs/TESTING.md` |
 | `examples/` | One folder per example: `sketch.ino`, `circuit.json`, `test.json` |
 | `test/` | Runs every example for real and checks the result. `test/sketches/` has more sketches, only for tests |
 | `Dockerfile`, `docker-compose.yml`, `server/container.sh` | The image for Docker Hub. See `docs/DOCKER.md` |
@@ -43,7 +46,7 @@ It is **not** an emulator: the machine code is not ESP32 code. Say so wherever a
 
 **Keep secrets out.** Users put a real Arduino Cloud key in `secrets/arduino_secrets.h`.
 - Never open, print or commit that file. Use placeholders in every example and test.
-- The server masks its values in the page, the Serial Monitor and compiler output. New output paths need the same masking.
+- The server masks its values in the page, the Serial Monitor, compiler output and every answer to an AI agent. New output paths need the same masking.
 - No personal names, e-mail addresses, home paths, device IDs or course material in committed files.
 
 **No surprises for the user.** The server listens on `127.0.0.1` only and refuses requests from other origins, because it compiles and runs code. Do not add telemetry, accounts or silent downloads.
@@ -100,9 +103,10 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | Step | Does |
 |---|---|
 | `wait`, `never`, `hint` | Text in the Serial Monitor must come, must not come, a hint must appear |
-| `set`, `pulse`, `type`, `phone` | Uses a part, presses a button for a short time, writes into the Serial Monitor, uses the phone |
+| `set`, `press`, `pulse`, `type`, `phone` | Uses a part, presses a button and lets it go again, starts something that ends by itself (movement before a sensor), writes into the Serial Monitor, uses the phone |
 | `pin`, `part`, `lit`, `pixel`, `colors` | Checks a pin, a value of a part, a display, a point on it, the colors of a strip |
 | `cut`, `router`, `baud` | Removes the wires of a pin, changes the router or the speed of the Serial Monitor |
+| `break`, `repair` | A part, the Wi-Fi or the power goes wrong on purpose, and is good again |
 | `restart`, `erase`, `run`, `pause` | Restarts the board, deletes its flash, starts the sketch again, waits |
 | `visit`, `socket`, `file` | Opens the web page of the board (`browser`: like a real browser), opens a WebSocket, looks into a file in the flash or on the card |
 | `arrives`, `dashboard` | A value that came to the stand-in for Arduino Cloud, or that somebody changes there |

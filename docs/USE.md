@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 50 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 51 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 ## Your own circuit
 

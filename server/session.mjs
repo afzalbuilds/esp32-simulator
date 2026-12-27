@@ -7,13 +7,14 @@ import { StringDecoder } from 'node:string_decoder';
 import { build, cache, home } from './build.mjs';
 import { parts } from '../parts/index.mjs';
 import { Circuit } from './circuit.mjs';
+import { Faults } from './faults.mjs';
 import { eraseFiles, flash, folderOf, uploadFiles } from './files.mjs';
 import { Logic } from './logic.mjs';
 import { openBridge, openDoor } from './netbridge.mjs';
 import { Phone } from './phone.mjs';
 import { loadSecrets } from './secrets.mjs';
 
-const reasons = { power: 1, button: 1, software: 3, crash: 4, watchdog: 6, deepsleep: 8 };
+const reasons = { power: 1, button: 1, software: 3, crash: 4, watchdog: 6, deepsleep: 8, brownout: 9 };
 const wakes = { ext0: 2, ext1: 3, timer: 4, touch: 5 };
 const boards = new Set();   // all sessions, for messages from board to board
 const wifiNames = { 254: 'off', 0: 'idle', 1: 'network not found', 3: 'connected', 4: 'wrong password', 5: 'connection lost', 6: 'connecting' };
@@ -45,6 +46,7 @@ export class Session extends EventEmitter {
     boards.add(this);
     const session = this;
     this.phone = new Phone({ number: this.number, send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, cover: b => session.secrets ? session.secrets.cover(b) : b, changed: () => this.show() });
+    this.faults = new Faults(this);
     this.connectLogic();
   }
   setCircuit(json) {
@@ -52,6 +54,7 @@ export class Session extends EventEmitter {
     this.circuit = new Circuit(json); this.told.clear();   // the page draws the parts again
     this.circuit.board.gpio = old.board.gpio;
     for (const p of this.circuit.parts) { const before = old.byId.get(p.id); if (before?.type === p.type) { p.mem = before.mem; p.kept = before.kept; } }   // a part that was only moved keeps its memory
+    this.faults.carry();
     this.connectLogic();
     this.changed();
   }
@@ -78,7 +81,7 @@ export class Session extends EventEmitter {
     const turn = this.turn = (this.turn || 0) + 1;
     this.stop(false);
     this.hints = []; this.crashes = []; this.log = '';
-    this.secrets = await loadSecrets(this.project);
+    this.secrets = await loadSecrets(this.keys || this.project, this.agent);
     const dir = this.dir = join(cache, 'sketches', `${this.project}-${this.id.replace(/\W/g, '')}`);
     await this.ended;   // Windows cannot replace a program that still runs
     await mkdir(dir, { recursive: true });
@@ -101,7 +104,7 @@ export class Session extends EventEmitter {
   }
 
   async start(reason, wake = {}) {
-    this.circuit.reset(reason === 'power');
+    this.circuit.reset(reason === 'power' || reason === 'brownout');
     this.connectLogic();
     this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.wifi = 'off'; this.uarts.clear(); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset();
     const turn = this.turn;
@@ -119,7 +122,7 @@ export class Session extends EventEmitter {
         channel.uncork();
       });
       channel.resume();
-    }, (name, port) => this.servers[`${name}:${port}`], () => this.secrets.coverStream(), () => [...this.doors.values()]);
+    }, (name, port) => this.servers[`${name}:${port}`], () => this.secrets.coverStream(), () => [...this.doors.values()], () => this.faults.late);
     await Promise.all([bridge.ready, mkdir(folderOf(this.project), { recursive: true })]);
     if (turn !== this.turn) return bridge.close();   // somebody pressed Stop in the meantime
     this.bridge = bridge;
@@ -144,7 +147,7 @@ export class Session extends EventEmitter {
       if (!channel || channel.destroyed) setImmediate(finish); else { channel.once('close', finish); setTimeout(finish, 200); }
     }));
     this.setStatus('running', { reason });
-    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', deepsleep: 'woke up from deep sleep' }[reason]} ---\n`, true);
+    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)' }[reason]} ---\n`, true);
     clearInterval(this.ticker);
     this.ticker = setInterval(() => this.logic.tick(), 50);
   }
@@ -193,6 +196,14 @@ export class Session extends EventEmitter {
     this.start('deepsleep', { SIM_WAKE: String(wakes[why]), SIM_WAKE_PINS: String(pins) }).catch(e => this.refused(e));
   }
   restart() { if (!this.binary) return; this.stop(false); return this.start('button'); }
+  /** The voltage falls for a moment. The board starts again, and nothing in the memory is left, also not in the parts. */
+  async dip() {
+    const { turn } = this;
+    if (!['running', 'sleeping'].includes(this.status)) throw new Error('the board is not running');
+    this.stop(false);
+    await rm(join(this.dir, 'rtc-memory'), { force: true });
+    if (turn === this.turn) await this.start('brownout');
+  }
   stop(tell = true) {
     clearTimeout(this.timer); clearInterval(this.ticker); this.sleeping = null; this.closeDoors(); this.network = null; this.phone.reset();
     const child = this.child, channel = this.channel; this.child = null; this.channel = null;
@@ -200,8 +211,9 @@ export class Session extends EventEmitter {
     this.circuit.reset(tell); this.connectLogic(); this.wifi = 'off'; this.changed();
     if (tell) { this.turn = (this.turn || 0) + 1; this.setStatus('stopped'); }
   }
-  async eraseFlash() { this.stop(); await rm(join(flash, `${this.project}.txt`), { force: true }); await eraseFiles(this.project); }
-  close() { this.stop(); clearTimeout(this.showing); boards.delete(this); }
+  /** card: true deletes the files on the memory cards, too. Only for the boards of tests. */
+  async eraseFlash(card = false) { this.stop(); await rm(join(flash, `${this.project}.txt`), { force: true }); await eraseFiles(this.project); if (card) await rm(folderOf(this.project), { recursive: true, force: true, maxRetries: 5 }); }
+  close() { this.faults.close(); this.stop(); clearTimeout(this.showing); boards.delete(this); }
 
   toSketch(line) { if (this.channel?.writable) this.channel.write(`${line}\n`); }
   fromSketch(line) {
@@ -315,7 +327,7 @@ export class Session extends EventEmitter {
   covered(view) { if (!this.secrets || !Object.values(view).some(v => typeof v === 'string' || Array.isArray(v))) return view; return Object.fromEntries(Object.entries(view).map(([k, v]) => [k, k === 'image' ? v : typeof v === 'string' ? this.secrets.mask(v) : Array.isArray(v) ? v.map(x => typeof x === 'string' ? this.secrets.mask(x) : x) : v])); }
   state() {
     return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), network: this.network?.ssid ?? null, phone: this.phone.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
-      parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.input }])) };
+      parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.hand || p.input }])), faults: this.faults.list };
   }
   show() { if (this.showing) return; this.showing = setTimeout(() => { this.showing = null; this.circuit.picture(this.logic); this.say('state', this.news()); if (this.circuit.pictureTaken()) this.changed(); }, 30); }
   /** For the page: only the parts that changed since the last time. */
@@ -325,10 +337,10 @@ export class Session extends EventEmitter {
   }
 
   setInput(id, key, value) {
-    const p = this.circuit.byId.get(id);
+    const p = this.circuit.byId.get(id), to = p?.hand || p?.input;   // hand: what the user sets, while a fault hides it from the part
     if (!p || !(key in p.input)) return;
-    p.input[key] = typeof p.input[key] === 'boolean' ? !!value : typeof p.input[key] === 'string' ? String(value).slice(0, 500) : +value || 0;
-    if (p.api) parts[p.type].onInput?.(p, key, p.api);
+    to[key] = typeof to[key] === 'boolean' ? !!value : typeof to[key] === 'string' ? String(value).slice(0, 500) : +value || 0;
+    if (p.api && !p.hand) parts[p.type].onInput?.(p, key, p.api);
     this.changed();
   }
   pulse(id, key) {

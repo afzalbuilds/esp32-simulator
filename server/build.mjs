@@ -35,6 +35,8 @@ export const compiler = (() => {
 })();
 const defines = ['-DARDUINO=10819', '-DESP32', '-DARDUINO_ARCH_ESP32', '-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DESP_ARDUINO_VERSION_MAJOR=3', '-DESP32_SIMULATOR',
   ...(windows ? ['-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-D_USE_MATH_DEFINES'] : [])];   // localtime_r() and M_PI
+/** For people who have none. */
+export const noCompiler = `The C++ compiler is missing. Install it with:\n\n  ${{ darwin: 'xcode-select --install', win32: 'winget install -e --id MartinStorsjo.LLVM-MinGW.UCRT' }[process.platform] || 'sudo apt install g++'}\n\nThen close this terminal, open a new one, and start the simulator again.`;
 // Which library has which header, for a helpful message when it is missing.
 export const knownHeaders = Object.fromEntries(Object.entries({
   'DHT sensor library': 'DHT', 'Adafruit Unified Sensor': 'Adafruit_Sensor', ArduinoIoTCloud: 'ArduinoIoTCloud', Arduino_ConnectionHandler: 'Arduino_ConnectionHandler', ArduinoMqttClient: 'ArduinoMqttClient', PubSubClient: 'PubSubClient',
