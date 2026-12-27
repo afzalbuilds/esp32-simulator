@@ -68,6 +68,7 @@ async function browser(t) {
 
 test('the page in Chrome', { skip: program ? false : 'Chrome was not found', timeout: 180000 }, async t => {
   const page = await browser(t);
+  if (!process.env.SIMULATOR_ADDRESS) for (const place of ['projects', 'libraries', 'secrets']) assert.ok(existsSync(join(folder, place)), `the folder ${place} is there from the start`);
 
   // Some Linux computers have only a font with very wide letters. Then a row may need a second line, but nothing may stick out of the window.
   const fonts = { 'own font': '', 'wide font': 'Verdana, "DejaVu Sans"' }, write = font => page.js(`document.documentElement.style.fontFamily = ${JSON.stringify(fonts[font])}`);
