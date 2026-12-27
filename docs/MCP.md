@@ -228,8 +228,7 @@ On a Mac with an Apple chip, in December 2026:
 | The automatic test, `test/mcp.test.mjs` | All tools, with the new and the old versions of MCP, with a command and with the address |
 | Docker | All three ways above |
 | Claude Desktop, Cursor, VS Code, Codex | **Not tested yet.** The steps are from their own guides |
-| Linux | The automatic test passes in the Docker image. No client was tried there |
-| Windows | **Not tested yet** |
+| Windows, Ubuntu, Mac with an Intel chip | The automatic test passes on GitHub's computers. **No client was tried there yet** |
 
 ## For people who write clients
 

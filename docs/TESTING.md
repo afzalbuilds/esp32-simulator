@@ -260,6 +260,6 @@ A test needs no real keys. `#include "arduino_secrets.h"` works without a file o
 |---|---|
 | Mac with an Apple chip, December 2026 | The command, all faults, both reports |
 | Linux, in the Docker image | The same, and both ways to use Docker from above |
-| The GitHub Action | Every command in it was tried on a Mac, in the form that GitHub uses. **It did not run on GitHub yet** |
+| The GitHub Action | Runs on GitHub with `ubuntu-latest`, after every change of the simulator: with good projects, and with a sketch that has a mistake. **Not tried yet:** `macos-latest`, and the repository of somebody else |
 | GitLab, Jenkins | **Not tested yet** |
-| Windows | **Not tested yet** |
+| Windows, Ubuntu, Mac with an Intel chip | The automatic tests of the command and of all faults pass on GitHub's computers. Nobody has used them on a normal computer with these systems yet |
