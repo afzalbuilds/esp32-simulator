@@ -402,16 +402,17 @@ test('a short flash is seen, also when its end is here before the picture', asyn
   b.s.fromSketch('F 2'); await b.until(() => lights().at(-1) === 0);   // seen before: it ends at once
 });
 
-test('a rotary knob is counted right, also when the program reads its turns late', async () => {
+test('a rotary knob is counted right, also when the computer is busy', async () => {
   const b = board('t-late-knob'), send = b.s.toSketch, late = [];
   b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'knob', type: 'encoder', x: 0, y: 200 }],
     wires: [['vcc', '3V3'], ['gnd', 'GND.1'], ['clk', 'D25'], ['dt', 'D33']].map(([a, z]) => ({ from: `knob.${a}`, to: `board.${z}` })) });
-  await b.run(`volatile int count = 0;
+  await b.run(`volatile int count = 0, most = 0;
 void changed() {   // counts only when the two pins change in the right order
   static int before = 3;
   static const int8_t steps[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
   int now = digitalRead(25) << 1 | digitalRead(33);
   count += steps[before << 2 | now];
+  if (count > most) most = count;
   before = now;
 }
 void setup() {
@@ -419,12 +420,21 @@ void setup() {
   for (int pin : {25, 33}) { pinMode(pin, INPUT_PULLUP); attachInterrupt(pin, changed, CHANGE); }
   Serial.println("ready");
 }
-void loop() { static int told = 0; delay(50); if (count != told) Serial.printf("count %d.\\n", told = count); }`);
+void loop() {
+  static int told = 0;
+  if (Serial.read() == 'x') { noInterrupts(); delayMicroseconds(120000); interrupts(); }
+  delay(20);
+  if (count != told) { told = count; Serial.printf("count %d, most %d.\\n", told, most); }
+}`);
   await b.until(() => b.all.log.includes('ready'));
   b.s.toSketch = line => { if (line.startsWith('I ')) late.push(line); else send.call(b.s, line); };
   for (const turn of [1, 2, 3, 2]) { b.s.setInput('knob', 'turn', turn); await sleep(30); }   // on a busy computer the program reads nothing now ...
   for (const line of late) { send.call(b.s, line); await sleep(7); }                           // ... and then one line after the other
-  await b.until(() => b.all.log.includes('count 12.') && b.all.log.trim().endsWith('count 8.'));
+  await b.until(() => b.all.log.trim().endsWith('count 8, most 12.'));
+  b.s.toSketch = send;
+  b.s.serialIn('x'); await sleep(30);                                                          // the interrupts come late, after the next turns
+  for (const turn of [3, 4]) { b.s.setInput('knob', 'turn', turn); await sleep(35); }
+  await b.until(() => b.all.log.trim().endsWith('count 16, most 16.'));
 });
 
 test('a restart by the sketch works while a pin switches fast', async () => {

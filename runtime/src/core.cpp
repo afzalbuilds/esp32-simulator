@@ -733,45 +733,66 @@ static void edge(int pin, int level) {
 }
 void sim::inputChanged(int pin, int level) { { std::lock_guard<std::mutex> lock(irqMutex); if (!irqs[pin].handler) { irqs[pin].last = level; return; } } interrupt([pin, level] { edge(pin, level); }); }
 
-// Pulses with exact times, for example the echo of a distance sensor.
+// Pulses with exact times, for example the echo of a distance sensor. Their times stay for two seconds: on a busy computer an
+// interrupt comes late, and it must still find the levels of its own time.
 static struct Pulses { std::atomic<uint64_t> end{0}; std::vector<uint64_t> edges; uint8_t first = 0; } pulses[kPins];
 static std::mutex pulsesMutex;
-void sim::playPulses(int pin, uint64_t start, const std::vector<uint32_t> &lengths, uint8_t first) {
-  bool counted = isCounted(pin);   // before the lock: the counter keeps its own lock while it reads the pins, and two locks in the other order would wait for each other forever
-  std::lock_guard<std::mutex> lock(pulsesMutex);
-  Pulses &p = pulses[pin];
-  bool behind = p.end > realMicros() && start >= p.end && first == p.first && p.edges.size() % 2 == 0;   // the pulses before are still running
-  if (!behind) { p.first = first; p.edges.clear(); }
-  size_t from = p.edges.size();
-  p.edges.push_back(start);
-  uint64_t t = start;
-  for (uint32_t l : lengths) p.edges.push_back(t += l);
-  p.end = t;
-  bool wanted;
-  { std::lock_guard<std::mutex> lock2(irqMutex); wanted = irqs[pin].handler != nullptr; if (!behind) irqs[pin].last = !first; }
-  if (wanted || counted) for (size_t i = from; i < p.edges.size(); i++) { uint64_t at = p.edges[i]; int level = i % 2 ? !first : first; interruptAt(at, [=] { Punctual here(at); if (counted) countPulse(pin, level); if (wanted) edge(pin, level); }); }
+static const uint64_t kPulsesStay = 2000000;
+void sim::playPulses(const std::vector<PulseRow> &rows) {
+  std::vector<bool> counted;
+  for (const PulseRow &r : rows) counted.push_back(isCounted(r.pin));   // before the lock: the counter keeps its own lock while it reads the pins, and two locks in the other order would wait for each other forever
+  std::vector<std::pair<uint64_t, std::function<void()>>> alarms;
+  {
+    std::lock_guard<std::mutex> lock(pulsesMutex);
+    for (size_t n = 0; n < rows.size(); n++) {
+      const PulseRow &r = rows[n];
+      Pulses &p = pulses[r.pin];
+      std::vector<uint64_t> &e = p.edges;
+      std::ptrdiff_t old = 0;
+      while (e.end() - e.begin() >= old + 2 && e[static_cast<size_t>(old) + 1] + kPulsesStay < r.start) old += 2;   // always two, so that the first one stays the first level
+      e.erase(e.begin(), e.begin() + old);
+      if (!e.empty() && (r.first != p.first || e.size() % 2 || r.start < e.back())) e.clear();
+      bool fresh = e.empty(), wanted;
+      p.first = r.first;
+      size_t from = e.size();
+      uint64_t t = r.start;
+      e.push_back(t);
+      for (uint32_t l : r.lengths) e.push_back(t += l);
+      p.end = t;
+      { std::lock_guard<std::mutex> lock2(irqMutex); wanted = irqs[r.pin].handler != nullptr; if (fresh) irqs[r.pin].last = !r.first; }
+      if (wanted || counted[n]) for (size_t i = from; i < e.size(); i++) {
+        uint64_t at = e[i];
+        int pin = r.pin, level = i % 2 ? !r.first : r.first;
+        bool count = counted[n];
+        alarms.push_back({at, [=] { Punctual here(at); if (count) countPulse(pin, level); if (wanted) edge(pin, level); }});
+      }
+    }
+  }
+  interruptsAt(std::move(alarms));   // all at once, so that none of them runs before the other pins are planned
 }
 /** "25 0 10000;33 5000 10000": for every pin the delay, then the times LOW, HIGH, LOW ... All pins of a line start together, so their
  *  order is right on a slow computer, too. And they wait until the pulses before are over, with a pause of 12 ms. */
 static void pulsesLine(const char *s) {
-  struct Row { int pin; int64_t delay; std::vector<uint32_t> times; };
-  std::vector<Row> rows;
+  std::vector<PulseRow> rows;
+  int64_t start = static_cast<int64_t>(realMicros()) + 300;
   for (bool more = true; more; s++) {
     std::vector<uint32_t> n;
     for (char *end;; s = end) { unsigned long v = strtoul(s, &end, 10); if (end == s) break; n.push_back(static_cast<uint32_t>(v)); }
-    if (n.size() > 2 && n[0] < kPins) rows.push_back({static_cast<int>(n[0]), n[1], {n.begin() + 2, n.end()}});
+    if (n.size() > 2 && n[0] < kPins) {
+      if (uint64_t end = pulses[n[0]].end) start = max(start, static_cast<int64_t>(end) + 12000 - static_cast<int64_t>(n[1]));
+      rows.push_back({static_cast<int>(n[0]), n[1], {n.begin() + 2, n.end()}, 0});
+    }
     more = *s == ';';
   }
-  int64_t start = static_cast<int64_t>(realMicros()) + 300;
-  for (const Row &r : rows) if (uint64_t end = pulses[r.pin].end) start = max(start, static_cast<int64_t>(end) + 12000 - r.delay);
-  for (const Row &r : rows) playPulses(r.pin, static_cast<uint64_t>(start + r.delay), r.times, 0);
+  for (PulseRow &r : rows) r.start += static_cast<uint64_t>(start);
+  playPulses(rows);
 }
 bool sim::pulsesRead(int pin, int *level) {
   if (!pulses[pin].end) return false;
   std::lock_guard<std::mutex> lock(pulsesMutex);
   Pulses &p = pulses[pin];
   uint64_t t = sim::now();
-  if (t >= p.end) { if (t > p.end + 100000) p.end = 0; if (p.edges.size() % 2) { *level = !p.first; return true; } return false; }
+  if (t >= p.end) { if (t > p.end + kPulsesStay) p.end = 0; if (p.edges.size() % 2) { *level = !p.first; return true; } return false; }
   size_t past = static_cast<size_t>(std::upper_bound(p.edges.begin(), p.edges.end(), t) - p.edges.begin());
   *level = past % 2 ? p.first : !p.first;
   return true;

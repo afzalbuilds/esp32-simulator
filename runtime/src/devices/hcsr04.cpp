@@ -20,6 +20,6 @@ void sonarWrite(int pin, uint8_t level) {
   uint32_t width = cm < 2 || cm > 400 ? 38000 : static_cast<uint32_t>(lround(cm * 58.31));
   uint64_t start = t + 460;
   s.busy = start + width;
-  playPulses(s.echo, start, {width}, 1);
+  playPulses({{s.echo, start, {width}, 1}});
 }
 }  // namespace sim

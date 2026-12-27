@@ -2,6 +2,8 @@
 #pragma once
 #include <functional>
 #include <mutex>
+#include <utility>
+#include <vector>
 #include "port.h"
 
 namespace sim {
@@ -18,6 +20,7 @@ struct TaskEnd {};
 extern std::recursive_mutex interruptLock;
 void interrupt(std::function<void()> handler);                          // as soon as possible
 uint64_t interruptAt(uint64_t time, std::function<void()> handler);      // at this value of realMicros(). Returns a number for forget().
+void interruptsAt(std::vector<std::pair<uint64_t, std::function<void()>>> list);   // all in one step
 void forget(uint64_t alarm);
 bool inInterrupt();
 

@@ -364,8 +364,15 @@ namespace {
 class Alarms {
  public:
   Alarms(const char *name, UBaseType_t priority, bool interrupts) : name_(name), priority_(priority), interrupts_(interrupts) {}
-  uint64_t at(uint64_t time, std::function<void()> f) {
+  uint64_t at(uint64_t time, std::function<void()> f) { std::lock_guard<std::mutex> lock(m_); return add(time, std::move(f)); }
+  void all(std::vector<std::pair<uint64_t, std::function<void()>>> list) { std::lock_guard<std::mutex> lock(m_); for (auto &a : list) add(a.first, std::move(a.second)); }
+  void forget(uint64_t id) {
     std::lock_guard<std::mutex> lock(m_);
+    for (auto i = list_.begin(); i != list_.end(); ++i) if (i->first.second == id) { list_.erase(i); return; }
+  }
+
+ private:
+  uint64_t add(uint64_t time, std::function<void()> f) {   // m_ is locked
     if (!running_) { running_ = true; std::thread([this] { loop(); }).detach(); }
     uint64_t id = ++last_;
     bool first = list_.empty() || time < list_.begin()->first.first;
@@ -373,12 +380,6 @@ class Alarms {
     if (first) signal_.set();
     return id;
   }
-  void forget(uint64_t id) {
-    std::lock_guard<std::mutex> lock(m_);
-    for (auto i = list_.begin(); i != list_.end(); ++i) if (i->first.second == id) { list_.erase(i); return; }
-  }
-
- private:
   void loop() {
     if (interrupts_) handler = true;
     else { self = new tskTaskControlBlock; self->name = name_; self->priority = priority_; self->core = 0; }
@@ -411,6 +412,7 @@ Alarms &softAlarms() { static auto *a = new Alarms("Tmr Svc", 1, false); return 
 std::recursive_mutex sim::interruptLock;
 void sim::interrupt(std::function<void()> f) { interruptAlarms().at(0, std::move(f)); }
 uint64_t sim::interruptAt(uint64_t time, std::function<void()> f) { return interruptAlarms().at(time, std::move(f)); }
+void sim::interruptsAt(std::vector<std::pair<uint64_t, std::function<void()>>> list) { interruptAlarms().all(std::move(list)); }
 void sim::forget(uint64_t id) { interruptAlarms().forget(id); }
 bool sim::inInterrupt() { return handler; }
 

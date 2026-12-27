@@ -94,7 +94,8 @@ void sonarDevice(int trigger, int echo, float centimeters);
 void sonarWrite(int pin, uint8_t level);
 
 /** Pulses on an input with exact times. digitalRead(), pulseIn() and interrupts see them as if they came from outside. */
-void playPulses(int pin, uint64_t start, const std::vector<uint32_t> &lengths, uint8_t first);
+struct PulseRow { int pin; uint64_t start; std::vector<uint32_t> lengths; uint8_t first; };   // first: 0 = begins with LOW
+void playPulses(const std::vector<PulseRow> &rows);
 bool pulsesRead(int pin, int *level);
 bool pulsesMeasure(int pin, int state, uint64_t timeout, unsigned long *width);
 
