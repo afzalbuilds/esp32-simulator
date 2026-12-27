@@ -11,7 +11,7 @@ import { after, test } from 'node:test';
 // Projects, files and libraries of the tests go into a folder of their own. What was compiled before is used again.
 const folder = mkdtempSync(join(tmpdir(), 'simulator-data-'));
 process.env.SIMULATOR_DATA = folder;
-const { serve } = await import('../server/http.mjs');
+const { closeBoards, serve } = await import('../server/http.mjs');
 
 const program = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => p && existsSync(p));
@@ -22,7 +22,7 @@ async function browser(t) {
   const server = process.env.SIMULATOR_ADDRESS ? null : await serve(0), address = process.env.SIMULATOR_ADDRESS || `http://127.0.0.1:${server.address().port}`, profile = mkdtempSync(join(tmpdir(), 'simulator-'));
   const chrome = spawn(program, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const over = new Promise(r => chrome.once('exit', r));
-  t.after(async () => { chrome.kill(); await over; server?.close(); server?.closeAllConnections();
+  t.after(async () => { chrome.kill(); await over; server?.close(); server?.closeAllConnections(); await closeBoards();
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a helper of Chrome still writes there. The system empties this folder */ }
   });
   const port = await new Promise((ok, no) => {
@@ -69,8 +69,11 @@ async function browser(t) {
 test('the page in Chrome', { skip: program ? false : 'Chrome was not found', timeout: 180000 }, async t => {
   const page = await browser(t);
 
-  await t.test('the row above the circuit fits into every window from 1280 to 1920', async () => {
-    await page.open('09-watering');
+  // Some Linux computers have only a font with very wide letters. Then a row may need a second line, but nothing may stick out of the window.
+  const fonts = { 'own font': '', 'wide font': 'Verdana, "DejaVu Sans"' }, write = font => page.js(`document.documentElement.style.fontFamily = ${JSON.stringify(fonts[font])}`);
+
+  for (const font of Object.keys(fonts)) await t.test(`the row above the circuit fits into every window from 1280 to 1920, ${font}`, async () => {
+    await page.open('09-watering'); await write(font);
     const inside = async what => { const r = await page.js(`(() => { const last = Math.max(...[...document.querySelectorAll('#tools *')].map(e => e.getBoundingClientRect().right)); return { last, page: document.documentElement.scrollWidth, window: innerWidth }; })()`); assert.ok(r.last <= r.window && r.page <= r.window, `${what}: ${JSON.stringify(r)}`); };
     for (const width of [1280, 1366, 1440, 1512, 1600, 1728, 1920]) {
       await page.width(width, 787);
@@ -107,14 +110,14 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`);
   });
 
-  await t.test('the lower area fits into every window, and every tab opens', async () => {
-    await page.open('44-bluetooth-le');
+  for (const font of Object.keys(fonts)) await t.test(`the lower area fits into every window, and every tab opens, ${font}`, async () => {
+    await page.open('44-bluetooth-le'); await write(font);
     for (const width of [1280, 1366, 1440, 1512, 1600, 1728, 1920]) {
       await page.width(width, 787);
       for (const tab of ['plotter', 'phone', 'files', 'libraries', 'serial']) {
         await page.click(`#tab-${tab}`);
         const r = await page.js(`(() => { const bar = [...document.querySelectorAll('#serial .bar *')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()); return { last: Math.max(...bar.map(b => b.right)), high: Math.max(...bar.map(b => b.bottom)) - Math.min(...bar.map(b => b.top)), page: document.documentElement.scrollWidth, window: innerWidth, open: document.querySelector('#tab-${tab}').getAttribute('aria-selected') }; })()`);
-        assert.ok(r.last <= r.window && r.page <= r.window && r.high < 60, `${tab}, ${width}: ${JSON.stringify(r)}`); assert.equal(r.open, 'true');
+        assert.ok(r.last <= r.window && r.page <= r.window && r.high < (fonts[font] ? 100 : 60), `${tab}, ${width}: ${JSON.stringify(r)}`); assert.equal(r.open, 'true');
       }
     }
     await page.width(1512, 787);

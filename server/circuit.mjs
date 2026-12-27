@@ -148,6 +148,12 @@ export class Circuit {
     this.solve(true, moments && { list: moments, recall: mask => logic.recall(mask), now: logic.mask });
     for (const io of pins) this.applyMode(io);
   }
+  /** A pin switches fast: its share of HIGH, and how often. This stays until a picture has shown it, also when the end comes earlier. So a short flash is always seen. */
+  setShare(n, share, hertz) { this.setPin(n, { share, hertz, seen: false, over: false }); }
+  /** false: the share still waits for its picture. */
+  endShare(n) { const io = this.board.gpio[n]; if (io?.share !== undefined && !io.seen) { io.over = true; return false; } this.setPin(n, { share: undefined }); return true; }
+  /** true: a share ended with this picture. */
+  pictureTaken() { let ended = false; for (const io of Object.values(this.board.gpio)) { io.seen = true; if (io.over) { io.over = false; io.share = undefined; ended = true; } } return ended; }
   /** Displays draw their own memory. That does not need a new calculation. */
   paint() { for (const p of this.parts) if (p.sum && parts[p.type].view) p.view = parts[p.type].view(p.sum, p, { png }); }
 

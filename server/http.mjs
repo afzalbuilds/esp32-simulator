@@ -84,6 +84,12 @@ function session(id, project) {
   if (!s) { s = new Session(id, cleanName(project)); s.listeners_ = 0; sessions.set(id, s); }
   return s;
 }
+/** Stops all boards. The result comes when their programs are gone: Windows deletes no folder that a program still uses. */
+export function closeBoards() {
+  const all = [...sessions.values()];
+  sessions.clear();
+  return Promise.all(all.map(s => { clearTimeout(s.goodbye); s.close(); return s.ended; }));
+}
 const actions = {
   circuit: (s, m) => s.setCircuit(m.circuit),
   run: (s, m) => { s.project = cleanName(m.project) || 'sketch'; s.source = join(base(m.folder), s.project); s.setCircuit(m.circuit); s.run(m.files).catch(e => { s.hint(`The simulator had a problem: ${e.message}`); s.setStatus('error'); }); },
@@ -145,7 +151,7 @@ export async function serve(port) {
         const send = e => res.write(`data: ${JSON.stringify(e)}\n\n`);
         s.on('event', send); s.listeners_++; clearTimeout(s.goodbye);
         send({ type: 'state', ...s.state() });
-        req.on('close', () => { s.off('event', send); if (--s.listeners_ === 0) s.goodbye = setTimeout(() => { s.close(); sessions.delete(s.id); }, 8000); });   // the window was closed
+        req.on('close', () => { s.off('event', send); if (--s.listeners_ === 0 && sessions.has(s.id)) s.goodbye = setTimeout(() => { s.close(); sessions.delete(s.id); }, 8000); });   // the window was closed
         return;
       }
       const path = posix.normalize(url.pathname === '/' ? '/web/index.html' : url.pathname);
@@ -154,7 +160,7 @@ export async function serve(port) {
     } catch (e) { if (!res.headersSent) reply(e.code === 'ENOENT' ? 404 : 400, { error: e.code === 'ENOENT' ? 'Not found' : e.message }); }
   });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, ok); });
-  const quit = () => { for (const s of sessions.values()) s.close(); process.exit(0); };
+  const quit = () => { closeBoards(); process.exit(0); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
   return server;
 }

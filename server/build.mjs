@@ -40,7 +40,7 @@ export const knownHeaders = Object.fromEntries(Object.entries({
   'DHT sensor library': 'DHT', 'Adafruit Unified Sensor': 'Adafruit_Sensor', ArduinoIoTCloud: 'ArduinoIoTCloud', Arduino_ConnectionHandler: 'Arduino_ConnectionHandler', ArduinoMqttClient: 'ArduinoMqttClient', PubSubClient: 'PubSubClient',
   Arduino_DebugUtils: 'Arduino_DebugUtils', ArduinoHttpClient: 'ArduinoHttpClient URLParser', Arduino_CloudUtils: 'Arduino_TinyCBOR Arduino_CBOR Arduino_SHA256 Arduino_TimedAttempt Arduino_Lzss Arduino_CRC32',
   'Adafruit SSD1306': 'Adafruit_SSD1306', 'Adafruit SH110X': 'Adafruit_SH110X', 'Adafruit GFX Library': 'Adafruit_GFX', 'Adafruit BusIO': 'Adafruit_I2CDevice Adafruit_SPIDevice', 'Adafruit ILI9341': 'Adafruit_ILI9341', 'Adafruit ST7735 and ST7789 Library': 'Adafruit_ST7735 Adafruit_ST7789 Adafruit_ST77xx',
-  'Adafruit NeoPixel': 'Adafruit_NeoPixel', 'Adafruit BME280 Library': 'Adafruit_BME280', 'Adafruit BMP280 Library': 'Adafruit_BMP280', 'Adafruit MPU6050': 'Adafruit_MPU6050', 'LiquidCrystal I2C': 'LiquidCrystal_I2C', LiquidCrystal: 'LiquidCrystal', U8g2: 'U8g2lib U8x8lib',
+  'Adafruit NeoPixel': 'Adafruit_NeoPixel', 'Adafruit BME280 Library': 'Adafruit_BME280', 'Adafruit BMP280 Library': 'Adafruit_BMP280', 'Adafruit MPU6050': 'Adafruit_MPU6050', 'LiquidCrystal I2C': 'LiquidCrystal_I2C', LiquidCrystal_PCF8574: 'LiquidCrystal_PCF8574', LiquidCrystal: 'LiquidCrystal', U8g2: 'U8g2lib U8x8lib',
   ESP32Servo: 'ESP32Servo', Stepper: 'Stepper', AccelStepper: 'AccelStepper', Keypad: 'Keypad', OneWire: 'OneWire', DallasTemperature: 'DallasTemperature', RTClib: 'RTClib', MFRC522: 'MFRC522', 'HX711 Arduino Library': 'HX711', TM1637: 'TM1637Display', MD_MAX72XX: 'MD_MAX72xx', MD_Parola: 'MD_Parola',
   LedControl: 'LedControl', BH1750: 'BH1750', TinyGPSPlus: 'TinyGPSPlus TinyGPS++', IRremote: 'IRremote IRremote.hpp', ArduinoJson: 'ArduinoJson', Arduino_JSON: 'Arduino_JSON', WiFiManager: 'WiFiManager', FastLED: 'FastLED', 'ESP Async WebServer': 'ESPAsyncWebServer', 'Async TCP': 'AsyncTCP', Bounce2: 'Bounce2', NTPClient: 'NTPClient', MQTT: 'MQTT', WebSockets: 'WebSocketsClient WebSocketsServer',
   TFT_eSPI: 'TFT_eSPI', 'ESP8266 and ESP32 OLED driver for SSD1306 displays': 'SSD1306Wire SH1106Wire', MPU6050: 'MPU6050 I2Cdev', MPU6050_light: 'MPU6050_light', NewPing: 'NewPing', 'DHT sensor library for ESPx': 'DHTesp', 'Adafruit ADS1X15': 'Adafruit_ADS1X15',
@@ -214,8 +214,10 @@ export async function build(files, dir, report = () => {}) {
   if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
 
   report('Linking');
-  const binary = join(dir, windows ? 'sketch.exe' : 'sketch');
-  const link = () => run(compiler.cxx, ['-pthread', ...selfCheck(), ...(process.env.SIMULATOR_CHECK ? [process.platform === 'darwin' ? '-Wl,-undefined,dynamic_lookup' : '-Wl,--unresolved-symbols=ignore-all'] : []), ...results.map(r => slash(r.object)), '-o', slash(binary), process.platform === 'darwin' ? '-Wl,-dead_strip' : '-Wl,--gc-sections', ...(windows ? ['-static', '-lws2_32'] : [])]);
+  const binary = join(dir, windows ? 'sketch.exe' : 'sketch'), objects = results.map(r => slash(r.object));
+  // Objects outside of all functions must start in this order: runtime, libraries, sketch. Many libraries set their pins at that moment. A program for Windows starts with the last file.
+  if (windows) objects.reverse();
+  const link = () => run(compiler.cxx, ['-pthread', ...selfCheck(), ...(process.env.SIMULATOR_CHECK ? [process.platform === 'darwin' ? '-Wl,-undefined,dynamic_lookup' : '-Wl,--unresolved-symbols=ignore-all'] : []), ...objects, '-o', slash(binary), process.platform === 'darwin' ? '-Wl,-dead_strip' : '-Wl,--gc-sections', ...(windows ? ['-static', '-lws2_32'] : [])]);
   let linked = await link();
   // A virus scanner can hold the old program for a moment.
   for (let i = 0; windows && !linked.ok && i < 5 && /denied|in use|cannot open output/i.test(linked.stderr); i++) { await new Promise(r => setTimeout(r, 300)); linked = await link(); }

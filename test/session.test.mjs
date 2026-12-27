@@ -358,7 +358,7 @@ test('a program that the computer refuses to start is explained, and the board c
 test('a pin that switches very fast gives a weaker, steady light, and a short flash is seen', async () => {
   const b = board('t-fast'), pictures = () => b.all.events.filter(e => e.type === 'state').map(e => ({ light: view(e, 'led').light, onBoard: view(e, 'board').led, pin: e.levels.D2, tone: view(e, 'buzzer').hz }));
   const last = {}, view = (e, id) => (e.seen ??= Object.assign(last, Object.fromEntries(Object.entries(e.parts).map(([k, p]) => [k, p.view]))) && { ...last })[id];   // an event has only the parts that changed
-  const next = async (letter, wait = 200) => { b.s.serialIn(letter); await sleep(wait); b.all.events.length = 0; await b.until(() => pictures().length >= 11); return pictures(); };
+  const next = async (letter, wait = 200) => { b.s.serialIn(letter); await sleep(wait); pictures(); b.all.events.length = 0; await b.until(() => pictures().length >= 11); return pictures(); };
   b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'r', type: 'resistor', x: 300, y: 200 }, { id: 'led', type: 'led', x: 300, y: 0 }, { id: 'buzzer', type: 'buzzer', x: 500, y: 0, props: { kind: 'passive' } }],
     wires: [{ from: 'board.D2', to: 'r.a' }, { from: 'r.b', to: 'led.anode' }, { from: 'led.cathode', to: 'board.GND.2' }, { from: 'buzzer.plus', to: 'board.D4' }, { from: 'buzzer.minus', to: 'board.GND.2' }] });
   await b.run(`void setup() { Serial.begin(115200); pinMode(4, OUTPUT); pinMode(2, OUTPUT); digitalWrite(2, HIGH); Serial.println("ready"); }
@@ -386,6 +386,20 @@ void loop() {
   await sleep(150);
   assert.equal(pictures().at(-1).light, full);
   b.s.close();
+});
+
+test('a short flash is seen, also when its end is here before the picture', async () => {
+  const b = board('t-flash'), lights = () => b.all.events.filter(e => e.type === 'state' && e.parts.led).map(e => e.parts.led.view.light);
+  b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'r', type: 'resistor', x: 300, y: 200 }, { id: 'led', type: 'led', x: 300, y: 0 }],
+    wires: [{ from: 'board.D2', to: 'r.a' }, { from: 'r.b', to: 'led.anode' }, { from: 'led.cathode', to: 'board.GND.2' }] });
+  await b.until(() => lights().at(-1) === 0);
+  b.s.fromSketch('M 2 3 0');
+  for (let i = 1; i <= 3; i++) {
+    for (const line of ['W 2 1', 'W 2 0', 'F 2 0.1600 0.0', 'F 2']) b.s.fromSketch(line);   // the lines of one flash arrive together, as on a busy computer
+    await b.until(() => lights().filter(l => l > 0.3 && l < 0.6).length === i && lights().at(-1) === 0);
+  }
+  b.s.fromSketch('F 2 0.5000 100.0'); await b.until(() => lights().at(-1) > 0.6);
+  b.s.fromSketch('F 2'); await b.until(() => lights().at(-1) === 0);   // seen before: it ends at once
 });
 
 test('a restart by the sketch works while a pin switches fast', async () => {
@@ -468,6 +482,16 @@ test('an object that reads its button before setup() sees the pull-up resistor',
     void loop() { delay(100); }`);
   await b.until(() => b.all.log.includes('first '));
   assert.match(b.all.log, /first 1\./);
+  assert.deepEqual(b.s.hints, []);
+});
+
+test('an object that sets its pin before setup() can switch it later', async () => {
+  // Many libraries call pinMode() at this moment, for example for a display. That message must not get lost, on no system.
+  const b = board('t-early');
+  await b.run(`struct Lamp { int pin; Lamp(int p) : pin(p) { pinMode(p, OUTPUT); } void on() { digitalWrite(pin, HIGH); } } lamp(2);
+    void setup() { Serial.begin(115200); pinMode(2, OUTPUT); lamp.on(); Serial.println("on"); }
+    void loop() { delay(100); }`);
+  await b.until(() => b.all.log.includes('on') && b.s.circuit.board.levels?.D2 === 'high');
   assert.deepEqual(b.s.hints, []);
 });
 

@@ -13,10 +13,12 @@
 - **Files:** LittleFS, SPIFFS, FFat, `EEPROM` and the microSD card. The tab **Files** shows them.
 - **Plotter:** draws the numbers of the sketch as curves.
 - **More of the ESP32:** FreeRTOS tasks and queues, deep and light sleep, hardware timers, touch pins, analog outputs, the pulse counter, I2C, SPI, 1-Wire, three serial ports, UDP, `HTTPClient`, Wi-Fi search and events.
-- **The page:** groups in the list of examples, search for parts, zoom, undo, a ZIP file with the sketch and its circuit, keyboard shortcuts.
+- **The page:** groups in the list of examples, search for parts, zoom, undo, a ZIP file with the sketch and its circuit, keyboard shortcuts. Its rows also fit with the wide letters of some Linux computers.
 - **Old code** from the internet gets an explanation when it was written for core 2.x: which name is new, and what to write instead.
 - A DHT11 or DHT22 sensor and an infrared receiver give right values also when the computer is very busy.
 - `digitalWrite(pin, HIGH)` on an input now says that `INPUT_PULLUP` is the right way for a pull-up resistor.
+- **Windows:** libraries that set their pins before `setup()`, for example for an LCD with single wires, work now. In 0.1.0 Windows started the parts of a program in the wrong order, and these pins stayed dead.
+- A short flash of an LED is always seen. On a busy computer the page could miss it.
 - A motor directly at a pin: the bar now says that the pin has to carry too much current. In 0.1.0 it talked about a short circuit.
 - **Arduino Cloud:** the complete library `ArduinoIoTCloud` 2.10.0 builds and runs. In 0.1.0 it did not compile. It was tested with the real Arduino Cloud: login, sensor values on a dashboard, and a switch that turns on the light. With a wrong key, the server refuses the login, as it should.
 - **Windows, Linux, Mac with an Intel chip:** all tests pass there now. They run on GitHub's computers after every change.

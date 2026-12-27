@@ -218,7 +218,7 @@ export class Session extends EventEmitter {
     else if (kind === 'M') { board.setPin(n, { mode: +b, duty: undefined, share: undefined, volts: undefined }); this.logic.pin(n, board.board.gpio[n].drive, +c); this.changed(); }
     else if (kind === 'W') { board.setPin(n, { output: +b, duty: undefined }); this.logic.pin(n, board.board.gpio[n].drive); this.changed(); }
     else if (kind === 'P') { board.setPin(n, { mode: 3, duty: +b, frequency: +c, share: undefined, volts: undefined }); this.changed(); }
-    else if (kind === 'F') { const on = b !== undefined; board.setPin(n, { share: on ? +b : undefined, hertz: +c }); if (on) this.show(); else this.changed(); }
+    else if (kind === 'F') { if (b !== undefined) { board.setShare(n, +b, +c); this.show(); } else if (board.endShare(n)) this.changed(); }
     else if (kind === 'V') { board.setPin(n, { volts: b === undefined ? undefined : +b / 1000, duty: undefined, share: undefined }); this.changed(); }
     else if (kind === 'S') { this.logic.spi(n, +b, +c, Buffer.from(e || '', 'hex')); this.show(); }
     else if (kind === 'Z') { this.logic.colors(board.nodeOf(n), Buffer.from(b || '', 'hex')); this.show(); }
@@ -317,7 +317,7 @@ export class Session extends EventEmitter {
     return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), network: this.network?.ssid ?? null, phone: this.phone.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
       parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.input }])) };
   }
-  show() { if (this.showing) return; this.showing = setTimeout(() => { this.showing = null; this.circuit.picture(this.logic); this.say('state', this.news()); }, 30); }
+  show() { if (this.showing) return; this.showing = setTimeout(() => { this.showing = null; this.circuit.picture(this.logic); this.say('state', this.news()); if (this.circuit.pictureTaken()) this.changed(); }, 30); }
   /** For the page: only the parts that changed since the last time. */
   news() {
     const { phone, parts, ...all } = this.state(), changed = (id, value) => { const text = JSON.stringify(value); if (this.told.get(id) === text) return false; this.told.set(id, text); return true; };

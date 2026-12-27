@@ -1,8 +1,10 @@
 // What Windows, Linux and macOS say in different words. These tests need none of the other systems.
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import net from 'node:net';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { arduinoFolder, missingHeaders, readErrors, undefinedNames } from '../server/build.mjs';
+import { arduinoFolder, knownHeaders, missingHeaders, readErrors, root, undefinedNames } from '../server/build.mjs';
 import { openBridge } from '../server/netbridge.mjs';
 import { crashReason } from '../server/session.mjs';
 import { toCpp } from '../server/sketch.mjs';
@@ -10,6 +12,17 @@ import { toCpp } from '../server/sketch.mjs';
 test('the list of missing headers, also with spaces and Windows paths', () => {
   assert.deepEqual(missingHeaders('sketch.ino.o: C:/Users/name\\ B/src/sketch.ino.cpp \\\n  C:/Users/name\\ B/include/Arduino.h DHT.h \\\n  utility/x.h\n'), ['DHT.h', 'utility/x.h']);
   assert.deepEqual(missingHeaders('sketch.ino.o: /home/name\\ b/sketch.ino.cpp WiFiManager.h\n'), ['WiFiManager.h']);
+});
+
+test('every library of the examples is known by its name', () => {
+  // On a computer without this library the page names it, and the tests leave the example out.
+  let checked = 0;
+  for (const place of ['examples', 'test/sketches']) for (const name of readdirSync(join(root, place))) {
+    const dir = join(root, place, name), files = existsSync(join(dir, 'sketch.ino')) ? readdirSync(dir) : [];
+    for (const file of files.filter(f => /\.(ino|cpp|h)$/.test(f))) for (const [, header] of readFileSync(join(dir, file), 'utf8').matchAll(/^\s*#\s*include\s*[<"]([^>"]+\.h)[>"]/gm))
+      assert.ok(knownHeaders[header] || header === 'arduino_secrets.h' || existsSync(join(root, 'runtime/include', header)) || existsSync(join(dir, header)), `${header} of ${name}`), checked++;
+  }
+  assert.ok(checked > 50, `only ${checked} headers`);
 });
 
 test('compiler errors of Clang and GCC', () => {
