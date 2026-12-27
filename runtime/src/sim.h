@@ -16,7 +16,7 @@
 //                     K id | J id answer | N router settings | G (go) | b ... | n ...
 //                     E pin 0|1: send every change of this pin          Y 0|1: a chip answers on SPI
 //                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
-//                     C pin value: touch pin                            I pin delay time time ...: pulses on an input, LOW first
+//                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first
 //                     V number data: serial ports 1 and 2               C port id: somebody wants to talk to a server of the sketch (sent as "c")
 // Data is always written in hex.
 #pragma once

@@ -76,7 +76,9 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 #serial input[type=checkbox], #serial input[type=range] { accent-color: #7db6f5; }
 #views { display: flex; gap: 2px; } #views button { position: relative; background: none; color: #b9c7cc; padding: 8px 12px; } #views button:hover { color: #fff; } #views button[aria-selected=true] { background: #2c4350; color: #fff; }
 #views [data-news]::after { content: ""; position: absolute; top: 7px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #ffb02e; }
-#serial .tools { display: flex; gap: 12px; align-items: center; margin-left: auto; min-width: 0; } #send, #find { display: flex; gap: 8px; } #send input { width: 160px; } #serial #find { gap: 8px; } #find input { width: 330px; }
+/* The text field takes the room that is left. So the row fits with every font, and only a very wide one needs a second line. */
+#serial .tools { display: flex; gap: 12px; align-items: center; justify-content: end; flex: 1 1 min-content; min-width: 0; } #send, #serial #find { display: flex; justify-content: end; gap: 8px; } #send { flex: 1 1 auto; min-width: 0; }
+#send input, #find input { flex: 1 1 auto; width: 64px; max-width: 160px; min-width: 0; } #find input { max-width: 330px; }
 #log { margin: 0; padding: 10px 18px 14px; font: 19px/27px var(--mono); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; } #log .said { color: #a9bac0; }
 .view { overflow: auto; padding: 12px 18px; min-height: 0; } .view p { margin: 0; } .view h3 { margin: 10px 0 4px; font-size: 17px; } .view small { color: #a9bac0; font-size: 15px; font-weight: 500; } .note { color: #c3d0d4; } .view .big { font-size: 21px; }
 .view button, .view .quiet { padding: 5px 12px; } .view a.quiet { color: inherit; text-decoration: none; font-weight: 600; }
@@ -114,10 +116,9 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 /* The state of the Wi-Fi gets a second line in the same row, with room for the longest text. So nothing moves when it changes. */
 @media (max-width: 1900px) { #wifi-now { display: block; } #wifi-state { min-width: 9.2em; } #serial .tools .wide { display: none; } }
 @media (max-width: 1660px) { .picker select { width: 270px; } #about { font-size: 15px; } #tools, #router, #inspector { gap: 12px; } #rssi { width: 60px; } #inspector:has(label ~ label) h3 { max-width: 7em; white-space: normal; line-height: 1.15; } }
-@media (max-width: 1500px) { :root { font-size: 15px; } #editor pre, #editor textarea { font-size: 16px; line-height: 25px; } #log { font-size: 16px; line-height: 23px; } .picker select { width: 230px; } #about { font-size: 14px; } #tools { padding: 6px 10px; } #tools, #router, #inspector { gap: 6px 10px; } #rssi-text { width: 66px; } #inspector h3 { font-size: 16px; } #inspector input[inputmode] { width: 56px; } #send input { width: 120px; } #parts { width: 740px; } #views button { padding: 8px 10px; } #serial .bar { min-height: 52px; padding: 7px 10px; } #serial .tools { gap: 8px; } }
+@media (max-width: 1500px) { :root { font-size: 15px; } #editor pre, #editor textarea { font-size: 16px; line-height: 25px; } #log { font-size: 16px; line-height: 23px; } .picker select { width: 230px; } #about { font-size: 14px; } #tools { padding: 6px 10px; } #tools, #router, #inspector { gap: 6px 10px; } #rssi-text { width: 66px; } #inspector h3 { font-size: 16px; } #inspector input[inputmode] { width: 56px; } #parts { width: 740px; } #views button { padding: 8px 10px; } #serial .bar { min-height: 52px; padding: 7px 10px; } #serial .tools { gap: 8px; } }
 @media (max-width: 1900px) { #serial .tools .long { display: none; } }
-@media (max-width: 1720px) { #send input { width: 130px; } #find input { width: 230px; } }
 @media (max-width: 1660px) { #views .wide { display: none; } }
-@media (max-width: 1340px) { #send input { width: 96px !important; } #views button { padding: 8px 9px; } #about { display: none; } #tools { padding: 6px 8px; } #tools, #router, #inspector { gap: 6px 8px; } #rssi { width: 40px; } }
+@media (max-width: 1340px) { #views button { padding: 8px 9px; } #about { display: none; } #tools { padding: 6px 8px; } #tools, #router, #inspector { gap: 6px 8px; } #rssi { width: 40px; } }
 @media (max-width: 1279px) { #router, #inspector { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .turning { animation-duration: 4s; } }

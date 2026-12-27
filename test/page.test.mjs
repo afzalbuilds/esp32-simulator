@@ -22,7 +22,7 @@ async function browser(t) {
   const server = process.env.SIMULATOR_ADDRESS ? null : await serve(0), address = process.env.SIMULATOR_ADDRESS || `http://127.0.0.1:${server.address().port}`, profile = mkdtempSync(join(tmpdir(), 'simulator-'));
   const chrome = spawn(program, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const over = new Promise(r => chrome.once('exit', r));
-  t.after(async () => { chrome.kill(); await over; server?.close(); server?.closeAllConnections(); await closeBoards();
+  t.after(async () => { chrome.kill(); await over; chrome.stderr.destroy(); server?.close(); server?.closeAllConnections(); await closeBoards();
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a helper of Chrome still writes there. The system empties this folder */ }
   });
   const port = await new Promise((ok, no) => {

@@ -402,6 +402,31 @@ test('a short flash is seen, also when its end is here before the picture', asyn
   b.s.fromSketch('F 2'); await b.until(() => lights().at(-1) === 0);   // seen before: it ends at once
 });
 
+test('a rotary knob is counted right, also when the program reads its turns late', async () => {
+  const b = board('t-late-knob'), send = b.s.toSketch, late = [];
+  b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'knob', type: 'encoder', x: 0, y: 200 }],
+    wires: [['vcc', '3V3'], ['gnd', 'GND.1'], ['clk', 'D25'], ['dt', 'D33']].map(([a, z]) => ({ from: `knob.${a}`, to: `board.${z}` })) });
+  await b.run(`volatile int count = 0;
+void changed() {   // counts only when the two pins change in the right order
+  static int before = 3;
+  static const int8_t steps[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
+  int now = digitalRead(25) << 1 | digitalRead(33);
+  count += steps[before << 2 | now];
+  before = now;
+}
+void setup() {
+  Serial.begin(115200);
+  for (int pin : {25, 33}) { pinMode(pin, INPUT_PULLUP); attachInterrupt(pin, changed, CHANGE); }
+  Serial.println("ready");
+}
+void loop() { static int told = 0; delay(50); if (count != told) Serial.printf("count %d.\\n", told = count); }`);
+  await b.until(() => b.all.log.includes('ready'));
+  b.s.toSketch = line => { if (line.startsWith('I ')) late.push(line); else send.call(b.s, line); };
+  for (const turn of [1, 2, 3, 2]) { b.s.setInput('knob', 'turn', turn); await sleep(30); }   // on a busy computer the program reads nothing now ...
+  for (const line of late) { send.call(b.s, line); await sleep(7); }                           // ... and then one line after the other
+  await b.until(() => b.all.log.includes('count 12.') && b.all.log.trim().endsWith('count 8.'));
+});
+
 test('a restart by the sketch works while a pin switches fast', async () => {
   const b = board('t-restart');
   await b.run('void setup() { Serial.begin(115200); pinMode(2, OUTPUT); Serial.printf("reason %d\\n", esp_reset_reason()); }\nvoid loop() { digitalWrite(2, HIGH); digitalWrite(2, LOW); if (millis() > 150) ESP.restart(); }');

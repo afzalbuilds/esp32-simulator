@@ -15,7 +15,7 @@
 - **More of the ESP32:** FreeRTOS tasks and queues, deep and light sleep, hardware timers, touch pins, analog outputs, the pulse counter, I2C, SPI, 1-Wire, three serial ports, UDP, `HTTPClient`, Wi-Fi search and events.
 - **The page:** groups in the list of examples, search for parts, zoom, undo, a ZIP file with the sketch and its circuit, keyboard shortcuts. Its rows also fit with the wide letters of some Linux computers.
 - **Old code** from the internet gets an explanation when it was written for core 2.x: which name is new, and what to write instead.
-- A DHT11 or DHT22 sensor and an infrared receiver give right values also when the computer is very busy.
+- A DHT11 or DHT22 sensor, an infrared receiver and a rotary knob give right values also when the computer is very busy.
 - `digitalWrite(pin, HIGH)` on an input now says that `INPUT_PULLUP` is the right way for a pull-up resistor.
 - **Windows:** libraries that set their pins before `setup()`, for example for an LCD with single wires, work now. In 0.1.0 Windows started the parts of a program in the wrong order, and these pins stayed dead.
 - A short flash of an LED is always seen. On a busy computer the page could miss it.

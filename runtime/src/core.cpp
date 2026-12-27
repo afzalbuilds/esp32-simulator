@@ -135,12 +135,14 @@ std::string sim::unhex(const char *s, size_t length) {
 static volatile uint32_t portIn[2];
 /** In one step. Two tasks can switch two pins at the same time, and no change may get lost. */
 static void setBit(volatile uint32_t &word, int pin, bool on) { uint32_t bit = 1u << (pin & 31); if (on) __atomic_fetch_or(&word, bit, __ATOMIC_SEQ_CST); else __atomic_fetch_and(&word, ~bit, __ATOMIC_SEQ_CST); }
+static void pulsesLine(const char *s);
 static void received(const std::string &text) {
   const char *line = text.c_str();
   int pin = -1, value, used = 0;
   float a, b;
   if (line[0] == 'b') { bluetoothLine(line + 1); return; }
   if (line[0] == 'n') { boardLine(line + 1); return; }
+  if (line[0] == 'I') { pulsesLine(line + 1); return; }
   if (line[0] == 'J') {
     unsigned id = 0;
     if (sscanf(line, "J %u %n", &id, &used) < 1) return;
@@ -178,12 +180,6 @@ static void received(const std::string &text) {
     case 'C': pins[pin].touch = atoi(rest); break;
     case 'O': oneWireDevices(pin, rest); break;
     case 'Q': if (sscanf(rest, "%d %f", &value, &a) == 2) sonarDevice(pin, value, a); break;
-    case 'I': {
-      std::vector<uint32_t> times;
-      for (char *end; *rest; rest = end) { unsigned long t = strtoul(rest, &end, 10); if (end == rest) break; times.push_back(static_cast<uint32_t>(t)); }
-      if (times.size() > 1) { uint32_t delay = times[0]; times.erase(times.begin()); playPulses(pin, realMicros() + 300 + delay, times, 0); }
-      break;
-    }
     default: break;
   }
 }
@@ -295,27 +291,35 @@ bool getLocalTime(struct tm *info, uint32_t) { time_t now = time(nullptr); local
 
 // ---------- Ticker ----------
 struct Ticker::State { esp_timer_handle_t timer = nullptr; callback_function_t f; ~State() { esp_timer_stop(timer); esp_timer_delete(timer); } };
+static std::mutex tickerMutex;   // the function of a Ticker may call detach(), while loop() asks active()
 void Ticker::start(uint64_t us, callback_function_t f, bool again) {
   detach();
-  state_ = std::make_shared<State>();
-  state_->f = std::move(f);
+  auto s = std::make_shared<State>();
+  s->f = std::move(f);
   esp_timer_create_args_t how = {};
   how.callback = [](void *state) { static_cast<State *>(state)->f(); };
-  how.arg = state_.get();
-  esp_timer_create(&how, &state_->timer);
-  if (again) esp_timer_start_periodic(state_->timer, us); else esp_timer_start_once(state_->timer, us);
+  how.arg = s.get();
+  esp_timer_create(&how, &s->timer);
+  { std::lock_guard<std::mutex> lock(tickerMutex); state_ = s; }
+  if (again) esp_timer_start_periodic(s->timer, us); else esp_timer_start_once(s->timer, us);
 }
 void Ticker::detach() {
-  static std::vector<std::shared_ptr<State>> old;   // a function that is just running must not lose its memory
-  static std::mutex m;
-  if (!state_) return;
-  esp_timer_stop(state_->timer);
-  std::lock_guard<std::mutex> lock(m);
-  old.push_back(std::move(state_));
-  state_.reset();
-  if (old.size() > 50) old.erase(old.begin());
+  static auto *old = new std::vector<std::shared_ptr<State>>;   // a function that is just running must not lose its memory
+  std::shared_ptr<State> s, gone;
+  {
+    std::lock_guard<std::mutex> lock(tickerMutex);
+    s.swap(state_);
+    if (!s) return;
+    old->push_back(s);
+    if (old->size() > 50) { gone = old->front(); old->erase(old->begin()); }
+  }
+  esp_timer_stop(s->timer);
 }
-bool Ticker::active() const { return state_ && esp_timer_is_active(state_->timer); }
+bool Ticker::active() const {
+  std::shared_ptr<State> s;
+  { std::lock_guard<std::mutex> lock(tickerMutex); s = state_; }
+  return s && esp_timer_is_active(s->timer);
+}
 
 // ---------- pins ----------
 static bool badPin(uint8_t pin, const char *what) {
@@ -368,8 +372,18 @@ static void levelChanged(uint8_t pin, uint8_t level) {
   outputsChanged();
 }
 static struct Dac { bool on = false, late = false; int millivolts = 0; uint64_t told = 0; } dac[2];
+static std::mutex dacMutex;
 static void dacTick() {
+  std::lock_guard<std::mutex> lock(dacMutex);
   for (int i = 0; i < 2; i++) if (dac[i].late) { dac[i].late = false; dac[i].told = realMicros(); send("V %d %d", 25 + i, dac[i].millivolts); }
+}
+/** Returns true if there was an analog output on this pin. */
+static bool dacOff(uint8_t pin) {
+  if (pin != 25 && pin != 26) return false;
+  std::lock_guard<std::mutex> lock(dacMutex);
+  bool was = dac[pin - 25].on;
+  dac[pin - 25] = Dac();
+  return was;
 }
 static void fastTick() {
   dacTick();
@@ -431,7 +445,7 @@ static void setMode(uint8_t pin, uint8_t mode) {
   if ((mode & OUTPUT) == OUTPUT) { tooEarly[pin] = 0; wasOutput[pin] = true; }
   bool same = pins[pin].mode == mode && !pwm[pin].on;
   pwm[pin].on = false;
-  if (pin == 25 || pin == 26) { if (dac[pin - 25].on) { dac[pin - 25] = Dac(); queue("V " + std::to_string(pin)); same = false; } }
+  if (dacOff(pin)) { queue("V " + std::to_string(pin)); same = false; }
   pins[pin].mode = mode;
   if (oneWireMode(pin, mode)) return;
   dhtPinMode(pin, mode);
@@ -532,17 +546,18 @@ bool dacWrite(uint8_t pin, uint8_t value) {
   if (pin != 25 && pin != 26) { hint("dacWrite works only on GPIO 25 and GPIO 26."); return false; }
   Dac &d = dac[pin - 25];
   int mv = static_cast<int>(lround(value * 3300 / 255.0));
-  if (d.on && d.millivolts == mv) return true;
-  if (!d.on) { endFast(pin); pwm[pin].on = false; pins[pin].mode = ANALOG; }
-  d.on = true; d.millivolts = mv; d.late = true;
+  bool first, soon;
+  { std::lock_guard<std::mutex> lock(dacMutex); if (d.on && d.millivolts == mv) return true; first = !d.on; }
+  if (first) { endFast(pin); pwm[pin].on = false; pins[pin].mode = ANALOG; }
+  { std::lock_guard<std::mutex> lock(dacMutex); d.on = d.late = true; d.millivolts = mv; soon = realMicros() - d.told > 2000; }
   outputsChanged();
   switched = true;
-  if (realMicros() - d.told > 2000) dacTick();   // a loop that writes a wave is much faster than the page
+  if (soon) dacTick();   // a loop that writes a wave is much faster than the page
   return true;
 }
 bool dacDisable(uint8_t pin) {
   if (pin != 25 && pin != 26) return false;
-  if (dac[pin - 25].on) { dac[pin - 25] = Dac(); pins[pin].mode = 0; send("V %d", pin); outputsChanged(); }
+  if (dacOff(pin)) { pins[pin].mode = 0; send("V %d", pin); outputsChanged(); }
   return true;
 }
 
@@ -550,7 +565,7 @@ bool dacDisable(uint8_t pin) {
 static void sendPwm(uint8_t pin) {
   Pwm &p = pwm[pin];
   endFast(pin);
-  if ((pin == 25 || pin == 26) && dac[pin - 25].on) { dac[pin - 25] = Dac(); queue("V " + std::to_string(pin)); }
+  if (dacOff(pin)) queue("V " + std::to_string(pin));
   p.on = true;
   pins[pin].mode = OUTPUT;
   double duty = p.duty >= (1u << p.bits) - 1 ? 1.0 : p.duty / static_cast<double>(1u << p.bits);
@@ -719,13 +734,14 @@ static void edge(int pin, int level) {
 void sim::inputChanged(int pin, int level) { { std::lock_guard<std::mutex> lock(irqMutex); if (!irqs[pin].handler) { irqs[pin].last = level; return; } } interrupt([pin, level] { edge(pin, level); }); }
 
 // Pulses with exact times, for example the echo of a distance sensor.
-static struct Pulses { uint64_t start = 0, end = 0; std::vector<uint64_t> edges; uint8_t first = 0; } pulses[kPins];
+static struct Pulses { std::atomic<uint64_t> end{0}; std::vector<uint64_t> edges; uint8_t first = 0; } pulses[kPins];
 static std::mutex pulsesMutex;
 void sim::playPulses(int pin, uint64_t start, const std::vector<uint32_t> &lengths, uint8_t first) {
+  bool counted = isCounted(pin);   // before the lock: the counter keeps its own lock while it reads the pins, and two locks in the other order would wait for each other forever
   std::lock_guard<std::mutex> lock(pulsesMutex);
   Pulses &p = pulses[pin];
   bool behind = p.end > realMicros() && start >= p.end && first == p.first && p.edges.size() % 2 == 0;   // the pulses before are still running
-  if (!behind) { p.start = start; p.first = first; p.edges.clear(); }
+  if (!behind) { p.first = first; p.edges.clear(); }
   size_t from = p.edges.size();
   p.edges.push_back(start);
   uint64_t t = start;
@@ -733,8 +749,22 @@ void sim::playPulses(int pin, uint64_t start, const std::vector<uint32_t> &lengt
   p.end = t;
   bool wanted;
   { std::lock_guard<std::mutex> lock2(irqMutex); wanted = irqs[pin].handler != nullptr; if (!behind) irqs[pin].last = !first; }
-  bool counted = isCounted(pin);
   if (wanted || counted) for (size_t i = from; i < p.edges.size(); i++) { uint64_t at = p.edges[i]; int level = i % 2 ? !first : first; interruptAt(at, [=] { Punctual here(at); if (counted) countPulse(pin, level); if (wanted) edge(pin, level); }); }
+}
+/** "25 0 10000;33 5000 10000": for every pin the delay, then the times LOW, HIGH, LOW ... All pins of a line start together, so their
+ *  order is right on a slow computer, too. And they wait until the pulses before are over, with a pause of 12 ms. */
+static void pulsesLine(const char *s) {
+  struct Row { int pin; int64_t delay; std::vector<uint32_t> times; };
+  std::vector<Row> rows;
+  for (bool more = true; more; s++) {
+    std::vector<uint32_t> n;
+    for (char *end;; s = end) { unsigned long v = strtoul(s, &end, 10); if (end == s) break; n.push_back(static_cast<uint32_t>(v)); }
+    if (n.size() > 2 && n[0] < kPins) rows.push_back({static_cast<int>(n[0]), n[1], {n.begin() + 2, n.end()}});
+    more = *s == ';';
+  }
+  int64_t start = static_cast<int64_t>(realMicros()) + 300;
+  for (const Row &r : rows) if (uint64_t end = pulses[r.pin].end) start = max(start, static_cast<int64_t>(end) + 12000 - r.delay);
+  for (const Row &r : rows) playPulses(r.pin, static_cast<uint64_t>(start + r.delay), r.times, 0);
 }
 bool sim::pulsesRead(int pin, int *level) {
   if (!pulses[pin].end) return false;

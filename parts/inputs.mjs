@@ -41,11 +41,7 @@ export const encoder = {
     const steps = p.input.turn - (p.mem.last ?? 0);
     p.mem.last = p.input.turn;
     if (!p.mem.on) return;
-    for (let i = 0; i < Math.min(20, Math.abs(steps)); i++) {
-      const now = Date.now(), start = Math.max(now, p.mem.free || 0), wait = (start - now) * 1000;
-      p.mem.free = start + 22;
-      api.pulses('clk', [10000], wait + (steps > 0 ? 0 : 5000)); api.pulses('dt', [10000], wait + (steps > 0 ? 5000 : 0));
-    }
+    for (let i = 0; i < Math.min(20, Math.abs(steps)); i++) api.pulses(steps > 0 ? { clk: [0, 10000], dt: [5000, 10000] } : { clk: [5000, 10000], dt: [0, 10000] });
   },
   measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, turn: p.input.turn, pressed: !!p.input.pressed, warn: weak(p, 2.9, '') }),
   draw: () => `${pcb(230, 180, '#22282b')}${pads(enc)}${press({ hold: 'pressed' }, 'Encoder: press the knob', `<circle cx="148" cy="72" r="46" fill="#8b979c" stroke="#59666c" stroke-width="4"/><g data-id="knob" style="transform-origin:148px 72px"><circle cx="148" cy="72" r="36" fill="#b9c2c6"/><path d="M148 42v22" stroke="#22282b" stroke-width="6" stroke-linecap="round"/></g>`)}

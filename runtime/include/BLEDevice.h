@@ -317,9 +317,9 @@ class BLEAdvertisedDevice {
 class BLEAdvertisedDeviceCallbacks { public: virtual ~BLEAdvertisedDeviceCallbacks() {} virtual void onResult(BLEAdvertisedDevice device) = 0; };
 class BLEScanResults {
  public:
-  int getCount() { return static_cast<int>(devices_.size()); }
-  BLEAdvertisedDevice getDevice(uint32_t i) { return i < devices_.size() ? devices_[i] : BLEAdvertisedDevice(); }
-  void dump() { for (auto &d : devices_) Serial.println(d.toString()); }
+  int getCount();   // the search may still go on, and add to the list
+  BLEAdvertisedDevice getDevice(uint32_t i);
+  void dump() { for (int i = 0; i < getCount(); i++) Serial.println(getDevice(static_cast<uint32_t>(i)).toString()); }
  private:
   friend struct SimBle; friend class BLEScan;
   std::vector<BLEAdvertisedDevice> devices_;

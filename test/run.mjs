@@ -171,7 +171,7 @@ for (const r of results) {
 }
 // Two tasks of a sketch or of a library may share a variable of their own, as on the real board. Only our own code must not do that.
 const ours = new Set(readdirSync(join(root, 'runtime'), { recursive: true }).map(f => basename(f)));
-const notOurs = report => { const first = [...report.matchAll(/^\s+#0 .*$/gm)].slice(0, 2).map(m => / ([\w.-]+\.(?:ino|cpp|c)):\d+/.exec(m[0])?.[1]); return first.length === 2 && first.every(f => f && !ours.has(f)); };
+const notOurs = report => { const first = [...report.matchAll(/^\s+#0 .*$/gm)].slice(0, 2).map(m => /[ /]([\w.-]+\.(?:ino|cpp|c)):\d+/.exec(m[0])?.[1]); return first.length === 2 && first.every(f => f && !ours.has(f)); };
 for (const file of watch ? readdirSync(found) : []) {
   const text = readFileSync(join(found, file), 'utf8'), reports = watch === 'threads' ? text.split('==================').filter(r => r.includes('WARNING') && !notOurs(r)) : [text];
   if (!reports.length) continue;

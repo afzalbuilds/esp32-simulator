@@ -50,10 +50,10 @@ export const infrared = {
   onInput(p, key, api) {
     if (!p.input.key || !p.mem.on) return;
     const bytes = [0x00, 0xFF, remote[p.input.key], remote[p.input.key] ^ 0xFF];
-    api.pulses('out', [9000, 4500, ...bytes.flatMap(b => Array.from({ length: 8 }, (_, i) => [560, b >> i & 1 ? 1690 : 560]).flat()), 560]);
+    api.pulses({ out: [0, 9000, 4500, ...bytes.flatMap(b => Array.from({ length: 8 }, (_, i) => [560, b >> i & 1 ? 1690 : 560]).flat()), 560] });
     p.mem.sent = Date.now();
   },
-  tick(p, api) { if (p.input.key && p.mem.on && Date.now() - p.mem.sent >= 108) { p.mem.sent = Date.now(); api.pulses('out', [9000, 2250, 560]); } },
+  tick(p, api) { if (p.input.key && p.mem.on && Date.now() - p.mem.sent >= 108) { p.mem.sent = Date.now(); api.pulses({ out: [0, 9000, 2250, 560] }); } },
   measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, key: p.input.key, warn: weak(p, 2.6, '') }),
   draw: () => `${pcb(118, 160, '#22282b')}<rect x="68" y="50" width="40" height="52" rx="6" fill="#0b0f11"/><circle cx="88" cy="76" r="13" fill="#2b3236"/>${pads(irPins)}<path data-id="beam" d="M132 70q-10 6 0 14M138 62q-18 15 0 30" fill="none" stroke="#d8352a" stroke-width="4" stroke-linecap="round"/>
     <rect x="150" y="3" width="156" height="300" rx="14" fill="#f4f6f5" stroke="#9aa5a8" stroke-width="2"/>${names.map((k, i) => { const x = 178 + i % 3 * 50, y = 30 + Math.floor(i / 3) * 41; return press({ hold: 'key', value: k }, `Remote: ${say[k] || k}`, `<circle cx="${x}" cy="${y}" r="18" fill="${i < 3 ? '#b3261e' : i < 9 ? '#2f6fed' : '#22282b'}" data-key="${k}"/>${text(x, y + 5, k, { class: 'part-text light small' })}`); }).join('')}`,

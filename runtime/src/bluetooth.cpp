@@ -150,7 +150,7 @@ static BLEScan *scanner = nullptr;
 static std::vector<BLEClient *> clients;
 static std::atomic<uint64_t> lonely{0};                          // the phone is gone, and nobody can find the board
 static std::atomic<bool> scanning{false};
-static uint64_t scanEnd = 0;
+static std::atomic<uint64_t> scanEnd{0};
 static bool first() { if (ready) return true; hint("BLEDevice::init(\"name\") must come first."); return false; }
 
 // Answers of another board. The task that asked waits for them.
@@ -263,6 +263,7 @@ struct SimBle {
     BLEAdvertisedDeviceCallbacks *callbacks;
     bool known = false;
     { Lock lock(m);
+      if (!scanning) return;
       for (auto &old : scanner->results_.devices_) if (old.address_ == d.address_) { old = d; known = true; }
       if (!known) scanner->results_.devices_.push_back(d);
       callbacks = scanner->callbacks_;
@@ -294,7 +295,7 @@ struct SimBle {
     later([c] { if (c->callbacks_) c->callbacks_->onDisconnect(c); });
     return true;
   }
-  static void scanDone() { if (scanner->done_) later([] { scanner->done_(*scanner->getResults()); }); }
+  static void scanDone() { if (scanner->done_) later([] { BLEScanResults all; { Lock lock(m); all = scanner->results_; } scanner->done_(all); }); }
   static BLEClient *connecting;
 };
 BLEClient *SimBle::connecting = nullptr;
@@ -381,6 +382,8 @@ String BLEAdvertisedDevice::toString() {
   return s;
 }
 BLEScan *BLEAdvertisedDevice::getScan() { return scanner; }
+int BLEScanResults::getCount() { Lock lock(m); return static_cast<int>(devices_.size()); }
+BLEAdvertisedDevice BLEScanResults::getDevice(uint32_t i) { Lock lock(m); return i < devices_.size() ? devices_[i] : BLEAdvertisedDevice(); }
 bool BLEScan::isScanning() { return scanning; }
 void BLEScan::clearResults() { Lock lock(m); results_.devices_.clear(); }
 void BLEScan::erase(BLEAddress address) { Lock lock(m); auto &d = results_.devices_; d.erase(std::remove_if(d.begin(), d.end(), [&](BLEAdvertisedDevice &x) { return x.getAddress() == address; }), d.end()); }

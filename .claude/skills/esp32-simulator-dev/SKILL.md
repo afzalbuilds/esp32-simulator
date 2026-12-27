@@ -73,7 +73,7 @@ A green test shows that the logic works. It does not show that a wire ends on th
 1. Copy the closest file in `parts/`. Each file exports one object with `type`, `label`, `pins`, `props`, `solve` and `draw`. The comment at the top of `parts/led.mjs` explains each field.
 2. Give pins the names printed on the real module. Learners compare the picture with the thing in their hand.
 3. Put the electrical behaviour in `solve`. It must also be right for the mistakes that beginners make: no GND wire, reversed LED, floating input.
-4. Sensors with a timing protocol (DHT22, 1-Wire) need a device model in `runtime/src/devices/`, because the browser cannot answer in microseconds. While such a sensor sends, use `frameClock()`: a clock that only goes on with the calls of the task, so that a busy computer does not corrupt the data. A part that sends pulses by itself uses `api.pulses()`, and the runtime plays them with exact times.
+4. Sensors with a timing protocol (DHT22, 1-Wire) need a device model in `runtime/src/devices/`, because the browser cannot answer in microseconds. While such a sensor sends, use `frameClock()`: a clock that only goes on with the calls of the task, so that a busy computer does not corrupt the data. A part that sends pulses by itself uses `api.pulses()`, and the runtime plays them with exact times. Pulses of several pins that belong together go into one call.
 5. The files in `parts/` also run in the browser. No `Buffer` and no Node module at the top level.
 6. Everything the user can operate needs a mouse action, a keyboard action and an `aria-label`.
 7. Add an example and a row in `docs/PARTS.md`.
@@ -110,7 +110,7 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | Command | For |
 |---|---|
 | `node test/run.mjs <names>` | Only these examples and sketches. Without names, everything |
-| `… --memory`, `… --threads` | Looks for wrong use of memory, and for tasks that disturb each other |
+| `… --memory`, `… --threads` | Looks for wrong use of memory, and for tasks that disturb each other. Run `--threads` in the Linux container: a Mac does not see two locks that wait for each other. Two small tests always fail then, because they make a mistake on purpose: a missing `loop()` and a crash |
 | `docker build -t esp32-simulator .`, then `docker run --rm esp32-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
 | `SIMULATOR_ADDRESS=http://localhost:8032 node --test test/page.test.mjs` | Tests the page of a simulator that is already running, for example in a container |
 
