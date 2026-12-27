@@ -38,9 +38,12 @@ test('a missing semicolon is reported with its line', async () => {
 });
 
 test('int variables in a list of small numbers are a warning, not an error, as on the real board', async () => {
-  const b = board('t-narrow'), r = await b.run('void setup() {\n  int r = 10, g = 20;\n  uint8_t color[] = { r, g };\n  Serial.begin(115200);\n  Serial.println(color[1]);\n}\nvoid loop() { delay(10); }\n');
-  assert.ok(r.ok, JSON.stringify(r.errors));
-  assert.equal(r.warnings[0].line, 3);
+  const b = board('t-narrow'), sketch = 'void setup() {\n  int r = 10, g = 20;\n  uint8_t color[] = { r, g };\n  Serial.begin(115200);\n  Serial.println(color[1]);\n}\nvoid loop() { delay(10); }\n';
+  for (const start of ['first', 'second']) {   // the second start takes the finished file, and the warning must still be there
+    const r = await b.run(sketch);
+    assert.ok(r.ok, JSON.stringify(r.errors));
+    assert.equal(r.warnings[0]?.line, 3, `${start} start`);
+  }
   await b.until(() => b.all.log.includes('20'));
   b.s.close();
 });

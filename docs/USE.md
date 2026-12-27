@@ -70,14 +70,21 @@ Never send the folder `secrets` to anybody. Git ignores it.
 
 ## A sketch from Arduino Cloud
 
-**Not tested with a real key yet.** The example **Arduino Cloud** has the same form as a sketch that Arduino Cloud makes.
+The simulated board logs in to the real Arduino Cloud. Then your dashboard works with it, as with a real board.
 
-1. Install these libraries: `ArduinoIoTCloud`, `Arduino_ConnectionHandler`, `Arduino_CloudUtils` and, for the sensor, `DHT sensor library`. The Library Manager of the Arduino IDE also installs what they need.
+**Give the simulator its own device in Arduino Cloud.** One key is for one board. If a real board uses the same key, the two throw each other out again and again.
+
+1. Install the library `ArduinoIoTCloud`. The Library Manager of the Arduino IDE also installs the other libraries that it needs: choose **Install All**.
 2. Put your device ID and your secret key into `secrets/arduino_secrets.h`, as above.
-3. Choose the example **Arduino Cloud**, press **Save as…** and give it a name.
-4. In Arduino Cloud, open your sketch. Copy the main file (it ends with `.ino`) into the tab `sketch.ino`, and copy `thingProperties.h` into the tab `thingProperties.h`.
-5. Look at the names in your `thingProperties.h` that begin with `SECRET_`. The same names must be in `secrets/arduino_secrets.h`. If one is different, change it there.
-6. Press **Save as…** with the same name, then **Start**.
+3. Choose an example that has your parts, for example **Blink** for a light on pin 2. Press **Save as…** and give it a name.
+4. In Arduino Cloud, open your sketch. Copy the main file (it ends with `.ino`) into the tab `sketch.ino`, in place of the old text.
+5. Press **+** next to the tabs, type the name `thingProperties.h`, and copy this file too.
+6. Look at the names in your `thingProperties.h` that begin with `SECRET_`. The same names must be in `secrets/arduino_secrets.h`. If one is different, change it there.
+7. Press **Save as…** with the same name. Choose the speed **9600** at the Serial Monitor, because the sketches from Arduino Cloud use it. Then press **Start**.
+
+The first lines say `Connection to "Simulator-WiFi" failed` and `Retrying`. This is normal. A few seconds later you see `Connected to Arduino IoT Cloud`.
+
+The example **Arduino Cloud** has the same form, with a sensor for temperature and humidity. It also needs the `DHT sensor library`.
 
 Do not copy the tab with your secrets into the page. The file in the folder `secrets` replaces it.
 

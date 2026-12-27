@@ -8,8 +8,9 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 - Wi-Fi: connect, wrong password, lost router, reconnect, signal strength
 - Encrypted connections with certificate check, to the Arduino Cloud server and others
 - Arduino's own Wi-Fi library `Arduino_ConnectionHandler` 1.2.0, with a router break
-- The complete library `ArduinoIoTCloud` 2.10.0 with `Arduino_ConnectionHandler` 1.3.0 and `Arduino_CloudUtils` 1.2.1, **up to the login**. With placeholder keys the server answers `Error: 5` (not authorized), as it should
-- The same library with a small stand-in for Arduino Cloud on this computer: values in both directions, colors, schedules, a break of the connection, and two boards that share a value
+- The complete library `ArduinoIoTCloud` 2.10.0 with `Arduino_ConnectionHandler` 1.3.0 and `Arduino_CloudUtils` 1.2.1
+- **The real Arduino Cloud**, on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should
+- Colors, schedules, a break of the connection, and two boards that share a value: only with a small stand-in for Arduino Cloud on this computer
 - DHT22 with the library from Adafruit 1.4.6
 - `Preferences`, `ESP.restart`, reason of the restart, watchdog, `Ticker`
 - PubSubClient 2.8 with `WiFiClientSecure`, the right and a wrong certificate
@@ -19,7 +20,6 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 
 ## Not tested yet
 
-- A login to Arduino Cloud with a real key
 - **A Windows or Linux computer at home.** The tests on GitHub's computers do not show what a virus scanner does with a freshly built sketch
 - Windows 10, and Linux systems other than Ubuntu
 - Safari and Firefox

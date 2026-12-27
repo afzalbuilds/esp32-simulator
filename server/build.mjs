@@ -51,6 +51,8 @@ const compiling = new Map();
 async function compile(object, tool, args) {
   const file = compiler.clang ? object : `${object}.${process.pid}`;   // GCC writes into the file itself, and another program could read it too early
   const r = await run(tool, [...args, '-o', slash(file)]);
+  // The warnings are kept too, so that a second start of the same sketch shows them again.
+  if (r.ok && r.stderr.trim()) await writeFile(`${object}.txt`, r.stderr);
   if (r.ok && file !== object) await rename(file, object);
   return r;
 }
@@ -155,7 +157,7 @@ export async function build(files, dir, report = () => {}) {
   const libSources = (await Promise.all(used.map(sources))).flat(), runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource);
   const headerStamp = hash(...(await Promise.all((await walk(runtime)).map(async f => `${f}${(await stat(f)).mtimeMs}`))), ...used.map(l => l.dir + l.version), compiler.version);
   const jobs = [...runtimeSources, ...libSources, ...mine].map(async file => {
-    const own = mine.includes(file), s = own ? hash(...Object.entries(files).flat()) : (await stat(file)).mtimeMs;
+    const own = mine.includes(file), s = own ? hash('with warnings', ...Object.entries(files).flat()) : (await stat(file)).mtimeMs;
     const object = join(cache, 'obj', `${basename(file)}-${hash(file, s, headerStamp, used.map(l => l.src).join())}.o`);
     if (!existsSync(object)) {
       if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : includes()), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections',
@@ -164,7 +166,7 @@ export async function build(files, dir, report = () => {}) {
       report(null, basename(file));
       return { file, object, ok: r.ok, text: r.stderr };
     }
-    return { file, object, ok: true, text: '' };
+    return { file, object, ok: true, text: own ? await readFile(`${object}.txt`, 'utf8').catch(() => '') : '' };
   });
   report('Compiling');
   const results = await Promise.all(jobs), messages = results.flatMap(r => readErrors(r.text, r.file));
