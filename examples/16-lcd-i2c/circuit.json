@@ -1,0 +1,18 @@
+{
+  "title": "LCD with two wires (I2C)",
+  "about": "A cheap DHT11 sensor and an LCD. Change the temperature with the slider.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "dht1", "type": "dht11", "x": 60, "y": 70, "input": { "celsius": 24, "humidity": 45 } },
+    { "id": "lcd1", "type": "lcd", "x": 720, "y": 160 }
+  ],
+  "wires": [
+    { "from": "dht1.data", "to": "board.D26", "color": "yellow", "via": [[155,338]] },
+    { "from": "dht1.vcc", "to": "board.3V3", "color": "red", "via": [[120,585],[603,585],[603,500]] },
+    { "from": "dht1.gnd", "to": "board.GND.1", "color": "black", "via": [[190,473]] },
+    { "from": "lcd1.sda", "to": "board.D21", "color": "blue", "via": [[603,256],[603,230]] },
+    { "from": "lcd1.scl", "to": "board.D22", "color": "yellow", "via": [[621,284],[621,149]] },
+    { "from": "lcd1.vcc", "to": "board.VIN", "color": "red", "via": [[657,228],[657,567],[306,567],[306,500]] },
+    { "from": "lcd1.gnd", "to": "board.GND.2", "color": "black", "via": [[639,200],[639,473]] }
+  ]
+}

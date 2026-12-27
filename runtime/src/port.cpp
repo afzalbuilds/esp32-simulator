@@ -20,9 +20,12 @@
 #include <poll.h>
 #ifdef __APPLE__
 #include <sys/event.h>
+#else
+#include <pthread.h>
 #endif
 #include <sys/ioctl.h>
 #include <sys/socket.h>
+#include <sys/statvfs.h>
 #include <unistd.h>
 #endif
 #include <chrono>
@@ -79,6 +82,24 @@ void port::sleep(uint64_t us) {
   if (timer && us && SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE)) WaitForSingleObject(timer, INFINITE);
   else Sleep(static_cast<DWORD>((us + 999) / 1000));
 }
+port::Signal::Signal() {
+  a_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+  b_ = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+}
+port::Signal::~Signal() { CloseHandle(a_); if (b_) CloseHandle(b_); }
+void port::Signal::set() { SetEvent(a_); }
+bool port::Signal::wait(uint64_t us) {
+  if (us == kForever) return WaitForSingleObject(a_, INFINITE) == WAIT_OBJECT_0;
+  LARGE_INTEGER due;
+  due.QuadPart = -static_cast<LONGLONG>(us) * 10;
+  HANDLE both[2] = {a_, b_};
+  if (!us) return WaitForSingleObject(a_, 0) == WAIT_OBJECT_0;
+  if (!b_ || !SetWaitableTimer(b_, &due, 0, nullptr, nullptr, FALSE)) return WaitForSingleObject(a_, static_cast<DWORD>((us + 999) / 1000)) == WAIT_OBJECT_0;
+  bool woken = WaitForMultipleObjects(2, both, FALSE, INFINITE) == WAIT_OBJECT_0;
+  if (woken) CancelWaitableTimer(b_);
+  return woken;
+}
+bool port::freeSpace(const char *folder, uint64_t *bytes) { ULARGE_INTEGER n; if (!GetDiskFreeSpaceExA(folder, &n, nullptr, nullptr)) return false; *bytes = n.QuadPart; return true; }
 void port::setTimeZone(const char *tz) { _putenv_s("TZ", tz); _tzset(); }
 bool port::replaceFile(const char *from, const char *to) { return MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING) != 0; }
 
@@ -128,6 +149,63 @@ void port::sleep(uint64_t us) {
   timespec t = {static_cast<time_t>(us / 1000000), static_cast<long>(us % 1000000 * 1000)};
   while (nanosleep(&t, &t) && errno == EINTR) {}
 }
+#ifdef __APPLE__
+port::Signal::Signal() : id_(kqueue()) {
+  struct kevent e;
+  EV_SET(&e, 2, EVFILT_USER, EV_ADD | EV_CLEAR, 0, 0, nullptr);
+  kevent(id_, &e, 1, nullptr, 0, nullptr);
+}
+port::Signal::~Signal() { ::close(id_); }
+void port::Signal::set() {
+  struct kevent e;
+  EV_SET(&e, 2, EVFILT_USER, 0, NOTE_TRIGGER, 0, nullptr);
+  kevent(id_, &e, 1, nullptr, 0, nullptr);
+}
+bool port::Signal::wait(uint64_t us) {
+  struct kevent timer, done;
+  timespec now = {0, 0};
+  EV_SET(&timer, 1, EVFILT_TIMER, EV_ADD | EV_ONESHOT, NOTE_USECONDS | NOTE_CRITICAL, static_cast<intptr_t>(us), nullptr);
+  bool timed = us && us != kForever;
+  for (int changes = timed ? 1 : 0;; changes = 0) {
+    int n = kevent(id_, &timer, changes, &done, 1, us ? nullptr : &now);
+    if (n < 0 && errno == EINTR) continue;
+    if (n <= 0 || done.filter == EVFILT_TIMER) return false;
+    if (timed) { EV_SET(&timer, 1, EVFILT_TIMER, EV_DELETE, 0, 0, nullptr); kevent(id_, &timer, 1, nullptr, 0, nullptr); }
+    return true;
+  }
+}
+#else
+namespace { struct Waiter { pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER; pthread_cond_t c; bool on = false; }; }
+port::Signal::Signal() {
+  auto *w = new Waiter;
+  pthread_condattr_t how;
+  pthread_condattr_init(&how);
+  pthread_condattr_setclock(&how, CLOCK_MONOTONIC);   // a change of the clock must not wake anybody
+  pthread_cond_init(&w->c, &how);
+  a_ = w;
+}
+port::Signal::~Signal() { delete static_cast<Waiter *>(a_); }
+void port::Signal::set() {
+  auto *w = static_cast<Waiter *>(a_);
+  pthread_mutex_lock(&w->m);
+  w->on = true;
+  pthread_cond_signal(&w->c);
+  pthread_mutex_unlock(&w->m);
+}
+bool port::Signal::wait(uint64_t us) {
+  auto *w = static_cast<Waiter *>(a_);
+  timespec end;
+  clock_gettime(CLOCK_MONOTONIC, &end);
+  if (us != kForever) { uint64_t ns = static_cast<uint64_t>(end.tv_nsec) + us % 1000000 * 1000; end.tv_sec += static_cast<time_t>(us / 1000000 + ns / 1000000000); end.tv_nsec = static_cast<long>(ns % 1000000000); }
+  pthread_mutex_lock(&w->m);
+  while (!w->on && us) if ((us == kForever ? pthread_cond_wait(&w->c, &w->m) : pthread_cond_timedwait(&w->c, &w->m, &end)) == ETIMEDOUT) break;
+  bool woken = w->on;
+  w->on = false;
+  pthread_mutex_unlock(&w->m);
+  return woken;
+}
+#endif
+bool port::freeSpace(const char *folder, uint64_t *bytes) { struct statvfs s; if (statvfs(folder, &s)) return false; *bytes = static_cast<uint64_t>(s.f_bavail) * s.f_frsize; return true; }
 void port::setTimeZone(const char *tz) { setenv("TZ", tz, 1); tzset(); }
 bool port::replaceFile(const char *from, const char *to) { return rename(from, to) == 0; }
 

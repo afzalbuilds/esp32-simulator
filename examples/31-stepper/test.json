@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "How many degrees?" },
+    { "type": "90\n" },
+    { "wait": "Turning 90 degrees" },
+    { "wait": "Done", "within": 6000 },
+    { "part": "small1.angle", "above": 88, "within": 1000 },
+    { "part": "small1.angle", "below": 92 },
+    { "part": "big1.angle", "is": 90, "within": 1000 },
+    { "type": "-45\n" },
+    { "wait": "Done", "within": 6000 },
+    { "part": "big1.angle", "above": 44, "within": 1000 },
+    { "part": "big1.angle", "below": 50 },
+    { "part": "small1.angle", "below": 47 }
+  ]
+}

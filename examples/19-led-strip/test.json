@@ -1,0 +1,19 @@
+{
+  "libraries": ["Adafruit NeoPixel"],
+  "steps": [
+    { "wait": "Position 0" },
+    { "colors": "ring1", "led": 0, "is": "#500000" },
+    { "set": "knob1.turn", "to": 1 },
+    { "wait": "Position 1" },
+    { "set": "knob1.turn", "to": 2 },
+    { "wait": "Position 2" },
+    { "set": "knob1.turn", "to": 7 },
+    { "wait": "Position 7" },
+    { "set": "knob1.turn", "to": 1 },
+    { "wait": "Position 1" },
+    { "set": "knob1.pressed", "to": true },
+    { "wait": "Ring off" },
+    { "colors": "ring1", "led": 3, "is": "#000000" },
+    { "set": "knob1.pressed", "to": false }
+  ]
+}

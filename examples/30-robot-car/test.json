@@ -1,0 +1,18 @@
+{
+  "steps": [
+    { "wait": "Type f" },
+    { "type": "f" },
+    { "wait": "Forward" },
+    { "part": "motor1.speed", "above": 80, "within": 1000 },
+    { "part": "motor2.speed", "above": 80 },
+    { "type": "l" },
+    { "wait": "Left" },
+    { "part": "motor1.speed", "below": 60, "within": 1000 },
+    { "type": "b" },
+    { "wait": "Back" },
+    { "part": "motor1.speed", "below": -40, "within": 1000 },
+    { "type": "s" },
+    { "wait": "Stop" },
+    { "part": "motor2.speed", "is": 0, "within": 1000 }
+  ]
+}

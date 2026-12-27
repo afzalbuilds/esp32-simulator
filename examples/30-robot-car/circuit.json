@@ -1,0 +1,26 @@
+{
+  "title": "Robot car",
+  "about": "Type f, b, l, r or s in the Serial Monitor: forward, back, left, right, stop.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "driver1", "type": "l298n", "x": 470, "y": 90 },
+    { "id": "motor1", "type": "dc-motor", "x": 880, "y": 40 },
+    { "id": "motor2", "type": "dc-motor", "x": 880, "y": 260 },
+    { "id": "supply1", "type": "supply", "x": 520, "y": 420, "props": { "volts": "7.4" } }
+  ],
+  "wires": [
+    { "from": "board.D23", "to": "driver1.ena", "color": "green", "via": [[315,122],[315,124]] },
+    { "from": "board.D22", "to": "driver1.in1", "color": "yellow", "via": [[315,149],[315,151]] },
+    { "from": "board.D21", "to": "driver1.in2", "color": "blue", "via": [[441,230],[441,178]] },
+    { "from": "board.D19", "to": "driver1.in3", "color": "orange", "via": [[423,257],[423,205]] },
+    { "from": "board.D18", "to": "driver1.in4", "color": "purple", "via": [[441,284],[441,243],[459,243],[459,232]] },
+    { "from": "board.D5", "to": "driver1.enb", "color": "green", "via": [[459,311],[459,259]] },
+    { "from": "driver1.out1", "to": "motor1.a", "color": "orange", "via": [[837,124],[837,243],[928,243]] },
+    { "from": "driver1.out2", "to": "motor1.b", "color": "blue", "via": [[855,169],[855,225],[962,225]] },
+    { "from": "driver1.out3", "to": "motor2.a", "color": "orange", "via": [[819,214],[819,459],[928,459]] },
+    { "from": "driver1.out4", "to": "motor2.b", "color": "blue", "via": [[855,259],[855,441],[962,441]] },
+    { "from": "supply1.plus", "to": "driver1.vs", "color": "red", "via": [[565,531],[495,531],[495,315],[560,315]] },
+    { "from": "supply1.minus", "to": "driver1.gnd", "color": "black", "via": [[605,531],[675,531],[675,315],[605,315]] },
+    { "from": "board.GND.2", "to": "driver1.gnd", "color": "black", "via": [[477,473],[477,333],[585,333],[585,306],[605,306]] }
+  ]
+}

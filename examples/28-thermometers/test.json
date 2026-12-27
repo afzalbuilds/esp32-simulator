@@ -1,0 +1,12 @@
+{
+  "libraries": ["DallasTemperature","OneWire"],
+  "steps": [
+    { "wait": "Found 1 digital sensor" },
+    { "wait": "Digital 21.0 C, NTC 25 C" },
+    { "set": "temp1.celsius", "to": -10 },
+    { "set": "ntc1.celsius", "to": 60 },
+    { "wait": "Digital -10.0 C, NTC 60 C", "within": 6000 },
+    { "cut": "r1.a" },
+    { "wait": "No digital sensor", "within": 6000 }
+  ]
+}

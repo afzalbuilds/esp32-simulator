@@ -2,36 +2,91 @@
 
 The simulator does not copy the chip. It compiles your sketch for your computer and answers the calls to the ESP32 itself. **A sketch that works here should still be tried on a real board.**
 
-## Tested
+## What works
 
-- `setup`, `loop`, `delay`, `millis`, digital and analog pins, PWM, `tone`, Serial, `String`
-- Wi-Fi: connect, wrong password, lost router, reconnect, signal strength
-- Encrypted connections with certificate check, to the Arduino Cloud server and others
-- Arduino's own Wi-Fi library `Arduino_ConnectionHandler` 1.2.0, with a router break
-- The complete library `ArduinoIoTCloud` 2.10.0 with `Arduino_ConnectionHandler` 1.3.0 and `Arduino_CloudUtils` 1.2.1
-- **The real Arduino Cloud**, on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should
-- Colors, schedules, a break of the connection, and two boards that share a value: only with a small stand-in for Arduino Cloud on this computer
-- DHT22 with the library from Adafruit 1.4.6
-- `Preferences`, `ESP.restart`, reason of the restart, watchdog, `Ticker`
-- PubSubClient 2.8 with `WiFiClientSecure`, the right and a wrong certificate
-- Interrupts from a pin, and UDP as a client
-- Two boards in two browser windows
-- All of this on Windows, Ubuntu and both kinds of Mac, on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml) after every change
+| Topic | What you can use |
+|---|---|
+| The language | Everything of Arduino C++: `String`, `Serial.printf`, your own files, `Ticker`, timers, interrupts |
+| Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
+| Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
+| Parts | 53 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
+| Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
+| Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
+| A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
+| Board to board | ESP-NOW and Bluetooth Low Energy between two browser windows |
+| Bluetooth | Bluetooth Serial and Bluetooth Low Energy (BLE), with a simulated phone in the page |
+| Memory | `Preferences`, `EEPROM`, files in the flash (LittleFS, SPIFFS, FFat), microSD card |
+| Many things at once | FreeRTOS tasks, queues, semaphores, event groups, timers |
+| Sleep | Deep sleep and light sleep. The board wakes up by time, by a pin or by touch. `RTC_DATA_ATTR` keeps its values |
+| Trouble | Watchdog, reason of the restart, `ESP.restart` |
+| Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 
-## Not tested yet
+There are 50 examples for these things.
+
+## How it was tested
+
+- Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
+- All 50 examples also compile with the original tools for the real ESP32 (core 3.3.7), without an error.
+- **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
+- The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions) after every change.
+
+### Not tested yet
 
 - **A Windows or Linux computer at home.** The tests on GitHub's computers do not show what a virus scanner does with a freshly built sketch
-- Windows 10, and Linux systems other than Ubuntu
+- The examples of the simulator next to the same circuit on a real board, one by one
+- Windows 10, and Linux systems other than Ubuntu and Debian
 - Safari and Firefox
-- Windows 11 with **Smart App Control** switched on. It blocks programs without a signature, and a freshly built sketch has none. The way with WSL is in [INSTALL.md](INSTALL.md#if-it-does-not-work-on-windows)
+- Windows 11 with **Smart App Control** switched on. It blocks programs without a signature, and a freshly built sketch has none. Use [Docker](DOCKER.md) there: the sketches then run inside of the container
+
+## Libraries
+
+These libraries were tested, in these versions. The examples use them: [`examples/libraries.txt`](../examples/libraries.txt).
+
+| For | Libraries |
+|---|---|
+| Displays and lights | Adafruit GFX, SSD1306, ILI9341, NeoPixel · LiquidCrystal · LiquidCrystal_PCF8574 · LiquidCrystal I2C · TM1637 |
+| Sensors | DHT sensor library · Adafruit BME280 · DallasTemperature, OneWire · HX711 Arduino Library · RTClib · TinyGPSPlus |
+| Input | Keypad · MFRC522 |
+| Motors | ESP32Servo |
+| Internet | ArduinoJson · ArduinoHttpClient · ArduinoMqttClient · PubSubClient · ArduinoIoTCloud with its helpers |
+
+### Other popular libraries
+
+The examples do not use these libraries, but they were tested too, with the newest versions of December 2026:
+
+| How | Libraries |
+|---|---|
+| With an automatic test, in these versions: [`test/libraries.txt`](../test/libraries.txt) | FastLED · TFT_eSPI · ESP Async WebServer · WebSockets · WiFiManager · LiquidCrystal I2C |
+| Tried once, together with the right part on the page | Displays: U8g2 · ESP8266 and ESP32 OLED driver for SSD1306 displays · Adafruit ST7735 and ST7789 · LedControl · MD_Parola with MD_MAX72XX<br>Sensors: MPU6050 · Adafruit MPU6050 · MPU6050_light · BH1750 · NewPing · DHT sensor library for ESPx<br>Input: IRremote and IRremoteESP8266 (receiving) · ESP32Encoder · RotaryEncoder · Ai Esp32 Rotary Encoder · OneButton · Bounce2 · ezButton<br>Motors: AccelStepper · Stepper<br>Other: NTPClient · TaskScheduler · Time |
+| Only compiled, without an error | Blynk · ThingSpeak · UniversalTelegramBot · FirebaseClient (only on Linux and in Docker) · MQTT · ArduinoWebsockets · Adafruit SH110X · Adafruit BMP280 · Adafruit ADS1X15 · Adafruit PWM Servo Driver · DFRobotDFPlayerMini |
+
+Three of them need a word:
+
+- **TFT_eSPI** must know the display and its pins. Usually you change a file inside of the library for that. Here you put the file `tft_setup.h` into your sketch, see [Use the simulator](USE.md#libraries).
+- **FastLED** works for lights with one data wire, for example WS2812B or SK6812. Lights with a second wire for the clock, for example APA102, stay dark.
+- **Blynk** on a Mac: `BLYNK_WRITE_DEFAULT()` is not called. A function for each pin, such as `BLYNK_WRITE(V1)`, works.
+
+Many other libraries work too, because they use the usual functions of Arduino. Some cannot work:
+
+- **A library that writes directly into the chip**, if it has no other way.
+- **A library with its own radio program**, for example NimBLE-Arduino. Use the Bluetooth library that comes with the ESP32.
+- **A library that uses parts of the chip that are missing here**, for example the camera or I2S sound.
+
+You then see an error of the compiler, not a sketch that does strange things.
 
 ## Does not work
 
-- **MicroPython.** The simulator only runs Arduino sketches in C++. Use a real board for it
-- `FreeRTOS` tasks (`xTaskCreate`). Only `vTaskDelay` and `xTaskGetTickCount` are there
-- I2C, SPI, displays, servo motors, SD cards, `HTTPClient`, web servers on the board, ESP-NOW
-- Bluetooth, camera, deep sleep, touch pins, the DAC
-- Updates over Wi-Fi (OTA). The simulated board says that it has no space for them
+- **MicroPython.** The simulator only runs Arduino sketches in C++
+- **Other boards**, for example ESP32-S3, ESP32-C3 or Arduino Uno. The board here is an ESP32 DevKit V1 with 30 pins
+- Camera, I2S sound, Ethernet, USB, Matter, Zigbee
+- Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works
+- Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
+- Counting the board's own pulses: the pulse counter only counts pulses that come from a part
+- The check of a server by a fingerprint (`verify()` of `WiFiClientSecure`). It always says no. Use a certificate with `setCACert()`
+- A breadboard and a capacitor. Wires go directly from pin to pin, so you do not need them here. On a real circuit you do
+- The board as a helper on somebody else's I2C bus (`Wire.begin(address)`)
+- Pairing and encryption for BLE, a BLE keyboard or mouse
+- Names in the home network such as `esp32.local`, and an access point that opens a page by itself (captive portal). The simulator tells you so
 
 ## Different from a real board
 
@@ -39,16 +94,26 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 |---|---|---|
 | Speed | The sketch runs as fast as your computer, but a `loop()` that switches no pin runs at most about 8000 times per second | 240 MHz, a short `loop()` runs much more often |
 | Memory | As much as your computer has. `ESP.getFreeHeap()` gives an invented number | About 300 KB. Big sketches can fail there |
-| Exact timing | Not exact below about one millisecond | Exact to microseconds |
+| Size of the sketch | No limit | About 1.3 MB with the usual setting. Wi-Fi together with Bluetooth needs **Huge APP** in the menu **Tools > Partition Scheme** |
+| Exact timing | Not exact below about one millisecond. Pulses for the parts of this simulator are exact | Exact to microseconds |
+| Tasks | All tasks run at the same time, on the cores of your computer. The priority changes nothing. A deleted or suspended task stops when it waits, reads or writes the next time | Two cores. The task with the higher priority goes first |
+| Stack of a task | Always big enough | Too small a number is a crash |
 | A pin that switches very fast | The page draws about 30 pictures a second and shows the average, so an LED is weaker. In a `loop()` without any delay the brightness is only an estimate | The eye sees the average too |
 | Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V |
+| Touch pins | About 70 without a finger, about 12 with a finger | The numbers depend on your wires and on the version of the ESP32 core. Newer versions give much bigger numbers. Print them first, then choose your limit |
+| Electricity | The page calculates voltage and current and tells you about usual mistakes. Nothing breaks, and nothing gets hot | A wrong wire can destroy a part. Check the voltages, for example of a 5 V sensor at a pin for 3.3 V |
+| Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |
 | Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
 | Wi-Fi | One simulated router, 2.4 GHz | Your router |
+| The web page of the board | The address is `localhost` with a number, for example `http://localhost:8080`. The sketch does not notice it. For that, the simulator adds one line of JavaScript to the page, which leads the addresses of the board to this door | The address that the board prints, for example `http://192.168.1.50` |
 | Router without internet | Each connection fails after seven seconds. `loop()` waits so long | The same, but it can also take much longer. It depends on your router |
 | ADC2 pins (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
+| `HTTPClient` | Keeps no cookies | Can keep cookies |
+| Files | The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
+| Deep sleep | Outputs switch off. `gpio_hold_en` does not hold them | Can hold them |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
 | Time from the internet | It comes from the clock of your computer and is right at once, also where the network blocks time servers | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
-| UDP | Can only send and get answers. Nobody can call the board | Both directions |
+| UDP | Can send, and gets answers. Nobody can call the board | Both directions |
 | Summer time (`configTzTime`) | On Windows it can be wrong, because Windows does not know rules like `M3.5.0` | Right, also with such rules |
 
 ## Good to know

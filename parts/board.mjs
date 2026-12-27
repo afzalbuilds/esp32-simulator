@@ -8,18 +8,22 @@ const pins = {};
 const top = 62, step = 27, width = 250;
 left.forEach((n, i) => { pins[n] = { x: 12, y: top + i * step, side: 'left', label: n.split('.')[0] }; });
 right.forEach((n, i) => { pins[n] = { x: width - 12, y: top + i * step, side: 'right', label: n.split('.')[0] }; });
+pins.D0 = { x: 162, y: 402, side: 'right', label: 'D0', hidden: true };   // only the BOOT button is on this pin
 
 export default {
-  type: 'board', label: 'ESP32 DevKit V1', group: null, size: [width, 482], pins, props: {},
+  type: 'board', label: 'ESP32 DevKit V1', group: null, size: [width, 482], pins, props: {}, input: { boot: false },
   solve(c, p) {
     c.resistor('GND.1', 'GND.2', 0.01);
     c.source('3V3', 'GND.1', 3.3, 0.2);
     c.source('VIN', 'GND.1', 5, 0.3);
     c.source('EN', 'GND.1', 3.3, 10000);
+    c.source('D0', 'GND.1', 3.3, 10000);
+    if (p.input.boot) c.resistor('D0', 'GND.1', 0.1);
     for (const [name] of Object.entries(pins)) {
       const n = gpioOf(name), io = n === null ? null : p.gpio[n];
       if (!io) continue;
-      if (io.drive !== null) c.source(name, 'GND.1', io.drive ? 3.3 : 0, 25);
+      if (io.volts !== undefined) c.source(name, 'GND.1', io.volts, 50);
+      else if (io.drive !== null) c.source(name, 'GND.1', io.drive ? 3.3 : 0, 25);
       else if (io.pull === 'up') c.source(name, 'GND.1', 3.3, 45000);
       else if (io.pull === 'down') c.resistor(name, 'GND.1', 45000);
       c.probe(name);
@@ -34,9 +38,9 @@ export default {
     <rect x="98" y="238" width="54" height="54" rx="3" fill="#0b1216" transform="rotate(45 125 265)"/>
     <circle cx="104" cy="336" r="6" fill="#e5322d"/>${text(104, 358, 'power', { class: 'part-text light small' })}<circle cx="146" cy="336" r="20" class="glow" fill="#3f8cff" data-id="glow"/><circle cx="146" cy="336" r="6" fill="#21466f" data-id="led"/>${text(146, 358, 'D2', { class: 'part-text light small' })}
     <g data-action="restart" role="button" tabindex="0" aria-label="EN button: restart the board"><rect x="72" y="386" width="32" height="32" rx="4" fill="#c3cacc"/><circle cx="88" cy="402" r="9" fill="#2c3438"/></g>${text(88, 436, 'EN', { class: 'part-text light small' })}
-    <rect x="146" y="386" width="32" height="32" rx="4" fill="#c3cacc"/><circle cx="162" cy="402" r="9" fill="#2c3438"/>${text(162, 436, 'BOOT', { class: 'part-text light small' })}
+    <g data-hold="boot" role="button" tabindex="0" aria-label="BOOT button: press"><rect x="146" y="386" width="32" height="32" rx="4" fill="#c3cacc"/><circle cx="162" cy="402" r="9" fill="#2c3438"/></g>${text(162, 436, 'BOOT', { class: 'part-text light small' })}
     <rect x="100" y="446" width="50" height="34" rx="4" fill="#c3cacc"/>
-    ${Object.entries(pins).map(([n, q]) => `<circle cx="${q.x}" cy="${q.y}" r="6.5" class="pad" data-level="${n}"/>${text(q.side === 'left' ? 25 : width - 25, q.y + 5, q.label, { anchor: q.side === 'left' ? 'start' : 'end', class: 'part-text light pin-name' })}`).join('')}`,
+    ${Object.entries(pins).filter(([, q]) => !q.hidden).map(([n, q]) => `<circle cx="${q.x}" cy="${q.y}" r="6.5" class="pad" data-level="${n}"/>${text(q.side === 'left' ? 25 : width - 25, q.y + 5, q.label, { anchor: q.side === 'left' ? 'start' : 'end', class: 'part-text light pin-name' })}`).join('')}`,
   update(root, p) {
     const light = p.view.led || 0;
     root.querySelector('[data-id=led]').setAttribute('fill', light > 0.05 ? '#8fc1ff' : '#21466f');

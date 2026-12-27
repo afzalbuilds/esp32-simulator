@@ -1,0 +1,28 @@
+{
+  "title": "Remote control",
+  "about": "Press the buttons of the remote control. Buttons 1 to 3 switch the lamps.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "receiver1", "type": "infrared", "x": 470, "y": 40 },
+    { "id": "led1", "type": "led", "x": 380, "y": 420, "props": { "color": "red" } },
+    { "id": "led2", "type": "led", "x": 500, "y": 420, "props": { "color": "yellow" } },
+    { "id": "led3", "type": "led", "x": 620, "y": 420, "props": { "color": "green" } },
+    { "id": "r1", "type": "resistor", "x": 420, "y": 620 },
+    { "id": "r2", "type": "resistor", "x": 560, "y": 620 },
+    { "id": "r3", "type": "resistor", "x": 700, "y": 620 }
+  ],
+  "wires": [
+    { "from": "receiver1.out", "to": "board.D15", "color": "yellow", "via": [[360,92],[360,387],[351,387],[351,446]] },
+    { "from": "receiver1.gnd", "to": "board.GND.2", "color": "black", "via": [[378,126],[378,405],[369,405],[369,414],[324,414],[324,441],[333,441],[333,459],[324,459],[324,473]] },
+    { "from": "receiver1.vcc", "to": "board.3V3", "color": "red", "via": [[342,160],[342,500]] },
+    { "from": "board.D4", "to": "led1.anode", "color": "orange", "via": [[360,392],[360,549],[406,549]] },
+    { "from": "board.D5", "to": "led2.anode", "color": "orange", "via": [[450,311],[450,396],[477,396],[477,549],[526,549]] },
+    { "from": "board.D18", "to": "led3.anode", "color": "orange", "via": [[432,284],[432,378],[603,378],[603,549],[646,549]] },
+    { "from": "led1.cathode", "to": "r1.a", "color": "black", "via": [[426,603],[396,603],[396,636]] },
+    { "from": "led2.cathode", "to": "r2.a", "color": "black", "via": [[546,636]] },
+    { "from": "led3.cathode", "to": "r3.a", "color": "black", "via": [[666,603],[684,603],[684,636]] },
+    { "from": "r1.b", "to": "board.GND.2", "color": "black", "via": [[540,636],[540,684],[333,684],[333,473]] },
+    { "from": "r2.b", "to": "board.GND.2", "color": "black", "via": [[693,636],[693,702],[351,702],[351,486],[324,486],[324,473]] },
+    { "from": "r3.b", "to": "board.GND.2", "color": "black", "via": [[828,636],[828,567],[369,567],[369,468],[324,468],[324,473]] }
+  ]
+}

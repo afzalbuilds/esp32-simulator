@@ -18,3 +18,33 @@ export function moveSlider(root, name, value) {
   g.setAttribute('aria-valuenow', value);
 }
 export const set = (root, id, value) => { const e = root.querySelector(`[data-id="${id}"]`); if (e && e.textContent !== value) e.textContent = value; };
+/** The body of a module: a board with a hole in each corner. */
+export const pcb = (w, h, fill = '#1f5f9e', holes = true) => `<rect x="3" y="3" width="${w - 6}" height="${h - 6}" rx="8" fill="${fill}"/>${holes ? [[14, 14], [w - 14, 14], [14, h - 14], [w - 14, h - 14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="#0004"/>`).join('') : ''}`;
+/** Golden pads with the names of the pins next to them. */
+export const pads = (pins, o = {}) => Object.values(pins).filter(q => !q.hidden).map(q => {
+  const [dx, dy, anchor] = { left: [12, 5, 'start'], right: [-12, 5, 'end'], top: [0, 24, 'middle'], bottom: [0, -13, 'middle'] }[q.side];
+  return `<circle cx="${q.x}" cy="${q.y}" r="6" class="pad"/>${text(q.x + dx, q.y + dy, q.label, { anchor, class: `part-text small ${o.dark ? '' : 'light'}` })}`;
+}).join('');
+/** Pins in a row. names: { key: label } */
+export const row = (names, side, x, y, step) => Object.fromEntries(Object.entries(names).map(([k, label], i) => [k, { x: side === 'left' || side === 'right' ? x : x + i * step, y: side === 'left' || side === 'right' ? y + i * step : y, side, label }]));
+/** The picture of a display. The server makes it, see server/png.mjs. */
+export const screen = (x, y, w, h, back = '#05090b', id = 'screen') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${back}"/><image data-id="${id}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" class="pixels"/>`;
+export function showScreen(root, image, id = 'screen') {
+  const e = root.querySelector(`[data-id="${id}"]`);
+  if (!e || e.last === image) return;
+  e.last = image;
+  if (image) e.setAttribute('href', image); else e.removeAttribute('href');
+}
+/** Turns the power of a module on and off. Without power it forgets everything. Use it in after(). */
+export function power(c, p, least = 2.9, plus = 'vcc', minus = 'gnd') {
+  const v = c.volts(plus, minus), on = v >= least, changed = on !== !!p.mem.on;
+  if (!on && p.mem.on) p.mem = { out: {} };
+  p.mem.on = on; p.mem.volts = v;
+  return changed;
+}
+/** What to say when a module has some power, but not enough. */
+export const weak = (p, least, text) => p.mem.volts > 1 && p.mem.volts < least ? text : p.mem.volts < -0.5 ? 'Plus and minus are swapped.' : '';
+/** A place that does something when it is pressed. what: { hold: 'key', value: '5' } or { toggle: 'on' } or { add: 'turn', by: 1 } */
+export const press = (what, label, inside) => `<g ${Object.entries(what).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} role="button" tabindex="0" aria-label="${esc(label)}">${inside}</g>`;
+export const legs = (pins, long = 14) => `<path d="${Object.values(pins).filter(q => !q.hidden).map(q => `M${q.x} ${q.y}${{ left: `h${long}`, right: `h-${long}`, top: `v${long}`, bottom: `v-${long}` }[q.side]}`).join('')}" class="leg"/>`;
+export const round = (v, digits = 0) => Math.round(v * 10 ** digits) / 10 ** digits;

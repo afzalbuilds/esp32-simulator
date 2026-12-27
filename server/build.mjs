@@ -6,10 +6,15 @@ import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promi
 import { availableParallelism, homedir } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { explain, explainHeader } from './explain.mjs';
 import { toCpp } from './sketch.mjs';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const cache = join(root, '.cache'), runtime = join(root, 'runtime');
+/** Everything that belongs to the user: projects, keys, libraries, and what is built. In a container that is a folder of its own. */
+export const home = resolve(process.env.SIMULATOR_DATA || root);
+const runtime = join(root, 'runtime');
+/** What the compiler made. It may be deleted at any time. In a container it is not in the folder of the user. */
+export const cache = process.env.SIMULATOR_CACHE || join(home, '.cache');
 const windows = process.platform === 'win32';
 /** The compiler gets all its paths with "/". Windows accepts that, and "\\" has a second meaning in the answers. */
 const slash = path => windows ? path.replaceAll('\\', '/') : path;
@@ -31,9 +36,19 @@ export const compiler = (() => {
 const defines = ['-DARDUINO=10819', '-DESP32', '-DARDUINO_ARCH_ESP32', '-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DESP_ARDUINO_VERSION_MAJOR=3', '-DESP32_SIMULATOR',
   ...(windows ? ['-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-D_USE_MATH_DEFINES'] : [])];   // localtime_r() and M_PI
 // Which library has which header, for a helpful message when it is missing.
-const knownHeaders = { 'DHT.h': 'DHT sensor library', 'Adafruit_Sensor.h': 'Adafruit Unified Sensor', 'ArduinoIoTCloud.h': 'ArduinoIoTCloud', 'Arduino_ConnectionHandler.h': 'Arduino_ConnectionHandler',
-  'ArduinoMqttClient.h': 'ArduinoMqttClient', 'PubSubClient.h': 'PubSubClient', 'Arduino_DebugUtils.h': 'Arduino_DebugUtils', 'ArduinoHttpClient.h': 'ArduinoHttpClient', 'URLParser.h': 'ArduinoHttpClient',
-  ...Object.fromEntries(['Arduino_TinyCBOR.h', 'Arduino_CBOR.h', 'Arduino_SHA256.h', 'Arduino_TimedAttempt.h', 'Arduino_Lzss.h', 'Arduino_CRC32.h'].map(h => [h, 'Arduino_CloudUtils'])) };
+export const knownHeaders = Object.fromEntries(Object.entries({
+  'DHT sensor library': 'DHT', 'Adafruit Unified Sensor': 'Adafruit_Sensor', ArduinoIoTCloud: 'ArduinoIoTCloud', Arduino_ConnectionHandler: 'Arduino_ConnectionHandler', ArduinoMqttClient: 'ArduinoMqttClient', PubSubClient: 'PubSubClient',
+  Arduino_DebugUtils: 'Arduino_DebugUtils', ArduinoHttpClient: 'ArduinoHttpClient URLParser', Arduino_CloudUtils: 'Arduino_TinyCBOR Arduino_CBOR Arduino_SHA256 Arduino_TimedAttempt Arduino_Lzss Arduino_CRC32',
+  'Adafruit SSD1306': 'Adafruit_SSD1306', 'Adafruit SH110X': 'Adafruit_SH110X', 'Adafruit GFX Library': 'Adafruit_GFX', 'Adafruit BusIO': 'Adafruit_I2CDevice Adafruit_SPIDevice', 'Adafruit ILI9341': 'Adafruit_ILI9341', 'Adafruit ST7735 and ST7789 Library': 'Adafruit_ST7735 Adafruit_ST7789 Adafruit_ST77xx',
+  'Adafruit NeoPixel': 'Adafruit_NeoPixel', 'Adafruit BME280 Library': 'Adafruit_BME280', 'Adafruit BMP280 Library': 'Adafruit_BMP280', 'Adafruit MPU6050': 'Adafruit_MPU6050', 'LiquidCrystal I2C': 'LiquidCrystal_I2C', LiquidCrystal: 'LiquidCrystal', U8g2: 'U8g2lib U8x8lib',
+  ESP32Servo: 'ESP32Servo', Stepper: 'Stepper', AccelStepper: 'AccelStepper', Keypad: 'Keypad', OneWire: 'OneWire', DallasTemperature: 'DallasTemperature', RTClib: 'RTClib', MFRC522: 'MFRC522', 'HX711 Arduino Library': 'HX711', TM1637: 'TM1637Display', MD_MAX72XX: 'MD_MAX72xx', MD_Parola: 'MD_Parola',
+  LedControl: 'LedControl', BH1750: 'BH1750', TinyGPSPlus: 'TinyGPSPlus TinyGPS++', IRremote: 'IRremote IRremote.hpp', ArduinoJson: 'ArduinoJson', Arduino_JSON: 'Arduino_JSON', WiFiManager: 'WiFiManager', FastLED: 'FastLED', 'ESP Async WebServer': 'ESPAsyncWebServer', 'Async TCP': 'AsyncTCP', Bounce2: 'Bounce2', NTPClient: 'NTPClient', MQTT: 'MQTT', WebSockets: 'WebSocketsClient WebSocketsServer',
+  TFT_eSPI: 'TFT_eSPI', 'ESP8266 and ESP32 OLED driver for SSD1306 displays': 'SSD1306Wire SH1106Wire', MPU6050: 'MPU6050 I2Cdev', MPU6050_light: 'MPU6050_light', NewPing: 'NewPing', 'DHT sensor library for ESPx': 'DHTesp', 'Adafruit ADS1X15': 'Adafruit_ADS1X15',
+  'Adafruit PWM Servo Driver Library': 'Adafruit_PWMServoDriver', DFRobotDFPlayerMini: 'DFRobotDFPlayerMini', IRremoteESP8266: 'IRremoteESP8266 IRrecv IRsend IRutils', ESP32Encoder: 'ESP32Encoder', RotaryEncoder: 'RotaryEncoder', 'Ai Esp32 Rotary Encoder': 'AiEsp32RotaryEncoder',
+  OneButton: 'OneButton', ezButton: 'ezButton', TaskScheduler: 'TaskScheduler', Time: 'TimeLib', Blynk: 'BlynkSimpleEsp32', ThingSpeak: 'ThingSpeak', UniversalTelegramBot: 'UniversalTelegramBot', FirebaseClient: 'FirebaseClient', ArduinoWebsockets: 'ArduinoWebsockets'
+}).flatMap(([name, headers]) => headers.split(' ').map(h => [h.endsWith('.hpp') ? h : `${h}.h`, name])));
+/** Headers of the ESP32 that are not in this simulator. */
+const notYet = /^(esp_|driver\/|hal\/|soc\/|rom\/|lwip\/|mbedtls\/|freertos\/|BLEHID|BLEBeacon|BLEEddystone|USB|ETH|PPP|I2S|ESP_I2S|SD_MMC|Matter|Zigbee|OpenThread|ESP32_NOW|WiFiProv|SimpleBLE|NetBIOS|ESP_SR)/;
 const isSource = f => /\.(cpp|cc|cxx|c)$/.test(f);
 const hash = (...parts) => createHash('sha1').update(parts.join('\0')).digest('hex').slice(0, 20);
 
@@ -46,6 +61,18 @@ async function limited(job) {
   try { return await job(); } finally { const next = queue.shift(); if (next) next(); else free++; }
 }
 
+/** The content of a file as a number. The time of a file would not be enough: a container and a new copy from git have other times. */
+const stamps = new Map();
+async function stamp(file) {
+  const { mtimeMs, size } = await stat(file), known = stamps.get(file);
+  if (known?.mtimeMs === mtimeMs && known.size === size) return known.value;
+  const value = createHash('sha1').update(await readFile(file)).digest('hex');
+  stamps.set(file, { mtimeMs, size, value });
+  return value;
+}
+
+/** For developers: "npm test -- --memory" and "--threads". The program then looks for its own mistakes, see CONTRIBUTING.md. */
+const selfCheck = library => ({ memory: [library ? '-fsanitize=address' : '-fsanitize=address,undefined'], threads: ['-fsanitize=thread'] }[process.env.SIMULATOR_CHECK] || []).flatMap(f => [f, '-g', '-fno-omit-frame-pointer']);
 // Two sketches can need the same file of a library at the same time. Then it is compiled once, and the other one waits for it.
 const compiling = new Map();
 async function compile(object, tool, args) {
@@ -73,10 +100,10 @@ export function arduinoFolder(settings) { return /^directories:[^\S\n]*\n(?:[ \t
 export function libraryFolders() {
   let ide = '';
   try { ide = arduinoFolder(readFileSync(join(homedir(), '.arduinoIDE', 'arduino-cli.yaml'), 'utf8')); } catch { /* no Arduino IDE 2 */ }
-  return [...new Set([join(root, 'libraries'), ...(process.env.ARDUINO_LIBRARIES || '').split(delimiter), ide && join(ide, 'libraries'), join(homedir(), 'Documents/Arduino/libraries'),
+  return [...new Set([join(home, 'libraries'), join(root, 'libraries'), ...(process.env.ARDUINO_LIBRARIES || '').split(delimiter), ide && join(ide, 'libraries'), join(homedir(), 'Documents/Arduino/libraries'),
     process.env.OneDrive && join(process.env.OneDrive, 'Documents/Arduino/libraries'), join(homedir(), 'Arduino/libraries')])].filter(f => f && existsSync(f));
 }
-async function libraries() {
+export async function allLibraries() {
   const list = [], names = new Set();
   for (const folder of libraryFolders()) for (const e of await readdir(folder, { withFileTypes: true })) {
     if (e.name.startsWith('.') || !(e.isDirectory() || e.isSymbolicLink())) continue;
@@ -86,7 +113,8 @@ async function libraries() {
     names.add(name);
     const src = existsSync(join(dir, 'src')) ? join(dir, 'src') : dir, flat = src === dir;
     const headers = (await readdir(src).catch(() => [])).filter(f => /\.(h|hpp)$/.test(f));
-    list.push({ name, dir, src, flat, headers, version: /^version=(.*)$/m.exec(info)?.[1].trim() || '' });
+    const line = key => new RegExp(`^${key}=(.*)$`, 'm').exec(info)?.[1].trim() || '';
+    list.push({ name, dir, src, flat, headers, version: line('version'), about: line('sentence') });
   }
   return list;
 }
@@ -98,13 +126,16 @@ function findLibrary(all, header) {
 }
 
 // { r, g, b } with int variables for a list of small numbers: a warning on the real board, but an error in Clang.
-const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17', ...(compiler.clang ? ['-Wno-error=c++11-narrowing'] : []), '-include', slash(join(runtime, 'include', 'board_strings.h'))];
+// Pointers have 32 bits on the board, so many people write (int)parameter in their tasks. Here pointers have 64 bits, and the compilers call that a
+// mistake. Clang accepts it with the first of these flags, and nothing else of that flag. GCC becomes less strict about more things: see readErrors().
+const pointers = compiler?.clang ? ['-fms-extensions', '-Werror=microsoft', '-Wno-pointer-to-int-cast', '-Wno-void-pointer-to-int-cast'] : ['-fpermissive'];
+const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17', ...(compiler.clang ? ['-Wc++11-narrowing', '-Wno-error=c++11-narrowing'] : []), ...pointers, '-include', slash(join(runtime, 'include', 'board_strings.h'))];
 const program = file => extname(file) === '.c' ? compiler.cc : compiler.cxx;
 /** Reads the list that the compiler makes for "make". Headers that it did not find are in it without a folder. */
 export const missingHeaders = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replaceAll('\\ ', ' ')).filter(h => h && !isAbsolute(h) && !/^[A-Za-z]:\//.test(h));
 /** Asks the compiler which headers a file really needs. Headers behind #if for other boards are not in the answer. It must be -M, because with -MM the GCC of Linux leaves out a missing <Header.h>. */
-async function headersOf(file, includes) {
-  const r = await limited(() => run(program(file), [...flags(file), ...defines, ...includes, '-w', '-M', '-MG', slash(file)]));
+async function headersOf(file, more) {
+  const r = await limited(() => run(program(file), [...flags(file), ...defines, ...more, '-w', '-M', '-MG', slash(file)]));
   return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)) };
 }
 
@@ -128,15 +159,18 @@ export async function build(files, dir, report = () => {}) {
   const keys = files[secrets] && /\bSECRET_\w/.test(texts) && !/^[ \t]*#[ \t]*include[ \t]*["<]arduino_secrets\.h/m.test(texts) ? ['-include', slash(join(dir, 'src', secrets))] : [];
 
   report('Looking for libraries');
-  const all = await libraries(), used = [], base = [`-I${slash(join(runtime, 'include'))}`, `-I${slash(join(dir, 'src'))}`];
+  const all = await allLibraries(), used = [], base = [`-I${slash(join(runtime, 'include'))}`, `-I${slash(join(dir, 'src'))}`];
   const folders = () => used.flatMap(l => [l.src, ...(l.flat && existsSync(join(l.src, 'utility')) ? [join(l.src, 'utility')] : [])]).map(slash);
   const includes = () => [...base, ...folders().map(d => `-I${d}`)];
   // For the sketch, the libraries count as part of the system. Then the compiler only warns about the student's own lines.
   const quiet = () => [...base, ...folders().flatMap(d => ['-isystem', d])];
+  // Some libraries need a few lines first, see runtime/compat. SIM_LIBRARY_... tells these lines that the file belongs to the library itself.
+  const plainName = l => l.name.replace(/\W/g, '_'), libraryOf = new Map(), marks = file => libraryOf.has(file) ? [`-DSIM_LIBRARY_${plainName(libraryOf.get(file))}`] : [];
+  const compat = file => [...marks(file), ...used.map(l => join(runtime, 'compat', `${plainName(l)}.h`)).filter(existsSync).flatMap(f => ['-include', slash(f)])];
   let check = [...mine], unknown = new Map();
   for (let round = 0; round < 20 && check.length; round++) {
     const missing = new Map();
-    await Promise.all(check.map(async f => { for (const h of (await headersOf(f, includes())).missing) if (!missing.has(h)) missing.set(h, f); }));
+    await Promise.all(check.map(async f => { for (const h of (await headersOf(f, [...includes(), ...compat(f)])).missing) if (!missing.has(h)) missing.set(h, f); }));
     let added = false;
     unknown = new Map();
     for (const [h, from] of missing) {
@@ -145,23 +179,26 @@ export async function build(files, dir, report = () => {}) {
       if (lib) { used.push(lib); added = true; } else unknown.set(h, from);
     }
     if (!added) break;
-    check = [...mine, ...(await Promise.all(used.map(sources))).flat()];
+    check = [...mine];
+    for (const l of used) for (const f of await sources(l)) { libraryOf.set(f, l); check.push(f); }
   }
   if (unknown.size) {
     const names = [...new Set([...unknown.keys()].map(h => knownHeaders[h]).filter(Boolean))], other = [...unknown].filter(([h]) => !knownHeaders[h] && !(names.length && h.includes('/')));
     return done({ ok: false, missingLibraries: names, libraries: used.map(l => l.name), errors: [
-      ...names.map(n => ({ file: '', line: 0, text: `The library "${n}" is missing. Install it in the Arduino IDE (Library Manager), or copy it into the folder "libraries".` })),
-      ...other.map(([h, from]) => ({ file: basename(from).replace(/\.ino\.cpp$/, '.ino'), line: 0, text: `"${h}" was not found. ${/^(Wire|SPI|SD|FS|BLE|WebServer|ESPmDNS|HTTPClient|ESP32Servo|driver|LittleFS|SPIFFS|esp_)/.test(h) ? 'The simulator does not support it yet. See docs/LIMITS.md.' : 'Install its library in the Arduino IDE, or copy it into the folder "libraries".'}` }))] });
+      ...names.map(n => ({ file: '', line: 0, text: `The library "${n}" is missing. Install it in the tab "Libraries", or in the Arduino IDE.`, library: n })),
+      ...other.map(([h, from]) => ({ file: basename(from).replace(/\.ino\.cpp$/, '.ino'), line: 0, text: `"${h}" was not found. ${explainHeader(h) ? explainHeader(h) : notYet.test(h) ? 'The simulator does not support it yet. See docs/LIMITS.md.' : 'Look for its library in the tab "Libraries", or install it in the Arduino IDE.'}`, ...(notYet.test(h) || explainHeader(h) ? {} : { header: h }) }))] });
   }
 
-  const libSources = (await Promise.all(used.map(sources))).flat(), runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource);
-  const headerStamp = hash(...(await Promise.all((await walk(runtime)).map(async f => `${f}${(await stat(f)).mtimeMs}`))), ...used.map(l => l.dir + l.version), compiler.version);
+  const libSources = [...libraryOf.keys()], runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource);
+  const headerStamp = hash(...(await Promise.all((await walk(runtime)).map(async f => `${f}${await stamp(f)}`))), compiler.version, ...pointers, ...selfCheck()), libraryStamp = hash(...used.map(l => l.dir + l.version));
   const jobs = [...runtimeSources, ...libSources, ...mine].map(async file => {
-    const own = mine.includes(file), s = own ? hash('with warnings', ...Object.entries(files).flat()) : (await stat(file)).mtimeMs;
-    const object = join(cache, 'obj', `${basename(file)}-${hash(file, s, headerStamp, used.map(l => l.src).join())}.o`);
+    // The runtime knows nothing about libraries. So it is compiled once, and not again for every other set of libraries.
+    const own = mine.includes(file), core = runtimeSources.includes(file), s = own ? hash(...Object.entries(files).flat()) : await stamp(file);
+    const name = `${basename(file)}-${core ? hash(file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp)}.o`, ready = join(root, '.cache', 'obj', name);
+    const object = home !== root && existsSync(ready) ? ready : join(cache, 'obj', name);   // the container brings the usual ones
     if (!existsSync(object)) {
-      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : includes()), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections',
-        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) !== '.c' ? compiler.clang ? [] : ['-fpermissive'] : compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)])).finally(() => compiling.delete(object)));
+      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : core ? base.slice(0, 1) : includes()), ...(core ? [] : compat(file)), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
+        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) === '.c' && compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)])).finally(() => compiling.delete(object)));
       const r = await compiling.get(object);
       report(null, basename(file));
       return { file, object, ok: r.ok, text: r.stderr };
@@ -169,13 +206,16 @@ export async function build(files, dir, report = () => {}) {
     return { file, object, ok: true, text: own ? await readFile(`${object}.txt`, 'utf8').catch(() => '') : '' };
   });
   report('Compiling');
-  const results = await Promise.all(jobs), messages = results.flatMap(r => readErrors(r.text, r.file));
+  const results = await Promise.all(jobs), found = new Map(results.flatMap(r => readErrors(r.text, r.file)).map(m => [`${m.file}:${m.line}:${m.text}`, m]));   // a header can be in many files
+  const messages = [...found.values()];
   const errors = messages.filter(m => m.kind === 'error'), warnings = messages.filter(m => m.kind === 'warning');
-  if (results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
+  const said = new Set();   // each explanation only once
+  for (const e of errors) { const tip = explain(e.text); if (tip && !said.has(tip)) { said.add(tip); e.text += `. ${tip}`; } }
+  if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
 
   report('Linking');
   const binary = join(dir, windows ? 'sketch.exe' : 'sketch');
-  const link = () => run(compiler.cxx, ['-pthread', ...results.map(r => slash(r.object)), '-o', slash(binary), process.platform === 'darwin' ? '-Wl,-dead_strip' : '-Wl,--gc-sections', ...(windows ? ['-static', '-lws2_32'] : [])]);
+  const link = () => run(compiler.cxx, ['-pthread', ...selfCheck(), ...(process.env.SIMULATOR_CHECK ? [process.platform === 'darwin' ? '-Wl,-undefined,dynamic_lookup' : '-Wl,--unresolved-symbols=ignore-all'] : []), ...results.map(r => slash(r.object)), '-o', slash(binary), process.platform === 'darwin' ? '-Wl,-dead_strip' : '-Wl,--gc-sections', ...(windows ? ['-static', '-lws2_32'] : [])]);
   let linked = await link();
   // A virus scanner can hold the old program for a moment.
   for (let i = 0; windows && !linked.ok && i < 5 && /denied|in use|cannot open output/i.test(linked.stderr); i++) { await new Promise(r => setTimeout(r, 300)); linked = await link(); }
@@ -191,6 +231,10 @@ export async function build(files, dir, report = () => {}) {
 export const undefinedNames = text => [...text.matchAll(/"([^"\n]+)", referenced from|undefined reference to [`']([^'\n]+)'|undefined symbol: ([^\n]+)/g)].map(m => (m[1] || m[2] || m[3]).trim());
 export function readErrors(text, file) {
   const out = [];
-  for (const m of text.matchAll(/^(.*?):(\d+)(?::(\d+))?: (?:fatal )?(error|warning): (.*)$/gm)) out.push({ file: basename(m[1]), line: +m[2], kind: m[4], text: m[5].replace(/ \[-W[^\]]*\]$/, ''), from: basename(file) });
+  for (const m of text.matchAll(/^(.*?):(\d+)(?::(\d+))?: (?:fatal )?(error|warning): (.*)$/gm)) {
+    const permissive = m[5].endsWith('[-fpermissive]');   // only a warning for this GCC, but the Arduino IDE refuses it
+    if (permissive && /loses precision/.test(m[5])) continue;
+    out.push({ file: basename(m[1]), line: +m[2], kind: permissive ? 'error' : m[4], text: m[5].replace(/ \[-[Wf][^\]]*\]$/, ''), from: basename(file) });
+  }
   return out;
 }

@@ -1,0 +1,22 @@
+{
+  "title": "Two kinds of thermometers",
+  "about": "A digital sensor (DS18B20) and a resistor that changes with the temperature (NTC).",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "temp1", "type": "ds18b20", "x": 60, "y": 40, "input": { "celsius": 21 } },
+    { "id": "r1", "type": "resistor", "x": 90, "y": 250, "props": { "ohms": "4700" } },
+    { "id": "ntc1", "type": "ntc", "x": 50, "y": 340, "input": { "celsius": 25 } },
+    { "id": "r2", "type": "resistor", "x": 90, "y": 530, "props": { "ohms": "10000" } }
+  ],
+  "wires": [
+    { "from": "temp1.vcc", "to": "board.3V3", "color": "red", "via": [[195,180],[270,180],[270,36],[639,36],[639,522],[594,522],[594,500]] },
+    { "from": "temp1.gnd", "to": "board.GND.1", "color": "black", "via": [[115,207],[270,207],[270,459],[315,459],[315,473]] },
+    { "from": "temp1.dq", "to": "board.D32", "color": "yellow", "via": [[155,225],[315,225],[315,257]] },
+    { "from": "r1.a", "to": "board.3V3", "color": "red", "via": [[9,266],[9,594],[621,594],[621,486],[594,486],[594,500]] },
+    { "from": "r1.b", "to": "board.D32", "color": "yellow", "via": [[306,266],[306,257]] },
+    { "from": "ntc1.a", "to": "board.3V3", "color": "red", "via": [[74,513],[288,513],[288,567],[603,567],[603,500]] },
+    { "from": "ntc1.b", "to": "board.D34", "color": "blue", "via": [[114,477],[288,477],[288,203]] },
+    { "from": "r2.a", "to": "board.D34", "color": "blue", "via": [[27,546],[27,315],[252,315],[252,189],[315,189],[315,203]] },
+    { "from": "r2.b", "to": "board.GND.1", "color": "black", "via": [[306,546],[306,473]] }
+  ]
+}

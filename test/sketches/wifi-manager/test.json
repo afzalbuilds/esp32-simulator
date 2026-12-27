@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "StartAP with SSID" },
+    { "visit": "/", "browser": true, "has": "Configure WiFi" },
+    { "visit": "/wifi?", "has": "Simulator-WiFi" },
+    { "visit": "/wifisave", "form": {"s": "Simulator-WiFi", "p": "12345678"}, "has": "Saving Credentials" },
+    { "wait": "Connected to Simulator-WiFi", "within": 15000 },
+    { "restart": true },
+    { "wait": "Connected to Simulator-WiFi", "within": 15000 }
+  ]
+}

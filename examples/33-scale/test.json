@@ -1,0 +1,16 @@
+{
+  "libraries": ["HX711","LiquidCrystal_PCF8574"],
+  "steps": [
+    { "wait": "Ready", "within": 6000 },
+    { "wait": "0 g" },
+    { "set": "scale1.grams", "to": 500 },
+    { "wait": "500 g" },
+    { "part": "display1.text", "is": ["  500 g         ","                "], "within": 1500 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Zero", "within": 3000 },
+    { "set": "button1.pressed", "to": false },
+    { "wait": "\n0 g", "within": 5000 },
+    { "set": "scale1.grams", "to": 750 },
+    { "wait": "250 g" }
+  ]
+}

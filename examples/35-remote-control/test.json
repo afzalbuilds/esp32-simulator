@@ -1,0 +1,19 @@
+{
+  "steps": [
+    { "wait": "Press a button" },
+    { "set": "receiver1.key", "to": "1" },
+    { "wait": "Button 0x0C" },
+    { "set": "receiver1.key", "to": "" },
+    { "part": "led1.light", "above": 0.4, "within": 800 },
+    { "part": "led2.light", "is": 0 },
+    { "pause": 120 },
+    { "set": "receiver1.key", "to": "⏯" },
+    { "wait": "Button 0x43" },
+    { "set": "receiver1.key", "to": "" },
+    { "pause": 120 },
+    { "set": "receiver1.key", "to": "1" },
+    { "wait": "Button 0x0C" },
+    { "set": "receiver1.key", "to": "" },
+    { "part": "led1.light", "is": 0, "within": 800 }
+  ]
+}

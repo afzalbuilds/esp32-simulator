@@ -1,0 +1,13 @@
+{
+  "title": "test",
+  "parts": [
+    { "id": "board", "type": "board", "x": 0, "y": 0 },
+    { "id": "lcd1", "type": "lcd", "x": 420, "y": 100 }
+  ],
+  "wires": [
+    { "from": "lcd1.sda", "to": "board.D21" },
+    { "from": "lcd1.scl", "to": "board.D22" },
+    { "from": "lcd1.vcc", "to": "board.VIN" },
+    { "from": "lcd1.gnd", "to": "board.GND.2" }
+  ]
+}

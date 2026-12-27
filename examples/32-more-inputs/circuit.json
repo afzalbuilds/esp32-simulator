@@ -1,0 +1,37 @@
+{
+  "title": "More inputs with a chip",
+  "about": "The chip 74HC165 reads eight inputs, but the board needs only three pins for it.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 160 },
+    { "id": "chip1", "type": "74hc165", "x": 520, "y": 330 },
+    { "id": "switch3", "type": "slide-switch", "x": 420, "y": 40, "props": { "name": "Input 3" } },
+    { "id": "switch2", "type": "slide-switch", "x": 580, "y": 40, "props": { "name": "Input 2" } },
+    { "id": "switch1", "type": "slide-switch", "x": 740, "y": 40, "props": { "name": "Input 1" } },
+    { "id": "switch0", "type": "slide-switch", "x": 900, "y": 40, "props": { "name": "Input 0" } }
+  ],
+  "wires": [
+    { "from": "switch3.com", "to": "chip1.d3", "color": "yellow", "via": [[485,279],[615,279]] },
+    { "from": "switch2.com", "to": "chip1.d2", "color": "green", "via": [[645,162],[649,162]] },
+    { "from": "switch1.com", "to": "chip1.d1", "color": "blue", "via": [[805,279],[683,279]] },
+    { "from": "switch0.com", "to": "chip1.d0", "color": "purple", "via": [[965,261],[717,261]] },
+    { "from": "switch3.a", "to": "board.GND.2", "color": "black", "via": [[455,162],[441,162],[441,558],[324,558],[324,573]] },
+    { "from": "switch3.b", "to": "board.3V3", "color": "red", "via": [[515,162],[531,162],[531,225],[369,225],[369,621],[324,621],[324,600]] },
+    { "from": "switch3.a", "to": "switch2.a", "color": "black", "via": [[455,180],[615,180]] },
+    { "from": "switch2.a", "to": "switch1.a", "color": "black", "via": [[615,162],[630,162],[630,180],[775,180]] },
+    { "from": "switch1.a", "to": "switch0.a", "color": "black", "via": [[775,162],[792,162],[792,180],[935,180]] },
+    { "from": "switch3.b", "to": "switch2.b", "color": "red", "via": [[515,198],[675,198]] },
+    { "from": "switch2.b", "to": "switch1.b", "color": "red", "via": [[675,162],[693,162],[693,198],[835,198]] },
+    { "from": "switch1.b", "to": "switch0.b", "color": "red", "via": [[835,162],[855,162],[855,198],[995,198]] },
+    { "from": "board.D4", "to": "chip1.pl", "color": "orange", "via": [[547,492]] },
+    { "from": "board.D5", "to": "chip1.cp", "color": "yellow", "via": [[495,411],[495,513],[581,513]] },
+    { "from": "board.D18", "to": "chip1.q7", "color": "blue", "via": [[468,384],[468,243],[785,243]] },
+    { "from": "chip1.ce", "to": "board.GND.2", "color": "black", "via": [[581,315],[567,315],[567,261],[351,261],[351,573]] },
+    { "from": "chip1.vcc", "to": "board.3V3", "color": "red", "via": [[547,306],[333,306],[333,600]] },
+    { "from": "chip1.gnd", "to": "board.GND.2", "color": "black", "via": [[785,594],[324,594],[324,573]] },
+    { "from": "chip1.ds", "to": "chip1.ce", "color": "black", "via": [[751,297],[581,297]] },
+    { "from": "chip1.d4", "to": "chip1.d5", "color": "black", "via": [[615,486],[649,486]] },
+    { "from": "chip1.d5", "to": "chip1.d6", "color": "black", "via": [[649,477],[683,477]] },
+    { "from": "chip1.d6", "to": "chip1.d7", "color": "black", "via": [[683,486],[717,486]] },
+    { "from": "chip1.d7", "to": "chip1.gnd", "color": "black", "via": [[717,477],[785,477]] }
+  ]
+}

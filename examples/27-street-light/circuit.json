@@ -1,0 +1,29 @@
+{
+  "title": "Street light",
+  "about": "Make it dark with the slider, and the lamp goes on. With the switch it is always on.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "ldr1", "type": "ldr", "x": 60, "y": 40, "input": { "light": 70 } },
+    { "id": "r1", "type": "resistor", "x": 70, "y": 260, "props": { "ohms": "10000" } },
+    { "id": "switch1", "type": "slide-switch", "x": 80, "y": 400, "props": { "name": "Always on" } },
+    { "id": "r2", "type": "resistor", "x": 680, "y": 330, "props": { "ohms": "1000" } },
+    { "id": "t1", "type": "transistor", "x": 860, "y": 380 },
+    { "id": "led1", "type": "led", "x": 900, "y": 60, "props": { "color": "yellow" } },
+    { "id": "r3", "type": "resistor", "x": 700, "y": 120 }
+  ],
+  "wires": [
+    { "from": "ldr1.a", "to": "board.3V3", "color": "red", "via": [[84,243],[27,243],[27,612],[657,612],[657,522],[594,522],[594,500]] },
+    { "from": "ldr1.b", "to": "board.D34", "color": "yellow", "via": [[124,189],[315,189],[315,203]] },
+    { "from": "r1.b", "to": "board.D34", "color": "yellow", "via": [[306,276],[306,203]] },
+    { "from": "r1.a", "to": "board.GND.1", "color": "black", "via": [[45,276],[45,351],[306,351],[306,459],[315,459],[315,473]] },
+    { "from": "switch1.com", "to": "board.D27", "color": "green", "via": [[145,558],[288,558],[288,365]] },
+    { "from": "switch1.a", "to": "board.GND.1", "color": "black", "via": [[115,540],[306,540],[306,473]] },
+    { "from": "switch1.b", "to": "board.3V3", "color": "red", "via": [[175,576],[621,576],[621,500]] },
+    { "from": "board.D4", "to": "r2.a", "color": "orange", "via": [[657,392],[657,346]] },
+    { "from": "r2.b", "to": "t1.b", "color": "orange", "via": [[837,346],[837,522],[895,522]] },
+    { "from": "t1.e", "to": "board.GND.2", "color": "black", "via": [[945,540],[603,540],[603,473]] },
+    { "from": "r3.a", "to": "board.VIN", "color": "red", "via": [[639,136],[639,594],[270,594],[270,500]] },
+    { "from": "r3.b", "to": "led1.anode", "color": "red", "via": [[882,136],[882,189],[926,189]] },
+    { "from": "led1.cathode", "to": "t1.c", "color": "blue", "via": [[946,360],[999,360],[999,522],[920,522]] }
+  ]
+}

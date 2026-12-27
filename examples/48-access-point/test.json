@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "wait": "open http://192.168.4.1" },
+    { "visit": "/", "has": "It is off" },
+    { "visit": "/change", "form": {"a":"1"}, "has": "It is on" },
+    { "wait": "The lamp has changed" },
+    { "part": "led1.light", "above": 0.4, "within": 800 },
+    { "visit": "/change", "status": 404 }
+  ]
+}

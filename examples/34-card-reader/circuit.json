@@ -1,0 +1,25 @@
+{
+  "title": "Door with a card",
+  "about": "Hold the card or the key ring to the reader. Only the card opens the door.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "reader1", "type": "rfid", "x": 490, "y": 50 },
+    { "id": "lamp1", "type": "rgb-led", "x": 560, "y": 360 },
+    { "id": "r1", "type": "resistor", "x": 430, "y": 520 },
+    { "id": "r2", "type": "resistor", "x": 430, "y": 590 }
+  ],
+  "wires": [
+    { "from": "reader1.cs", "to": "board.D5", "color": "green", "via": [[387,80],[387,311]] },
+    { "from": "reader1.sck", "to": "board.D18", "color": "yellow", "via": [[369,104],[369,284]] },
+    { "from": "reader1.mosi", "to": "board.D23", "color": "blue", "via": [[477,128],[477,122]] },
+    { "from": "reader1.miso", "to": "board.D19", "color": "orange", "via": [[351,152],[351,257]] },
+    { "from": "reader1.rst", "to": "board.D22", "color": "purple", "via": [[333,224],[333,149]] },
+    { "from": "reader1.gnd", "to": "board.GND.2", "color": "black", "via": [[441,200],[441,459],[324,459],[324,473]] },
+    { "from": "reader1.vcc", "to": "board.3V3", "color": "red", "via": [[423,248],[423,500]] },
+    { "from": "board.D4", "to": "r1.a", "color": "red", "via": [[405,392],[405,536]] },
+    { "from": "r1.b", "to": "lamp1.r", "color": "red", "via": [[580,536]] },
+    { "from": "board.D2", "to": "r2.a", "color": "green", "via": [[387,419],[387,606]] },
+    { "from": "r2.b", "to": "lamp1.g", "color": "green", "via": [[620,606]] },
+    { "from": "lamp1.gnd", "to": "board.GND.2", "color": "black", "via": [[600,504],[540,504],[540,473]] }
+  ]
+}

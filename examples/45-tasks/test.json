@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "wait": "Both tasks are running" },
+    { "wait": "loop() also works" },
+    { "part": "led1.light", "above": 0.4, "within": 1500 },
+    { "part": "led1.light", "is": 0, "within": 1500 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Pause 200 ms, core 1" },
+    { "set": "button1.pressed", "to": false },
+    { "pause": 100 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Pause 100 ms, core 1" },
+    { "set": "button1.pressed", "to": false }
+  ]
+}

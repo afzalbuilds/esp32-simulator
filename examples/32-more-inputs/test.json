@@ -1,0 +1,11 @@
+{
+  "steps": [
+    { "wait": "Move the switches" },
+    { "set": "switch0.on", "to": true },
+    { "wait": "Input 0 is on" },
+    { "set": "switch3.on", "to": true },
+    { "wait": "Input 3 is on" },
+    { "set": "switch0.on", "to": false },
+    { "wait": "Input 0 is off" }
+  ]
+}

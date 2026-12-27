@@ -4,12 +4,12 @@ const kinds = new Set('void int long short float double bool char byte String ui
 const names = new Set('HIGH LOW INPUT OUTPUT INPUT_PULLUP INPUT_PULLDOWN LED_BUILTIN Serial WiFi ArduinoCloud READ READWRITE ON_CHANGE SECONDS NULL'.split(' '));
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // With the flag m, $ is the end of a line. The end of the text is (?![\s\S]). A long comment needs that one.
-const token = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))|(R"\([\s\S]*?(?:\)"|(?![\s\S]))|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(^[ \t]*#[^\n]*)|(\b\d[\w.]*\b)|([A-Za-z_]\w*)(?=(\s*\()?)/gm;
+const token = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))|(R"(\w*)\([\s\S]*?(?:\)\3"|(?![\s\S]))|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(^[ \t]*#[^\n]*)|(\b\d[\w.]*\b)|([A-Za-z_]\w*)(?=(\s*\()?)/gm;
 export function color(source) {
   let out = '', at = 0;
   for (const m of source.matchAll(token)) {
     out += esc(source.slice(at, m.index));
-    const [all, comment, string, directive, number, word, call] = m;
+    const [all, comment, string, , directive, number, word, call] = m;
     const c = comment ? 'c' : string ? 's' : directive ? 'p' : number ? 'n' : keywords.has(word) ? 'k' : kinds.has(word) || names.has(word) ? 't' : call ? 'f' : '';
     out += c ? `<span class="${c}">${esc(all)}</span>` : esc(all);
     at = m.index + all.length;

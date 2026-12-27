@@ -1,0 +1,99 @@
+# Makes the Docker image for both kinds of processors, on real computers of both kinds, and tests it.
+# It publishes the image only for a version tag such as "v0.2.0", or when somebody presses "Run workflow" and chooses it.
+# Docker Hub needs two settings of this repository (Settings, Secrets and variables, Actions):
+#   the variable DOCKERHUB_USERNAME (the name of the account), and the secret DOCKERHUB_TOKEN (made on Docker Hub, with the right "Read & Write").
+# Without them the image goes only to the registry of GitHub, ghcr.io.
+name: Docker image
+
+on:
+  push:
+    branches: [main, next]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the image with the tag "next"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}   # a version that is being published must not stop in the middle
+
+env:
+  GITHUB_IMAGE: ghcr.io/${{ github.repository }}
+  PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish == true }}
+
+jobs:
+  image:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Intel and AMD, os: ubuntu-latest, arch: amd64 }
+          - { name: ARM, os: ubuntu-24.04-arm, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Make the image
+        run: docker build --tag simulator .
+
+      - name: Start it like a user, and load the page
+        run: |
+          docker run -d --name simulator -p 127.0.0.1:8032:8032 -v simulator:/data simulator
+          for i in $(seq 30); do sleep 1; curl -sSf http://localhost:8032/api/health && break; done
+          curl -sSf http://localhost:8032/ | grep '<title>'
+          docker logs simulator
+          test "$(docker exec simulator stat -c %u /proc/1)" != 0    # it runs without the rights of "root"
+          docker rm -f simulator
+
+      - name: Run all tests in the container, also the ones with libraries that are not in the image
+        run: docker run --rm simulator sh -c 'node simulator.mjs --install tests && node test/run.mjs' | tee result.txt && grep 'Everything that ran passed.' result.txt
+      - name: Only the test of the page was skipped, because there is no Chrome in the image
+        run: if grep '^skip' result.txt | grep -v 'the page'; then exit 1; fi
+
+      - name: Publish this half
+        if: env.PUBLISH == 'true'
+        env:
+          HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          send() { docker tag simulator "$1:half-${{ github.run_id }}-${{ matrix.arch }}"; docker push "$1:half-${{ github.run_id }}-${{ matrix.arch }}"; }
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          send "$GITHUB_IMAGE"
+          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; send "$HUB_USER/esp32-simulator"; fi
+
+  publish:
+    name: Put both halves together
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+      HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) tags="${GITHUB_REF#refs/tags/v} latest" ;;
+            *) tags=next ;;
+          esac
+          join() { docker buildx imagetools create $(for t in $tags; do echo "--tag $1:$t"; done) "$1:half-${{ github.run_id }}-amd64" "$1:half-${{ github.run_id }}-arm64"; }
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          join "$GITHUB_IMAGE"
+          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; join "$HUB_USER/esp32-simulator"; else echo "::notice::Docker Hub was left out, because the secret DOCKERHUB_TOKEN is not set."; fi

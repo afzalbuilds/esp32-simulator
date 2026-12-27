@@ -18,7 +18,7 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false      # a problem on one system must not hide the others
       matrix:
@@ -57,18 +57,9 @@ jobs:
           "$SYSTEMROOT/System32/tar.exe" -xf "$name.zip"    # Git Bash has no unzip, but this tar of Windows opens ZIP files
           echo "$RUNNER_TEMP\\$name\\bin" >> "$GITHUB_PATH"
 
-      # The same versions that were tested on a Mac.
+      # The versions of examples/libraries.txt and test/libraries.txt, from the official list of Arduino. This also tests how the simulator installs a library.
       - name: Get the Arduino libraries
-        run: |
-          get() { git clone --quiet --depth 1 --branch "$2" -c advice.detachedHead=false "https://github.com/$1.git" "libraries/${1#*/}"; }
-          get adafruit/Adafruit_Sensor 1.1.15
-          get adafruit/DHT-sensor-library 1.4.6
-          get arduino-libraries/ArduinoHttpClient 0.6.1
-          get arduino-libraries/ArduinoIoTCloud 2.10.0
-          get arduino-libraries/ArduinoMqttClient 0.1.8
-          get arduino-libraries/Arduino_CloudUtils 1.2.1
-          get arduino-libraries/Arduino_ConnectionHandler 1.3.0
-          get arduino-libraries/Arduino_DebugUtils 1.5.0
+        run: node simulator.mjs --install examples tests
 
       - name: Show the versions
         run: |

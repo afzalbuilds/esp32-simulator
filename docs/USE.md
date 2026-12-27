@@ -1,8 +1,8 @@
 # Use the simulator
 
-First [install](INSTALL.md) it. Then open a terminal in its folder and run `node simulator.mjs`.
+First [install](INSTALL.md) it, or start it [with Docker](DOCKER.md). Then open the page in your browser.
 
-The page has three areas: the **code** on the left, the **board with its parts** on the right, and the **Serial Monitor** below.
+The page has three areas: the **code** on the left, the **board with its parts** on the right, and below it an area with five tabs: **Serial Monitor**, **Plotter**, **Phone**, **Files** and **Libraries**. You can pull the upper edge of that area to make it bigger.
 
 ## Your first sketch
 
@@ -14,9 +14,11 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
+There are 50 examples in the list at the top. Under the name of an example you can read what to do with it.
+
 ## Your own circuit
 
-1. Press **Stop**. Press **Add part** and choose a part, for example **LED**. Drag it to its place.
+1. Press **Stop**. Press **Add part** and choose a part, for example **LED**. You can also type its name there. Drag it to its place.
 2. Add a **Resistor**. An LED needs one.
 3. Draw a wire: press the mouse on a pin, move to another pin, and let go.
 4. Click a part or a wire to change or remove it. Its settings appear above the circuit.
@@ -24,15 +26,44 @@ If the sketch has an error, a red box below the code shows the line and the reas
 
 The colors of the pins show what happens: red is HIGH, gray is LOW, orange is PWM or a pin that switches very fast. The page also tells you about typical mistakes, for example a missing resistor. All parts are in [PARTS.md](PARTS.md).
 
+| To do this | Do that |
+|---|---|
+| Undo, and undo the undo | Ctrl+Z and Ctrl+Shift+Z |
+| One more of the same part | Click the part, then Ctrl+D |
+| Remove a part or a wire | Click it, then the Delete key |
+| Make the drawing bigger or smaller | The buttons **+** and **−** in the corner, or hold Ctrl and turn the mouse wheel. **100 %** shows everything |
+| Move the whole drawing | Drag an empty place |
+| Use a part without a mouse | Go to it with the Tab key, then use the arrow keys or the space bar |
+
+On a Mac, use Command instead of Ctrl.
+
 ## Your own sketch
 
 1. Choose an example that is close to your idea, for example **Blink**.
 2. Press **Save as…** and give it a name, for example `my-lamp`. Now you work on your own copy, and the example stays as it is.
 3. Click into the code, select everything (Ctrl+A, on a Mac Command+A) and paste your sketch. The main file is always called `sketch.ino` here.
 4. Does your sketch have more files, for example `settings.h`? Press **+** next to the file names, type the name, and paste the text.
-5. Press **Save as…** again and keep the name. **Nothing is saved automatically.**
+5. Press **Save as…** again and keep the name, or press Ctrl+S. **Nothing is saved automatically.**
 
 Your projects are in the folder `projects`. In the list at the top they are under **My projects**.
+
+The button **More** has three other functions:
+
+- **Download as a ZIP file:** the sketch with its circuit, for example to send it to a friend. Your keys are not in it.
+- **Open a ZIP or .ino file…:** a file that you got from somebody, or a sketch from the Arduino IDE.
+- **Delete this project…**
+
+## Serial Monitor and plotter
+
+The **Speed** of the Serial Monitor must be the number in `Serial.begin()`. If not, you see strange signs, as with a real board.
+
+The tab **Plotter** draws the numbers that your sketch prints. Every line with numbers is one step to the right. Give each number a name:
+
+```cpp
+Serial.printf("temperature:%.1f,humidity:%.0f\n", t, h);
+```
+
+Click a name to hide its curve. Move the mouse over the curves to read the numbers.
 
 ## Wi-Fi
 
@@ -47,19 +78,67 @@ Use these two values in your sketch. Do not use the name and password of your ow
 
 Switch off **Wi-Fi router** or **Internet**, or move **Signal**, to see what your sketch does in a bad network.
 
+### A web page on the board
+
+If the sketch makes a web server, the link **Open web page** appears above the circuit. Click it. This also works when the board makes its own network (access point).
+
+The address is different from a real board: here it is `localhost` with a number between 8080 and 8089. Names such as `esp32.local` work only with a real board.
+
+## Phone (Bluetooth)
+
+The tab **Phone** is a simulated phone. It works only with the simulated board, not with your real phone.
+
+- **Bluetooth Serial:** press **Connect**, then write a message to the board and read its answers.
+- **Bluetooth Low Energy (BLE):** press **Connect**. You see the values of the board, and you can read them, write them, or switch their messages on.
+
+Move the signal to make the phone go away. The box **Visible for boards** is for sketches in which the board looks for other devices.
+
+## Files on the board
+
+The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. You can also add and delete files there.
+
+The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**.
+
+Should a project bring its own files? Put them into two folders of the project: `data` for the flash memory, `sd` for the memory card. For a real board, a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) copies the folder `data`.
+
 ## Libraries
 
-If you have the **Arduino IDE**, install the library there: **Tools**, **Manage Libraries…**. The simulator finds it at the next **Start**.
+The simulator uses the real Arduino libraries, without changes.
 
-Without the Arduino IDE: download the library as a ZIP file, unpack it, and put its folder into the folder `libraries` of the simulator.
+- **The tab Libraries:** type a name or a header, for example `DHT.h`, press **Search**, then **Install**. The library comes from the official list of Arduino. Other libraries that it needs come with it.
+- **From an error message:** if a library is missing, the red box has a button to install it.
+- **From the Arduino IDE:** if you have it on this computer, the simulator also finds the libraries that you installed there. This does not work with Docker.
+- **By hand:** put the folder of a library into the folder `libraries` of the simulator.
 
-If a library is missing, the page tells you its name. Libraries that need I2C, SPI or a display do not work yet, see [LIMITS.md](LIMITS.md).
+This command installs everything that the examples need. With Docker it is already there:
+
+```bash
+node simulator.mjs --install examples
+```
+
+A library works here if it uses the usual functions of Arduino and the ESP32. A library that writes directly into the chip cannot work. [LIMITS.md](LIMITS.md#libraries) has a list of the libraries that were tested.
+
+**TFT_eSPI** must know your display and its pins. Usually you change a file inside of the library for that. A better way works here and in the Arduino IDE: add a file with the name `tft_setup.h` to your sketch. This one fits the display of the example **Color display, joystick**:
+
+```cpp
+#define ILI9341_DRIVER
+#define TFT_MOSI 23
+#define TFT_SCLK 18
+#define TFT_CS 5
+#define TFT_DC 2
+#define TFT_RST 4
+#define LOAD_GLCD
+#define LOAD_FONT2
+#define LOAD_FONT4
+#define LOAD_GFXFF
+#define SPI_FREQUENCY 40000000
+```
 
 ## Your keys
 
 A key is like a password. Do not write it into a sketch.
 
-1. Start the simulator once. It makes the file `secrets/arduino_secrets.h`.
+1. Start the simulator once. It makes the file `secrets/arduino_secrets.h`. With Docker, read [this part](DOCKER.md#your-keys-without-a-folder) to get to the file.
 2. Open this file with a simple text editor and put your own values between the quotes. Save it.
 3. Leave the first two lines as they are. They are the simulated router.
 4. In your sketch, use the names from the file, for example `SECRET_DEVICE_KEY`. For the Arduino IDE, also write `#include "arduino_secrets.h"`.
@@ -74,7 +153,7 @@ The simulated board logs in to the real Arduino Cloud. Then your dashboard works
 
 **Give the simulator its own device in Arduino Cloud.** One key is for one board. If a real board uses the same key, the two throw each other out again and again.
 
-1. Install the library `ArduinoIoTCloud`. The Library Manager of the Arduino IDE also installs the other libraries that it needs: choose **Install All**.
+1. Install the library `ArduinoIoTCloud` in the tab **Libraries**. The other libraries that it needs come with it. With Docker it is already there.
 2. Put your device ID and your secret key into `secrets/arduino_secrets.h`, as above.
 3. Choose an example that has your parts, for example **Blink** for a light on pin 2. Press **Save as…** and give it a name.
 4. In Arduino Cloud, open your sketch. Copy the main file (it ends with `.ino`) into the tab `sketch.ino`, in place of the old text.
@@ -93,20 +172,23 @@ Do not copy the tab with your secrets into the page. The file in the folder `sec
 ## Two boards
 
 1. Open the address of the simulator in a second browser window. Each window is its own board.
-2. Choose another project there and press **Start** in both windows.
+2. Choose a project there and press **Start** in both windows.
 
-Each board needs its own device ID and key. Make a second file in `secrets` with the name of the project. For the project `my-board-2` it is `secrets/my-board-2.h`. Copy the content of `arduino_secrets.h` into it and change the ID and the key.
+The two boards can talk directly with **ESP-NOW**: try the example **Two boards with ESP-NOW**. They can also use Bluetooth LE: one board is the server, the other one searches for it with `BLEScan` and connects with `BLEClient`. Or they talk over the internet, for example with MQTT or Arduino Cloud.
 
-The two boards do not see each other directly. They talk over the internet, for example with MQTT or Arduino Cloud. One browser can have about five windows open.
+In Arduino Cloud, each board needs its own device ID and key. Make a second file in `secrets` with the name of the project. For the project `my-board-2` it is `secrets/my-board-2.h`. Copy the content of `arduino_secrets.h` into it and change the ID and the key.
+
+One browser can have about five windows open.
 
 ## Other useful things
 
 | To do this | Do that |
 |---|---|
+| Start and stop | Ctrl+Enter |
 | Restart the board | Press **EN** on the board, or **Restart** |
+| Use the button on the board | Hold **BOOT**. It pulls GPIO 0 to LOW |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
-| Strange signs in the Serial Monitor | The **Speed** must be the number in `Serial.begin()` |
-| Delete the values saved with `Preferences` | Click the board, then **Erase flash** |
+| Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash** |
 | Switch off the buzzer | Switch off **Sound** |
 
 A sketch runs as a normal program on your computer. **Run only sketches that you trust.** And try your project on a real board at the end: [the differences](LIMITS.md#different-from-a-real-board).

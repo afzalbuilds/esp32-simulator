@@ -1,9 +1,13 @@
 // Print, Stream, String numbers, IPAddress and Serial.
 #include <charconv>
+#include <deque>
+#include <mutex>
+#include <thread>
 
 #include "../include/Arduino.h"
 #include "port.h"
 #include "sim.h"
+#include "tasks.h"
 
 std::string String::decimal(double value, unsigned int decimals) {
   if (std::isnan(value)) return "nan";
@@ -62,14 +66,19 @@ bool Stream::findUntil(const char *target, const char *end) {
   }
   return false;
 }
-long Stream::parseInt() { return static_cast<long>(parseFloat()); }
-float Stream::parseFloat() {
+std::string Stream::number(LookaheadMode skip, char ignore, bool point) {
   std::string text;
   int c = timedPeek();
-  while (c >= 0 && c != '-' && !isdigit(c)) { read(); c = timedPeek(); }
-  while (c >= 0 && (isdigit(c) || c == '.' || (c == '-' && text.empty()))) { text += static_cast<char>(c); read(); c = timedPeek(); }
-  return static_cast<float>(atof(text.c_str()));
+  auto starts = [&](int k) { return k == '-' || isdigit(k) || (point && k == '.'); };
+  while (c >= 0 && !starts(c)) {
+    if (skip == SKIP_NONE || (skip == SKIP_WHITESPACE && !isspace(c))) return "";
+    read(); c = timedPeek();
+  }
+  while (c >= 0 && (isdigit(c) || c == ignore || (point && c == '.') || (c == '-' && text.empty()))) { if (c != ignore) text += static_cast<char>(c); read(); c = timedPeek(); }
+  return text;
 }
+long Stream::parseInt(LookaheadMode skip, char ignore) { return static_cast<int32_t>(atoll(number(skip, ignore, false).c_str())); }
+float Stream::parseFloat(LookaheadMode skip, char ignore) { return static_cast<float>(atof(number(skip, ignore, true).c_str())); }
 
 bool IPAddress::fromString(const char *text) {
   unsigned a, b, c, d;
@@ -80,28 +89,96 @@ bool IPAddress::fromString(const char *text) {
 }
 String IPAddress::toString() const { char out[16]; snprintf(out, sizeof out, "%u.%u.%u.%u", b_[0], b_[1], b_[2], b_[3]); return out; }
 
-// Serial is stdin and stdout. Sending takes as long as on the board, so a sketch without delay() cannot flood the page.
-HardwareSerial Serial;
-static uint64_t sendingUntil = 0;
-static int waiting = -1;
+// ---------- Serial ----------
+// Serial is stdin and stdout, Serial1 and Serial2 are messages to the server. Sending takes as long as on the board,
+// so a sketch without delay() cannot flood the page.
+struct HardwareSerial::State {
+  std::recursive_mutex m;
+  uint64_t sendingUntil = 0, arrives = 0;
+  int waiting = -1;                                      // Serial: one letter for peek()
+  std::deque<std::pair<uint64_t, uint8_t>> onTheWay;     // Serial1, Serial2: bytes and the time when they arrive
+  std::deque<uint8_t> buffer;
+  size_t bufferSize = 256;
+  int8_t rx, tx;
+  std::function<void()> received;
+  bool lost = false, calling = false;
+  /** Bytes that arrive while the buffer is full are lost, as on the board. */
+  void arrive() {
+    for (uint64_t now = sim::realMicros(); !onTheWay.empty() && onTheWay.front().first <= now; onTheWay.pop_front()) if (buffer.size() < bufferSize) buffer.push_back(onTheWay.front().second); else lost = true;
+  }
+};
+typedef std::lock_guard<std::recursive_mutex> Guard;
+HardwareSerial::HardwareSerial(uint8_t number) : s_(new State), number_(number) { static const int8_t rx[] = {3, 26, 4}, tx[] = {1, 27, 25}; s_->rx = rx[number % 3]; s_->tx = tx[number % 3]; }
+HardwareSerial::~HardwareSerial() = default;
+HardwareSerial Serial(0), Serial1(1), Serial2(2);
+static HardwareSerial *listeners[3] = {&Serial, &Serial1, &Serial2};   // a sketch can also make its own object for a port
 
-void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t, int8_t) { baud_ = static_cast<uint32_t>(baud); sim::send("B %u", baud_); }
+void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t rx, int8_t tx, bool, unsigned long, uint8_t) {
+  Guard lock(s_->m);
+  baud_ = static_cast<uint32_t>(baud ? baud : 115200);
+  if (!number_) { sim::send("B %u", baud_); sim::outputsChanged(); sim::sync(); return; }   // the text goes another way than this message and must not come first
+  if (number_ > 2) { sim::hint("The ESP32 has only the serial ports 0, 1 and 2."); baud_ = 0; return; }
+  if (rx >= 0) s_->rx = rx;
+  if (tx >= 0) s_->tx = tx;
+  if (s_->tx >= 34) sim::hint("GPIO %d can only read. It cannot be the TX pin.", s_->tx);
+  listeners[number_] = this;
+  s_->buffer.clear(); s_->onTheWay.clear();
+  sim::send("U %d %d %d %u", number_, s_->rx, s_->tx, baud_);
+}
+bool HardwareSerial::setPins(int8_t rx, int8_t tx, int8_t, int8_t) { if (rx >= 0) s_->rx = rx; if (tx >= 0) s_->tx = tx; if (baud_ && number_) begin(baud_); return true; }
 void HardwareSerial::updateBaudRate(unsigned long baud) { begin(baud); }
-void HardwareSerial::end() { flush(); baud_ = 0; sim::send("B 0"); }
+void HardwareSerial::end(bool) { flush(); Guard lock(s_->m); baud_ = 0; if (number_) sim::send("U %d -1 -1 0", number_); else sim::send("B 0"); }
+size_t HardwareSerial::setRxBufferSize(size_t size) { s_->bufferSize = size > 128 ? size : 128; return s_->bufferSize; }
 size_t HardwareSerial::write(const uint8_t *data, size_t size) {
-  if (!baud_) { sim::hint("Serial prints nothing before Serial.begin()."); return 0; }
-  port::serialWrite(reinterpret_cast<const char *>(data), size);
-  uint64_t now = sim::realMicros(), byteTime = 10000000ULL / baud_ + 1;
-  sendingUntil = (sendingUntil > now ? sendingUntil : now) + size * byteTime;
-  uint64_t buffer = 128 * byteTime;
-  if (sendingUntil > now + buffer) port::sleep(sendingUntil - now - buffer);
+  sim::checkpoint();
+  if (!baud_) { if (number_) sim::hint("Serial%d sends nothing before Serial%d.begin().", number_, number_); else sim::hint("Serial prints nothing before Serial.begin()."); return 0; }
+  uint64_t wait = 0;
+  {
+    Guard lock(s_->m);
+    if (number_) for (size_t at = 0; at < size; at += 200) sim::queue("u " + std::to_string(number_) + " " + sim::hex(data + at, min<size_t>(200, size - at)));
+    else port::serialWrite(reinterpret_cast<const char *>(data), size);
+    uint64_t now = sim::realMicros(), byteTime = 10000000ULL / baud_ + 1, buffer = 128 * byteTime;
+    s_->sendingUntil = (s_->sendingUntil > now ? s_->sendingUntil : now) + size * byteTime;
+    if (s_->sendingUntil > now + buffer) wait = s_->sendingUntil - now - buffer;
+  }
+  if (wait) { sim::flushQueue(); port::sleep(wait); }
   return size;
 }
-void HardwareSerial::flush() { uint64_t now = sim::realMicros(); if (sendingUntil > now) port::sleep(sendingUntil - now); }
-int HardwareSerial::available() { return baud_ ? port::serialWaiting() + (waiting >= 0) : 0; }
-int HardwareSerial::peek() { if (waiting < 0) waiting = read(); return waiting; }
+void HardwareSerial::flush() { if (number_) sim::flushQueue(); uint64_t now = sim::realMicros(); if (s_->sendingUntil > now) port::sleep(s_->sendingUntil - now); }
+int HardwareSerial::available() {
+  sim::checkpoint();
+  if (!baud_) return 0;
+  Guard lock(s_->m);
+  if (!number_) return port::serialWaiting() + (s_->waiting >= 0);
+  s_->arrive();
+  if (s_->lost) sim::hint("Serial%d lost data: its buffer has room for %u bytes, and the sketch does not read it often enough. Avoid long delay() calls.", number_, static_cast<unsigned>(s_->bufferSize));
+  return static_cast<int>(s_->buffer.size());
+}
+int HardwareSerial::peek() {
+  Guard lock(s_->m);
+  if (number_) return available() ? s_->buffer.front() : -1;
+  if (s_->waiting < 0) s_->waiting = read();
+  return s_->waiting;
+}
 int HardwareSerial::read() {
-  if (waiting >= 0) { int c = waiting; waiting = -1; return c; }
+  Guard lock(s_->m);
+  if (number_) { if (!available()) return -1; int c = s_->buffer.front(); s_->buffer.pop_front(); return c; }
+  if (s_->waiting >= 0) { int c = s_->waiting; s_->waiting = -1; return c; }
   return baud_ ? port::serialRead() : -1;
 }
 size_t HardwareSerial::read(uint8_t *out, size_t size) { size_t n = 0; for (int c; n < size && (c = read()) >= 0;) out[n++] = static_cast<uint8_t>(c); return n; }
+void HardwareSerial::onReceive(OnReceiveCb f, bool) { Guard lock(s_->m); s_->received = std::move(f); }
+void HardwareSerial::simReceived(const std::string &data) {
+  Guard lock(s_->m);
+  if (!baud_) return;
+  uint64_t now = sim::realMicros(), byteTime = 10000000ULL / baud_ + 1;
+  if (s_->arrives < now) s_->arrives = now;
+  for (char c : data) s_->onTheWay.emplace_back(s_->arrives += byteTime, static_cast<uint8_t>(c));
+}
+void HardwareSerial::simTick() {
+  std::function<void()> f;
+  { Guard lock(s_->m); if (!s_->received || s_->calling || !available()) return; f = s_->received; s_->calling = true; }
+  std::thread([this, f] { f(); Guard lock(s_->m); s_->calling = false; }).detach();
+}
+void sim::uartReceived(int number, const std::string &data) { if (number == 1 || number == 2) listeners[number]->simReceived(data); }
+void simSerialTick() { for (HardwareSerial *s : listeners) s->simTick(); }

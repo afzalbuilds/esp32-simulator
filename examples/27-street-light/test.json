@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "pause": 500 },
+    { "part": "led1.light", "is": 0 },
+    { "set": "ldr1.light", "to": 5 },
+    { "wait": "Lamp on" },
+    { "part": "led1.light", "above": 0.4 },
+    { "part": "t1.on", "is": true },
+    { "set": "ldr1.light", "to": 90 },
+    { "wait": "Lamp off" },
+    { "part": "t1.on", "is": false },
+    { "set": "switch1.on", "to": true },
+    { "wait": "Lamp on" }
+  ]
+}

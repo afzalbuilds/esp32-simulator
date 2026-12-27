@@ -1,0 +1,22 @@
+{
+  "title": "Kitchen scale",
+  "about": "Put something on the scale with the slider. The button sets it back to zero, for example with an empty bowl.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "scale1", "type": "hx711", "x": 460, "y": 60 },
+    { "id": "display1", "type": "lcd", "x": 460, "y": 290 },
+    { "id": "button1", "type": "button", "x": 500, "y": 500, "props": { "name": "Zero" } }
+  ],
+  "wires": [
+    { "from": "scale1.dt", "to": "board.D18", "color": "yellow", "via": [[369,122],[369,284]] },
+    { "from": "scale1.sck", "to": "board.D19", "color": "green", "via": [[333,150],[333,257]] },
+    { "from": "scale1.vcc", "to": "board.3V3", "color": "red", "via": [[405,178],[405,500]] },
+    { "from": "scale1.gnd", "to": "board.GND.2", "color": "black", "via": [[423,94],[423,351],[369,351],[369,486],[324,486],[324,473]] },
+    { "from": "display1.sda", "to": "board.D21", "color": "blue", "via": [[351,386],[351,230]] },
+    { "from": "display1.scl", "to": "board.D22", "color": "yellow", "via": [[387,414],[387,171],[324,171],[324,149]] },
+    { "from": "display1.vcc", "to": "board.VIN", "color": "red", "via": [[423,358],[423,585],[36,585],[36,500]] },
+    { "from": "display1.gnd", "to": "board.GND.2", "color": "black", "via": [[333,330],[333,459],[324,459],[324,473]] },
+    { "from": "button1.1a", "to": "board.D4", "color": "blue", "via": [[351,524],[351,392]] },
+    { "from": "button1.2a", "to": "board.GND.2", "color": "black", "via": [[333,564],[333,473]] }
+  ]
+}

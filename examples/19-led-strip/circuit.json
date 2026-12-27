@@ -1,0 +1,21 @@
+{
+  "title": "LED ring and rotary knob",
+  "about": "Turn the knob with the two arrows to change the color. Press it to switch the ring on and off.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "knob1", "type": "encoder", "x": 50, "y": 170 },
+    { "id": "ring1", "type": "neopixel", "x": 720, "y": 130, "props": { "shape": "ring of 16" } },
+    { "id": "r1", "type": "resistor", "x": 680, "y": 440, "props": { "ohms": "330" } }
+  ],
+  "wires": [
+    { "from": "knob1.vcc", "to": "board.3V3", "color": "red", "via": [[18,232],[18,36],[621,36],[621,522],[594,522],[594,500]] },
+    { "from": "knob1.gnd", "to": "board.GND.1", "color": "black", "via": [[-36,204],[-36,473]] },
+    { "from": "knob1.clk", "to": "board.D25", "color": "yellow", "via": [[-18,316],[-18,153],[297,153],[297,311]] },
+    { "from": "knob1.dt", "to": "board.D33", "color": "blue", "via": [[0,288],[0,387],[288,387],[288,284]] },
+    { "from": "knob1.sw", "to": "board.D32", "color": "green", "via": [[18,260],[18,369],[306,369],[306,257]] },
+    { "from": "ring1.vcc", "to": "board.VIN", "color": "red", "via": [[833,567],[306,567],[306,500]] },
+    { "from": "ring1.gnd", "to": "board.GND.2", "color": "black", "via": [[789,441],[819,441],[819,504],[603,504],[603,473]] },
+    { "from": "board.D4", "to": "r1.a", "color": "green", "via": [[657,392],[657,456]] },
+    { "from": "r1.b", "to": "ring1.din", "color": "green", "via": [[877,456]] }
+  ]
+}

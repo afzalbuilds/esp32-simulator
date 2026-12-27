@@ -1,0 +1,12 @@
+{
+  "title": "Deep sleep",
+  "about": "The board sleeps to save the battery. It wakes up after five seconds, or when you press the button.",
+  "parts": [
+    { "id": "button1", "type": "button", "x": 100, "y": 200 },
+    { "id": "board", "type": "board", "x": 340, "y": 60 }
+  ],
+  "wires": [
+    { "from": "button1.1b", "to": "board.D33", "color": "blue", "via": [[315,224],[315,284]] },
+    { "from": "button1.2b", "to": "board.GND.1", "color": "black", "via": [[297,264],[297,473]] }
+  ]
+}

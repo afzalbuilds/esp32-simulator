@@ -1,0 +1,10 @@
+{
+  "title": "Files on the board",
+  "about": "The board keeps files in its flash memory. You can see them in the tab \"Files\".",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 }
+  ],
+  "wires": [
+
+  ]
+}

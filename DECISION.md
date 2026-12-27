@@ -19,7 +19,7 @@ Why:
 3. **The network is simple.** The sketch uses the internet connection of the computer. The encryption is done by Node.js with certificate checks on.
 4. **Clean license.** All code in this repository is our own, under the MIT license.
 
-The price, stated openly: **it does not run the real ESP32 program.** Memory limits, exact timing, Bluetooth, camera and faults in the machine code cannot be seen here. A sketch that works here should still be tried on a real board. `docs/LIMITS.md` has the list.
+The price, stated openly: **it does not run the real ESP32 program.** Memory limits, exact timing, the real radio, the camera and faults in the machine code cannot be seen here. A sketch that works here should still be tried on a real board. `docs/LIMITS.md` has the list.
 
 ## Windows
 
@@ -28,6 +28,15 @@ The sketch talks to the simulator over TCP connections inside of the computer, w
 The compiler for Windows is [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw). `winget` can install it with one command, and it is a Clang like on the Mac, so the error messages are nearly the same. The user installs it. It is not part of this repository.
 
 **Update, 27 December 2026:** all tests pass on GitHub's Windows computers, also after an installation with the steps of `docs/INSTALL.md`. Not tested: a PC with Smart App Control or another virus scanner. If it fails there, WSL (Linux inside of Windows) is the other way.
+
+## Docker
+
+**27 December 2026:** the simulator is also a Docker image. It holds Node.js, the C++ compiler, the libraries and all examples, already compiled. So a student needs only one program and one command, and a sketch runs in a closed box.
+
+- **Debian and GCC,** not a smaller system. The C library of Alpine Linux is different from the one that most libraries are tested with.
+- **Two kinds,** for Intel or AMD and for ARM, so that it runs at full speed on a PC and on a Mac with an Apple chip.
+- **The page is open only for the own computer.** The command in the guide has `127.0.0.1` in it. A public server on the internet is not a goal: everybody could run any program there.
+- **Projects, libraries and keys are in `/data`,** outside of the container. They stay after an update.
 
 ## The ways compared
 

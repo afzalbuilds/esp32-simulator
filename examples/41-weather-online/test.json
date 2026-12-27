@@ -1,0 +1,9 @@
+{
+  "libraries": ["Adafruit SSD1306","ArduinoJson"],
+  "answers": {"api.open-meteo.com:80":{"text":"{\"current\":{\"temperature_2m\":-3.5,\"wind_speed_10m\":12.2}}"}},
+  "steps": [
+    { "wait": "Connected", "within": 8000 },
+    { "wait": "Outside: -3.5 C, wind 12 km/h", "within": 6000 },
+    { "lit": "display1", "area": [0,4,80,24], "above": 100, "within": 1500 }
+  ]
+}

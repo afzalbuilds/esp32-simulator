@@ -1,38 +1,79 @@
 // The page and its small interface. Listens on this computer only, because it compiles and runs programs.
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
-import { extname, join, posix } from 'node:path';
-import { root } from './build.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join, posix } from 'node:path';
+import { home, root } from './build.mjs';
+import { deleteFile, getFile, listFiles, putFile, walk } from './files.mjs';
+import { install, installed, remove, search } from './libraries.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
+import { readZip, writeZip } from './zip.mjs';
 
 const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8' };
 const sessions = new Map();
 const cleanName = n => String(n || '').replace(/[^\w-]/g, '').slice(0, 60);
 const notCode = new Set(['circuit.json', 'test.json', 'arduino_secrets.h']);
+export const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+/** In a container the server must listen to the outside of the container. The owner of the computer decides who gets there, see docs/DOCKER.md. */
+export const host = process.env.SIMULATOR_HOST || '127.0.0.1';
+const alsoAllowed = (process.env.SIMULATOR_NAMES || '').split(/[\s,]+/).filter(Boolean);
 
+const base = folder => join(folder === 'projects' ? home : root, folder === 'projects' ? 'projects' : 'examples');
 async function list(folder) {
   const out = [];
-  for (const e of (await readdir(join(root, folder), { withFileTypes: true }).catch(() => [])).filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-    const c = JSON.parse(await readFile(join(root, folder, e.name, 'circuit.json'), 'utf8').catch(() => 'null'));
+  for (const e of (await readdir(base(folder), { withFileTypes: true }).catch(() => [])).filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+    const c = JSON.parse(await readFile(join(base(folder), e.name, 'circuit.json'), 'utf8').catch(() => 'null'));
     if (c) out.push({ name: e.name, title: c.title || e.name, about: c.about || '' });
   }
   return out;
 }
-export async function open(folder, name) {
-  const dir = join(root, folder === 'projects' ? 'projects' : 'examples', cleanName(name)), files = {};
+export async function open(folder, name, dir = join(base(folder), cleanName(name))) {
+  const files = {};
   if (!existsSync(join(dir, 'circuit.json'))) return null;
   for (const f of await readdir(dir)) if (/\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f)) files[f] = await readFile(join(dir, f), 'utf8');
   return { name: cleanName(name), folder, files, circuit: JSON.parse(await readFile(join(dir, 'circuit.json'), 'utf8')), secrets: (await loadSecrets(cleanName(name))).page };
 }
-async function save({ name, files, circuit }) {
+const isCode = f => /^[\w-][\w.-]*\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f);
+async function save({ name, files, circuit, from }) {
   name = cleanName(name);
   if (!name) throw new Error('Give the project a name with letters or numbers.');
-  const dir = join(root, 'projects', name);
+  const dir = join(base('projects'), name), old = from && join(base(from.folder), cleanName(from.name));
   await mkdir(dir, { recursive: true });
-  for (const [f, text] of Object.entries(files)) if (/^[\w-][\w.-]*\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f)) await writeFile(join(dir, f), String(text));
+  for (const [f, text] of Object.entries(files)) if (isCode(f)) await writeFile(join(dir, f), String(text));
   await writeFile(join(dir, 'circuit.json'), `${JSON.stringify(circuit, null, 2)}\n`);
+  if (old && old !== dir) for (const f of ['data', 'sd']) if (existsSync(join(old, f))) await cp(join(old, f), join(dir, f), { recursive: true });   // files for the memory of the board
+  return { name };
+}
+/** The project as a ZIP file. The Arduino IDE can open it, too: there the sketch must have the name of its folder. */
+async function pack({ name, files, circuit, folder }) {
+  name = cleanName(name) || 'sketch';
+  const out = {}, main = Object.keys(files).find(f => f.endsWith('.ino')), dir = join(base(folder), name);
+  for (const [f, text] of Object.entries(files)) if (isCode(f)) out[`${name}/${f === main ? `${name}.ino` : f}`] = String(text);
+  if (/\bSECRET_\w/.test(Object.values(files).join())) out[`${name}/arduino_secrets.h`] = await readFile(join(root, 'secrets.example.h'));   // the empty form, never the keys
+  out[`${name}/circuit.json`] = `${JSON.stringify(circuit, null, 2)}\n`;
+  for (const f of ['data', 'sd']) for (const x of await walk(join(dir, f))) out[`${name}/${f}${x.path}`] = await readFile(join(dir, f, ...x.path.split('/')));
+  return writeZip(out);
+}
+/** Opens a ZIP file of this program, a ZIP file of an Arduino sketch, or a single .ino file. */
+async function unpack(file, data) {
+  let all = /\.ino$/i.test(file) ? [{ name: 'sketch.ino', data: () => data }] : readZip(data, { most: 2000, size: 40e6 });
+  const main = all.filter(f => f.name.endsWith('.ino') && !f.name.startsWith('__MACOSX')).sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0];
+  if (!main) throw new Error('There is no .ino file in this ZIP file.');
+  const top = main.name.slice(0, main.name.lastIndexOf('/') + 1), files = {}, extra = {};
+  let circuit = null;
+  all = all.filter(f => f.name.startsWith(top)).map(f => ({ ...f, name: f.name.slice(top.length) }));
+  for (const f of all) {
+    if (f.name === 'circuit.json') circuit = JSON.parse(f.data().toString('utf8'));
+    else if (isCode(f.name)) files[top + f.name === main.name ? 'sketch.ino' : f.name] = f.data().toString('utf8').replace(/^\uFEFF/, '');
+    else if (/^(data|sd)\/./.test(f.name) && f.name.split('/').every(p => /^[^\\:*?"<>|]+$/.test(p) && !/^\.+$/.test(p))) extra[f.name] = f.data();
+  }
+  const wanted = cleanName((top ? basename(top) : basename(file, extname(file))).replace(/\s+/g, '-')) || 'project';
+  let name = wanted;
+  for (let n = 2; existsSync(join(base('projects'), name)); n++) name = `${wanted}-${n}`;
+  if (!Array.isArray(circuit?.parts) || !Array.isArray(circuit?.wires)) circuit = { parts: [{ id: 'board', type: 'board', x: 0, y: 0 }], wires: [] };
+  await save({ name, files, circuit: { ...circuit, title: name } });
+  for (const [f, content] of Object.entries(extra)) { const target = join(base('projects'), name, ...f.split('/')); await mkdir(dirname(target), { recursive: true }); await writeFile(target, content); }
   return { name };
 }
 
@@ -45,20 +86,30 @@ function session(id, project) {
 }
 const actions = {
   circuit: (s, m) => s.setCircuit(m.circuit),
-  run: (s, m) => { s.project = cleanName(m.project) || 'sketch'; s.setCircuit(m.circuit); s.run(m.files).catch(e => { s.hint(`The simulator had a problem: ${e.message}`); s.setStatus('error'); }); },
+  run: (s, m) => { s.project = cleanName(m.project) || 'sketch'; s.source = join(base(m.folder), s.project); s.setCircuit(m.circuit); s.run(m.files).catch(e => { s.hint(`The simulator had a problem: ${e.message}`); s.setStatus('error'); }); },
   stop: s => s.stop(), restart: s => s.restart(), erase: s => s.eraseFlash(),
   input: (s, m) => s.setInput(m.part, m.key, m.value), pulse: (s, m) => s.pulse(m.part, m.key),
   router: (s, m) => s.setRouter(m.change || {}), serial: (s, m) => s.serialIn(String(m.text)), baud: (s, m) => s.setBaud(m.baud),
-  save: (s, m) => save(m)
+  phone: (s, m) => s.phone.do(m), save: (s, m) => save(m),
+  deleteProject: async (s, m) => { const name = cleanName(m.name); if (!name) throw new Error('Which project?'); s.stop(); await rm(join(base('projects'), name), { recursive: true, force: true }); },
+  deleteFile: (s, m) => deleteFile(cleanName(m.project) || 'sketch', m.place, m.path),
+  install: async (s, m) => ({ done: await install(m.name, text => s.say('library', { text })) }), remove: (s, m) => remove(m.name)
 };
+
+const project = q => cleanName(q.get('project')) || 'sketch';
+/** Other web pages must not reach this program. A browser says in "Origin" which page asks, and in "Host" which address it uses. In a container the port outside can be another one. */
+export function allowed(req, port, inside = host !== '127.0.0.1') {
+  const name = String(req.headers.host || ''), [, only, , at] = /^(\[[\da-f:.]+\]|[^:]+)(:(\d+))?$/i.exec(name) || [];
+  if (!only || !(['127.0.0.1', 'localhost', '[::1]'].includes(only) ? inside || +(at || 80) === port : alsoAllowed.includes(only))) return false;
+  return !req.headers.origin || req.headers.origin === `http://${name}` || (alsoAllowed.includes(only) && req.headers.origin === `https://${name}`);
+}
 
 export async function serve(port) {
   await prepareSecrets();
   const server = createServer(async (req, res) => {
-    const reply = (code, body, type = types['.json']) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
+    const reply = (code, body, type = types['.json'], more = {}) => { res.writeHead(code, { ...more, 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
     try {
-      const here = [`127.0.0.1:${server.address().port}`, `localhost:${server.address().port}`];
-      if (!here.includes(req.headers.host) || (req.headers.origin && !here.some(h => req.headers.origin === `http://${h}`))) return reply(403, { error: 'Only pages of this simulator may do this.' });
+      if (!allowed(req, server.address().port)) return reply(403, { error: 'Only pages of this simulator may do this. Open it with the address http://localhost, and see docs/DOCKER.md.' });
       const url = new URL(req.url, `http://${req.headers.host}`), q = url.searchParams;
       if (req.method === 'POST' && url.pathname === '/api/do') {
         if (!String(req.headers['content-type']).startsWith('application/json')) return reply(415, { error: 'JSON only' });
@@ -68,7 +119,24 @@ export async function serve(port) {
         if (!action) return reply(400, { error: 'Unknown action' });
         return reply(200, await action(session(m.session, m.project), m) || { ok: true });
       }
+      if (req.method === 'POST' && ['/api/file', '/api/import', '/api/export'].includes(url.pathname)) {
+        const parts = [];
+        let size = 0;
+        for await (const c of req) { parts.push(c); size += c.length; if (size > 30e6) return reply(413, { error: 'This file is too big.' }); }
+        const data = Buffer.concat(parts);
+        if (url.pathname === '/api/import') return reply(200, await unpack(q.get('name') || 'project.zip', data));
+        if (url.pathname === '/api/export') return reply(200, await pack(JSON.parse(data)), 'application/zip');
+        await putFile(project(q), q.get('place'), q.get('path'), data);
+        return reply(200, { ok: true });
+      }
       if (req.method !== 'GET') return reply(405, { error: 'Not allowed' });
+      if (url.pathname === '/api/health') return reply(200, { ok: true, version });
+      if (url.pathname === '/api/libraries') return reply(200, q.get('search') ? await search(q.get('search')) : await installed());
+      if (url.pathname === '/api/files') return reply(200, await listFiles(project(q)));
+      if (url.pathname === '/api/file') {   // the keys are not in it, also when the sketch wrote them into a file
+        const data = (await loadSecrets(project(q))).cover(await getFile(project(q), q.get('place'), q.get('path')));
+        return reply(200, data, 'application/octet-stream', { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(q.get('path')))}` });
+      }
       if (url.pathname === '/api/list') return reply(200, { examples: await list('examples'), projects: await list('projects') });
       if (url.pathname === '/api/open') { const p = await open(q.get('folder'), q.get('name')); return p ? reply(200, p) : reply(404, { error: 'This project does not exist.' }); }
       if (url.pathname === '/api/events') {
@@ -85,7 +153,7 @@ export async function serve(port) {
       reply(200, await readFile(join(root, path)), types[extname(path)] || 'application/octet-stream');
     } catch (e) { if (!res.headersSent) reply(e.code === 'ENOENT' ? 404 : 400, { error: e.code === 'ENOENT' ? 'Not found' : e.message }); }
   });
-  await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, ok); });
   const quit = () => { for (const s of sessions.values()) s.close(); process.exit(0); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
   return server;

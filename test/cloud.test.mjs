@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { root } from '../server/build.mjs';
+import { home } from '../server/build.mjs';
 import { prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
 import { Cloud } from './cloud.mjs';
@@ -27,7 +27,7 @@ WiFiConnectionHandler ArduinoIoTPreferredConnection(SSID, PASS);
 const begin = 'initProperties(); ArduinoCloud.begin(ArduinoIoTPreferredConnection); setDebugMessageLevel(2);';
 
 async function board(t, cloud, name, files, device = '') {
-  const s = new Session(name, name), b = { s, log: '' }, file = join(root, 'secrets', `${name}.h`);
+  const s = new Session(name, name), b = { s, log: '' }, file = join(home, 'secrets', `${name}.h`);
   if (device) { writeFileSync(file, `#define SECRET_SSID "Simulator-WiFi"\n#define SECRET_OPTIONAL_PASS "12345678"\n#define SECRET_DEVICE_ID "${device}"\n#define SECRET_DEVICE_KEY "placeholder-not-a-real-key"\n`); }
   ends.push(() => { s.close(); if (device) rmSync(file, { force: true }); });
   s.on('event', e => { if (e.type === 'serial') b.log += e.text; });

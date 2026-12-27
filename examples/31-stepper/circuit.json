@@ -1,0 +1,24 @@
+{
+  "title": "Stepper motors",
+  "about": "Type how many degrees both motors should turn, for example 90 or -45.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "small1", "type": "stepper", "x": 470, "y": 40 },
+    { "id": "big1", "type": "step-driver", "x": 470, "y": 290 },
+    { "id": "supply1", "type": "supply", "x": 330, "y": 610, "props": { "volts": "12" } }
+  ],
+  "wires": [
+    { "from": "board.D19", "to": "small1.in1", "color": "yellow", "via": [[441,257],[441,74]] },
+    { "from": "board.D18", "to": "small1.in2", "color": "green", "via": [[423,284],[423,99]] },
+    { "from": "board.D5", "to": "small1.in3", "color": "blue", "via": [[405,311],[405,124]] },
+    { "from": "board.D4", "to": "small1.in4", "color": "orange", "via": [[333,392],[333,149]] },
+    { "from": "small1.gnd", "to": "board.GND.2", "color": "black", "via": [[351,174],[351,468],[324,468],[324,473]] },
+    { "from": "small1.vcc", "to": "board.VIN", "color": "red", "via": [[369,199],[369,36],[36,36],[36,500]] },
+    { "from": "board.D2", "to": "big1.step", "color": "purple", "via": [[324,419],[324,405],[441,405],[441,349]] },
+    { "from": "board.D15", "to": "big1.dir", "color": "blue", "via": [[423,446],[423,374]] },
+    { "from": "big1.vdd", "to": "board.3V3", "color": "red", "via": [[450,399],[450,414],[441,414],[441,500]] },
+    { "from": "big1.gnd", "to": "board.GND.2", "color": "black", "via": [[333,424],[333,473]] },
+    { "from": "supply1.plus", "to": "big1.vmot", "color": "red", "via": [[375,747],[477,747],[477,495],[459,495],[459,449]] },
+    { "from": "supply1.minus", "to": "board.GND.2", "color": "black", "via": [[415,729],[306,729],[306,567],[333,567],[333,486],[324,486],[324,473]] }
+  ]
+}

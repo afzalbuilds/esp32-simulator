@@ -2,6 +2,22 @@
 
 ## Next version (not released yet)
 
+**The big one: Docker, 53 parts, 50 examples, Bluetooth, and web pages on the board.**
+
+- **Docker:** one command starts the simulator on Windows, Linux and Mac. The compiler, all libraries and all examples are already in the image. See [docs/DOCKER.md](docs/DOCKER.md).
+- **53 parts** instead of 14. New: OLED, LCD and color displays, LED strips and matrix, seven-segment displays, keypad, joystick, rotary knob, touch, card reader, remote control, servo, DC and stepper motors with their drivers, many sensors, clock, scale, GPS, microSD card, a chip for more inputs, and others. All of them are in [docs/PARTS.md](docs/PARTS.md).
+- **50 examples** instead of 14, in groups, each one with a test.
+- **Libraries:** the new tab **Libraries** installs them from the official list of Arduino, also with one press from an error message. About 60 libraries were tried, among them FastLED, TFT_eSPI, U8g2, IRremote, WiFiManager and ESP Async WebServer. [docs/LIMITS.md](docs/LIMITS.md#libraries) has the list.
+- **Web pages on the board:** `WebServer`, `ESPAsyncWebServer`, WebSockets, and a network of the board's own (access point). You open the page in your browser.
+- **Bluetooth:** Bluetooth Serial and Bluetooth Low Energy, with a simulated phone in the tab **Phone**. Two boards find each other in two windows, with BLE or ESP-NOW.
+- **Files:** LittleFS, SPIFFS, FFat, `EEPROM` and the microSD card. The tab **Files** shows them.
+- **Plotter:** draws the numbers of the sketch as curves.
+- **More of the ESP32:** FreeRTOS tasks and queues, deep and light sleep, hardware timers, touch pins, analog outputs, the pulse counter, I2C, SPI, 1-Wire, three serial ports, UDP, `HTTPClient`, Wi-Fi search and events.
+- **The page:** groups in the list of examples, search for parts, zoom, undo, a ZIP file with the sketch and its circuit, keyboard shortcuts.
+- **Old code** from the internet gets an explanation when it was written for core 2.x: which name is new, and what to write instead.
+- A DHT11 or DHT22 sensor and an infrared receiver give right values also when the computer is very busy.
+- `digitalWrite(pin, HIGH)` on an input now says that `INPUT_PULLUP` is the right way for a pull-up resistor.
+- A motor directly at a pin: the bar now says that the pin has to carry too much current. In 0.1.0 it talked about a short circuit.
 - **Arduino Cloud:** the complete library `ArduinoIoTCloud` 2.10.0 builds and runs. In 0.1.0 it did not compile. It was tested with the real Arduino Cloud: login, sensor values on a dashboard, and a switch that turns on the light. With a wrong key, the server refuses the login, as it should.
 - **Windows, Linux, Mac with an Intel chip:** all tests pass there now. They run on GitHub's computers after every change.
 - **Mac:** `delay()` is exact now. macOS saves energy and made short pauses longer: `delay(20)` took 28 milliseconds, and in energy saving mode up to 170.

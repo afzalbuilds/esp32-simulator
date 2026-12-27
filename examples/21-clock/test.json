@@ -1,0 +1,14 @@
+{
+  "libraries": ["RTClib","TM1637"],
+  "steps": [
+    { "wait": "Type a new time" },
+    { "type": "07:45\n" },
+    { "wait": "Clock set to 07:45" },
+    { "part": "display1.digits", "is": "0745", "within": 1000 },
+    { "part": "display1.colon", "is": true, "within": 2500 },
+    { "part": "display1.colon", "is": false, "within": 2500 },
+    { "restart": true },
+    { "wait": "Type a new time" },
+    { "part": "display1.digits", "is": "0745", "within": 1500 }
+  ]
+}

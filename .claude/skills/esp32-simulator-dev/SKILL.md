@@ -22,13 +22,14 @@ It is **not** an emulator: the machine code is not ESP32 code. Say so wherever a
 
 | Path | What is in it |
 |---|---|
-| `simulator.mjs` | The one start command |
-| `server/` | Build, run, circuit solver, network bridge, HTTP. Node built-in modules only |
-| `runtime/` | C++ headers and sources that replace the ESP32 core |
+| `simulator.mjs` | The one start command. `--install <names…>` gets libraries (`examples` and `tests` are lists), `--prepare` compiles all examples, `--port`, `--no-open` |
+| `server/` | Build, run, circuit solver, network bridge, HTTP. Node built-in modules only. `explain.mjs` translates usual errors of old code, `visitor.mjs` leads a browser to the web page of a board |
+| `runtime/` | C++ headers and sources that replace the ESP32 core. `runtime/compat/<library>.h` is read before the files of that library, for the few that need help |
 | `parts/` | One file per part: electrical model and drawing together |
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
 | `examples/` | One folder per example: `sketch.ino`, `circuit.json`, `test.json` |
-| `test/` | Runs every example for real and checks the result |
+| `test/` | Runs every example for real and checks the result. `test/sketches/` has more sketches, only for tests |
+| `Dockerfile`, `docker-compose.yml`, `server/container.sh` | The image for Docker Hub. See `docs/DOCKER.md` |
 | `libraries/`, `secrets/`, `projects/`, `local/` | Git-ignored. Downloads, keys, the user's own work, private notes |
 
 ## Rules that are easy to break
@@ -36,7 +37,7 @@ It is **not** an emulator: the machine code is not ESP32 code. Say so wherever a
 **Keep the licenses clean.** One wrong copy can stop the release, and it is hard to find later.
 - Do not open, copy or translate source code from Wokwi's site, Velxio (AGPL), QEMU or PICSimLab (GPL) into this repository. Learn behaviour from datasheets and official docs.
 - Do not paste from the ESP32 Arduino core (LGPL) into `runtime/`. Function names and signatures are fine, bodies are ours.
-- Arduino libraries are used from the user's computer and never committed here.
+- Arduino libraries are never committed here. The Docker image holds copies of the ones in `examples/libraries.txt`, so a library without a license cannot be used by an example.
 - Draw parts and icons yourself as SVG. Do not imitate another simulator's look, layout, file format or name.
 - Something new from outside? Read its license at the source first and add it to `THIRD-PARTY.md`. Details: [references/licenses.md](references/licenses.md).
 
@@ -72,15 +73,16 @@ A green test shows that the logic works. It does not show that a wire ends on th
 1. Copy the closest file in `parts/`. Each file exports one object with `type`, `label`, `pins`, `props`, `solve` and `draw`. The comment at the top of `parts/led.mjs` explains each field.
 2. Give pins the names printed on the real module. Learners compare the picture with the thing in their hand.
 3. Put the electrical behaviour in `solve`. It must also be right for the mistakes that beginners make: no GND wire, reversed LED, floating input.
-4. Sensors with a timing protocol (DHT22, 1-Wire) need a device model in `runtime/src/devices/`, because the browser cannot answer in microseconds. Count reads instead of measuring time, so that a busy computer does not corrupt the data.
-5. Everything the user can operate needs a mouse action, a keyboard action and an `aria-label`.
-6. Add an example and a row in `docs/PARTS.md`.
+4. Sensors with a timing protocol (DHT22, 1-Wire) need a device model in `runtime/src/devices/`, because the browser cannot answer in microseconds. While such a sensor sends, use `frameClock()`: a clock that only goes on with the calls of the task, so that a busy computer does not corrupt the data. A part that sends pulses by itself uses `api.pulses()`, and the runtime plays them with exact times.
+5. The files in `parts/` also run in the browser. No `Buffer` and no Node module at the top level.
+6. Everything the user can operate needs a mouse action, a keyboard action and an `aria-label`.
+7. Add an example and a row in `docs/PARTS.md`.
 
 ### Add an Arduino or ESP32 function
 
 1. Check the signature for core 3.x: [references/esp32-arduino-api.md](references/esp32-arduino-api.md). Many tutorials still show 2.x.
 2. Implement it in `runtime/`. Keep the real rules, also the unpleasant ones: input-only pins cannot drive, ADC2 fails while Wi-Fi is on.
-3. If a library does not compile, fix `runtime/`, not the library. Libraries stay unmodified.
+3. If a library does not compile, fix `runtime/`, not the library. Libraries stay unmodified. If it writes into the registers of the chip, look for its driver for other boards: `runtime/compat/TFT_eSPI.h` and `FastLED.h` show how. The build defines `SIM_LIBRARY_<name>` for the library's own files.
 4. If arduino-cli and the ESP32 core are installed, `npm run check-real` compiles the examples for the real board. An example that builds only in the simulator teaches something wrong.
 
 ### Work on Wi-Fi or Arduino Cloud
@@ -93,7 +95,26 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 
 ## Tests
 
-`npm test` builds and runs each example without a browser. `test.json` lists steps: wait for Serial text, press a button, set a value, check a pin or a part. Rules:
+`npm test` builds and runs each example without a browser. `test.json` lists steps:
+
+| Step | Does |
+|---|---|
+| `wait`, `never`, `hint` | Text in the Serial Monitor must come, must not come, a hint must appear |
+| `set`, `pulse`, `type`, `phone` | Uses a part, presses a button for a short time, writes into the Serial Monitor, uses the phone |
+| `pin`, `part`, `lit`, `pixel`, `colors` | Checks a pin, a value of a part, a display, a point on it, the colors of a strip |
+| `cut`, `router`, `baud` | Removes the wires of a pin, changes the router or the speed of the Serial Monitor |
+| `restart`, `erase`, `run`, `pause` | Restarts the board, deletes its flash, starts the sketch again, waits |
+| `visit`, `socket`, `file` | Opens the web page of the board (`browser`: like a real browser), opens a WebSocket, looks into a file in the flash or on the card |
+| `arrives`, `dashboard` | A value that came to the stand-in for Arduino Cloud, or that somebody changes there |
+
+| Command | For |
+|---|---|
+| `node test/run.mjs <names>` | Only these examples and sketches. Without names, everything |
+| `… --memory`, `… --threads` | Looks for wrong use of memory, and for tasks that disturb each other |
+| `docker build -t esp32-simulator .`, then `docker run --rm esp32-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
+| `SIMULATOR_ADDRESS=http://localhost:8032 node --test test/page.test.mjs` | Tests the page of a simulator that is already running, for example in a container |
+
+Rules:
 - Wait for a condition with a time limit, never for a fixed time.
 - GitHub runs all tests on Windows, Linux and macOS after a push to `next` or `main`. Push to `next` first: students download `main`.
 - Tests that need the internet are marked `"network": true` and are skipped with `--offline`.
@@ -115,6 +136,11 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 - **A tap on a trackpad is shorter than one `loop()`.** The page holds every press for at least 120 ms.
 - **A `loop()` without `delay()`** would use a whole processor core. The runtime rests 0.1 ms between short loops.
 - **Browsers allow six connections to one address.** Each window keeps one open, so tests with many windows hang.
+- **Text on stdout can overtake a message over TCP.** `sim::sync()` waits until the server has read all messages.
+- **Pointers have 64 bits here and 32 on the board.** Sketches write `(int)parameter`, and libraries keep addresses in `uint32_t`.
+- **Two tasks really run at the same time here.** On the board they take turns more often. Shared data in `runtime/` needs a lock or an atomic. No lock may be held while a function of the sketch runs.
+- **An object of a library can use pins before `setup()`.** There is no connection to the server yet.
+- **A container has another home folder and another user.** Everything that is written goes to `SIMULATOR_DATA` or `SIMULATOR_CACHE`.
 
 ## Before a release
 
@@ -126,7 +152,8 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 - [ ] Name and texts follow the trademark rules in references/licenses.md
 - [ ] CHANGELOG.md has the version and its date
 - [ ] README and docs/INSTALL.md say "not tested" for every system where nobody ran the tests
-- [ ] Every command in docs/INSTALL.md was typed once, on the system it is for, or is marked as not tested
+- [ ] Every command in docs/INSTALL.md and docs/DOCKER.md was typed once, on the system it is for, or is marked as not tested
+- [ ] The Docker image of this version passes the tests, for Intel (`linux/amd64`) and for ARM (`linux/arm64`). `.github/workflows/docker.yml` does that before it publishes
 ```
 
 Publishing is the owner's decision. Do not create a repository, push, tag or upload without a clear yes.

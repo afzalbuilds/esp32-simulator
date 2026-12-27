@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "120 cm" },
+    { "set": "sonic1.distance", "to": 20 },
+    { "wait": "20 cm" },
+    { "part": "buzzer1.hz", "above": 900, "within": 1000 },
+    { "set": "sonic1.distance", "to": 300 },
+    { "wait": "300 cm" },
+    { "cut": "r1.b" },
+    { "wait": "Nothing there", "within": 3000 }
+  ]
+}

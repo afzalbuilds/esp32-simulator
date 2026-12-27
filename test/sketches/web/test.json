@@ -1,0 +1,18 @@
+{
+  "steps": [
+    { "wait": "Event STA_START" },
+    { "wait": "Event STA_GOT_IP" },
+    { "wait": "Ready" },
+    { "visit": "/form", "form": { "name": "Ada & Co", "sign": "100 %" }, "has": "name=Ada & Co;sign=100 %;" },
+    { "visit": "/led/7", "has": "led 7" },
+    { "visit": "/secret", "status": 401 },
+    { "visit": "/secret", "user": "admin:wrong", "status": 401 },
+    { "visit": "/secret", "user": "admin:open sesame", "has": "inside" },
+    { "visit": "/files/index.html", "has": "<h1>From the flash</h1>" },
+    { "visit": "/pieces", "has": "one two" },
+    { "visit": "/nope", "status": 404, "has": "nothing at /nope" },
+    { "visit": "/upload", "upload": { "name": "new.txt", "text": "a file from the browser" }, "has": "stored" },
+    { "wait": "Got new.txt with 23 bytes" },
+    { "file": "littlefs/new.txt", "has": "a file from the browser" }
+  ]
+}

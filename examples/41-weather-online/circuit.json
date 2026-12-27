@@ -1,0 +1,14 @@
+{
+  "title": "Weather from the internet",
+  "about": "Asks the free service Open-Meteo for the weather, and shows it on the display.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "display1", "type": "oled", "x": 470, "y": 150 }
+  ],
+  "wires": [
+    { "from": "display1.sda", "to": "board.D21", "color": "blue", "via": [[333,278],[333,230]] },
+    { "from": "display1.scl", "to": "board.D22", "color": "yellow", "via": [[351,250],[351,149]] },
+    { "from": "display1.vcc", "to": "board.3V3", "color": "red", "via": [[369,222],[369,500]] },
+    { "from": "display1.gnd", "to": "board.GND.2", "color": "black", "via": [[387,194],[387,473]] }
+  ]
+}

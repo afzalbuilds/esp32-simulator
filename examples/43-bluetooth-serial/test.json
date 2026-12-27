@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "wait": "Connect a phone" },
+    { "phone": {"what":"connect","kind":"serial"} },
+    { "phone": "\"open\":true" },
+    { "phone": {"what":"say","value":"on\n"} },
+    { "wait": "The phone says: on" },
+    { "phone": "The lamp is on" },
+    { "part": "led1.light", "above": 0.4, "within": 800 },
+    { "phone": {"what":"say","value":"hello\n"} },
+    { "phone": "I know only: on, off" },
+    { "phone": {"what":"disconnect"} },
+    { "phone": "\"finds\":[{\"kind\":\"serial\"" }
+  ]
+}

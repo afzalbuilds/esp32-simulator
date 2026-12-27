@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "The page is ready: http://", "within": 8000 },
+    { "visit": "/", "has": "The lamp is off" },
+    { "visit": "/on", "has": "The lamp is on" },
+    { "wait": "Somebody switched the lamp on" },
+    { "part": "led1.light", "above": 0.4, "within": 800 },
+    { "visit": "/nothing", "status": 404 },
+    { "visit": "/off", "has": "The lamp is off" },
+    { "part": "led1.light", "is": 0, "within": 800 }
+  ]
+}

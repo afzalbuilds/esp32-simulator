@@ -65,4 +65,10 @@ test('Dangerous wires are reported', () => {
   const c = new Circuit({ wires: [w('board.D4', 'board.VIN')] });
   c.setPin(4, { mode: INPUT }); assert.match(c.solve().faults.join(), /5\.0 V/);
   const s = new Circuit({ wires: [w('board.3V3', 'board.GND.1')] }); assert.match(s.solve().faults.join(), /Short circuit/);
+  const high = (parts, ...wires) => { const c = new Circuit({ parts, wires }); c.setPin(4, { mode: OUTPUT, output: 1 }); c.setPin(5, { mode: OUTPUT, output: 0 }); for (const p of c.parts) if (p.type === 'button') p.input.pressed = true; return c.solve().faults.join(); };
+  assert.match(high([], w('board.D4', 'board.GND.1')), /^GPIO 4 has a short circuit/);
+  assert.match(high([], w('board.D4', 'board.D5')), /GPIO 4 has a short circuit.*GPIO 5 has a short circuit|GPIO 5 has a short circuit.*GPIO 4 has a short circuit/);
+  assert.match(high([{ id: 'b', type: 'button' }], w('board.D4', 'b.1a'), w('b.2a', 'board.GND.1')), /^GPIO 4 has a short circuit/);
+  for (const [type, plus, minus] of [['fan', 'plus', 'minus'], ['pump', 'plus', 'minus'], ['dc-motor', 'a', 'b']]) assert.match(high([{ id: 'm', type }], w('board.D4', `m.${plus}`), w(`m.${minus}`, 'board.GND.1')), /^GPIO 4 has to carry too much current[^,]*, and/, type);
+  assert.equal(high([{ id: 'l', type: 'led' }, { id: 'r', type: 'resistor' }], w('board.D4', 'r.a'), w('r.b', 'l.anode'), w('l.cathode', 'board.GND.1')), '');
 });

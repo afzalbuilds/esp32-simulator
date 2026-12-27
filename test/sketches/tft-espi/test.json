@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "wait": "Ready" },
+    { "pixel": "tft1", "at": [30, 30], "is": "#ff0000", "within": 1500 },
+    { "pixel": "tft1", "at": [200, 200], "is": "#0000ff" },
+    { "pixel": "tft1", "at": [180, 60], "is": "#ff8100" },
+    { "pixel": "tft1", "at": [142, 252], "is": "#00ff00" },
+    { "pixel": "tft1", "at": [5, 312], "is": "#ffff00", "within": 3000 }
+  ]
+}

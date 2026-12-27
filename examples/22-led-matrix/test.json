@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "wait": "Matrix ready" },
+    { "part": "matrix1.rows", "is": ["66ffffff7e3c1800"], "within": 1500 },
+    { "part": "matrix1.rows", "is": ["00247e7e3c180000"], "within": 1500 }
+  ]
+}

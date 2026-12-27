@@ -1,0 +1,16 @@
+{
+  "title": "Touch lamp",
+  "about": "Some pins feel a finger. Touch the metal, and the lamp changes: off, dark, bright.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "pad1", "type": "touch", "x": 480, "y": 60 },
+    { "id": "led1", "type": "led", "x": 480, "y": 260, "props": { "color": "yellow" } },
+    { "id": "r1", "type": "resistor", "x": 600, "y": 430 }
+  ],
+  "wires": [
+    { "from": "pad1.pad", "to": "board.D4", "color": "purple", "via": [[535,243],[333,243],[333,392]] },
+    { "from": "board.D18", "to": "led1.anode", "color": "orange", "via": [[459,284],[459,387],[506,387]] },
+    { "from": "led1.cathode", "to": "r1.a", "color": "black", "via": [[526,446]] },
+    { "from": "r1.b", "to": "board.GND.2", "color": "black", "via": [[729,446],[729,495],[333,495],[333,473]] }
+  ]
+}

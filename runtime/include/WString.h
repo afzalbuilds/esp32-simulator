@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <type_traits>
 
 class __FlashStringHelper;
 #define F(text) (reinterpret_cast<const __FlashStringHelper *>(text))
@@ -133,10 +134,12 @@ class String {
 };
 
 typedef String StringSumHelper;
+inline const String emptyString;
 inline String operator+(const String &a, const String &b) { String r(a); r.concat(b); return r; }
 inline String operator+(const String &a, const char *b) { String r(a); r.concat(b); return r; }
 inline String operator+(const char *a, const String &b) { String r(a); r.concat(b); return r; }
 inline String operator+(const String &a, const __FlashStringHelper *b) { String r(a); r.concat(b); return r; }
 template <typename T> inline String operator+(const String &a, const T &b) { String r(a); r.concat(b); return r; }
+template <typename T, typename = typename std::enable_if<std::is_arithmetic<T>::value>::type> inline String operator+(T a, const String &b) { String r(a); r.concat(b); return r; }   // 'x' + text, 5 + text
 inline bool operator==(const char *a, const String &b) { return b == a; }
 inline bool operator!=(const char *a, const String &b) { return b != a; }

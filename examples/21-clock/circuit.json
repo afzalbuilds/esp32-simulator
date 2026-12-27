@@ -1,0 +1,19 @@
+{
+  "title": "Digital clock",
+  "about": "The clock chip DS3231 keeps the time. Type a new time in the Serial Monitor, for example 12:34.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "rtc1", "type": "ds3231", "x": 440, "y": 60 },
+    { "id": "display1", "type": "tm1637", "x": 440, "y": 330, "props": { "color": "green" } }
+  ],
+  "wires": [
+    { "from": "rtc1.sda", "to": "board.D21", "color": "blue", "via": [[333,180],[333,230]] },
+    { "from": "rtc1.scl", "to": "board.D22", "color": "yellow", "via": [[432,152],[432,149]] },
+    { "from": "rtc1.vcc", "to": "board.3V3", "color": "red", "via": [[387,96],[387,522],[324,522],[324,500]] },
+    { "from": "rtc1.gnd", "to": "board.GND.2", "color": "black", "via": [[369,124],[369,486],[324,486],[324,473]] },
+    { "from": "display1.clk", "to": "board.D18", "color": "yellow", "via": [[333,370],[333,284]] },
+    { "from": "display1.dio", "to": "board.D19", "color": "green", "via": [[351,398],[351,257]] },
+    { "from": "display1.vcc", "to": "board.3V3", "color": "red", "via": [[351,426],[351,500]] },
+    { "from": "display1.gnd", "to": "board.GND.2", "color": "black", "via": [[333,454],[333,473]] }
+  ]
+}

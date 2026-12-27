@@ -2,11 +2,13 @@
 //
 // Every wire joins two pins to one node. Parts add resistors, voltage sources and diodes between nodes. Then one
 // linear equation per node is solved. LEDs are not linear, so their state is guessed and corrected until it fits.
-import { create, parts } from '../parts/index.mjs';
+import { create, parts, pinsOf } from '../parts/index.mjs';
 import { gpioOf } from '../parts/board.mjs';
+import { png } from './png.mjs';
 
 const TINY = 1e-10;       // keeps the equations solvable for pins that are connected to nothing
 const CONNECTED = 1e-7;   // a pin needs a path better than 10 megaohms, or it counts as floating
+const boardPins = Object.keys(parts.board.pins).map(pin => [pin, gpioOf(pin)]).filter(([, n]) => n !== null);
 
 export class Circuit {
   constructor({ parts: list = [], wires = [] } = {}) {
@@ -15,14 +17,15 @@ export class Circuit {
     this.byId = new Map(this.parts.map(p => [p.id, p]));
     this.board = this.parts.find(p => p.type === 'board');
     this.board.gpio = {};
+    this.lit = new Set();   // LEDs that conduct
     this.setWires(wires);
   }
 
   setWires(wires) {
-    const known = end => { const [id, ...pin] = String(end).split('.'); const p = this.byId.get(id); return p && parts[p.type].pins[pin.join('.')]; };
+    const known = end => { const [id, ...pin] = String(end).split('.'); const p = this.byId.get(id); return p && pinsOf(p)[pin.join('.')]; };
     this.wires = wires.filter(w => known(w.from) && known(w.to));
     const parent = new Map(), root = k => { while (parent.get(k) !== k) k = parent.get(k); return k; };
-    for (const p of this.parts) for (const pin of Object.keys(parts[p.type].pins)) parent.set(`${p.id}.${pin}`, `${p.id}.${pin}`);
+    for (const p of this.parts) for (const pin of Object.keys(pinsOf(p))) parent.set(`${p.id}.${pin}`, `${p.id}.${pin}`);
     for (const w of this.wires) parent.set(root(w.from), root(w.to));
     const index = new Map();
     this.node = new Map();
@@ -36,7 +39,11 @@ export class Circuit {
       const at = this.node.get(`${this.board.id}.${pin}`);
       this.gpioAt.set(at, [...(this.gpioAt.get(at) || []), n]);
     }
+    this.nodeOfGpio = new Map([...this.gpioAt].flatMap(([k, list]) => list.map(n => [n, k])));
   }
+  nodeOf(gpio) { return this.nodeOfGpio.get(gpio); }
+  /** The voltage of a node in the last solution, or null when nothing holds it. */
+  voltsAt(k) { const r = this.result; return !r || !r.reached.has(k) ? null : k < 0 ? 0 : r.volts[k]; }
 
   /** One solution for fixed pin levels. */
   slice(levels) {
@@ -58,12 +65,12 @@ export class Circuit {
       parts[p.type].solve?.({
         resistor: (a, b, ohms) => elements.push({ a: at(a), b: at(b), g: 1 / Math.max(ohms, 0.001), v: 0 }),
         source: (a, b, volts, ohms) => elements.push({ a: at(a), b: at(b), g: 1 / ohms, v: volts, key: `${p.id}.${a}` }),
-        diode: (name, a, b, volts, ohms) => elements.push({ a: at(a), b: at(b), g: 1 / ohms, v: volts, diode: true, on: false, key: `${p.id}:${name}` }),
+        diode: (name, a, b, volts, ohms) => { const key = `${p.id}:${name}`; elements.push({ a: at(a), b: at(b), g: 1 / ohms, v: volts, diode: true, on: this.lit.has(key), key }); },
         probe: pin => probes.push(at(pin))
       }, p);
     }
     let volts;
-    for (let round = 0; round < 24; round++) {
+    for (let round = 0; round < 24 + 2 * elements.filter(e => e.diode).length; round++) {
       const m = Array.from({ length: n }, (_, i) => { const row = new Float64Array(n + 1); row[i] = TINY; return row; });
       for (const e of elements) {
         if (e.a === e.b || (e.diode && !e.on)) continue;
@@ -81,6 +88,7 @@ export class Circuit {
       if (!flip) break;
       flip.e.on = !flip.e.on;   // one at a time, the worst first, so that it settles
     }
+    this.lit = new Set(elements.filter(e => e.on).map(e => e.key));   // the next calculation starts with them, so it needs fewer rounds
     // Is there a path to anything with a voltage? Walk from ground over all conducting elements.
     const reached = new Set([-1]);
     for (let grew = true; grew;) {
@@ -101,70 +109,127 @@ export class Circuit {
       floating: a => !r.reached.has(at(a)),
       current: name => flow(`${p.id}:${name}`),
       sourceCurrent: pin => -flow(`${p.id}.${pin}`),
-      gpio: pin => this.gpioAt.get(at(pin)) || [],
-      frequency: pin => { for (const n of this.gpioAt.get(at(pin)) || []) { const io = this.board.gpio[n]; if (io?.share > 0) return io.hertz; if (io?.duty > 0) return io.frequency; } return 0; }
+      gpio: (pin, resistors) => this.gpioAt.get(at(pin)) || (resistors ? this.behindResistors(at(pin), r) : []),
+      joined: (a, b) => at(a) === at(b),
+      pullUp: pin => 1 / r.elements.reduce((sum, e) => !e.diode && !e.v && e.g < 1 && e.a !== e.b && (e.a === at(pin) ? v(e.b) : e.b === at(pin) ? v(e.a) : 0) > 2.5 ? sum + e.g : sum, 0),   // ohms to a plus pin
+      frequency: pin => this.signal(at(pin)).hertz,
+      pulse: pin => { const s = this.signal(at(pin)); return s.hertz ? s.share / s.hertz * 1e6 : 0; }   // microseconds that a PWM pin is HIGH
     };
   }
 
-  /** The page draws slower than some pins switch. In a picture those pins count with their share of HIGH, like PWM. */
-  picture() {
-    const pins = Object.values(this.board.gpio);
-    if (!pins.some(io => io.share !== undefined)) return;
-    this.solve(true);
-    for (const io of pins) this.applyMode(io);
+  /** The current that would flow into a pin whose protection holds it at `limit` volts. The pull-ups of a 5 V display give less than this pin can take. */
+  push(k, limit, r) {
+    const v = n => n < 0 ? 0 : r.volts[n];
+    return Math.abs(r.elements.reduce((sum, e) => e.a === e.b || (e.diode && !e.on) ? sum : e.a === k ? sum + (v(e.b) + e.v - limit) * e.g : e.b === k ? sum + (v(e.a) - e.v - limit) * e.g : sum, 0));
+  }
+  /** Does a pin lead directly to GND, to a power pin or to another output? Closed buttons and relays count as wires. */
+  shorted(pin, r) {
+    const own = `${this.board.id}.${pin}`, seen = new Set([this.node.get(own)]);
+    for (const at of seen) for (const e of r.elements) if (!e.diode && !e.v && e.g >= 1) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) if (a === at) seen.add(b);
+    return seen.has(-1) || r.elements.some(e => e.key && e.key !== own && !e.diode && e.g > 0.001 && (seen.has(e.a) || seen.has(e.b)));
+  }
+  /** What a pin of the board sends to this node, when it switches fast. */
+  signal(k) {
+    for (const n of this.gpioAt.get(k) || []) { const io = this.board.gpio[n]; if (io?.share > 0) return { share: io.share, hertz: io.hertz }; if (io?.duty > 0) return { share: io.duty, hertz: io.frequency }; }
+    return { share: 0, hertz: 0 };
+  }
+  /** Pins of the board that are connected through resistors, as in a voltage divider. */
+  behindResistors(k, r) {
+    const seen = new Set([k]), rails = new Set([-1, ...r.elements.filter(e => !e.diode && e.g > 1 && (e.v || e.a === -1 || e.b === -1)).flatMap(e => [e.a, e.b])]);   // the plus and minus pins of the board
+    for (const at of seen) for (const e of r.elements) if (!e.diode && !e.v && e.g < 1 && e.g > 1e-6) for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) if (a === at && !rails.has(b)) seen.add(b);
+    return [...seen].flatMap(n => this.gpioAt.get(n) || []);
   }
 
-  /** Solves everything. Returns levels and millivolts for the sketch and fills part.view for the page. */
-  solve(picture = false) {
-    // PWM pins switch within one period. All of them start together, so the period has one section per different duty.
+  /** The page draws slower than some pins switch. In a picture those pins count with their share of HIGH, like PWM.
+   *  A display with several digits changes many pins together. For it, logic.mjs knows every state and how long it was. */
+  picture(logic) {
+    const pins = Object.values(this.board.gpio), moments = logic?.picture();
+    if (!moments && !pins.some(io => io.share !== undefined)) return this.paint();
+    this.solve(true, moments && { list: moments, recall: mask => logic.recall(mask), now: logic.mask });
+    for (const io of pins) this.applyMode(io);
+  }
+  /** Displays draw their own memory. That does not need a new calculation. */
+  paint() { for (const p of this.parts) if (p.sum && parts[p.type].view) p.view = parts[p.type].view(p.sum, p, { png }); }
+
+  /** Adds what the parts measure to `sums`. PWM pins switch within one period. All of them start together, so the period has one
+   *  section per different duty. The longest one comes last and decides levels and relay states. */
+  average(picture, sums, weight, see) {
     const pwm = new Map(Object.entries(this.board.gpio).map(([n, io]) => [+n, picture ? io.share ?? io.duty : io.duty]).filter(([, duty]) => duty !== undefined));
     const edges = [0, ...new Set([...pwm.values()].filter(d => d > 0 && d < 1)), 1].sort((a, b) => a - b);
     const sections = edges.slice(1).map((end, i) => ({ start: edges[i], share: end - edges[i] })).sort((a, b) => a.share - b.share);
-    const sums = new Map(this.parts.map(p => [p.id, {}])), pins = {}, faults = new Set();
     let last;
-    for (const s of sections) {   // the longest section comes last and decides levels and relay states
+    for (const s of sections) {
       last = this.slice(Object.fromEntries([...pwm].map(([n, duty]) => [n, duty > s.start ? 1 : 0])));
       for (const p of this.parts) {
         const m = parts[p.type].measure?.(this.reader(p, last), p) || {}, sum = sums.get(p.id);
-        for (const [k, v] of Object.entries(m)) sum[k] = (sum[k] || 0) + v * s.share;
+        for (const [k, v] of Object.entries(m)) sum[k] = (sum[k] || 0) + v * s.share * weight;
       }
-      const b = this.reader(this.board, last);
-      for (const pin of Object.keys(parts.board.pins)) {
-        const n = gpioOf(pin);
-        if (n === null) continue;
+      see?.(last, s.share);
+    }
+    return { last, pwm };
+  }
+
+  /** Solves everything. Returns levels and millivolts for the sketch and fills part.view for the page. */
+  solve(picture = false, moments = null) {
+    const sums = new Map(this.parts.map(p => [p.id, {}])), pins = {}, faults = new Set();
+    if (moments) {
+      for (const [mask, share] of moments.list) {
+        if (mask === moments.now) continue;
+        moments.recall(mask);
+        this.average(true, sums, share);
+      }
+      moments.recall(moments.now);
+    }
+    const { last, pwm } = this.average(picture, sums, moments ? moments.list.find(([mask]) => mask === moments.now)?.[1] || 0 : 1, (result, share) => {
+      const b = this.reader(this.board, result);
+      for (const [pin, n] of boardPins) {
         const v = b.volts(pin), floating = b.floating(pin), q = pins[n] ||= { mv: 0 };
-        q.mv += v * 1000 * s.share;
+        q.mv += v * 1000 * share;
         q.floating = floating;
         q.level = floating ? 2 : v > 2.4 ? 1 : v < 0.9 ? 0 : (this.lastPins?.[n]?.level === 1 ? 1 : 0);
-        if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > 0.045) faults.add(`GPIO ${n} has a short circuit. Two outputs, or an output and a power pin, are connected.`);
-        if (v > 3.7 || v < -0.4) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ESP32 allows only 3.3 V. A real board can break.`);
+        if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > 0.045) faults.add(this.shorted(pin, result) ? `GPIO ${n} has a short circuit. It is connected directly to GND, to a power pin or to another output.`
+          : `GPIO ${n} has to carry too much current. A pin can carry about 40 mA, and a real board can break. An LED needs a resistor. A motor or a pump needs a power supply of its own, and a relay, a transistor or a driver.`);
+        if ((v > 3.7 || v < -0.4) && this.push(this.node.get(`${this.board.id}.${pin}`), v > 0 ? 3.6 : -0.3, result) > 0.00035) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ESP32 allows only 3.3 V. A real board can break.`);
       }
       if (b.sourceCurrent('3V3') > 0.9 || b.sourceCurrent('VIN') > 2) faults.add('Short circuit: a power pin is connected to GND.');
-    }
+    });
     const devices = [];
     for (const p of this.parts) {
-      p.view = parts[p.type].view?.(sums.get(p.id), p) || {};
-      const r = this.reader(p, last);
-      if (parts[p.type].device) devices.push(...parts[p.type].device(r, p));
+      p.sum = sums.get(p.id);
+      p.view = parts[p.type].view?.(p.sum, p, { png }) || {};
+      if (parts[p.type].device) devices.push(...parts[p.type].device(this.reader(p, last), p));
     }
     if (!picture) this.lastPins = pins;
+    this.result = last;
     this.board.levels = {};
-    for (const pin of Object.keys(parts.board.pins)) {
-      const n = gpioOf(pin);
-      if (n !== null && this.board.gpio[n]) this.board.levels[pin] = pwm.has(n) ? 'pwm' : pins[n].floating ? 'float' : pins[n].level ? 'high' : 'low';
-    }
+    for (const [pin, n] of boardPins) if (this.board.gpio[n]) this.board.levels[pin] = pwm.has(n) ? 'pwm' : pins[n].floating ? 'float' : pins[n].level ? 'high' : 'low';
     return { pins, devices, faults: [...faults] };
+  }
+
+  /** The voltages while no pin of the board and no chip drives a line: only pull-ups, buttons and the supply are left. */
+  atRest() {
+    const { gpio } = this.board, mem = this.parts.map(p => p.mem), { lit } = this;
+    this.board.gpio = {};
+    this.parts.forEach(p => { p.mem = { ...p.mem, out: {} }; });
+    const r = this.slice({});
+    this.parts.forEach((p, i) => { p.mem = mem[i]; });
+    this.board.gpio = gpio; this.lit = lit;
+    return k => !r.reached.has(k) ? undefined : (k < 0 ? 0 : r.volts[k]) > 1.6 ? 1 : 0;
   }
 
   /** Changes coming from the sketch. */
   setPin(n, change) { this.board.gpio[n] = { mode: 0, output: 0, ...this.board.gpio[n], ...change }; this.applyMode(this.board.gpio[n]); }
   applyMode(io) {
+    if (io.volts !== undefined) { io.drive = io.pull = null; return; }   // dacWrite()
     const out = (io.mode & 3) === 3;
     io.drive = out ? (io.duty !== undefined ? 0 : io.output) : null;
     if (out && io.mode & 0x10 && io.output) io.drive = null;   // open drain lets go of the line
     io.pull = out ? null : io.mode & 4 ? 'up' : io.mode & 8 ? 'down' : null;
   }
-  reset() { this.board.gpio = {}; this.lastPins = null; for (const p of this.parts) p.mem = {}; }
+  /** One change of a pin that a chip listens to. This must be fast. */
+  setLevel(n, level) { const io = this.board.gpio[n] ||= { mode: 0, output: 0 }; io.output = level; io.duty = io.share = undefined; this.applyMode(io); }
+  /** power: the parts lose their memory. After the EN button, a display still shows its old picture. */
+  reset(power = true) { this.board.gpio = {}; this.lastPins = null; if (power) for (const p of this.parts) p.mem = {}; }
 }
 
 function gauss(m, n) {

@@ -2,17 +2,33 @@
 
 Runs Arduino sketches for the ESP32 on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
 
-![A watering project: soil sensor, relay and pump](docs/screenshot.png)
+![A door lock with a code: the sketch, a keypad, the board, a servo motor and the Serial Monitor](docs/screenshot.png)
 
 - Write a sketch, press **Start**, and watch the parts react.
+- **53 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **50 examples** show how to use them.
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
-- Wi-Fi works. The sketch uses the internet connection of your computer, with real encryption.
+- **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
+- **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
 - It finds typical mistakes: a missing resistor, a missing `pinMode`, a wrong Serial speed.
-- Works with unmodified Arduino libraries, such as the DHT sensor library and ArduinoMqttClient.
+- It works with the real Arduino libraries, without changes. You install more of them in the page.
 
 This is an early version. Please read [what it cannot do](docs/LIMITS.md).
 
 ## Install and start
+
+### With Docker: the easiest way
+
+Everything is already in the box: the compiler, the libraries and all examples. You only need [Docker](https://www.docker.com/products/docker-desktop/). This is one line:
+
+```bash
+docker run -d --name esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v esp32-simulator:/data afzalbuilds/esp32-simulator
+```
+
+Then open <http://localhost:8032>. Stop it with `docker stop esp32-simulator`, start it again with `docker start esp32-simulator`.
+
+**[Use the simulator with Docker](docs/DOCKER.md)** explains the command, updates, your keys, and usual errors.
+
+### Without Docker
 
 You need [Node.js](https://nodejs.org) 22 or newer and a C++ compiler. On Windows, these two commands install both:
 
@@ -27,41 +43,37 @@ Then open a new terminal in this folder and run:
 node simulator.mjs
 ```
 
-Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal.
+Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Install, step by step](docs/INSTALL.md)** has everything for Windows, Mac and Linux.
 
-- **[Install, step by step](docs/INSTALL.md)**: Windows, Mac and Linux, update, remove, usual errors
-- **[Use it](docs/USE.md)**: first sketch, own circuit, libraries, keys, Arduino Cloud, two boards
+### And then
+
+**[Use the simulator](docs/USE.md)**: first sketch, own circuit, Wi-Fi, Bluetooth, files, libraries, keys, Arduino Cloud, two boards.
 
 | System | State |
 |---|---|
-| Mac with an Apple chip | Tested. The simulator is made and used on such a Mac |
+| Mac with an Apple chip | Tested, with and without Docker. The simulator is made and used on such a Mac |
+| Docker image, for Intel or AMD and for ARM | All tests pass in both kinds of the image |
 | Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 
 ## The examples
 
-| Example | Shows |
+| Topic | Examples |
 |---|---|
-| Blink | `digitalWrite`, the first sketch |
-| Button and light | Digital input with pull-up |
-| Slider and brightness | `analogRead` and `analogWrite` |
-| Serial Monitor | Text from and to the board, wrong speed |
-| RGB light | Mixing colors |
-| Temperature and humidity | The DHT22 sensor with its real library |
-| Relay and fan | A motor with its own power supply |
-| Motion alarm | Motion sensor, buzzer, no `delay()` |
-| Watering a plant | Soil sensor, pump, safety time |
-| Wi-Fi | Connect, signal strength, reconnect |
-| Encrypted login (is refused) | A real encrypted connection with an invented key |
-| Settings that stay | `Preferences`, restart, reason of the restart |
-| Watchdog | Restart when the sketch hangs |
-| Arduino Cloud | A sketch in the form that Arduino Cloud makes |
+| First steps | Blink · Button and light · Slider and brightness · Serial Monitor · RGB light · Curves in the plotter |
+| Displays and lights | OLED display · LCD with two wires (I2C) · LCD with many wires · Color display, joystick · LED ring and rotary knob · Seven-segment counter · Digital clock · LED matrix |
+| Sensors | Temperature and humidity · Two kinds of thermometers · Weather station · Parking sensor · Street light · Gas alarm · Which way is up? · Kitchen scale · Touch lamp · Where am I? (GPS) |
+| Motors and switches | Relay and fan · Robot car · Stepper motors · Watering a plant · Motion alarm |
+| Input | Door lock with a code · Door with a card · Remote control · More inputs with a chip |
+| Internet | Wi-Fi · Encrypted login (is refused) · Weather from the internet · Clock from the internet · A web page on the board · A network of its own · Arduino Cloud |
+| Bluetooth and two boards | Bluetooth Serial · Bluetooth LE thermometer · Two boards talk · Two boards with ESP-NOW |
+| Inside of the board | Settings that stay · Files on the board · Data logger · Deep sleep · Watchdog · Two tasks at once |
 
 All parts are listed in [docs/PARTS.md](docs/PARTS.md).
 
 ## Is it safe?
 
-The simulator compiles sketches and runs them as normal programs on your computer. **Run only sketches that you trust**, as with any other program. The page can be opened only from your own computer.
+The simulator compiles sketches and runs them as normal programs on your computer. **Run only sketches that you trust**, as with any other program. With Docker, the sketches run in a closed box and do not see the files of your computer. The page can be opened only from your own computer.
 
 ## Tests
 
@@ -70,6 +82,12 @@ npm test
 ```
 
 This builds every example, presses the buttons, moves the sliders and checks the result. If Chrome is installed, it also tries the page with a real mouse, in a Chrome that you do not see. `npm test -- --offline` skips the tests that need the internet. `npm run check-real` compiles the examples with the official ESP32 tools, to be sure that they also fit a real board.
+
+The tests need the libraries of the examples, and a few more. This command installs them:
+
+```bash
+node simulator.mjs --install examples tests
+```
 
 ## Help to make it better
 

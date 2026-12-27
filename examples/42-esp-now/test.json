@@ -1,0 +1,16 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "My address is" },
+    { "board": 2, "wait": "My address is" },
+    { "set": "button1.pressed", "to": true },
+    { "board": 2, "wait": "Message 1: button pressed" },
+    { "board": 2, "part": "led1.light", "above": 0.4, "within": 800 },
+    { "part": "led1.light", "is": 0 },
+    { "set": "button1.pressed", "to": false },
+    { "board": 2, "wait": "Message 2: button free" },
+    { "board": 2, "set": "button1.pressed", "to": true },
+    { "wait": "Message 1: button pressed" },
+    { "part": "led1.light", "above": 0.4, "within": 800 }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "title": "Parking sensor",
+  "about": "Move the wall with the slider. The closer it is, the faster is the sound.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "sonic1", "type": "hcsr04", "x": 620, "y": 40, "input": { "distance": 120 } },
+    { "id": "r1", "type": "resistor", "x": 470, "y": 330, "props": { "ohms": "1000" } },
+    { "id": "r2", "type": "resistor", "x": 470, "y": 420, "props": { "ohms": "2200" } },
+    { "id": "buzzer1", "type": "buzzer", "x": 700, "y": 330, "props": { "kind": "passive" } }
+  ],
+  "wires": [
+    { "from": "sonic1.vcc", "to": "board.VIN", "color": "red", "via": [[679,567],[36,567],[36,500]] },
+    { "from": "sonic1.gnd", "to": "board.GND.2", "color": "black", "via": [[811,270],[387,270],[387,459],[324,459],[324,473]] },
+    { "from": "sonic1.trig", "to": "board.D5", "color": "green", "via": [[723,288],[369,288],[369,311]] },
+    { "from": "sonic1.echo", "to": "r1.b", "color": "blue", "via": [[767,306],[603,306],[603,346]] },
+    { "from": "r1.a", "to": "board.D18", "color": "blue", "via": [[333,346],[333,284]] },
+    { "from": "r2.a", "to": "board.D18", "color": "blue", "via": [[351,436],[351,270],[324,270],[324,284]] },
+    { "from": "r2.b", "to": "board.GND.2", "color": "black", "via": [[603,436],[603,486],[333,486],[333,473]] },
+    { "from": "buzzer1.plus", "to": "board.D19", "color": "orange", "via": [[740,477],[621,477],[621,252],[324,252],[324,257]] },
+    { "from": "buzzer1.minus", "to": "board.GND.2", "color": "black", "via": [[770,504],[324,504],[324,473]] }
+  ]
+}

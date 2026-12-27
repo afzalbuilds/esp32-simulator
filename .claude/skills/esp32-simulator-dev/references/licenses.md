@@ -1,6 +1,6 @@
 # Licenses and names
 
-Read at the source on 26 December 2026. Check again before a release.
+Read at the source on 26 and 27 December 2026. Check again before a release.
 
 ## Contents
 - What we use
@@ -9,16 +9,22 @@ Read at the source on 26 December 2026. Check again before a release.
 
 ## What we use
 
+`THIRD-PARTY.md` has the complete list with the license of every library. In short:
+
 | Project | License | How |
 |---|---|---|
 | Our own code | MIT | Everything committed here |
-| [ArduinoIoTCloud](https://github.com/arduino-libraries/ArduinoIoTCloud) | MPL-2.0 | Compiled on the user's computer, unmodified, not in this repository |
-| [Arduino_ConnectionHandler](https://github.com/arduino-libraries/Arduino_ConnectionHandler), [Arduino_DebugUtils](https://github.com/arduino-libraries/Arduino_DebugUtils), [Arduino_CloudUtils](https://github.com/arduino-libraries/Arduino_CloudUtils) | MPL-2.0 | Same |
-| [ArduinoMqttClient](https://github.com/arduino-libraries/ArduinoMqttClient) | LGPL-2.1 | Same |
-| [DHT sensor library](https://github.com/adafruit/DHT-sensor-library) | MIT | Same |
-| [Adafruit Unified Sensor](https://github.com/adafruit/Adafruit_Sensor) | Apache-2.0 | Same |
+| The libraries of `examples/libraries.txt` | MIT, BSD, Apache-2.0, MPL-2.0, LGPL, one GPL-3.0 (Keypad) | Unmodified, never committed. The user downloads them, **or gets them with the Docker image** |
+| The libraries of `test/libraries.txt` | MIT, LGPL, one without a license (LiquidCrystal I2C) | Only for tests, never committed and **not in the image** |
+| Debian, GCC, Node.js | GPL, LGPL, MIT and others | Only in the Docker image |
 
-Because the libraries are fetched by the user, we distribute no copy of them. Somebody who shares a **compiled sketch** distributes LGPL code and has to follow the LGPL. Ship source, not compiled sketches.
+The Docker image distributes copies. So:
+
+- A library goes into `examples/libraries.txt` only if its license allows a copy. "No license" means no.
+- The image holds the complete source of each library with its license file, and the license texts of Debian and Node.js.
+- A new library, a new package in the `Dockerfile` or a new service on the internet needs a line in `THIRD-PARTY.md` in the same change.
+
+Somebody who shares a **compiled sketch** distributes LGPL code and has to follow the LGPL. Ship source, not compiled sketches.
 
 ## What we do not use, and why
 

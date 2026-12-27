@@ -1,0 +1,8 @@
+{
+  "libraries": ["LiquidCrystal_PCF8574"],
+  "steps": [
+    { "wait": "It is ", "within": 9000 },
+    { "wait": " on a " },
+    { "never": "No time yet", "for": 300 }
+  ]
+}

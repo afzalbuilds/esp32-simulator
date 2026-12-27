@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "roll" },
+    { "set": "motion1.roll", "to": 45 },
+    { "wait": "roll 45", "within": 1500 },
+    { "part": "led1.light", "above": 0.4 },
+    { "set": "motion1.roll", "to": 0 },
+    { "set": "motion1.pitch", "to": -20 },
+    { "wait": "Pitch -20", "within": 1500 },
+    { "part": "led1.light", "is": 0 }
+  ]
+}

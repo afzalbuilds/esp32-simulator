@@ -1,0 +1,14 @@
+{
+  "libraries": ["Adafruit BME280"],
+  "steps": [
+    { "wait": "Found a chip at 0x23" },
+    { "wait": "Found a chip at 0x76" },
+    { "wait": "22.0 C, 48 %, 1013 hPa" },
+    { "set": "weather1.celsius", "to": -5 },
+    { "set": "weather1.humidity", "to": 90 },
+    { "set": "weather1.pressure", "to": 950 },
+    { "wait": "-5.0 C, 90 %, 950 hPa", "within": 3000 },
+    { "set": "light1.light", "to": 0 },
+    { "wait": ", 0 lux", "within": 3000 }
+  ]
+}

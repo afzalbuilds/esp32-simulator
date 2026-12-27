@@ -1,0 +1,18 @@
+{
+  "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "with it: 1" },
+    { "wait": "position 12" },
+    { "wait": "[1,2,3][4,5,6] third sign: 2" },
+    { "wait": "DIR data 0\n  FILE a b?.csv 12\nFILE log.txt 8" },
+    { "wait": "there: 0, open: 0" },
+    { "wait": "empty folder removed: 1" },
+    { "wait": "new folders on the way: 1" },
+    { "wait": "FILE log.txt 8\nFILE moved.csv 12\nDIR new 0\n  DIR deep 0\n    FILE x.txt 0" },
+    { "wait": "changed: Line" },
+    { "wait": "SPIFFS without formatting: 0" },
+    { "file": "littlefs/moved.csv", "has": "4,5,6" },
+    { "hint": "SPIFFS.begin(true)" }
+  ]
+}

@@ -11,11 +11,15 @@
   <header>
     <h1>ESP32 Simulator</h1>
     <label class="picker"><span class="hidden">Project</span><select id="project"></select></label>
-    <button id="save" class="quiet">Save as…</button>
+    <button id="save" class="quiet" title="Ctrl+S">Save as…</button>
+    <div class="menu"><button id="more" class="quiet" aria-expanded="false" aria-controls="more-list">More</button>
+      <div id="more-list" class="drop" hidden><button id="download">Download as a ZIP file</button><button id="open-file">Open a ZIP or .ino file…</button><button id="delete-project" class="bad">Delete this project…</button></div>
+      <input type="file" id="file" accept=".zip,.ino" hidden></div>
+    <p id="about"></p>
     <p id="status" role="status"><i></i><span>Stopped</span></p>
     <div class="run">
       <button id="restart" class="quiet" disabled>Restart</button>
-      <button id="run"><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg><span>Start</span></button>
+      <button id="run" title="Ctrl+Enter"><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg><span>Start</span></button>
     </div>
   </header>
   <main>
@@ -26,7 +30,7 @@
     </section>
     <section id="bench" aria-label="Board and parts">
       <div id="tools">
-        <div class="menu"><button id="add" class="quiet" aria-expanded="false" aria-controls="parts">Add part</button><div id="parts" hidden></div></div>
+        <div class="menu"><button id="add" class="quiet" aria-expanded="false" aria-controls="parts">Add part</button><div id="parts" class="drop" hidden><input type="search" id="find-part" placeholder="Search a part" aria-label="Search a part" autocomplete="off"><div id="part-list"></div></div></div>
         <div id="inspector" role="group" aria-label="Settings of the selected part" hidden></div>
         <fieldset id="router"><legend class="hidden">Wi-Fi router</legend>
           <label><input type="checkbox" id="wifi-on" checked> Wi-Fi router</label>
@@ -37,14 +41,33 @@
         <label class="sound"><input type="checkbox" id="sound" checked> Sound</label>
       </div>
       <svg id="circuit" role="group" aria-label="Circuit"><g id="layer-parts"></g><g id="layer-wires"></g><g id="layer-pins"></g></svg>
+      <div id="zoom" role="group" aria-label="Size of the drawing"><button data-zoom="out" aria-label="Smaller" title="Smaller: key −">−</button><button data-zoom="fit" title="Show everything: key 0">100 %</button><button data-zoom="in" aria-label="Bigger" title="Bigger: key +">+</button></div>
       <div id="hints" role="status" aria-live="polite"></div>
     </section>
-    <section id="serial" aria-label="Serial Monitor">
-      <div class="bar"><h2>Serial Monitor</h2>
-        <form id="send"><input id="line" autocomplete="off" aria-label="Text for the board" placeholder="Text for the board"><button class="quiet">Send</button></form>
-        <label>Speed <select id="baud"><option>9600</option><option>19200</option><option>57600</option><option selected>115200</option></select> baud</label>
-        <button id="clear" class="quiet">Clear</button></div>
-      <pre id="log" tabindex="0" aria-label="Output"></pre>
+    <section id="serial" aria-label="Output, phone, files and libraries">
+      <div id="edge" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the lower area: arrow keys" aria-valuemin="15" aria-valuemax="75" aria-valuenow="25"></div>
+      <div class="bar">
+        <div id="views" role="tablist" aria-label="Lower area">
+          <button role="tab" id="tab-serial" aria-controls="view-serial" aria-selected="true" data-view="serial">Serial<span class="wide"> Monitor</span></button>
+          <button role="tab" id="tab-plotter" aria-controls="view-plotter" aria-selected="false" tabindex="-1" data-view="plotter">Plotter</button>
+          <button role="tab" id="tab-phone" aria-controls="view-phone" aria-selected="false" tabindex="-1" data-view="phone">Phone</button>
+          <button role="tab" id="tab-files" aria-controls="view-files" aria-selected="false" tabindex="-1" data-view="files">Files</button>
+          <button role="tab" id="tab-libraries" aria-controls="view-libraries" aria-selected="false" tabindex="-1" data-view="libraries">Libraries</button>
+        </div>
+        <div class="tools" data-for="serial">
+          <form id="send"><input id="line" autocomplete="off" aria-label="Text for the board" placeholder="Text for the board"><button class="quiet">Send</button></form>
+          <label><span class="wide">Speed </span><select id="baud" aria-label="Speed in baud"><option>9600</option><option>19200</option><option>57600</option><option selected>115200</option></select><span class="wide"> baud</span></label>
+          <button id="clear" class="quiet">Clear</button></div>
+        <div class="tools" data-for="plotter" hidden><button id="hold" class="quiet">Pause</button><button id="wipe" class="quiet">Clear</button></div>
+        <div class="tools" data-for="phone" hidden><label><span class="long">Signal of the phone</span> <input type="range" id="near" min="-95" max="-30" value="-48" aria-label="Signal of the phone"> <output id="near-text">−48 dBm</output></label><label title="A sketch that looks for Bluetooth devices finds this phone"><input type="checkbox" id="visible" checked> Visible<span class="long"> for boards</span></label></div>
+        <div class="tools" data-for="files" hidden></div>
+        <form class="tools" data-for="libraries" id="find" hidden><input type="search" id="wanted" autocomplete="off" aria-label="Search a library" placeholder="Name or header, for example DHT.h"><button class="quiet">Search</button></form>
+      </div>
+      <pre id="log" role="tabpanel" tabindex="0" aria-label="Output"></pre>
+      <div id="view-plotter" class="view" role="tabpanel" aria-labelledby="tab-plotter" hidden><div id="legend"></div><div id="plot"><canvas aria-label="Curves of the numbers that the sketch prints. The Serial Monitor shows the same numbers as text."></canvas><div id="tip" hidden></div></div></div>
+      <div id="view-phone" class="view" role="tabpanel" aria-labelledby="tab-phone" hidden></div>
+      <div id="view-files" class="view" role="tabpanel" aria-labelledby="tab-files" hidden></div>
+      <div id="view-libraries" class="view" role="tabpanel" aria-labelledby="tab-libraries" hidden></div>
     </section>
   </main>
   <script type="module" src="/web/app.mjs"></script>

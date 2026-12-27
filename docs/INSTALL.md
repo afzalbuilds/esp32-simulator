@@ -1,6 +1,8 @@
 # Install the simulator
 
-You need two free programs: **Node.js** (runs the simulator) and a **C++ compiler** (translates your sketch). Then you download the simulator itself. It has no installer and changes nothing else on your computer.
+**There is a shorter way:** with Docker you need only one program and one command, and all libraries are already there. See [Use the simulator with Docker](DOCKER.md).
+
+This page is for the way without Docker. You need two free programs: **Node.js** (runs the simulator) and a **C++ compiler** (translates your sketch). Then you download the simulator itself. It has no installer and changes nothing else on your computer.
 
 | Your computer | State |
 |---|---|
@@ -20,7 +22,7 @@ Windows 11 can have a protection with the name **Smart App Control**. It blocks 
 1. Press the Windows key, type `Windows Security` and press Enter.
 2. Open **App & browser control** and look for **Smart App Control**.
 3. Is it **Off**, **Evaluation**, or not there? Go on with step 1. In evaluation it blocks nothing, but Windows can switch it on later.
-4. Is it **On**? Leave it on, it protects you. Use [the way with WSL](#if-it-does-not-work-on-windows).
+4. Is it **On**? Leave it on, it protects you. Use [another way](#if-it-does-not-work-on-windows).
 
 ### 1. Open a terminal
 
@@ -76,7 +78,9 @@ Your browser opens the simulator. Leave the terminal open while you use it.
 
 ### If it does not work on Windows
 
-Use Linux inside of Windows. Microsoft calls it WSL. It needs Windows 11, or Windows 10 version 2004 or newer.
+The best other way is [Docker](DOCKER.md). There, your sketches run inside of a closed box, and Windows does not see them as new programs.
+
+Without Docker, you can use Linux inside of Windows. Microsoft calls it WSL. It needs Windows 11, or Windows 10 version 2004 or newer.
 
 1. Press the Windows key, type `powershell`, right-click **Windows PowerShell** and choose **Run as administrator**.
 2. Run this command, then restart the computer:
@@ -88,7 +92,7 @@ Use Linux inside of Windows. Microsoft calls it WSL. It needs Windows 11, or Win
 3. Open **Ubuntu** from the start menu. It asks you to choose a user name and a password.
 4. Follow the part [Linux](#linux) in that window. If no browser opens, copy the address from the terminal into your browser.
 
-This way is **not tested** yet. Ubuntu itself passes all tests on GitHub's computers.
+The way with WSL is **not tested** yet. Ubuntu itself passes all tests on GitHub's computers.
 
 ## Mac
 
@@ -201,7 +205,13 @@ Your browser opens the simulator. If not, open the address that the terminal sho
 
 The first start of an example takes longer, because the compiler translates everything once. Later starts are faster.
 
-Is everything right? This command builds all examples and tests them. It needs about one minute on a fast computer, and longer on a slow one:
+Many examples need a library. The page has a button for it when one is missing. You can also install the libraries of all examples at once:
+
+```bash
+node simulator.mjs --install examples
+```
+
+Is everything right? This command builds all examples and tests them. It needs a few minutes:
 
 ```bash
 node test/run.mjs
@@ -242,7 +252,7 @@ winget uninstall --id OpenJS.NodeJS.LTS
 | `npm.ps1 cannot be loaded because running scripts is disabled on this system` | You do not need `npm`. Use `node simulator.mjs` and `node test/run.mjs` |
 | The address ends with `8033` instead of `8032` | The simulator is already running in another terminal. Both work. Stop the one that you do not need |
 | The page says `The simulator is not running any more.` | The terminal was closed or stopped. Start the simulator again, then load the page again |
-| `The library "…" is missing.` | See [Libraries](USE.md#libraries) |
-| `The computer did not start the sketch:` | A security program can block the freshly built sketch, for example [Smart App Control](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) in Windows 11. Do not switch your protection off for this. Use [the way with WSL](#if-it-does-not-work-on-windows) |
+| `The library "…" is missing.` | Press the button in the red box. It installs the library. See also [Libraries](USE.md#libraries) |
+| `The computer did not start the sketch:` | A security program can block the freshly built sketch, for example [Smart App Control](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) in Windows 11. Do not switch your protection off for this. Use [Docker](DOCKER.md) |
 
 Something else? Open an issue on GitHub. Write your system, the exact error text and what you did. **Never copy a key into an issue.**

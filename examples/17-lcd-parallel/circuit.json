@@ -1,0 +1,27 @@
+{
+  "title": "LCD with many wires",
+  "about": "The classic LCD without an adapter. Turn the contrast with the potentiometer.",
+  "parts": [
+    { "id": "lcd1", "type": "lcd-wires", "x": 300, "y": 40, "props": { "color": "green" } },
+    { "id": "board", "type": "board", "x": 440, "y": 330 },
+    { "id": "pot1", "type": "potentiometer", "x": 130, "y": 330, "props": { "name": "Contrast" }, "input": { "value": 8 } },
+    { "id": "r1", "type": "resistor", "x": 900, "y": 60 }
+  ],
+  "wires": [
+    { "from": "lcd1.rs", "to": "board.D19", "color": "yellow", "via": [[426,-36],[243,-36],[243,270],[729,270],[729,527]] },
+    { "from": "lcd1.e", "to": "board.D18", "color": "blue", "via": [[494,0],[279,0],[279,306],[711,306],[711,554]] },
+    { "from": "lcd1.d4", "to": "board.D5", "color": "green", "via": [[664,0],[1044,0],[1044,581]] },
+    { "from": "lcd1.d5", "to": "board.D4", "color": "orange", "via": [[698,-18],[1062,-18],[1062,662]] },
+    { "from": "lcd1.d6", "to": "board.D2", "color": "purple", "via": [[732,-36],[1080,-36],[1080,689]] },
+    { "from": "lcd1.d7", "to": "board.D15", "color": "yellow", "via": [[766,-54],[1098,-54],[1098,716]] },
+    { "from": "lcd1.rw", "to": "board.GND.1", "color": "black", "via": [[460,-18],[261,-18],[261,288],[423,288],[423,729],[432,729],[432,743]] },
+    { "from": "lcd1.vss", "to": "board.GND.1", "color": "black", "via": [[324,27],[288,27],[288,36],[225,36],[225,252],[405,252],[405,756],[432,756],[432,743]] },
+    { "from": "lcd1.vdd", "to": "board.VIN", "color": "red", "via": [[358,-54],[90,-54],[90,792],[432,792],[432,770]] },
+    { "from": "pot1.sig", "to": "lcd1.v0", "color": "white", "via": [[225,450],[108,450],[108,18],[392,18]] },
+    { "from": "pot1.vcc", "to": "board.VIN", "color": "red", "via": [[260,770]] },
+    { "from": "pot1.gnd", "to": "board.GND.1", "color": "black", "via": [[190,743]] },
+    { "from": "r1.a", "to": "lcd1.a", "color": "red", "via": [[882,76],[882,18],[800,18]] },
+    { "from": "r1.b", "to": "board.VIN", "color": "red", "via": [[1035,76],[1035,126],[882,126],[882,837],[414,837],[414,765],[432,765],[432,770]] },
+    { "from": "lcd1.k", "to": "board.GND.2", "color": "black", "via": [[834,27],[1026,27],[1026,63],[1053,63],[1053,81],[1026,81],[1026,743]] }
+  ]
+}

@@ -1,5 +1,5 @@
 #pragma once
-#include <cstring>
+#include <string.h>
 #define PROGMEM
 #define PGM_P const char *
 #define PGM_VOID_P const void *

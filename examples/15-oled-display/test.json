@@ -1,0 +1,15 @@
+{
+  "libraries": ["Adafruit SSD1306","Adafruit GFX"],
+  "steps": [
+    { "wait": "Display ready" },
+    { "lit": "oled1", "area": [2,54,40,8], "is": 320, "within": 2000 },
+    { "lit": "oled1", "area": [70,54,40,8], "is": 0 },
+    { "set": "pot1.value", "to": 100 },
+    { "lit": "oled1", "area": [2,54,123,8], "above": 960, "within": 2000 },
+    { "set": "pot1.value", "to": 0 },
+    { "lit": "oled1", "area": [2,54,123,8], "is": 0, "within": 2000 },
+    { "cut": "oled1.sda" },
+    { "restart": true },
+    { "wait": "No display at the address" }
+  ]
+}

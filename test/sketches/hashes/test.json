@@ -1,0 +1,18 @@
+{
+  "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "d41d8cd98f00b204e9800998ecf8427e / da39a3ee5e6b4b0d3255bfef95601890afd80709 / e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+    { "wait": "900150983cd24fb0d6963f7d28e17f72 / a9993e364706816aba3e25717850c26c9cd0d89d / ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" },
+    { "wait": "c79c2844620157cc077d4e2baa93ca72 / 647c84bebee17cc0c4e66cd5b1e7204224c78e0b / 93190d59534f4f0b6071d6b9d937521195d6f200e7da69de0ba9ce2777a88b59" },
+    { "wait": "6e9ef29b75fffc5b7abae527d58fdadb2fe42e7219011976917343065f58ed4a" },
+    { "wait": "YQ== dXNlcjpwYXNz YWJj" },
+    { "wait": "count 0, not there yet: 1" },
+    { "wait": "word hello, 6 bytes, as a number: -1" },
+    { "wait": "Preferences 1" },
+    { "wait": "EEPROM -1" },
+    { "restart": true },
+    { "wait": "count 1, not there yet: 0" },
+    { "wait": "EEPROM 1" }
+  ]
+}

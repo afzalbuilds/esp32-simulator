@@ -1,0 +1,14 @@
+{
+  "steps": [
+    { "wait": "Start number 1: power on" },
+    { "wait": "Good night" },
+    { "wait": "Start number 2: the timer woke me up", "within": 9000, "after": 4000 },
+    { "wait": "Good night" },
+    { "pause": 300 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Start number 3: the button woke me up", "within": 2500 },
+    { "set": "button1.pressed", "to": false },
+    { "restart": true },
+    { "wait": "Start number 1: power on" }
+  ]
+}

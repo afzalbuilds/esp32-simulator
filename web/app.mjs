@@ -1,6 +1,7 @@
-import { create, parts } from '/parts/index.mjs';
+import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { makeEditor } from '/web/editor.mjs';
+import { makePanels } from '/web/panels.mjs';
 
 const $ = s => document.querySelector(s), svg = $('#circuit');
 const session = `s${crypto.randomUUID().slice(0, 12)}`;
@@ -10,10 +11,12 @@ let project = { name: 'sketch', folder: 'examples', files: {}, circuit: { parts:
 async function api(action, data = {}) {
   const r = await fetch('/api/do', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session, project: project.name, action, ...data }) }).catch(() => null);
   const body = await r?.json().catch(() => null);
-  if (!r?.ok) throw new Error(body?.error || 'The simulator does not answer. Is it still running in the terminal?');
+  if (!r?.ok) throw new Error(body?.error || 'The simulator does not answer. Is it still running?');
   return body;
 }
 const quiet = (action, data) => api(action, data).catch(e => hint(e.message));
+const isOn = () => status === 'running' || status === 'sleeping', isBusy = () => isOn() || status === 'building';
+const panels = makePanels({ api, quiet, hint, project: () => project, running: isOn, cards: () => [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id) }), { print } = panels;
 
 // ---------- code ----------
 const editor = makeEditor(value => { project.files[current] = value; saved = false; });
@@ -36,16 +39,23 @@ $('#tabs').addEventListener('click', e => {
 function problems(list, kind) {
   const box = $('#problems');
   box.hidden = !list.length; box.className = kind;
-  box.innerHTML = list.slice(0, 6).map((p, i) => `<button data-i="${i}">${p.line ? `<b>${esc(p.file)}, line ${p.line}:</b> ` : ''}${esc(p.text)}</button>`).join('');
-  box.onclick = e => { const p = list[e.target.closest('button')?.dataset.i]; if (p?.line && project.files[p.file] !== undefined) { showFile(p.file); marks(list); editor.go(p.line); } };
+  box.innerHTML = list.slice(0, 6).map((p, i) => `<div><button data-i="${i}">${p.line ? `<b>${esc(p.file)}, line ${p.line}:</b> ` : ''}${esc(p.text)}</button>${p.library ? `<button class="quiet" data-library="${esc(p.library)}">Install</button>` : p.header ? `<button class="quiet" data-header="${esc(p.header)}">Search</button>` : ''}</div>`).join('');
+  box.onclick = async e => {
+    const b = e.target.closest('button'), p = list[b?.dataset.i];
+    if (p?.line && project.files[p.file] !== undefined) { showFile(p.file); marks(list); editor.go(p.line); }
+    if (b?.dataset.header) panels.search(b.dataset.header);
+    if (b?.dataset.library) {
+      b.disabled = true; b.textContent = 'Installing…';
+      if (await panels.install(b.dataset.library)) { b.textContent = 'Installed'; if ([...box.querySelectorAll('[data-library]')].every(x => x.textContent === 'Installed')) { problems([], ''); hint('The library is installed. Press Start again.'); } } else { b.disabled = false; b.textContent = 'Install'; }
+    }
+  };
   const first = list.find(p => p.line && project.files[p.file] !== undefined);
   if (first && kind === 'bad') { showFile(first.file); marks(list); editor.go(first.line); } else marks(list);
 }
 const marks = list => editor.mark(list.filter(p => p.file === current).map(p => p.line));
 
 // ---------- drawing ----------
-const sizeOf = p => parts[p.type].size;
-const pinAt = end => { const [id, ...rest] = end.split('.'), p = items.get(id)?.part, q = p && parts[p.type].pins[rest.join('.')]; return q && { x: p.x + q.x, y: p.y + q.y, side: q.side }; };
+const pinAt = end => { const [id, ...rest] = end.split('.'), p = items.get(id)?.part, q = p && pinsOf(p)[rest.join('.')]; return q && { x: p.x + q.x, y: p.y + q.y, side: q.side }; };
 const out = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
 /** A wire with corner points ("via" in circuit.json) has straight lines and round corners. Other wires are curves. */
 function wirePath(a, b, via) {
@@ -66,7 +76,7 @@ function drawAll(fit = true) {
     return `<g class="part" data-part="${esc(p.id)}" transform="translate(${p.x} ${p.y})"><rect class="frame" x="-5" y="-5" width="${w + 10}" height="${h + 10}" rx="8"/><g class="art">${parts[p.type].draw(p)}</g><g class="warn-tag"></g></g>`;
   }).join('');
   for (const it of items.values()) { it.el = $(`[data-part="${CSS.escape(it.part.id)}"]`); refresh(it); }
-  $('#layer-pins').innerHTML = [...items.values()].flatMap(({ part: p }) => Object.entries(parts[p.type].pins).map(([n, q]) =>
+  $('#layer-pins').innerHTML = [...items.values()].flatMap(({ part: p }) => Object.entries(pinsOf(p)).filter(([, q]) => !q.hidden).map(([n, q]) =>
     `<circle class="pin" data-pin="${esc(p.id)}.${esc(n)}" cx="${p.x + q.x}" cy="${p.y + q.y}" r="11"><title>${esc(parts[p.type].label)}: ${esc(q.label || n)}</title></circle>`)).join('');
   drawWires();
   if (fit) fitView();
@@ -76,19 +86,39 @@ function drawWires() {
   $('#layer-wires').innerHTML = wires.map((w, i) => { const a = pinAt(w.from), b = pinAt(w.to); if (!a || !b) return ''; const d = wirePath(a, b, w.via);
     return `<g class="wire-group${selected?.wire === i ? ' selected' : ''}" data-wire="${i}"><path class="wire-edge" d="${d}"/><path class="wire" stroke="${colors[w.color] || colors.green}" d="${d}"/><path class="wire-touch" d="${d}"/></g>`; }).join('');
 }
+// "whole" shows everything. "eye" is the part of the drawing that somebody chose with the mouse or the keys.
+let whole = { x: 0, y: 0, w: 860, h: 560 }, eye = null;
+function look(next) {
+  eye = next;
+  const v = eye || whole;
+  svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+  $('[data-zoom=fit]').textContent = `${Math.round(whole.w / v.w * 100)} %`;
+  for (const it of items.values()) { it.warn = undefined; refresh(it); }   // the yellow notes stay inside of the picture
+}
 function fitView() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const { part: p } of items.values()) { const [w, h] = sizeOf(p); x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + w); y1 = Math.max(y1, p.y + h); }
   for (const [x, y] of wires.flatMap(w => w.via || [])) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const w = Math.max(860, x1 - x0 + 70), h = Math.max(560, y1 - y0 + 60);
-  svg.setAttribute('viewBox', `${(x0 + x1 - w) / 2} ${(y0 + y1 - h) / 2} ${w} ${h}`);
+  whole = { x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, w, h }; look(null);
+  // The buttons for the size are in the lower right corner. If something is behind them, the drawing gets more room below.
+  const corner = () => { const b = $('#zoom').getBoundingClientRect(); return new DOMPoint(b.left - 6, b.top - 6).matrixTransform(svg.getScreenCTM().inverse()); };
+  const behind = c => [...items.values()].some(({ part: p }) => { const [w, h] = sizeOf(p); return p.x + w > c.x && p.y + h > c.y; }) || wires.some(w => w.via?.some(([x, y]) => x > c.x && y > c.y));
+  for (let i = 0; i < 8 && behind(corner()); i++) { whole = { ...whole, h: whole.h + 20 }; look(null); }
 }
+new ResizeObserver(() => { if (!eye && items.size) fitView(); }).observe(svg);   // the window, or the edge of the lower area
+/** Bigger or smaller. The point "at" stays where it is. */
+function zoom(factor, at) {
+  const v = eye || whole, c = at || { x: v.x + v.w / 2, y: v.y + v.h / 2 }, w = Math.min(whole.w * 2.5, Math.max(whole.w / 6, v.w / factor)), k = w / v.w;
+  look({ x: c.x - (c.x - v.x) * k, y: c.y - (c.y - v.y) * k, w, h: v.h * k });
+}
+const move = (dx, dy) => { const v = eye || whole; look({ ...v, x: v.x + dx, y: v.y + dy }); };
 function refresh(it) {
   const { part: p, el } = it;
   if (!el) return;
   parts[p.type].update?.(el, p);
-  el.classList.toggle('off', !!p.view.off && status === 'running');
-  const warn = status === 'running' ? p.view.warn || '' : '';
+  el.classList.toggle('off', !!p.view.off && isOn());
+  const warn = isOn() ? p.view.warn || '' : '';
   if (it.warn !== warn) {
     it.warn = warn;
     const tag = el.querySelector('.warn-tag');
@@ -101,7 +131,17 @@ function refresh(it) {
   }
 }
 const circuit = () => ({ title: project.circuit.title, about: project.circuit.about, parts: [...items.values()].map(({ part: p }) => ({ id: p.id, type: p.type, x: Math.round(p.x), y: Math.round(p.y), ...(Object.keys(p.props).length ? { props: p.props } : {}), ...(Object.keys(p.input).length ? { input: p.input } : {}) })), wires });
-const circuitChanged = () => { saved = false; quiet('circuit', { circuit: circuit() }); };
+// Undo: every change of the drawing is one step.
+let past = [], undone = [], last = '';
+function remember() { const now = JSON.stringify(circuit()); saved = false; if (now === last) return; past.push(last); if (past.length > 80) past.shift(); undone = []; last = now; }
+const circuitChanged = () => { remember(); quiet('circuit', { circuit: circuit() }); };
+function step(from, to) {
+  if (!from.length) return;
+  to.push(last); last = from.pop(); saved = false; selected = null;
+  const c = JSON.parse(last);
+  items = new Map(c.parts.map(p => { const part = create(p), old = items.get(p.id)?.part; if (old) Object.assign(part, { view: old.view, input: old.input }); return [p.id, { part }]; })); wires = c.wires;
+  drawAll(false); quiet('circuit', { circuit: circuit() });
+}
 
 function inspect() {
   const box = $('#inspector'), it = selected?.part && items.get(selected.part);
@@ -110,15 +150,17 @@ function inspect() {
     box.innerHTML = '<h3>ESP32 board</h3><button class="quiet" data-erase>Erase flash</button><span>Deletes what the sketch saved</span>';
   } else if (it) {
     const kind = parts[it.part.type];
-    box.innerHTML = `<h3>${esc(kind.label)}</h3>${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}<button class="quiet bad" data-delete>Remove part</button>`;
+    box.innerHTML = `<h3>${esc(kind.label)}</h3>${kind.sends ? `<form data-sends="${kind.sends}"><input autocomplete="off" aria-label="Text to send" placeholder="Text to send"><button class="quiet">Send</button></form>` : ''}${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}<button class="quiet bad" data-delete>Remove part</button>`;
   } else if (selected?.wire !== undefined && wires[selected.wire]) {
     const w = wires[selected.wire];
     box.innerHTML = `<h3>Wire</h3><span>${esc(w.from)} to ${esc(w.to)}</span><label>Color<select data-color>${Object.keys(colors).map(c => `<option${c === w.color ? ' selected' : ''}>${c}</option>`).join('')}</select></label><button class="quiet bad" data-delete>Remove wire</button>`;
   } else { box.hidden = true; $('#router').hidden = $('.sound').hidden = false; return; }
   box.hidden = false; $('#router').hidden = $('.sound').hidden = true;   // the settings use the place of the router, so they never cover the circuit
 }
+$('#inspector').addEventListener('submit', e => { e.preventDefault(); const field = e.target.querySelector('input'); quiet('input', { part: selected.part, key: e.target.dataset.sends, value: field.value }); field.value = ''; });
 $('#inspector').addEventListener('change', e => {
   const it = items.get(selected?.part);
+  if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
   if (e.target.dataset.prop && it) { it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value; drawAll(false); }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
   circuitChanged();
@@ -132,8 +174,42 @@ function removeSelected() {
 
 // ---------- mouse and keyboard ----------
 const point = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return { x: p.x, y: p.y }; };
-const input = (id, key, value) => { const p = items.get(id).part; if (p.input[key] === value) return; p.input[key] = value; refresh(items.get(id)); quiet('input', { part: id, key, value }); };
-function slide(g, id, x) { const d = g.dataset, step = +d.step, v = +d.min + Math.min(1, Math.max(0, (x - d.x) / d.w)) * (d.max - d.min); input(id, d.slide, Math.round(v / step) * step); }
+// What a hand does goes to the server one after the other. Of a fast movement only the newest value counts.
+const waiting = new Map(), touched = new Map();
+let sending = false, number = 0;
+async function sendInputs() {
+  if (sending) return;
+  sending = true;
+  while (waiting.size) { const [k, m] = waiting.entries().next().value; waiting.delete(k); await quiet('input', m); const name = `${m.part}.${m.key}`; if (!touched.get(name)?.held && !waiting.has(name)) touched.delete(name); }
+  sending = false;
+}
+/** every: no value may get lost, for example a short press. held: the hand is still there, so the server does not change this value. */
+function input(id, key, value, { every = false, held = false } = {}) {
+  const it = items.get(id), p = it?.part;
+  if (!p || (!every && p.input[key] === value)) { if (p && !held) touched.delete(`${id}.${key}`); return; }
+  p.input[key] = value; refresh(it);
+  touched.set(`${id}.${key}`, { held }); waiting.set(every ? ++number : `${id}.${key}`, { part: id, key, value }); sendInputs();
+}
+function slide(g, id, x) { const d = g.dataset, step = +d.step, v = +d.min + Math.min(1, Math.max(0, (x - d.x) / d.w)) * (d.max - d.min); input(id, d.slide, +(Math.round(v / step) * step).toFixed(4), { held: true }); }
+/** Joystick: how far the hand is away from the middle, from -100 to 100. */
+function lean(g, id, x, y) {
+  const d = g.dataset, [kx, ky] = d.pad.split(' '), far = Math.max(1, Math.hypot(x, y) / d.r);
+  input(id, kx, Math.round(x / far / d.r * 100), { held: true }); input(id, ky, Math.round(y / far / d.r * 100), { held: true });
+}
+const letGo = (g, id) => { for (const k of g.dataset.pad.split(' ')) input(id, k, 0, { every: true }); };
+const press = (g, id) => input(id, g.dataset.hold, g.dataset.value ?? true, { every: true, held: true }), release = (g, id) => input(id, g.dataset.hold, g.dataset.value === undefined ? false : '', { every: true });
+const turn = (g, id) => input(id, g.dataset.add, (+items.get(id).part.input[g.dataset.add] || 0) + +g.dataset.by, { every: true }), flip = (g, id) => input(id, g.dataset.toggle, !items.get(id).part.input[g.dataset.toggle], { every: true });
+const controls = '[data-slide],[data-pad],[data-hold],[data-toggle],[data-add],[data-pulse],[data-action]';
+/** The corners of a wire next to a moved part move, too. So the wire keeps its straight lines. */
+function straighten(id, dx, dy, old) {
+  for (const [i, w] of wires.entries()) {
+    if (!w.via?.length) continue;
+    const via = old[i].map(p => [...p]), ends = [w.from, w.to].map(e => e.split('.')[0] === id);
+    if (ends[0] && ends[1]) { w.via = via.map(([x, y]) => [x + dx, y + dy]); continue; }
+    for (const [end, corner] of [[w.from, 0], [w.to, via.length - 1]]) if (ends[end === w.from ? 0 : 1]) { const q = pinAt(end); if (Math.abs(via[corner][1] - (q.y - dy)) < 1) via[corner][1] = q.y; else if (Math.abs(via[corner][0] - (q.x - dx)) < 1) via[corner][0] = q.x; }
+    w.via = via;
+  }
+}
 let loose = null;   // a wire that has only its first end
 const dropLoose = () => { loose?.el.remove(); loose = null; };
 document.addEventListener('keydown', () => svg.classList.add('keys'), true);
@@ -151,24 +227,38 @@ svg.addEventListener('pointerdown', e => {
   dropLoose();
   if (wire) { selected = { wire: +wire.dataset.wire }; drawWires(); return inspect(); }
   // A slider or a button is there to be used. Only a click on the body of a part opens its settings.
-  const control = e.target.closest('[data-slide],[data-hold],[data-pulse],[data-action]');
+  const control = e.target.closest(controls);
   selected = part && !control ? { part: part.dataset.part } : null;
   drawWires(); inspect();
-  if (!part) return;
-  const id = part.dataset.part, p = items.get(id).part, start = point(e);
-  const slider = e.target.closest('[data-slide]'), hold = e.target.closest('[data-hold]'), pulse = e.target.closest('[data-pulse]'), action = e.target.closest('[data-action]');
-  let move, up;
-  if (slider) { move = q => slide(slider, id, q.x - p.x); move(start); }
-  else if (hold) { const at = Date.now(); input(id, hold.dataset.hold, true); up = () => setTimeout(() => input(id, hold.dataset.hold, false), Math.max(0, 120 - (Date.now() - at))); }   // a tap on a trackpad is shorter than a real press
-  else if (pulse) return quiet('pulse', { part: id, key: pulse.dataset.pulse });
-  else if (action) return quiet(action.dataset.action);
-  else {
-    const from = { x: p.x, y: p.y }; let moved = false;
-    move = q => { p.x = from.x + q.x - start.x; p.y = from.y + q.y - start.y; moved = true; part.setAttribute('transform', `translate(${p.x} ${p.y})`); for (const [n, a] of Object.entries(parts[p.type].pins)) { const c = $(`[data-pin="${CSS.escape(`${id}.${n}`)}"]`); c.setAttribute('cx', p.x + a.x); c.setAttribute('cy', p.y + a.y); } drawWires(); };
-    up = () => { if (moved) saved = false; };
+  const start = point(e);
+  let move_, up;
+  if (!part) {   // the empty area: pull the whole drawing
+    const v = { ...(eye || whole) }, size = svg.getScreenCTM().a;
+    move_ = (q, ev) => { const dx = (ev.clientX - e.clientX) / size, dy = (ev.clientY - e.clientY) / size; if (eye !== null || Math.hypot(dx, dy) * size > 5) { svg.classList.add('pulled'); look({ ...v, x: v.x - dx, y: v.y - dy }); } };
+    up = () => svg.classList.remove('pulled');
+  } else {
+    const id = part.dataset.part, p = items.get(id).part, d = control?.dataset;
+    if (d?.slide) { move_ = q => slide(control, id, q.x - p.x); up = () => input(id, d.slide, p.input[d.slide], { every: true }); move_(start); }
+    else if (d?.pad) { move_ = q => lean(control, id, q.x - p.x - d.x, q.y - p.y - d.y); up = () => letGo(control, id); move_(start); }
+    else if (d?.hold) { const at = Date.now(); press(control, id); up = () => setTimeout(() => release(control, id), Math.max(0, 120 - (Date.now() - at))); }   // a tap on a trackpad is shorter than a real press
+    else if (d?.add) { turn(control, id); let more = setTimeout(function again() { turn(control, id); more = setTimeout(again, 110); }, 400); up = () => clearTimeout(more); }
+    else if (d?.toggle) return flip(control, id);
+    else if (d?.pulse) return quiet('pulse', { part: id, key: d.pulse });
+    else if (d?.action) return quiet(d.action);
+    else {
+      const from = { x: p.x, y: p.y }, old = wires.map(w => w.via?.map(c => [...c])); let moved = false;
+      move_ = q => {
+        const dx = q.x - start.x, dy = q.y - start.y;
+        if (!moved && Math.hypot(dx, dy) < 3) return;
+        p.x = from.x + dx; p.y = from.y + dy; moved = true; part.setAttribute('transform', `translate(${p.x} ${p.y})`);
+        for (const [n, a] of Object.entries(pinsOf(p))) { const c = $(`[data-pin="${CSS.escape(`${id}.${n}`)}"]`); if (!c) continue; c.setAttribute('cx', p.x + a.x); c.setAttribute('cy', p.y + a.y); }
+        straighten(id, dx, dy, old); drawWires();
+      };
+      up = () => { if (moved) remember(); };
+    }
   }
   svg.setPointerCapture(e.pointerId);
-  const onMove = ev => move?.(point(ev)), end = () => { svg.removeEventListener('pointermove', onMove); svg.removeEventListener('pointerup', end); svg.removeEventListener('pointercancel', end); up?.(); };
+  const onMove = ev => move_?.(point(ev), ev), end = () => { svg.removeEventListener('pointermove', onMove); svg.removeEventListener('pointerup', end); svg.removeEventListener('pointercancel', end); up?.(); };
   svg.addEventListener('pointermove', onMove); svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
 });
 svg.addEventListener('pointermove', e => { if (loose) loose.el.setAttribute('d', wirePath(pinAt(loose.from), point(e))); });
@@ -179,35 +269,80 @@ function finish(to) {
   if (from === to || wires.some(w => [w.from, w.to].includes(from) && [w.from, w.to].includes(to))) return;
   wires.push({ from, to, color: wireColor(from, to) }); drawWires(); circuitChanged();
 }
-svg.addEventListener('keydown', e => {
-  const g = e.target.closest('[data-slide],[data-hold],[data-pulse],[data-action]'), id = e.target.closest('[data-part]')?.dataset.part;
-  if (!g) return;
-  const press = e.key === ' ' || e.key === 'Enter', way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-  if (!press && !way) return;
+svg.addEventListener('wheel', e => {
   e.preventDefault();
-  if (g.dataset.slide && way) { const d = g.dataset, v = +items.get(id).part.input[d.slide] + way * d.step; input(id, d.slide, Math.min(+d.max, Math.max(+d.min, v))); }
-  else if (press && !e.repeat) { if (g.dataset.hold) input(id, g.dataset.hold, true); else if (g.dataset.pulse) quiet('pulse', { part: id, key: g.dataset.pulse }); else if (g.dataset.action) quiet(g.dataset.action); }
+  if (e.ctrlKey || e.metaKey) zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.008), point(e));   // two fingers on a trackpad arrive as "Ctrl", too
+  else if (eye) { const size = svg.getScreenCTM().a; move(e.deltaX / size, e.deltaY / size); }
+}, { passive: false });
+$('#zoom').addEventListener('click', e => { const how = e.target.dataset.zoom; if (how === 'fit') fitView(); else if (how) zoom(how === 'in' ? 1.25 : 0.8); });
+svg.addEventListener('keydown', e => {
+  const g = e.target.closest(controls), id = e.target.closest('[data-part]')?.dataset.part;
+  if (!g) return;
+  const d = g.dataset, go = e.key === ' ' || e.key === 'Enter', way = { ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1] }[e.key];
+  if (!go && !way) return;
+  e.preventDefault(); e.stopPropagation();
+  if (d.slide && way) { const v = +items.get(id).part.input[d.slide] + (way[0] - way[1]) * d.step; input(id, d.slide, +Math.min(+d.max, Math.max(+d.min, v)).toFixed(4)); }
+  else if (d.pad && way) d.pad.split(' ').forEach((k, i) => { if (way[i]) input(id, k, way[i] * 100, { every: true, held: true }); });
+  else if (d.add && way) input(id, d.add, (+items.get(id).part.input[d.add] || 0) + Math.sign(way[0] - way[1]), { every: true });
+  else if (d.add && go) turn(g, id);
+  else if (go && !e.repeat) { if (d.hold) press(g, id); else if (d.toggle) flip(g, id); else if (d.pulse) quiet('pulse', { part: id, key: d.pulse }); else if (d.action) quiet(d.action); }
 });
-svg.addEventListener('keyup', e => { const g = e.target.closest('[data-hold]'); if (g) input(e.target.closest('[data-part]').dataset.part, g.dataset.hold, false); });
+svg.addEventListener('keyup', e => {
+  const g = e.target.closest('[data-hold],[data-pad]'), id = e.target.closest('[data-part]')?.dataset.part;
+  if (g?.dataset.pad && e.key.startsWith('Arrow')) letGo(g, id); else if (g?.dataset.hold && (e.key === ' ' || e.key === 'Enter')) release(g, id);
+});
+document.addEventListener('keydown', e => {   // the usual keys of every program
+  const key = e.key.toLowerCase();
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const typing = e.target.closest('input,textarea,select'), does = { s: () => $('#save').click(), enter: () => { if (!isBusy()) $('#run').click(); }, ...(typing ? {} : { z: () => e.shiftKey ? step(undone, past) : step(past, undone), y: () => step(undone, past), d: twin }) }[key];
+  if (does) { e.preventDefault(); does(); }
+});
 document.addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,select')) return;
   if (e.key === 'Escape') { dropLoose(); selected = null; drawWires(); inspect(); }
   if (e.key === 'Delete' || e.key === 'Backspace') removeSelected();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(0.8); else if (e.key === '0') fitView();
+  const way = { ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1] }[e.key];
+  if (way && eye && !e.target.closest('[role=tab],[role=separator],pre')) { e.preventDefault(); move(way[0] * 40, way[1] * 40); }
 });
 
 // ---------- parts menu ----------
 const groups = Map.groupBy(Object.values(parts).filter(p => p.group), p => p.group);
-$('#parts').innerHTML = [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('');
-const menu = open => { $('#parts').hidden = !open; $('#add').setAttribute('aria-expanded', open); };
-$('#add').addEventListener('click', () => menu($('#parts').hidden));
-document.addEventListener('pointerdown', e => { if (!e.target.closest('.menu')) menu(false); });
-$('#parts').addEventListener('click', e => {
-  const type = e.target.dataset.type;
-  if (!type) return;
+$('#part-list').innerHTML = [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('');
+/** A button that opens a small window below it. */
+function drop(button, box, opened = () => {}) {
+  const set = open => { box.hidden = !open; button.setAttribute('aria-expanded', open); if (open) opened(); };
+  button.addEventListener('click', () => set(box.hidden));
+  document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target) && !button.contains(e.target)) set(false); });
+  box.parentElement.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) { e.stopPropagation(); set(false); button.focus(); } });
+  return set;
+}
+const findPart = $('#find-part');
+function filterParts() {
+  const words = findPart.value.toLowerCase().split(/\s+/).filter(Boolean);
+  for (const b of $('#part-list').querySelectorAll('button')) { const t = `${b.textContent} ${b.dataset.type} ${b.closest('div').querySelector('h3').textContent}`.toLowerCase(); b.hidden = !words.every(w => t.includes(w)); }
+  for (const d of $('#part-list').children) d.hidden = !d.querySelector('button:not([hidden])');
+}
+const menu = drop($('#add'), $('#parts'), () => { findPart.value = ''; filterParts(); findPart.focus(); });
+findPart.addEventListener('input', filterParts);
+findPart.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#part-list button:not([hidden])')?.click(); } });
+/** A place in the picture where nothing is. */
+function freePlace(w, h) {
+  const v = eye || whole, all = [...items.values()].map(({ part: p }) => { const [pw, ph] = sizeOf(p); return [p.x - 16, p.y - 16, p.x + pw + 16, p.y + ph + 16]; });
+  const free = (x, y) => all.every(([x0, y0, x1, y1]) => x + w < x0 || x > x1 || y + h < y0 || y > y1);
+  for (let y = v.y + 24; y + h < v.y + v.h - 10; y += 26) for (let x = v.x + 24; x + w < v.x + v.w - 10; x += 26) if (free(x, y)) return { x, y, seen: true };
+  return { x: Math.min(...all.map(a => a[0])) + 16, y: Math.max(...all.map(a => a[3])) + 10, seen: false };
+}
+function addPart(type, like) {
   let n = 1; while (items.has(`${type}${n}`)) n++;
-  const v = svg.viewBox.baseVal, part = create({ id: `${type}${n}`, type, x: v.x + 24 + (n % 3) * 30, y: v.y + 60 + (n % 4) * 34 });
-  items.set(part.id, { part }); selected = { part: part.id }; menu(false); drawAll(false); circuitChanged();
-});
+  const part = create({ id: `${type}${n}`, type, props: like?.props }), { x, y, seen } = freePlace(...sizeOf(part));
+  Object.assign(part, { x, y });
+  items.set(part.id, { part }); selected = { part: part.id }; drawAll(!seen); circuitChanged();
+}
+/** Ctrl+D: one more of the selected part. */
+function twin() { const p = items.get(selected?.part)?.part; if (p && p.type !== 'board') addPart(p.type, p); }
+$('#parts').addEventListener('click', e => { const type = e.target.dataset.type; if (type) { menu(false); addPart(type); } });
 
 // ---------- sound ----------
 let audio, tone;
@@ -221,8 +356,6 @@ function beep(hz) {
 $('#sound').addEventListener('change', () => beep(0));
 
 // ---------- events from the server ----------
-const log = $('#log');
-function print(text) { const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60; log.append(text); if (log.childNodes.length > 1500) log.firstChild.remove(); if (stick) log.scrollTop = log.scrollHeight; }
 const hintAt = text => [...$('#hints').children].find(p => p.firstChild.textContent === text);
 function hint(text) {
   if (hintAt(text)) return;
@@ -230,51 +363,83 @@ function hint(text) {
   s.textContent = text; b.textContent = '×'; b.ariaLabel = 'Close'; b.onclick = () => p.remove(); p.append(s, b); $('#hints').append(p);
   while ($('#hints').children.length > 3) $('#hints').firstChild.remove();
 }
-const statusText = { stopped: 'Stopped', building: 'Building…', running: 'Running', error: 'Not started' };
+const statusText = { stopped: 'Stopped', building: 'Building…', running: 'Running', sleeping: 'Deep sleep', error: 'Not started' };
 function setStatus(s) {
   status = s;
   $('#status').className = s; $('#status span').textContent = statusText[s];
-  const busy = s === 'running' || s === 'building';
-  $('#run').className = busy ? 'stop' : ''; $('#run span').textContent = busy ? 'Stop' : 'Start'; $('#restart').disabled = s !== 'running';
-  if (s !== 'running') beep(0);
+  $('#run').className = isBusy() ? 'stop' : ''; $('#run span').textContent = isBusy() ? 'Stop' : 'Start'; $('#restart').disabled = !isOn();
+  if (!isOn()) beep(0);
   for (const it of items.values()) refresh(it);
 }
 const handle = {
   status: e => setStatus(e.status),
   progress: e => { if (status === 'building') $('#status span').textContent = e.count ? `Building… ${e.count} files` : 'Building…'; },
   build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- Built in ${e.seconds.toFixed(1)} seconds ---\n${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
-  serial: e => print(e.text), hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(),
-  state: e => {
-    for (const [id, s] of Object.entries(e.parts)) { const it = items.get(id); if (!it) continue; it.part.view = s.view; for (const [k, v] of Object.entries(s.input)) if (!svg.querySelector(':active') || typeof v === 'boolean') it.part.input[k] = v; }
-    const board = [...items.values()].find(i => i.part.type === 'board'); if (board) board.part.levels = status === 'running' ? e.levels : {};
-    for (const it of items.values()) refresh(it);
-    beep(status === 'running' ? Math.max(0, ...[...items.values()].map(i => i.part.view.hz || 0)) : 0);
-    $('#wifi-now').textContent = status === 'running' ? e.wifi : 'off';
+  serial: e => print(e.text), hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text),
+  state: e => {   // only the parts that changed are in it
+    for (const [id, s] of Object.entries(e.parts)) {
+      const it = items.get(id);
+      if (!it) continue;
+      it.part.view = s.view;
+      for (const [k, v] of Object.entries(s.input)) if (!touched.has(`${id}.${k}`)) it.part.input[k] = v;
+      refresh(it);
+    }
+    const board = [...items.values()].find(i => i.part.type === 'board');
+    if (board) { board.part.levels = isOn() ? e.levels : {}; refresh(board); }
+    beep(isOn() ? Math.max(0, ...[...items.values()].map(i => i.part.view.hz || 0)) : 0);
+    showNetwork(e);
     if (document.activeElement !== $('#rssi')) $('#rssi').value = e.router.rssi;
     $('#wifi-on').checked = e.router.on; $('#internet-on').checked = e.router.internet; $('#rssi-text').textContent = `−${Math.abs(e.router.rssi)} dBm`;
+    if (e.phone) panels.phone(e.phone);
   }
 };
+/** The state of the Wi-Fi. When the sketch has a web page, a link to it takes this place, so nothing moves. */
+function showNetwork(e) {
+  const doors = isOn() ? e.doors : [], text = !isOn() ? 'off' : e.network && e.wifi !== 'connected' ? 'own network' : e.wifi, key = JSON.stringify([doors, text]);
+  if (key === $('#wifi-now').last) return;
+  $('#wifi-now').last = key; $('#wifi-now').title = e.network ? `Own network of the board: ${e.network}` : '';
+  $('#wifi-now').innerHTML = doors.length ? doors.map(d => `<a href="http://${location.hostname}:${d.address}/" target="_blank" rel="noopener">${doors.length > 1 ? `port ${d.port}` : 'Open web page'}</a>`).join(' ') : esc(text);
+}
 const events = new EventSource(`/api/events?session=${session}`);
 events.onmessage = m => { const e = JSON.parse(m.data); handle[e.type]?.(e); };
-events.onerror = () => { setStatus('stopped'); hint('The simulator is not running any more. Start it again in the terminal.'); };
+events.onerror = () => { setStatus('stopped'); hint('The simulator is not running any more. Start it again, then load this page again.'); };
 
 // ---------- buttons ----------
 $('#run').addEventListener('click', () => {
-  if (status === 'running' || status === 'building') return quiet('stop');
-  log.replaceChildren(); $('#hints').replaceChildren(); audio ??= new AudioContext();
-  selected = null; drawWires(); inspect(); setStatus('building'); quiet('run', { files: project.files, circuit: circuit() });
+  if (isBusy()) return quiet('stop');
+  panels.empty(); $('#hints').replaceChildren(); audio ??= new AudioContext();
+  selected = null; drawWires(); inspect(); setStatus('building'); quiet('run', { folder: project.folder, files: project.files, circuit: circuit() });
 });
 $('#restart').addEventListener('click', () => quiet('restart'));
-$('#clear').addEventListener('click', () => log.replaceChildren());
-$('#send').addEventListener('submit', e => { e.preventDefault(); quiet('serial', { text: `${$('#line').value}\n` }); $('#line').value = ''; });
-$('#baud').addEventListener('change', e => quiet('baud', { baud: +e.target.value }));
 $('#wifi-on').addEventListener('change', e => quiet('router', { change: { on: e.target.checked } }));
 $('#internet-on').addEventListener('change', e => quiet('router', { change: { internet: e.target.checked } }));
 $('#rssi').addEventListener('input', e => { $('#rssi-text').textContent = `−${Math.abs(e.target.value)} dBm`; quiet('router', { change: { rssi: +e.target.value } }); });
 $('#save').addEventListener('click', async () => {
   const name = prompt('Name of the project', project.folder === 'projects' ? project.name : `my-${project.name.replace(/^\d+-/, '')}`);
   if (!name) return;
-  try { const r = await api('save', { name, files: project.files, circuit: { ...circuit(), title: name } }); saved = true; await fillPicker(); await openProject('projects', r.name); } catch (e) { hint(e.message); }
+  try { const r = await api('save', { name, files: project.files, circuit: { ...circuit(), title: name }, from: { folder: project.folder, name: project.name } }); saved = true; await fillPicker(); await openProject('projects', r.name); } catch (e) { hint(e.message); }
+});
+const leave = () => saved || confirm('You changed this project and did not save it. Open the other one anyway?');
+const more = drop($('#more'), $('#more-list'), () => { $('#delete-project').hidden = project.folder !== 'projects'; });
+$('#download').addEventListener('click', async () => {
+  more(false);
+  const r = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ name: project.name, folder: project.folder, files: project.files, circuit: circuit() }) }).catch(() => null);
+  if (!r?.ok) return hint((await r?.json().catch(() => null))?.error || 'The simulator does not answer.');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `${project.name}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+});
+async function openFile(file) {
+  if (!file || !leave()) return;
+  const r = await fetch(`/api/import?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }).catch(() => null), body = await r?.json().catch(() => null);
+  if (!r?.ok) return hint(body?.error || 'This file cannot be opened.');
+  await fillPicker(); await openProject('projects', body.name);
+}
+$('#open-file').addEventListener('click', async () => { more(false); openFile((await panels.pick())[0]); });
+document.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); openFile(e.dataTransfer.files[0]); } });
+$('#delete-project').addEventListener('click', async () => {
+  more(false);
+  if (!confirm(`Delete the project "${project.circuit.title || project.name}"? Its files are gone after that.`)) return;
+  try { await api('deleteProject', { name: project.name }); saved = true; const l = await fillPicker(); await openProject('examples', l.examples[0].name); } catch (e) { hint(e.message); }
 });
 async function fillPicker() {
   const l = await (await fetch('/api/list')).json(), group = (label, folder, list) => list.length ? `<optgroup label="${label}">${list.map(p => `<option value="${folder}/${esc(p.name)}">${esc(p.title)}</option>`).join('')}</optgroup>` : '';
@@ -284,15 +449,17 @@ async function fillPicker() {
 async function openProject(folder, name) {
   const r = await fetch(`/api/open?folder=${folder}&name=${encodeURIComponent(name)}`);
   if (!r.ok) return hint('This project does not exist.');
-  if (status === 'running' || status === 'building') await quiet('stop');
+  if (isBusy()) await quiet('stop');
   project = await r.json(); selected = null; saved = true;
   items = new Map(project.circuit.parts.map(p => [p.id, { part: create(p) }])); wires = project.circuit.wires;
   $('#project').value = `${folder}/${name}`; document.title = `${project.circuit.title || name} – ESP32 Simulator`;
   history.replaceState(null, '', `?${folder === 'projects' ? 'project' : 'example'}=${name}`);
-  log.replaceChildren(); $('#hints').replaceChildren(); problems([], '');
+  panels.empty(); $('#hints').replaceChildren(); problems([], '');
+  $('#about').textContent = $('#about').title = project.circuit.about || ''; if (project.circuit.about) print(`${project.circuit.about}\n`, 'said');
   showFile(Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();
-  quiet('circuit', { circuit: circuit() });
+  past = []; undone = []; last = JSON.stringify(circuit());
+  quiet('circuit', { circuit: circuit() }); panels.project();
 }
-$('#project').addEventListener('change', e => { const [folder, name] = e.target.value.split('/'); if (!saved && !confirm('You changed this project and did not save it. Open the other one anyway?')) { $('#project').value = `${project.folder}/${project.name}`; return; } openProject(folder, name); });
+$('#project').addEventListener('change', e => { const [folder, name] = e.target.value.split('/'); if (!leave()) { $('#project').value = `${project.folder}/${project.name}`; return; } openProject(folder, name); });
 const all = await fillPicker(), query = new URLSearchParams(location.search);
 await openProject(query.has('project') ? 'projects' : 'examples', query.get('project') || query.get('example') || all.examples[0].name);

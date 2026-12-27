@@ -1,0 +1,2 @@
+Hello! I am a file from the folder "data".
+The simulator puts me onto the board when you press Start.

@@ -5,7 +5,7 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
-import { root } from '../server/build.mjs';
+import { build, cache, home } from '../server/build.mjs';
 import { prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
 import { findFunctions, toCpp } from '../server/sketch.mjs';
@@ -38,11 +38,11 @@ test('a missing semicolon is reported with its line', async () => {
 });
 
 test('int variables in a list of small numbers are a warning, not an error, as on the real board', async () => {
-  const b = board('t-narrow'), sketch = 'void setup() {\n  int r = 10, g = 20;\n  uint8_t color[] = { r, g };\n  Serial.begin(115200);\n  Serial.println(color[1]);\n}\nvoid loop() { delay(10); }\n';
-  for (const start of ['first', 'second']) {   // the second start takes the finished file, and the warning must still be there
+  const b = board('t-narrow'), sketch = `// ${Date.now()}\nvoid setup() {\n  int r = 10, g = 20;\n  uint8_t color[] = { r, g };\n  Serial.begin(115200);\n  Serial.println(color[1]);\n}\nvoid loop() { delay(10); }\n`;
+  for (const time of ['first', 'second']) {   // the second time nothing is compiled, but the warning must come again
     const r = await b.run(sketch);
     assert.ok(r.ok, JSON.stringify(r.errors));
-    assert.equal(r.warnings[0]?.line, 3, `${start} start`);
+    assert.equal(r.warnings[0]?.line, 4, `${time} start`);
   }
   await b.until(() => b.all.log.includes('20'));
   b.s.close();
@@ -98,8 +98,8 @@ void loop() {}
 `);
   await b.until(() => b.all.log.includes('done'));
   const waited = b.all.log.match(/^(\d+ )+done/m)[0].split(' ').slice(0, 25).map(Number).sort((x, y) => x - y);
-  // The middle value, because a busy computer makes some of them longer. macOS saves energy and made all of them longer: 28 or even 170 ms.
-  assert.ok(waited[0] >= 20000 && waited[12] < 25000, `microseconds: ${waited}`);
+  // A quarter of them must be right, because a busy computer makes some longer. macOS saves energy and made all of them longer: 28 or even 170 ms.
+  assert.ok(waited[0] >= 20000 && waited[6] < 25000, `microseconds: ${waited}`);
 });
 
 test('a Ticker works while the sketch waits', async () => {
@@ -127,7 +127,7 @@ void loop() {}
 });
 
 test('a sketch copied from Arduino Cloud needs no include line for its keys', async () => {
-  const file = join(root, 'secrets', 't-names.h');
+  const file = join(home, 'secrets', 't-names.h');
   writeFileSync(file, '#define SECRET_SSID "Simulator-WiFi"\n');
   try {
     const b = board('t-names'), sketch = '#include "thingProperties.h"\nvoid setup() { Serial.begin(115200); Serial.println(SSID); }\nvoid loop() {}\n';
@@ -141,7 +141,7 @@ test('a sketch copied from Arduino Cloud needs no include line for its keys', as
 });
 
 test('keys are never shown', async () => {
-  const file = join(root, 'secrets', 't-keys.h');
+  const file = join(home, 'secrets', 't-keys.h');
   assert.ok(!existsSync(file));
   writeFileSync(file, '#define SECRET_SSID "Simulator-WiFi"\n#define SECRET_DEVICE_KEY "invented-key-for-this-test"\n');
   const b = board('t-keys');
@@ -166,6 +166,56 @@ test('two boards run at the same time and do not mix', async () => {
   assert.equal(a.s.circuit.board.levels.D4, 'low');
   assert.equal(b.s.circuit.board.levels.D4, 'high');
   a.s.close(); b.s.close();
+});
+
+test('two boards with Bluetooth LE: one finds the other, reads, listens and writes', async () => {
+  const a = board('t-ble-server'), b = board('t-ble-client'), numbers = 'const BLEUUID SERVICE("8f1d0010-6a4b-4d0e-9f52-3c1b7a5e2d10"), COUNT("8f1d0011-6a4b-4d0e-9f52-3c1b7a5e2d10");\n';
+  await a.run(`#include <BLE2902.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+${numbers}BLECharacteristic *count;
+class Writes : public BLECharacteristicCallbacks { void onWrite(BLECharacteristic *c) override { Serial.printf("got %s\\n", c->getValue().c_str()); } };
+void setup() {
+  Serial.begin(115200);
+  BLEDevice::init("Counter");
+  BLEServer *server = BLEDevice::createServer();
+  BLEService *service = server->createService(SERVICE);
+  count = service->createCharacteristic(COUNT, BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_NOTIFY);
+  count->addDescriptor(new BLE2902());
+  count->setCallbacks(new Writes());
+  count->setValue("n0");
+  service->start();
+  BLEDevice::getAdvertising()->addServiceUUID(SERVICE);
+  BLEDevice::startAdvertising();
+  Serial.println("ready");
+}
+void loop() { static int n = 0; delay(200); count->setValue(String("n") + ++n); count->notify(); }
+`);
+  await a.until(() => a.all.log.includes('ready'));
+  await b.run(`#include <BLEDevice.h>
+${numbers}void changed(BLERemoteCharacteristic *, uint8_t *data, size_t length, bool notify) { Serial.printf("heard %.*s %d\\n", (int)length, (char *)data, notify); }
+void setup() {
+  Serial.begin(115200);
+  BLEDevice::init("");
+  BLEScan *scan = BLEDevice::getScan();
+  scan->setActiveScan(true);
+  BLEScanResults *found = scan->start(2);
+  for (int i = 0; i < found->getCount(); i++) {
+    BLEAdvertisedDevice device = found->getDevice(i);
+    if (!device.haveServiceUUID() || !device.isAdvertisingService(SERVICE)) continue;
+    Serial.printf("found %s\\n", device.getName().c_str());
+    BLEClient *client = BLEDevice::createClient();
+    if (!client->connect(&device)) { Serial.println("no connection"); continue; }
+    BLERemoteCharacteristic *count = client->getService(SERVICE)->getCharacteristic(COUNT);
+    Serial.printf("read %s\\n", count->readValue().c_str());
+    count->registerForNotify(changed);
+    count->writeValue("hello");
+  }
+}
+void loop() { delay(100); }
+`);
+  await b.until(() => /found Counter\nread n\d+\n[^]*heard n\d+ 1/.test(b.all.log), 15000);
+  await a.until(() => a.all.log.includes('got hello'));
 });
 
 test('without internet at the router a connection fails after about seven seconds', async () => {
@@ -285,7 +335,7 @@ void loop() { static int last = 0; if (presses != last) { last = presses; Serial
 });
 
 test('a program that the computer refuses to start is explained, and the board can start again', async () => {
-  const b = board('t-refused'), broken = join(root, '.cache', process.platform === 'win32' ? 't-refused.exe' : 't-refused');
+  const b = board('t-refused'), broken = join(cache, process.platform === 'win32' ? 't-refused.exe' : 't-refused');
   await b.run('void setup() { Serial.begin(115200); Serial.println("fine"); }\nvoid loop() { delay(10); }');
   await b.until(() => b.all.log.includes('fine'));
   const good = b.s.binary;
@@ -306,7 +356,8 @@ test('a program that the computer refuses to start is explained, and the board c
 });
 
 test('a pin that switches very fast gives a weaker, steady light, and a short flash is seen', async () => {
-  const b = board('t-fast'), pictures = () => b.all.events.filter(e => e.type === 'state').map(e => ({ light: e.parts.led.view.light, onBoard: e.parts.board.view.led, pin: e.levels.D2, tone: e.parts.buzzer.view.hz }));
+  const b = board('t-fast'), pictures = () => b.all.events.filter(e => e.type === 'state').map(e => ({ light: view(e, 'led').light, onBoard: view(e, 'board').led, pin: e.levels.D2, tone: view(e, 'buzzer').hz }));
+  const last = {}, view = (e, id) => (e.seen ??= Object.assign(last, Object.fromEntries(Object.entries(e.parts).map(([k, p]) => [k, p.view]))) && { ...last })[id];   // an event has only the parts that changed
   const next = async (letter, wait = 200) => { b.s.serialIn(letter); await sleep(wait); b.all.events.length = 0; await b.until(() => pictures().length >= 11); return pictures(); };
   b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'r', type: 'resistor', x: 300, y: 200 }, { id: 'led', type: 'led', x: 300, y: 0 }, { id: 'buzzer', type: 'buzzer', x: 500, y: 0, props: { kind: 'passive' } }],
     wires: [{ from: 'board.D2', to: 'r.a' }, { from: 'r.b', to: 'led.anode' }, { from: 'led.cathode', to: 'board.GND.2' }, { from: 'buzzer.plus', to: 'board.D4' }, { from: 'buzzer.minus', to: 'board.GND.2' }] });
@@ -376,5 +427,100 @@ test('text from printf() appears at once and in the right order', async () => {
   const b = board('t-printf');
   await b.run('void setup() { Serial.begin(115200); Serial.println("one"); printf("two %d\\n", 2); Serial.println("three"); }\nvoid loop() { delay(10); }');
   await b.until(() => b.all.log.includes('one\ntwo 2\nthree') || b.all.log.includes('one\r\ntwo 2\nthree'));
+  b.s.close();
+});
+
+test('two tasks can switch two pins at the same time, and no change gets lost', async () => {
+  const b = board('t-two-tasks');
+  await b.run(`volatile bool over = false; volatile uint32_t wrong[2], rounds[2];
+    void work(void *what) {
+      int n = (int)(intptr_t)what, pin = n ? 19 : 18;
+      for (uint32_t i = 0; !over; i++) {
+        digitalWrite(pin, i & 1);
+        if (digitalRead(pin) != (int)(i & 1) || ((*portOutputRegister(digitalPinToPort(pin)) >> pin) & 1) != (i & 1)) wrong[n]++;
+        rounds[n]++;
+      }
+      vTaskDelete(NULL);
+    }
+    void setup() {
+      Serial.begin(115200); pinMode(18, OUTPUT); pinMode(19, OUTPUT);
+      xTaskCreatePinnedToCore(work, "one", 4096, (void *)0, 1, NULL, 0); xTaskCreatePinnedToCore(work, "two", 4096, (void *)1, 1, NULL, 1);
+      delay(1000); over = true; delay(100);
+      Serial.printf("both worked: %d, wrong: %d.\\n", rounds[0] > 1000 && rounds[1] > 1000, (int)(wrong[0] + wrong[1]));
+    }
+    void loop() { delay(1000); }`);
+  await b.until(() => b.all.log.includes('wrong:'));
+  assert.match(b.all.log, /both worked: 1, wrong: 0\./);
+});
+
+test('digitalWrite() without pinMode() gives a hint, but not when pinMode() follows', async () => {
+  const b = board('t-no-mode');
+  await b.run('void setup() { Serial.begin(115200); digitalWrite(18, HIGH); pinMode(18, OUTPUT); digitalWrite(19, HIGH); pinMode(22, OUTPUT); pinMode(22, INPUT); digitalWrite(22, HIGH); pinMode(21, INPUT); digitalWrite(21, HIGH); delay(1200); Serial.println("ready"); }\nvoid loop() { digitalWrite(19, LOW); delay(50); }');
+  await b.until(() => b.all.log.includes('ready'));
+  assert.deepEqual(b.s.hints, ['digitalWrite on GPIO 19 has no effect. Call pinMode(19, OUTPUT) first.',
+    'digitalWrite on GPIO 21 has no effect, because the pin is an input. For the pull-up resistor use pinMode(21, INPUT_PULLUP).']);
+});
+
+test('an object that reads its button before setup() sees the pull-up resistor', async () => {
+  const b = board('t-before');
+  await b.run(`struct Button { int first; Button(int pin) { pinMode(pin, INPUT_PULLUP); first = digitalRead(pin); } } button(18);
+    void setup() { Serial.begin(115200); Serial.printf("first %d.\\n", button.first); }
+    void loop() { delay(100); }`);
+  await b.until(() => b.all.log.includes('first '));
+  assert.match(b.all.log, /first 1\./);
+  assert.deepEqual(b.s.hints, []);
+});
+
+test('the BOOT button pulls GPIO 0 to LOW', async () => {
+  const b = board('t-boot');
+  b.s.setCircuit({ title: 'boot', parts: [{ id: 'board', type: 'board', x: 0, y: 0 }], wires: [] });
+  await b.run('void setup() { Serial.begin(115200); pinMode(0, INPUT_PULLUP); }\nvoid loop() { static int last = -1; int now = digitalRead(0); if (now != last) Serial.println(now ? "free" : "pressed"); last = now; delay(10); }');
+  await b.until(() => b.all.log.includes('free'));
+  b.s.setInput('board', 'boot', true);
+  await b.until(() => b.all.log.includes('pressed'));
+  b.s.setInput('board', 'boot', false);
+  await b.until(() => b.all.log.endsWith('free\n') || b.all.log.endsWith('free\r\n'));
+});
+
+test('old code from the internet gets an explanation', async () => {
+  const b = board('t-old'), r = await b.run('#include <WiFi.h>\nvoid ready(WiFiEvent_t e) {}\nvoid setup() {\n  ledcSetup(0, 5000, 8);\n  ledcAttachPin(2, 0);\n  WiFi.onEvent(ready, SYSTEM_EVENT_STA_GOT_IP);\n}\nvoid loop() {}\n');
+  b.s.close();
+  assert.equal(r.ok, false);
+  const all = r.errors.map(e => e.text).join('\n');
+  assert.match(r.errors[0].text, /ledcAttach\(pin, 5000, 8\)/);
+  assert.equal(all.split('ledcAttach(pin').length, 2, 'only once');
+  assert.match(all, /ARDUINO_EVENT_WIFI_STA_GOT_IP/);
+  const other = await build({ 'sketch.ino': '#include <ESP8266WiFi.h>\nvoid setup() {}\nvoid loop() {}\n' }, b.s.dir);
+  assert.match(other.errors[0].text, /For the ESP32 write #include <WiFi\.h>/);
+});
+
+test('a pointer may become a number, as on the board, but other mistakes stay mistakes', async () => {
+  const b = board('t-pointer');
+  await b.run('void job(void *parameter) { int n = (int)parameter; Serial.printf("got %d\\n", n); vTaskDelete(NULL); }\nvoid setup() { Serial.begin(115200); xTaskCreate(job, "job", 2048, (void *)5, 1, NULL); }\nvoid loop() { delay(10); }');
+  await b.until(() => b.all.log.includes('got 5'));
+  for (const wrong of ['const char *a = "x"; char *b = a; b[0] = 0;', 'int n = "text"; Serial.println(n);', 'void *p = (void *)1; int *q = p; *q = 1;']) {
+    const r = await b.run(`void setup() { ${wrong} }\nvoid loop() {}`);
+    assert.equal(r.ok, false, wrong);
+  }
+  b.s.close();
+});
+
+test('a web server without handleClient() gives a hint when somebody opens the page', async () => {
+  const b = board('t-no-client');
+  await b.run('#include <WebServer.h>\n#include <WiFi.h>\nWebServer server(80);\nvoid setup() { Serial.begin(115200); WiFi.softAP("board"); server.on("/", []() { server.send(200, "text/plain", "hello"); }); server.begin(); Serial.println("ready"); }\nvoid loop() { delay(10); }');
+  await b.until(() => b.all.log.includes('ready') && b.s.state().doors.length);
+  const page = fetch(`http://127.0.0.1:${b.s.state().doors[0].address}/`, { signal: AbortSignal.timeout(6500) }).catch(e => e.name);
+  await b.until(() => b.s.hints.some(h => h.includes('Does loop() call server.handleClient()')), 6000);
+  b.s.close();
+  await page;
+});
+
+test('the text of the sketch does not overtake the message about its speed', async () => {
+  const b = board('t-late-speed'), real = b.s.fromSketch.bind(b.s);
+  b.s.fromSketch = line => setTimeout(() => real(line), 20);   // the way of this message is slow, as on a busy computer
+  b.s.setBaud(9600);
+  await b.run('void setup() { Serial.begin(115200); Serial.println("Hello with the wrong speed"); }\nvoid loop() { delay(100); }');
+  await b.until(() => b.all.log.replace(/---.*---/, '').trim().length > 5);
+  assert.ok(!b.all.log.includes('Hello'), b.all.log);
   b.s.close();
 });

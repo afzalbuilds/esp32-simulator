@@ -1,0 +1,20 @@
+{
+  "steps": [
+    { "wait": "Ready: 0 0 259" },
+    { "set": "knob1.turn", "to": 1 },
+    { "wait": "Count 4" },
+    { "set": "knob1.turn", "to": 3 },
+    { "wait": "Reached 10" },
+    { "wait": "Count 12" },
+    { "set": "knob1.turn", "to": 1 },
+    { "wait": "Count 4" },
+    { "set": "knob1.turn", "to": -1 },
+    { "wait": "Reached 0 (0 1)" },
+    { "wait": "Count -4" },
+    { "set": "knob1.turn", "to": 6 },
+    { "wait": "Reached 20" },
+    { "wait": "Count 24" },
+    { "set": "knob1.pressed", "to": true },
+    { "wait": "Count 0" }
+  ]
+}

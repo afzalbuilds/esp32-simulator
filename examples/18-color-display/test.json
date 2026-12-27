@@ -1,0 +1,13 @@
+{
+  "libraries": ["Adafruit ILI9341"],
+  "steps": [
+    { "wait": "Ready" },
+    { "pixel": "tft1", "at": [109,160], "is": "#ffff00", "within": 1500 },
+    { "set": "joy1.x", "to": 100 },
+    { "pixel": "tft1", "at": [109,300], "is": "#ffff00", "within": 3000 },
+    { "set": "joy1.x", "to": 0 },
+    { "set": "joy1.pressed", "to": true },
+    { "wait": "Color 2" },
+    { "set": "joy1.pressed", "to": false }
+  ]
+}

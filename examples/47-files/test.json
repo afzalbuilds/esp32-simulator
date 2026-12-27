@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "I am a file from the folder" },
+    { "wait": "This is start number 1" },
+    { "wait": "/greeting.txt has 102 bytes" },
+    { "restart": true },
+    { "wait": "This is start number 2" },
+    { "file": "littlefs/starts.txt", "has": "2" },
+    { "erase": true },
+    { "run": true },
+    { "wait": "This is start number 1" }
+  ]
+}

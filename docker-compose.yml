@@ -1,0 +1,14 @@
+# Start:   docker compose up -d        Then open http://localhost:8032
+# Stop:    docker compose down         Your projects stay in the folder "simulator-data".
+# Update:  docker compose pull         Then start it again.
+services:
+  simulator:
+    image: afzalbuilds/esp32-simulator:latest
+    ports:                              # 127.0.0.1: only this computer. See docs/DOCKER.md before you change it.
+      - "127.0.0.1:8032:8032"
+      - "127.0.0.1:8080-8089:8080-8089" # the web pages of simulated boards
+    volumes:
+      - ./simulator-data:/data          # your projects, libraries and keys
+    cap_drop: [ALL]                     # the container gets only the rights that it needs to change to a normal user
+    cap_add: [CHOWN, SETUID, SETGID]
+    restart: unless-stopped

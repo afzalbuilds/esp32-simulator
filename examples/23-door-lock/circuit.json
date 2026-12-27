@@ -1,0 +1,27 @@
+{
+  "title": "Door lock with a code",
+  "about": "Type 1234 and then # on the keypad. The servo opens the door for three seconds.",
+  "parts": [
+    { "id": "keypad1", "type": "keypad", "x": 60, "y": 60 },
+    { "id": "board", "type": "board", "x": 430, "y": 60 },
+    { "id": "servo1", "type": "servo", "x": 800, "y": 200 },
+    { "id": "led1", "type": "led", "x": 820, "y": 420, "props": { "color": "red" } },
+    { "id": "r1", "type": "resistor", "x": 780, "y": 590 }
+  ],
+  "wires": [
+    { "from": "keypad1.r1", "to": "board.D13", "color": "green", "via": [[84,468],[423,468],[423,446]] },
+    { "from": "keypad1.r2", "to": "board.D12", "color": "yellow", "via": [[112,450],[405,450],[405,441],[423,441],[423,419]] },
+    { "from": "keypad1.r3", "to": "board.D14", "color": "blue", "via": [[140,432],[405,432],[405,405],[423,405],[423,392]] },
+    { "from": "keypad1.r4", "to": "board.D27", "color": "orange", "via": [[168,414],[387,414],[387,365]] },
+    { "from": "keypad1.c1", "to": "board.D26", "color": "purple", "via": [[196,396],[405,396],[405,351],[423,351],[423,338]] },
+    { "from": "keypad1.c2", "to": "board.D25", "color": "green", "via": [[224,378],[369,378],[369,311]] },
+    { "from": "keypad1.c3", "to": "board.D33", "color": "yellow", "via": [[252,360],[387,360],[387,284]] },
+    { "from": "keypad1.c4", "to": "board.D32", "color": "blue", "via": [[280,342],[405,342],[405,257]] },
+    { "from": "servo1.sig", "to": "board.D18", "color": "yellow", "via": [[702,308],[702,284]] },
+    { "from": "servo1.vcc", "to": "board.VIN", "color": "red", "via": [[738,278],[738,585],[405,585],[405,500]] },
+    { "from": "servo1.gnd", "to": "board.GND.2", "color": "black", "via": [[720,248],[720,459],[693,459],[693,473]] },
+    { "from": "board.D4", "to": "r1.a", "color": "orange", "via": [[756,392],[756,606]] },
+    { "from": "r1.b", "to": "led1.anode", "color": "orange", "via": [[909,606],[909,558],[846,558]] },
+    { "from": "led1.cathode", "to": "board.GND.2", "color": "black", "via": [[866,567],[702,567],[702,473]] }
+  ]
+}

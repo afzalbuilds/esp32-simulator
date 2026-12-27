@@ -1,0 +1,43 @@
+{
+  "title": "Seven-segment counter",
+  "about": "The chip 74HC595 needs only three pins of the board for eight LEDs. The button counts.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "chip1", "type": "74hc595", "x": 560, "y": 330 },
+    { "id": "digit1", "type": "seven-segment", "x": 1140, "y": 40, "props": { "digits": "1", "common": "cathode (−)", "color": "red" } },
+    { "id": "button1", "type": "button", "x": 400, "y": 560, "props": { "color": "blue", "name": "Count" } },
+    { "id": "r1", "type": "resistor", "x": 960, "y": 250, "props": { "ohms": "220" } },
+    { "id": "r2", "type": "resistor", "x": 960, "y": 306, "props": { "ohms": "220" } },
+    { "id": "r3", "type": "resistor", "x": 960, "y": 362, "props": { "ohms": "220" } },
+    { "id": "r4", "type": "resistor", "x": 960, "y": 418, "props": { "ohms": "220" } },
+    { "id": "r5", "type": "resistor", "x": 960, "y": 474, "props": { "ohms": "220" } },
+    { "id": "r6", "type": "resistor", "x": 960, "y": 530, "props": { "ohms": "220" } },
+    { "id": "r7", "type": "resistor", "x": 960, "y": 586, "props": { "ohms": "220" } }
+  ],
+  "wires": [
+    { "from": "board.D23", "to": "chip1.ds", "color": "blue", "via": [[655,122]] },
+    { "from": "board.D18", "to": "chip1.sh", "color": "yellow", "via": [[504,284],[504,252],[757,252]] },
+    { "from": "board.D5", "to": "chip1.st", "color": "green", "via": [[540,311],[540,297],[723,297]] },
+    { "from": "board.3V3", "to": "chip1.vcc", "color": "red", "via": [[522,500],[522,279],[587,279]] },
+    { "from": "board.3V3", "to": "chip1.mr", "color": "red", "via": [[324,500],[324,522],[468,522],[468,216],[791,216]] },
+    { "from": "board.GND.2", "to": "chip1.oe", "color": "black", "via": [[324,473],[324,459],[486,459],[486,234],[689,234]] },
+    { "from": "board.GND.2", "to": "chip1.gnd", "color": "black", "via": [[324,473],[324,486],[567,486],[567,585],[825,585]] },
+    { "from": "button1.2a", "to": "board.D4", "color": "orange", "via": [[351,624],[351,392]] },
+    { "from": "button1.1a", "to": "board.GND.2", "color": "black", "via": [[333,584],[333,473]] },
+    { "from": "chip1.q0", "to": "r1.a", "color": "green", "via": [[621,266]] },
+    { "from": "r1.b", "to": "digit1.a", "color": "green", "via": [[1164,266]] },
+    { "from": "chip1.q1", "to": "r2.a", "color": "yellow", "via": [[587,567],[891,567],[891,322]] },
+    { "from": "r2.b", "to": "digit1.b", "color": "yellow", "via": [[1191,322]] },
+    { "from": "chip1.q2", "to": "r3.a", "color": "blue", "via": [[621,531],[909,531],[909,378]] },
+    { "from": "r3.b", "to": "digit1.c", "color": "blue", "via": [[1218,378]] },
+    { "from": "chip1.q3", "to": "r4.a", "color": "orange", "via": [[655,513],[927,513],[927,434]] },
+    { "from": "r4.b", "to": "digit1.d", "color": "orange", "via": [[1245,434]] },
+    { "from": "chip1.q4", "to": "r5.a", "color": "purple", "via": [[689,495],[945,495],[945,490]] },
+    { "from": "r5.b", "to": "digit1.e", "color": "purple", "via": [[1272,490]] },
+    { "from": "chip1.q5", "to": "r6.a", "color": "green", "via": [[723,546]] },
+    { "from": "r6.b", "to": "digit1.f", "color": "green", "via": [[1299,546]] },
+    { "from": "chip1.q6", "to": "r7.a", "color": "yellow", "via": [[757,602]] },
+    { "from": "r7.b", "to": "digit1.g", "color": "yellow", "via": [[1326,602]] },
+    { "from": "digit1.com", "to": "board.GND.2", "color": "black", "via": [[1386,648],[540,648],[540,441],[333,441],[333,468],[324,468],[324,473]] }
+  ]
+}

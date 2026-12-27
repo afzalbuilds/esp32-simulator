@@ -2,14 +2,18 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <sstream>
 
 #include "../include/Arduino.h"
 #include "../include/Preferences.h"
+#include "../include/nvs_flash.h"
 #include "port.h"
 #include "sim.h"
 
 typedef std::map<std::string, std::pair<int, std::string>> Space;
+static std::recursive_mutex storeLock;
+typedef std::lock_guard<std::recursive_mutex> Lock;
 static std::map<std::string, Space> &store() {
   static std::map<std::string, Space> all;
   static bool loaded = false;
@@ -52,6 +56,7 @@ static bool good(const char *name, const char *what) {
 }
 
 bool Preferences::begin(const char *name, bool readOnly, const char *) {
+  Lock lock(storeLock);
   if (open_ || !good(name, "name")) return false;
   if (readOnly && !store().count(name)) return false;  // as on the board: nothing there to read yet
   space_ = name; readOnly_ = readOnly; open_ = true;
@@ -59,18 +64,20 @@ bool Preferences::begin(const char *name, bool readOnly, const char *) {
   return true;
 }
 void Preferences::end() { open_ = false; }
-bool Preferences::clear() { if (!open_ || readOnly_) return false; store()[space_].clear(); save(); return true; }
-bool Preferences::remove(const char *key) { if (!open_ || readOnly_ || !store()[space_].erase(key)) return false; save(); return true; }
-bool Preferences::isKey(const char *key) { return open_ && store()[space_].count(key); }
-PreferenceType Preferences::getType(const char *key) { return isKey(key) ? static_cast<PreferenceType>(store()[space_][key].first) : PT_INVALID; }
+bool Preferences::clear() { Lock lock(storeLock); if (!open_ || readOnly_) return false; store()[space_].clear(); save(); return true; }
+bool Preferences::remove(const char *key) { Lock lock(storeLock); if (!open_ || readOnly_ || !store()[space_].erase(key)) return false; save(); return true; }
+bool Preferences::isKey(const char *key) { Lock lock(storeLock); return open_ && store()[space_].count(key); }
+PreferenceType Preferences::getType(const char *key) { Lock lock(storeLock); return isKey(key) ? static_cast<PreferenceType>(store()[space_][key].first) : PT_INVALID; }
 size_t Preferences::put(const char *key, PreferenceType type, const void *data, size_t size) {
   if (!open_ || readOnly_ || !good(key, "key")) return 0;
+  Lock lock(storeLock);
   std::pair<int, std::string> value(type, std::string(static_cast<const char *>(data), size));
   auto &slot = store()[space_][key];
   if (slot != value) { slot = value; save(); }
   return size;
 }
 const std::string *Preferences::find(const char *key, PreferenceType type) {
+  Lock lock(storeLock);
   if (!isKey(key) || store()[space_][key].first != type) return nullptr;
   return &store()[space_][key].second;
 }
@@ -88,3 +95,85 @@ size_t Preferences::getBytes(const char *k, void *out, size_t size) {
   memcpy(out, v->data(), v->size());
   return v->size();
 }
+
+// ---------- the same settings with the functions of the ESP-IDF ----------
+struct Handle { std::string space; bool readOnly; };
+static std::map<nvs_handle_t, Handle> handles;
+static nvs_handle_t lastHandle = 0;
+
+esp_err_t nvs_open(const char *name, nvs_open_mode_t mode, nvs_handle_t *out) {
+  Lock lock(storeLock);
+  if (!name || !*name || strlen(name) > 15) return ESP_ERR_NVS_INVALID_NAME;
+  if (mode == NVS_READONLY && !store().count(name)) return ESP_ERR_NVS_NOT_FOUND;
+  store()[name];
+  handles[*out = ++lastHandle] = {name, mode == NVS_READONLY};
+  return ESP_OK;
+}
+void nvs_close(nvs_handle_t handle) { Lock lock(storeLock); handles.erase(handle); }
+esp_err_t nvs_commit(nvs_handle_t handle) { Lock lock(storeLock); return handles.count(handle) ? ESP_OK : ESP_ERR_NVS_INVALID_HANDLE; }
+static esp_err_t writable(nvs_handle_t handle, Space **space) {
+  auto h = handles.find(handle);
+  if (h == handles.end()) return ESP_ERR_NVS_INVALID_HANDLE;
+  if (h->second.readOnly) return ESP_ERR_NVS_READ_ONLY;
+  *space = &store()[h->second.space];
+  return ESP_OK;
+}
+esp_err_t nvs_erase_key(nvs_handle_t handle, const char *key) {
+  Lock lock(storeLock);
+  Space *space;
+  if (esp_err_t e = writable(handle, &space)) return e;
+  if (!space->erase(key)) return ESP_ERR_NVS_NOT_FOUND;
+  save();
+  return ESP_OK;
+}
+esp_err_t nvs_erase_all(nvs_handle_t handle) { Lock lock(storeLock); Space *space; if (esp_err_t e = writable(handle, &space)) return e; space->clear(); save(); return ESP_OK; }
+static esp_err_t setValue(nvs_handle_t handle, const char *key, int type, const void *data, size_t size) {
+  Lock lock(storeLock);
+  Space *space;
+  if (esp_err_t e = writable(handle, &space)) return e;
+  if (!key || !*key) return ESP_ERR_NVS_INVALID_NAME;
+  if (strlen(key) > 15) return ESP_ERR_NVS_KEY_TOO_LONG;
+  std::pair<int, std::string> value(type, std::string(static_cast<const char *>(data), size));
+  auto &slot = (*space)[key];
+  if (slot != value) { slot = value; save(); }
+  return ESP_OK;
+}
+static esp_err_t getValue(nvs_handle_t handle, const char *key, int type, const std::string **out) {
+  auto h = handles.find(handle);
+  if (h == handles.end()) return ESP_ERR_NVS_INVALID_HANDLE;
+  Space &space = store()[h->second.space];
+  auto e = space.find(key ? key : "");
+  if (e == space.end()) return ESP_ERR_NVS_NOT_FOUND;
+  if (e->second.first != type) return ESP_ERR_NVS_TYPE_MISMATCH;
+  *out = &e->second.second;
+  return ESP_OK;
+}
+#define NUMBER(name, type, kind) \
+  esp_err_t nvs_set_##name(nvs_handle_t h, const char *k, type v) { return setValue(h, k, kind, &v, sizeof v); } \
+  esp_err_t nvs_get_##name(nvs_handle_t h, const char *k, type *v) { \
+    Lock lock(storeLock); \
+    const std::string *s; \
+    if (esp_err_t e = getValue(h, k, kind, &s)) return e; \
+    memcpy(v, s->data(), min(sizeof *v, s->size())); \
+    return ESP_OK; \
+  }
+NUMBER(i8, int8_t, PT_I8) NUMBER(u8, uint8_t, PT_U8) NUMBER(i16, int16_t, PT_I16) NUMBER(u16, uint16_t, PT_U16)
+NUMBER(i32, int32_t, PT_I32) NUMBER(u32, uint32_t, PT_U32) NUMBER(i64, int64_t, PT_I64) NUMBER(u64, uint64_t, PT_U64)
+esp_err_t nvs_set_str(nvs_handle_t h, const char *k, const char *v) { return setValue(h, k, PT_STR, v, strlen(v)); }
+esp_err_t nvs_set_blob(nvs_handle_t h, const char *k, const void *v, size_t length) { return setValue(h, k, PT_BLOB, v, length); }
+static esp_err_t getData(nvs_handle_t h, const char *k, int type, void *out, size_t *length, size_t more) {
+  Lock lock(storeLock);
+  const std::string *s;
+  if (esp_err_t e = getValue(h, k, type, &s)) return e;
+  size_t need = s->size() + more, room = *length;
+  *length = need;
+  if (!out) return ESP_OK;   // it only asked for the length
+  if (room < need) return ESP_ERR_NVS_INVALID_LENGTH;
+  memcpy(out, s->c_str(), need);
+  return ESP_OK;
+}
+esp_err_t nvs_get_str(nvs_handle_t h, const char *k, char *out, size_t *length) { return getData(h, k, PT_STR, out, length, 1); }
+esp_err_t nvs_get_blob(nvs_handle_t h, const char *k, void *out, size_t *length) { return getData(h, k, PT_BLOB, out, length, 0); }
+esp_err_t nvs_flash_init(void) { return ESP_OK; }
+esp_err_t nvs_flash_deinit(void) { return ESP_OK; }
+esp_err_t nvs_flash_erase(void) { Lock lock(storeLock); store().clear(); handles.clear(); save(); return ESP_OK; }

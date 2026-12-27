@@ -1,0 +1,18 @@
+{
+  "libraries": ["DHT sensor library"],
+  "steps": [
+    { "wait": "Waiting for a phone" },
+    { "phone": {"what":"connect","kind":"ble"} },
+    { "wait": "A phone is connected" },
+    { "phone": {"what":"listen","uuid":"2a6e"} },
+    { "phone": "\"number\":2400", "within": 5000 },
+    { "set": "sensor1.celsius", "to": 30 },
+    { "phone": "\"number\":3000", "within": 6000 },
+    { "phone": {"what":"write","uuid":"8f1d0001-6a4b-4d0e-9f52-3c1b7a5e2d10","value":"1"} },
+    { "wait": "Lamp on" },
+    { "part": "led1.light", "above": 0.2, "within": 800 },
+    { "phone": {"what":"disconnect"} },
+    { "wait": "The phone is gone" },
+    { "phone": "\"finds\":[{\"kind\":\"ble\"" }
+  ]
+}

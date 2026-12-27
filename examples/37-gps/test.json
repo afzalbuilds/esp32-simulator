@@ -1,0 +1,11 @@
+{
+  "libraries": ["TinyGPSPlus"],
+  "steps": [
+    { "wait": "Waiting for the satellites" },
+    { "wait": "48.8584, 2.2945, 35 m high, 0 km/h", "within": 7000 },
+    { "set": "gps1.speed", "to": 50 },
+    { "wait": "50 km/h", "within": 5000 },
+    { "set": "gps1.sky", "to": false },
+    { "wait": "No position", "within": 9000 }
+  ]
+}

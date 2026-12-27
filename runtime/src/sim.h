@@ -2,13 +2,31 @@
 //
 // The sketch process talks to the server in text lines, over a TCP connection inside of this computer.
 // The first line has the password of this run, so that no other program can take part.
-//   to the server:    M pin mode id | W pin level | P pin duty frequency | B baud | H hint text | L wifi-state | X reason
+//   to the server:    M pin mode time | W pin level | P pin duty frequency | B baud | H hint text | L wifi-state | X reason
 //                     F pin share frequency: it switches faster than the page draws, F pin: not any more
-//   from the server:  D pin level   | A pin millivolts | T pin celsius humidity | K id | N router settings | G (go)
+//                     w pin level time: one change of a pin that a chip listens to (microseconds since the start)
+//                     k id: answer when everything before it is done     V pin millivolts: analog output, V pin: not any more
+//                     S sck miso mosi mode data: bytes on an SPI bus     Z pin data: colors for a chain of NeoPixels
+//                     U number rx tx baud | u number data: serial ports 1 and 2
+//                     O port, o port: the sketch opened or closed a server
+//                     Q id question: the server answers with J. Q id i2c ..., Q id spi ..., Q id sd ...
+//                     A ssid password: own network, A: not any more      b ...: Bluetooth, see bluetooth.cpp
+//                     n ...: ESP-NOW, see espnow.cpp. The server sends it to all other boards
+//   from the server:  D pin level   | A pin millivolts | T pin celsius humidity 22|11, U pin: a DHT sensor is there, or not any more
+//                     K id | J id answer | N router settings | G (go) | b ... | n ...
+//                     E pin 0|1: send every change of this pin          Y 0|1: a chip answers on SPI
+//                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
+//                     C pin value: touch pin                            I pin delay time time ...: pulses on an input, LOW first
+//                     V number data: serial ports 1 and 2               C port id: somebody wants to talk to a server of the sketch (sent as "c")
+// Data is always written in hex.
 #pragma once
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
+
+extern "C" volatile uint32_t simPortOut[2];   // see esp32-hal.h
 
 namespace sim {
 
@@ -20,28 +38,73 @@ struct Pin {
   std::atomic<uint8_t> output{0};
   std::atomic<uint8_t> input{kFloating};
   std::atomic<int> millivolts{-1};
+  std::atomic<bool> exact{false};       // a chip listens to this pin
+  std::atomic<int> touch{-1};
 };
 extern Pin pins[kPins];
+
+/** Some libraries write the levels of 32 pins through a pointer. Nothing sees that at once, so every function looks for it. */
+extern std::atomic<uint32_t> portKnown[2];
+void portsChanged();
+inline void ports() { if (__atomic_load_n(&simPortOut[0], __ATOMIC_RELAXED) != portKnown[0] || __atomic_load_n(&simPortOut[1], __ATOMIC_RELAXED) != portKnown[1]) portsChanged(); }
 
 struct Router { std::string ssid, password; bool on = false, internet = false; int rssi = -50; };
 Router router();
 
-void send(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void send(const char *format, ...) __attribute__((format(printf, 1, 2)));   // goes out at once, with everything that waits
+void queue(const std::string &line);                                       // goes out with the next one, or after a few milliseconds
+void flushQueue();
+std::string ask(const std::string &question);                              // waits for the answer. "" = no answer
+void outputsChanged();                                                     // the next reading of a pin must wait for the server
+void sync();                                                               // now the server knows everything, and its news are here
 void hint(const char *format, ...) __attribute__((format(printf, 1, 2)));  // shown in the page once, not in Serial
-void wifiTick();                                                          // called every few milliseconds
+void wifiTick();                                                           // called every few milliseconds
 void inputChanged(int pin, int level);
+void countPulse(int pin, int level);      // for the pulse counter: this pin has a new level
+bool isCounted(int pin);
 [[noreturn]] void reboot(const char *reason);
-int openServer(const std::string &request);                               // a new connection to the server, or -1
+[[noreturn]] void leaveProgram(const std::string &reason);                  // the last line for the server, and the end
+int openServer(const std::string &request);                                // a new connection to the server, or -1
+std::string hex(const void *data, size_t size);
+inline std::string hex(const std::string &s) { return hex(s.data(), s.size()); }
+std::string unhex(const char *s, size_t length = ~static_cast<size_t>(0));
 
 uint64_t realMicros();
-void advanceMicros(uint32_t us);   // virtual time while a sensor sends its data
-void settleMicros();               // wait until real time has caught up
+uint64_t now();                    // the time that the sketch sees
+uint64_t frameClock(uint32_t us);  // while a sensor sends its data: a clock that does not depend on the load of the computer
+void endFrame();                   // the real time again
+void waitUntil(uint64_t time);     // exact, for the time that a bus needs
+/** For a function that was planned for a time: micros() starts there, also when the computer was a little late. */
+struct Punctual { explicit Punctual(uint64_t planned); ~Punctual(); };
 
-// Sensors with a timing protocol answer here instead of in the page.
-struct Dht { std::atomic<bool> present{false}; std::atomic<float> celsius{20}, humidity{50}; };
+// Sensors with a timing protocol answer here instead of in the page. true = this pin belongs to such a sensor.
+struct Dht { std::atomic<bool> present{false}, old{false}; std::atomic<float> celsius{20}, humidity{50}; };
 extern Dht dht[kPins];
 bool dhtRead(int pin, int *level);
 void dhtPinMode(int pin, uint8_t mode);
 void dhtWrite(int pin, uint8_t level);
+
+extern std::atomic<bool> oneWire[kPins];
+void oneWireDevices(int pin, const char *list);
+bool oneWireMode(int pin, uint8_t mode);
+bool oneWireWrite(int pin, uint8_t level);
+bool oneWireRead(int pin, int *level);
+uint64_t delayedMicros();          // the sum of all delayMicroseconds() of this thread
+void sonarDevice(int trigger, int echo, float centimeters);
+void sonarWrite(int pin, uint8_t level);
+
+/** Pulses on an input with exact times. digitalRead(), pulseIn() and interrupts see them as if they came from outside. */
+void playPulses(int pin, uint64_t start, const std::vector<uint32_t> &lengths, uint8_t first);
+bool pulsesRead(int pin, int *level);
+bool pulsesMeasure(int pin, int state, uint64_t timeout, unsigned long *width);
+
+// Other parts of the runtime.
+void bluetoothLine(const char *line);
+void bluetoothTick();
+void radio(int which);             // 1 = Wi-Fi, 2 = Bluetooth
+void boardLine(const char *line);
+void boardTick();
+void uartReceived(int number, const std::string &data);
+void visitor(int port, const std::string &id);
 
 }  // namespace sim

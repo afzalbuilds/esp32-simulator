@@ -1,0 +1,11 @@
+{
+  "libraries": ["LiquidCrystal 1"],
+  "steps": [
+    { "wait": "LCD started" },
+    { "part": "lcd1.text", "is": ["Running since   ","00:00:02        "], "within": 4000 },
+    { "part": "lcd1.contrast", "above": 0.8 },
+    { "part": "lcd1.light", "above": 0.5 },
+    { "set": "pot1.value", "to": 90 },
+    { "part": "lcd1.contrast", "below": 0.1 }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "title": "Which way is up?",
+  "about": "The motion sensor MPU-6050 feels the direction of the earth. Tip it with the sliders.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "motion1", "type": "mpu6050", "x": 460, "y": 60 },
+    { "id": "led1", "type": "led", "x": 480, "y": 330, "props": { "color": "yellow" } },
+    { "id": "r1", "type": "resistor", "x": 600, "y": 470 }
+  ],
+  "wires": [
+    { "from": "motion1.sda", "to": "board.D21", "color": "blue", "via": [[333,180],[333,230]] },
+    { "from": "motion1.scl", "to": "board.D22", "color": "yellow", "via": [[450,152],[450,149]] },
+    { "from": "motion1.vcc", "to": "board.3V3", "color": "red", "via": [[369,96],[369,500]] },
+    { "from": "motion1.gnd", "to": "board.GND.2", "color": "black", "via": [[351,124],[351,459],[324,459],[324,473]] },
+    { "from": "board.D4", "to": "led1.anode", "color": "orange", "via": [[459,392],[459,459],[506,459]] },
+    { "from": "led1.cathode", "to": "r1.a", "color": "black", "via": [[526,486]] },
+    { "from": "r1.b", "to": "board.GND.2", "color": "black", "via": [[729,486],[729,531],[333,531],[333,473]] }
+  ]
+}

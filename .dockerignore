@@ -1,0 +1,25 @@
+# Only the program goes into the image. No keys, no projects, and nothing that was built on this computer.
+# The guides are on GitHub. The two files about licenses must stay: LICENSE and THIRD-PARTY.md.
+.git
+.gitattributes
+.gitignore
+.github
+.claude
+.cache
+.DS_Store
+**/.DS_Store
+libraries/*
+!libraries/README.md
+secrets
+projects
+simulator-data
+local
+node_modules
+*.log
+Dockerfile
+docker-compose.yml
+docs
+README.md
+CHANGELOG.md
+CONTRIBUTING.md
+DECISION.md

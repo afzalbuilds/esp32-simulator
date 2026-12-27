@@ -1,0 +1,26 @@
+{
+  "steps": [
+    { "part": "digit1.digits", "is": "0", "within": 1500 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Number 1" },
+    { "set": "button1.pressed", "to": false },
+    { "pause": 80 },
+    { "part": "digit1.digits", "is": "1" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Number 2" },
+    { "set": "button1.pressed", "to": false },
+    { "pause": 80 },
+    { "part": "digit1.digits", "is": "2" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Number 3" },
+    { "set": "button1.pressed", "to": false },
+    { "pause": 80 },
+    { "part": "digit1.digits", "is": "3" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Number 4" },
+    { "set": "button1.pressed", "to": false },
+    { "pause": 80 },
+    { "part": "digit1.digits", "is": "4" },
+    { "part": "chip1.value", "is": 102 }
+  ]
+}

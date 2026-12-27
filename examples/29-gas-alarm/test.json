@@ -1,0 +1,17 @@
+{
+  "steps": [
+    { "wait": "The light is on" },
+    { "part": "fan1.on", "is": false },
+    { "set": "light1.value", "to": 10 },
+    { "wait": "The light is off" },
+    { "set": "gas1.value", "to": 80 },
+    { "wait": "ALARM!" },
+    { "part": "buzzer1.on", "is": true },
+    { "part": "fan1.on", "is": true },
+    { "part": "diode1.on", "is": false },
+    { "set": "gas1.value", "to": 5 },
+    { "wait": "The air is good again" },
+    { "part": "buzzer1.on", "is": false },
+    { "part": "fan1.on", "is": false }
+  ]
+}

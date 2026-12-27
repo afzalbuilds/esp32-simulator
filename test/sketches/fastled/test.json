@@ -1,0 +1,11 @@
+{
+  "steps": [
+    { "wait": "Red" },
+    { "colors": "ring1", "led": 0, "is": "#ff0000" },
+    { "colors": "ring1", "led": 1, "is": "#00ff00" },
+    { "colors": "ring1", "led": 2, "is": "#000000" },
+    { "wait": "Half" },
+    { "colors": "ring1", "led": 15, "is": "#000080" },
+    { "wait": "on an ESP32" }
+  ]
+}

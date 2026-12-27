@@ -1,0 +1,12 @@
+{
+  "libraries": ["DHT sensor library"],
+  "steps": [
+    { "wait": "Card with" },
+    { "wait": "24.0 C written", "within": 5000 },
+    { "set": "sensor1.celsius", "to": 31 },
+    { "wait": "31.0 C written", "within": 6000 },
+    { "file": "sd-card1/log.csv", "has": ",24.0,45.0" },
+    { "file": "sd-card1/log.csv", "has": ",31.0,45.0" },
+    { "file": "sd-card1/log.csv", "has": "seconds,celsius,humidity" }
+  ]
+}

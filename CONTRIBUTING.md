@@ -5,10 +5,11 @@ Thank you! Small steps are welcome.
 **The most useful help right now:** use it on your own Windows or Linux computer. All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml), but nobody has used it on a normal computer there, for example with a virus scanner. Then open an issue with your system and what happened, also if everything worked.
 
 1. Look at [docs/LIMITS.md](docs/LIMITS.md) for things that are missing.
-2. Add an example with a `test.json` that shows what should work. It fails at first.
-3. Write the code until the example works, then run `npm test`.
-4. Run `npm run check-release`. It looks for keys, private paths and missing files.
-5. Open a pull request. GitHub runs all tests on Windows, Linux and Mac.
+2. Install the libraries that the tests need: `node simulator.mjs --install examples tests`
+3. Add an example with a `test.json` that shows what should work. It fails at first.
+4. Write the code until the example works, then run `npm test`.
+5. Run `npm run check-release`. It looks for keys, private paths and missing files.
+6. Open a pull request. GitHub runs all tests on Windows, Linux and Mac, and in the Docker image.
 
 Rules:
 

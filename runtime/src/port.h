@@ -12,6 +12,22 @@ void sleep(uint64_t microseconds);
 uint32_t random();
 void setTimeZone(const char *tz);
 bool replaceFile(const char *from, const char *to);
+bool freeSpace(const char *folder, uint64_t *bytes);
+
+/** One thread waits, others wake it. */
+class Signal {
+ public:
+  Signal();
+  ~Signal();
+  Signal(const Signal &) = delete;
+  Signal &operator=(const Signal &) = delete;
+  void set();
+  bool wait(uint64_t microseconds);   // true = somebody called set(), also before wait()
+ private:
+  void *a_ = nullptr, *b_ = nullptr;
+  int id_ = -1;
+};
+constexpr uint64_t kForever = ~0ULL;
 
 // Serial is stdin and stdout.
 void serialWrite(const char *data, size_t size);

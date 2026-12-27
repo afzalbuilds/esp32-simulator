@@ -1,0 +1,13 @@
+{
+  "libraries": ["DHT","LiquidCrystal_PCF8574"],
+  "steps": [
+    { "wait": "24 C, 45 %" },
+    { "part": "lcd1.text", "is": ["Room climate    ","24#C   45% air  "] },
+    { "part": "lcd1.light", "is": 1 },
+    { "set": "dht1.celsius", "to": 31 },
+    { "wait": "31 C, 45 %", "within": 5000 },
+    { "part": "lcd1.text", "is": ["Room climate    ","31#C   45% air  "] },
+    { "cut": "dht1.data" },
+    { "wait": "Sensor problem", "within": 5000 }
+  ]
+}

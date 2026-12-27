@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "wait": "wave:1." },
+    { "wait": "wave:3.2", "within": 6000 },
+    { "wait": "wave:0.1", "within": 6000 },
+    { "wait": "slider:0.99" },
+    { "set": "slider1.value", "to": 80 },
+    { "wait": "slider:2.6" }
+  ]
+}

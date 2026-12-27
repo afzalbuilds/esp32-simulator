@@ -1,0 +1,18 @@
+{
+  "title": "OLED display",
+  "about": "Move the slider. The display shows its value as a number and as a bar.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "pot1", "type": "potentiometer", "x": 60, "y": 60, "input": { "value": 40 } },
+    { "id": "oled1", "type": "oled", "x": 720, "y": 160 }
+  ],
+  "wires": [
+    { "from": "pot1.sig", "to": "board.D34", "color": "yellow", "via": [[155,203]] },
+    { "from": "pot1.vcc", "to": "board.3V3", "color": "red", "via": [[190,567],[594,567],[594,500]] },
+    { "from": "pot1.gnd", "to": "board.GND.1", "color": "black", "via": [[120,473]] },
+    { "from": "oled1.sda", "to": "board.D21", "color": "blue", "via": [[603,288],[603,230]] },
+    { "from": "oled1.scl", "to": "board.D22", "color": "yellow", "via": [[621,260],[621,149]] },
+    { "from": "oled1.vcc", "to": "board.3V3", "color": "red", "via": [[639,232],[639,500]] },
+    { "from": "oled1.gnd", "to": "board.GND.2", "color": "black", "via": [[657,204],[657,473]] }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "title": "Color display, joystick",
+  "about": "Pull the joystick with the mouse, or use the arrow keys. A click changes the color.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "joy1", "type": "joystick", "x": 50, "y": 150 },
+    { "id": "tft1", "type": "tft", "x": 720, "y": 90 }
+  ],
+  "wires": [
+    { "from": "joy1.vcc", "to": "board.3V3", "color": "red", "via": [[-36,212],[-36,567],[621,567],[621,495],[594,495],[594,500]] },
+    { "from": "joy1.gnd", "to": "board.GND.1", "color": "black", "via": [[-18,184],[-18,473]] },
+    { "from": "joy1.vrx", "to": "board.D34", "color": "yellow", "via": [[18,240],[18,126],[306,126],[306,203]] },
+    { "from": "joy1.vry", "to": "board.D35", "color": "blue", "via": [[18,268],[18,351],[306,351],[306,230]] },
+    { "from": "joy1.sw", "to": "board.D32", "color": "green", "via": [[0,296],[0,369],[288,369],[288,257]] },
+    { "from": "tft1.vcc", "to": "board.3V3", "color": "red", "via": [[702,130],[702,72],[1089,72],[1089,522],[594,522],[594,500]] },
+    { "from": "tft1.led", "to": "board.3V3", "color": "red", "via": [[603,340],[603,500]] },
+    { "from": "tft1.gnd", "to": "board.GND.2", "color": "black", "via": [[693,160],[693,473]] },
+    { "from": "tft1.cs", "to": "board.D5", "color": "green", "via": [[621,190],[621,324],[603,324],[603,311]] },
+    { "from": "tft1.reset", "to": "board.D4", "color": "orange", "via": [[675,220],[675,392]] },
+    { "from": "tft1.dc", "to": "board.D2", "color": "purple", "via": [[657,250],[657,419]] },
+    { "from": "tft1.mosi", "to": "board.D23", "color": "blue", "via": [[639,280],[639,122]] },
+    { "from": "tft1.sck", "to": "board.D18", "color": "yellow", "via": [[603,310],[603,284]] }
+  ]
+}

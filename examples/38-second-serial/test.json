@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "wait": "Write something" },
+    { "part": "device1.text", "is": "Hello device!\n", "within": 1500 },
+    { "type": "How are you?\n" },
+    { "part": "device1.text", "is": "Hello device!\nThe board says: How are you?\n", "within": 2500 },
+    { "set": "device1.line", "to": "Fine!", "keep": false },
+    { "wait": "The device says: Fine!" }
+  ]
+}

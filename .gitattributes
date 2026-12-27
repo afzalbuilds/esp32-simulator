@@ -1,0 +1,3 @@
+# Git for Windows changes the line ends of text files. The start script of the container works only with the ones of Linux.
+*.sh text eol=lf
+Dockerfile text eol=lf

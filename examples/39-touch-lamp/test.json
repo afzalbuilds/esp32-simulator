@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "wait": "Without a finger" },
+    { "set": "pad1.touched", "to": true },
+    { "wait": "Brightness 40" },
+    { "part": "led1.light", "above": 0.05, "within": 800 },
+    { "part": "led1.light", "below": 0.5 },
+    { "set": "pad1.touched", "to": false },
+    { "pause": 200 },
+    { "set": "pad1.touched", "to": true },
+    { "wait": "Brightness 255" },
+    { "part": "led1.light", "above": 0.6, "within": 800 },
+    { "set": "pad1.touched", "to": false }
+  ]
+}

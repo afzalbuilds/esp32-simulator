@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "Ready" },
+    { "visit": "/", "has": "<span id=\"state\">OFF</span>" },
+    { "visit": "/", "browser": true, "has": "Added by the simulator" },
+    { "visit": "/set?value=a%20b", "has": "value is a b" },
+    { "visit": "/form", "form": {"name": "Ada & Co"}, "has": "hello Ada & Co" },
+    { "visit": "/big", "has": "yz" },
+    { "visit": "/files/hello.txt", "has": "From the flash" },
+    { "visit": "/nope", "status": 404, "has": "nothing at /nope" },
+    { "socket": "/ws", "send": "toggle", "has": "1" },
+    { "wait": "Browser 1 is here" },
+    { "wait": "Browser is gone" },
+    { "pin": "D2", "is": "high" }
+  ]
+}

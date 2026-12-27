@@ -1,0 +1,16 @@
+{
+  "libraries": ["MFRC522"],
+  "steps": [
+    { "wait": "power on ---\nHold a card" },
+    { "part": "lamp1.rgb", "is": [255,0,0], "within": 1000 },
+    { "set": "reader1.near", "to": "key" },
+    { "wait": "Unknown card 5A 31 C4 07" },
+    { "set": "reader1.near", "to": "" },
+    { "pause": 200 },
+    { "set": "reader1.near", "to": "card" },
+    { "wait": "Welcome! DE AD BE EF" },
+    { "part": "lamp1.rgb", "is": [0,255,0], "within": 800 },
+    { "set": "reader1.near", "to": "" },
+    { "part": "lamp1.rgb", "is": [255,0,0], "within": 3000 }
+  ]
+}

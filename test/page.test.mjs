@@ -1,12 +1,17 @@
 // The page in a real Chrome, with a real mouse. Skipped where Chrome is not installed.
 // Chrome is in another place? Put the full path of the program into the environment variable CHROME.
+// Another simulator, for example in a container? Put its address into SIMULATOR_ADDRESS: http://localhost:8032
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
-import { serve } from '../server/http.mjs';
+import { after, test } from 'node:test';
+
+// Projects, files and libraries of the tests go into a folder of their own. What was compiled before is used again.
+const folder = mkdtempSync(join(tmpdir(), 'simulator-data-'));
+process.env.SIMULATOR_DATA = folder;
+const { serve } = await import('../server/http.mjs');
 
 const program = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => p && existsSync(p));
@@ -14,10 +19,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Starts the simulator and an empty Chrome, and returns the few things that the tests need. */
 async function browser(t) {
-  const server = await serve(0), profile = mkdtempSync(join(tmpdir(), 'simulator-'));
+  const server = process.env.SIMULATOR_ADDRESS ? null : await serve(0), address = process.env.SIMULATOR_ADDRESS || `http://127.0.0.1:${server.address().port}`, profile = mkdtempSync(join(tmpdir(), 'simulator-'));
   const chrome = spawn(program, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--mute-audio', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const over = new Promise(r => chrome.once('exit', r));
-  t.after(async () => { chrome.kill(); await over; server.close(); server.closeAllConnections(); rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  t.after(async () => { chrome.kill(); await over; server?.close(); server?.closeAllConnections();
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a helper of Chrome still writes there. The system empties this folder */ }
+  });
   const port = await new Promise((ok, no) => {
     let text = '';
     chrome.once('error', no); over.then(() => no(new Error(`Chrome did not start: ${text.slice(-400)}`)));
@@ -25,22 +32,28 @@ async function browser(t) {
   });
   const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(), socket = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise(r => { socket.onopen = r; });
-  const waiting = new Map(), errors = [];
+  const waiting = new Map(), errors = [], answers = [];
   socket.onmessage = m => {
     const d = JSON.parse(m.data);
-    if (d.id) { waiting.get(d.id)(d.result); waiting.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
+    if (d.id) { waiting.get(d.id)(d.result); waiting.delete(d.id); } else if (d.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true, promptText: answers.shift() ?? d.params.defaultPrompt });
+    else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
   };
   let id = 0;
   const send = (method, params = {}) => new Promise(ok => { waiting.set(++id, ok); socket.send(JSON.stringify({ id, method, params })); });
-  const js = async expression => { const r = await send('Runtime.evaluate', { expression, returnByValue: true }); assert.ok(!r.exceptionDetails, r.exceptionDetails?.exception?.description); return r.result.value; };
+  const js = async expression => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); assert.ok(!r.exceptionDetails, r.exceptionDetails?.exception?.description); return r.result.value; };
   const until = async (expression, ms = 10000) => { for (const end = Date.now() + ms; !(await js(expression)); await sleep(50)) assert.ok(Date.now() < end, `waited too long for ${expression}`); };
   const at = async where => (typeof where === 'string' ? js(`(() => { const r = document.querySelector(${JSON.stringify(where)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`) : where);
   const mouse = (type, p, clickCount = 1) => send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount });
+  const key = async (name, modifiers = 0) => { const code = { Enter: 13, Escape: 27, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }[name] || name.toUpperCase().charCodeAt(0); for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: name, windowsVirtualKeyCode: code, modifiers, ...(type === 'keyDown' && name === 'Enter' ? { text: '\r' } : {}) }); };
   await send('Runtime.enable'); await send('Page.enable');
   return {
-    js, at, until, errors,
+    js, at, until, errors, answers, key, press: async where => mouse('mousePressed', await at(where)), move: async where => mouse('mouseMoved', await at(where)), release: async where => mouse('mouseReleased', await at(where)),
+    type: text => send('Input.insertText', { text }),
+    wheel: async (where, deltaY, modifiers = 0) => { const p = await at(where); await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: p.x, y: p.y, deltaX: 0, deltaY, modifiers }); },
+    text: where => js(`document.querySelector(${JSON.stringify(where)}).textContent`),
     width: (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
-    async open(example) { await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?example=${example}` }); await until(`location.search.includes('${example}') && !!document.querySelector('[data-part]:not([data-part=board])')`); },
+    go: url => send('Page.navigate', { url }),
+    async open(example) { await send('Page.navigate', { url: `${address}/?example=${example}` }); await until(`location.search.includes('${example}') && !!document.querySelector('[data-part=board]')`); },
     async click(where, times = 1) { const p = await at(where); for (let n = 1; n <= times; n++) { await mouse('mousePressed', p, n); await mouse('mouseReleased', p, n); } },
     /** Pulls like a hand, in small steps. Returns the text that was marked on the way or at the end. */
     async pull(from, to) {
@@ -94,5 +107,123 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`);
   });
 
+  await t.test('the lower area fits into every window, and every tab opens', async () => {
+    await page.open('44-bluetooth-le');
+    for (const width of [1280, 1366, 1440, 1512, 1600, 1728, 1920]) {
+      await page.width(width, 787);
+      for (const tab of ['plotter', 'phone', 'files', 'libraries', 'serial']) {
+        await page.click(`#tab-${tab}`);
+        const r = await page.js(`(() => { const bar = [...document.querySelectorAll('#serial .bar *')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()); return { last: Math.max(...bar.map(b => b.right)), high: Math.max(...bar.map(b => b.bottom)) - Math.min(...bar.map(b => b.top)), page: document.documentElement.scrollWidth, window: innerWidth, open: document.querySelector('#tab-${tab}').getAttribute('aria-selected') }; })()`);
+        assert.ok(r.last <= r.window && r.page <= r.window && r.high < 60, `${tab}, ${width}: ${JSON.stringify(r)}`); assert.equal(r.open, 'true');
+      }
+    }
+    await page.width(1512, 787);
+  });
+
+  await t.test('joystick, keypad, switch and knob move with the mouse and with the keys', async () => {
+    await page.open('18-color-display');
+    const lean = () => page.js(`document.querySelector('[data-pad]').getAttribute('aria-valuetext')`), middle = await page.at('[data-pad] [data-id=stick]');
+    await page.press(middle); await page.move({ x: middle.x + 200, y: middle.y }); assert.equal(await lean(), 'x 100, y 0');
+    await page.release({ x: middle.x + 200, y: middle.y }); assert.equal(await lean(), 'x 0, y 0', 'the stick goes back to the middle');
+    await page.js(`document.querySelector('[data-pad]').focus()`); await page.key('ArrowUp'); await page.until(`document.querySelector('[data-pad]').getAttribute('aria-valuetext') === 'x 0, y 0'`);
+    await page.open('23-door-lock');
+    const lit = `document.querySelector('[data-key="5"]').style.filter`;
+    await page.press('[data-key="5"]'); assert.match(await page.js(lit), /brightness/); await page.release('[data-key="5"]'); await page.until(`${lit} === ''`);
+    await page.open('32-more-inputs');
+    const knob = () => page.js(`document.querySelector('[data-part=switch0] [data-id=knob]').getAttribute('x')`), old = await knob();
+    await page.click('[data-part=switch0] [data-toggle]'); assert.notEqual(await knob(), old, 'the switch moves');
+    await page.open('19-led-strip');
+    const turned = () => page.js(`document.querySelector('[data-part=knob1] [data-id=knob]').style.transform`), before = await turned();
+    await page.click('[data-part=knob1] [data-by="1"]'); assert.notEqual(await turned(), before, 'the knob turns');
+  });
+
+  await t.test('the drawing: bigger, moved, one step back, one more of a part, and the search for parts', async () => {
+    await page.open('01-blink');
+    const view = () => page.js(`document.querySelector('#circuit').getAttribute('viewBox')`), first = await view(), size = () => page.text('[data-zoom=fit]'), count = () => page.js(`document.querySelectorAll('[data-part]').length`);
+    await page.wheel('#circuit', -100, 2); await page.until(`document.querySelector('[data-zoom=fit]').textContent !== '100 %'`);
+    const zoomed = await view(), box = await page.at('#circuit');
+    await page.pull({ x: box.x + 300, y: box.y - 200 }, { x: box.x + 250, y: box.y - 160 }); assert.notEqual(await view(), zoomed, 'the drawing moved');
+    await page.click('[data-zoom=fit]'); assert.equal(await view(), first); assert.equal(await size(), '100 %');
+    await page.key('+'); assert.equal(await size(), '125 %'); await page.key('0'); assert.equal(await view(), first);
+    const parts = await count();
+    await page.click('[data-part^=led] .bulb'); await page.key('d', 2); assert.equal(await count(), parts + 1, 'Ctrl+D');
+    await page.key('Delete'); assert.equal(await count(), parts); await page.key('z', 2); assert.equal(await count(), parts + 1, 'Ctrl+Z');
+    await page.click('#add'); await page.type('oled'); await page.key('Enter'); assert.ok(await page.js(`!!document.querySelector('[data-part^=oled]')`));
+    const oled = await page.js(`(() => { const r = [...document.querySelectorAll('[data-part] .frame')].map(e => e.getBoundingClientRect()), a = r.at(-1); return r.slice(0, -1).some(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom); })()`);
+    assert.equal(oled, false, 'a new part covers nothing');
+  });
+
+  await t.test('no part and no wire is behind the buttons for the size', async () => {
+    const behind = () => page.js(`(() => {
+      const z = document.querySelector('#zoom').getBoundingClientRect(), inside = (x, y) => x > z.left && x < z.right && y > z.top && y < z.bottom;
+      const parts = [...document.querySelectorAll('#circuit .part')].filter(p => { const r = p.getBoundingClientRect(); return r.right > z.left && r.left < z.right && r.bottom > z.top && r.top < z.bottom; }).map(p => p.dataset.part);
+      const wires = [...document.querySelectorAll('#circuit path.wire')].filter(p => { const m = p.getScreenCTM(); for (let i = 0; i <= p.getTotalLength(); i += 4) { const q = p.getPointAtLength(i).matrixTransform(m); if (inside(q.x, q.y)) return true; } }).length;
+      return parts.join(' ') + (wires ? ' and ' + wires + ' wires' : ''); })()`);
+    for (const [width, height] of [[1280, 720], [1512, 787]]) {
+      await page.width(width, height);
+      for (const example of ['19-led-strip', '23-door-lock', '26-tilt', '35-remote-control']) { await page.open(example); await page.until(`document.querySelectorAll('#circuit path.wire').length > 3`); await sleep(100); assert.equal(await behind(), '', `${example}, ${width}`); }
+    }
+    await page.open('23-door-lock'); const edge = await page.at('#edge');
+    await page.pull('#edge', { x: edge.x, y: edge.y - 120 }); await sleep(100);
+    assert.ok((await page.at('#edge')).y < edge.y - 60, 'the lower area is higher now'); assert.equal(await behind(), '', 'with a higher lower area');
+    await page.pull('#edge', edge); await page.width(1512, 787);
+  });
+
+  await t.test('the plotter draws, and a terminal gets text', async () => {
+    await page.open('50-plotter'); await page.click('#run'); await page.click('#tab-plotter');
+    await page.until(`document.querySelector('#status').textContent === 'Running'`, 90000);
+    await page.until(`document.querySelectorAll('#legend button').length === 2 && document.querySelector('#legend').textContent.includes('0.99')`);
+    const drawn = `(() => { const c = document.querySelector('#plot canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 220 && d[i] < 70) n++; return n; })()`;
+    await page.until(`${drawn} > 300`);
+    await page.move({ x: (await page.at('#plot')).x + 330, y: (await page.at('#plot')).y }); await page.until(`!document.querySelector('#tip').hidden && document.querySelector('#tip').textContent.includes('slider')`);
+    await page.open('38-second-serial'); await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Running'`, 90000); await page.until(`document.querySelector('[data-part=device1]').textContent.trim().length > 8`);
+    await page.click('[data-part=device1] [data-id=line7]').catch(() => {}); await page.click('[data-part=device1] text'); await page.click('[data-sends] input'); await page.type('hello from the page'); await page.key('Enter');
+    await page.until(`document.querySelector('#log').textContent.includes('hello from the page')`);
+  });
+
+  await t.test('the phone connects with the board and switches the lamp', async () => {
+    await page.open('43-bluetooth-serial'); await page.click('#run'); await page.until(`'news' in document.querySelector('#tab-phone').dataset`, 90000);
+    await page.click('#tab-phone'); await page.click('[data-connect] button'); await page.until(`document.querySelector('#view-phone').textContent.includes('connected')`);
+    await page.click('[name=say]'); await page.type('on'); await page.key('Enter');
+    await page.until(`document.querySelector('.chat').textContent.includes('The lamp is on')`); await page.until(`+document.querySelector('[data-part^=led] [data-id=glow]').style.opacity > 0.2`);
+  });
+
+  await t.test('the web page of the board opens in the browser and switches the lamp', async () => {
+    await page.open('40-web-server'); await page.click('#run'); await page.until(`document.querySelector('#wifi-now a')`, 90000);
+    const address = await page.js(`document.querySelector('#wifi-now a').href`), visit = async path => (await fetch(new URL(path, address), { signal: AbortSignal.timeout(8000) })).text();
+    assert.match(await visit('/'), /The lamp is off/); assert.match(await visit('/on'), /The lamp is on/);
+    await page.until(`+document.querySelector('[data-part^=led] [data-id=glow]').style.opacity > 0.2`);
+    // This computer cannot reach 192.168.4.20. A page of the board may use this address all the same.
+    await page.go(address); await page.until(`document.body?.textContent.includes('The lamp is')`);
+    assert.match(await page.js(`fetch('http://192.168.4.20/off').then(r => r.text())`), /The lamp is off/);
+  });
+
+  await t.test('files: look, add, download and delete', async () => {
+    await page.open('47-files'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('are used')`, 90000);
+    await page.click('#tab-files'); await page.until(`document.querySelector('[data-path="/greeting.txt"]')`);
+    await page.click('[data-path="/greeting.txt"] [data-look]'); await page.until(`document.querySelector('#paper')?.textContent.includes('I am a file')`);
+    assert.equal(await page.js(`fetch(document.querySelector('[data-path="/greeting.txt"] a').href).then(r => r.text())`), await page.text('#paper'));
+    await page.js(`fetch('/api/file?project=47-files&place=littlefs&path=/new.txt', { method: 'POST', body: 'new' }).then(r => r.status)`); await page.until(`document.querySelector('[data-path="/new.txt"]')`);
+    await page.click('[data-path="/new.txt"] [data-gone]'); await page.until(`!document.querySelector('[data-path="/new.txt"]')`);
+    await page.open('36-data-logger'); await page.click('#tab-files'); await page.until(`document.querySelector('[data-place="sd-card1"] h3')?.textContent.includes('Memory card')`);
+  });
+
+  await t.test('save, download, open again, and delete a project', async () => {
+    await page.open('47-files'); page.answers.push('my-files'); await page.click('#save');
+    await page.until(`document.querySelector('#project').value === 'projects/my-files'`);
+    await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('I am a file from the folder')`, 90000);
+    const zip = await page.js(`(async () => { const p = await (await fetch('/api/open?folder=projects&name=my-files')).json(), r = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ ...p }) }), b = new Uint8Array(await r.arrayBuffer()); const i = await fetch('/api/import?name=again.zip', { method: 'POST', body: b }); return { size: b.length, start: String.fromCharCode(b[0], b[1]), name: (await i.json()).name }; })()`);
+    assert.equal(zip.start, 'PK'); assert.equal(zip.name, 'my-files-2');
+    await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').value === 'examples/01-blink'`);
+    assert.equal(await page.js(`!!document.querySelector('option[value="projects/my-files"]')`), false);
+  });
+
+  await t.test('a missing library: its button is there, and an unknown header can be searched', async () => {
+    await page.open('01-blink'); await page.js(`(() => { const t = document.querySelector('#text'); t.value = '#include <U8g2lib.h>\\n#include <Nobody_has_this.h>\\nvoid setup() {}\\nvoid loop() {}\\n'; t.dispatchEvent(new Event('input')); })()`);
+    await page.click('#run'); await page.until(`document.querySelector('#problems [data-header="Nobody_has_this.h"]')`, 60000);
+    assert.ok(await page.js(`!!document.querySelector('#problems [data-library="U8g2"]')`));
+  });
+
   assert.deepEqual(page.errors, []);
 });
+after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));

@@ -1,0 +1,8 @@
+{
+  "steps": [
+    { "wait": "With the clock: 30 of 30" },
+    { "wait": "With a pause: 30 of 30" },
+    { "wait": "On a busy computer: 30 of 30" },
+    { "wait": "The clock goes on: 1" }
+  ]
+}

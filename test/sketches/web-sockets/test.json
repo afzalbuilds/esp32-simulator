@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "wait": "Ready" },
+    { "visit": "/", "browser": true, "has": "\"81\":80" },
+    { "visit": "/away", "has": "asked for 192.168." },
+    { "socket": "/", "port": 81, "protocol": "arduino", "has": "hello", "send": "200" },
+    { "wait": "[0] connected to /" },
+    { "wait": "[0] is gone" }
+  ]
+}
