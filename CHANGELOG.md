@@ -12,6 +12,7 @@
 - The names from `secrets/arduino_secrets.h` work without an `#include` line, as in Arduino Cloud. If a name is missing there, the message says which line to add.
 - For developers: the tests have a small stand-in for Arduino Cloud (`test/cloud.mjs`), so cloud sketches are tested without a key. `npm run check-cloud` tries a login at the real server with your own key.
 - A comment over several lines has one color in the editor.
+- Selected code can still be read. The blue mark covered it.
 - A warning of the compiler also appears when you start the same sketch a second time.
 - The page shows compiler warnings only for your own lines, not for the inside of a library.
 - Two sketches that start at the same time compile the files of a library only once. On Linux, one of them could read a file that was not complete yet.

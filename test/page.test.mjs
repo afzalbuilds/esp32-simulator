@@ -81,6 +81,11 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.equal(await page.js('getSelection().toString()'), '', 'a double click marks text');
   });
 
+  await t.test('selected code can still be read', async () => {
+    const color = await page.js(`getComputedStyle(document.querySelector('#text'), '::selection').backgroundColor`), alpha = +(/rgba\(.*, *([\d.]+)\)/.exec(color)?.[1] ?? 1);
+    assert.ok(alpha > 0.1 && alpha < 0.5, `the selection covers the text: ${color}`);
+  });
+
   await t.test('Start runs the sketch, and the LED blinks', async () => {
     await page.open('01-blink'); await page.click('#run');
     await page.until(`document.querySelector('#status').textContent === 'Running'`, 90000);
