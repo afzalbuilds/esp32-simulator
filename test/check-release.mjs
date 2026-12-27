@@ -27,5 +27,12 @@ for (const f of files.filter(f => f.endsWith('.md'))) for (const m of readFileSy
 }
 const { parts } = await import('../parts/index.mjs'), used = new Set(examples.flatMap(n => JSON.parse(readFileSync(join(root, 'examples', n, 'circuit.json'))).parts.map(p => p.type)));
 for (const t of Object.keys(parts)) if (!used.has(t)) problems.push(`the part ${t} has no example`);
+// The guide for tests: every step in it must be right, and no step may be missing.
+const { badStep, casesOf, kinds } = await import('../server/steps.mjs'), guide = existsSync(join(root, 'docs/TESTING.md')) ? readFileSync(join(root, 'docs/TESTING.md'), 'utf8') : '';
+try {
+  const steps = [...[...guide.matchAll(/```json\n([^]*?)```/g)].flatMap(m => casesOf(JSON.parse(m[1])).flatMap(t => t.steps)), ...[...guide.matchAll(/`(\{ "[^`]*\})`/g)].map(m => JSON.parse(m[1].replace('{ … }', '{}')))];
+  for (const step of steps) if (badStep(step)) problems.push(`docs/TESTING.md: ${JSON.stringify(step)}: ${badStep(step)}`);
+  for (const kind of Object.keys(kinds)) if (!steps.some(s => kind in s)) problems.push(`docs/TESTING.md: the step ${kind} is missing`);
+} catch (e) { problems.push(`docs/TESTING.md: ${e.message}`); }
 console.log(problems.length ? problems.join('\n') : `Nothing found in ${files.length} files.`);
 process.exit(problems.length ? 1 : 0);

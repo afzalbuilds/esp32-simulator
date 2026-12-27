@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { root } from '../server/build.mjs';
-import { badStep, casesOf, kinds } from '../server/steps.mjs';
 
 const top = realpathSync(mkdtempSync(join(tmpdir(), 'simulator-testing-'))), data = join(top, 'data'), work = join(top, 'work');
 after(() => rmSync(top, { recursive: true, force: true, maxRetries: 5 }));
@@ -108,13 +107,4 @@ test('--install takes a file with names, and says when it is missing', async () 
   put('work/none.txt', '# nothing here\n\n');
   const r = await run(['--install', 'none.txt']);
   assert.deepEqual([r.code, r.out, r.err], [0, '', '']);
-});
-
-const testing = join(root, 'docs', 'TESTING.md');   // the Docker image has no guides in it
-test('the guide has every step, and every step in it is right', { skip: !existsSync(testing) }, () => {
-  const guide = readFileSync(testing, 'utf8'), blocks = [...guide.matchAll(/```json\n([^]*?)```/g)].flatMap(m => casesOf(JSON.parse(m[1])).flatMap(t => t.steps));
-  const rows = [...guide.matchAll(/`(\{ "[^`]*\})`/g)].map(m => JSON.parse(m[1].replace('{ … }', '{}')));
-  assert.ok(blocks.length > 8 && rows.length > 20);
-  for (const step of [...blocks, ...rows]) assert.equal(badStep(step), '', JSON.stringify(step));
-  for (const kind of Object.keys(kinds)) assert.ok(guide.includes(`"${kind}"`), `${kind} is not in the guide`);
 });
