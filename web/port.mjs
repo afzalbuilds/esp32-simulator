@@ -7,12 +7,12 @@ const broken = 'The upload did not come to its end. The board waits for the next
 /** sim: { api, hint, over, folder(), changed() }. over: takes a hint away. */
 export function makePort(sim) {
   const button = $('#port'), window_ = $('#port-window'), box = $('#port-on'), ide = $('#port-ide');
-  let mode = false, now = null, place = null, trouble = '', busy = false;
+  let mode = false, now = null, place = null, trouble = '', busy = false, asking = false;
   const words = () => trouble || (!now ? 'Off. No other program can reach this board.' : now.upload === 'runs' ? 'On. A program uploads a sketch.' : now.upload ? 'On. The board waits for an upload. EN on the board ends that.' : now.used ? 'On. A program is connected.' : 'On. No program is connected.');
   function draw() {
     button.hidden = !mode; button.className = `quiet${now ? ' on' : ''}`;
     button.setAttribute('aria-label', `Port of the board: ${now ? 'on' : 'off'}`);
-    box.checked = !!now; box.disabled = busy;
+    if (!busy) box.checked = !!now;
     $('#port-address').value = now?.address || ''; $('#port-copy').disabled = !now;
     $('#port-now').textContent = words(); $('#port-now').className = trouble ? 'bad' : '';
     if (!place) return;
@@ -28,21 +28,22 @@ export function makePort(sim) {
     now = state; if (now) trouble = '';
     draw(); sim.changed();
   }
+  /** While the server works, the controls do nothing. They are not switched off, or the keyboard would lose its place. */
   async function set(on) {
-    busy = true; draw();
+    busy = true;
     try { const r = await sim.api('port', { on, folder: sim.folder() }); trouble = ''; show(on ? r : null); } catch (e) { trouble = e.message; if (!window_.open) sim.hint(e.message); }
     busy = false; draw();
     if (now) sessionStorage.setItem('port', 'on'); else sessionStorage.removeItem('port');   // when this window is loaded again, the port goes on again
   }
-  const ask = what => sim.api('ide', what ? { do: what } : {}).then(r => { place = r; draw(); }, e => sim.hint(e.message));
+  const ask = what => { asking = true; sim.api('ide', what ? { do: what } : {}).then(r => { place = r; }, e => sim.hint(e.message)).then(() => { asking = false; draw(); }); };
   button.addEventListener('click', () => { trouble = ''; draw(); ask(); window_.showModal(); });
-  box.addEventListener('change', () => set(box.checked));
+  box.addEventListener('change', () => { if (busy) box.checked = !box.checked; else set(box.checked); });
   $('#port-copy').addEventListener('click', async () => {
     const field = $('#port-address'), done = await navigator.clipboard?.writeText(field.value).then(() => true, () => false);
     if (!done) field.select();   // then the keys for "copy" do it
     $('#port-copy').textContent = done ? 'Copied' : 'Copy'; setTimeout(() => { $('#port-copy').textContent = 'Copy'; }, 1500);
   });
-  ide.addEventListener('click', async () => { ide.disabled = true; await ask(place?.there ? 'remove' : 'add'); ide.disabled = false; });
+  ide.addEventListener('click', () => { if (!asking) ask(place?.there ? 'remove' : 'add'); });
   $('#port-close').addEventListener('click', () => window_.close());
   return {
     show,

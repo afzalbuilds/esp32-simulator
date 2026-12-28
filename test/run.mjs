@@ -95,10 +95,10 @@ await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
 
 let bad = 0;
 if (!names.length) {
-  const files = (real ? ['chip.mjs', 'chip-tools.mjs', 'faults.test.mjs'] : readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs'))).map(f => join(root, 'test', f));
+  const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs'] : readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs'))).map(f => join(root, 'test', f));
   const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : []), ...files], { encoding: 'utf8', env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } });
   if (r.status) { bad++; console.log(r.stdout, r.stderr); }
-  console.log(`${r.status ? 'FAILED' : 'ok    '}  ${real ? 'Start, Stop and EN at bad moments, faults, AI agents' : `small tests of the parts (${files.length} files)`}`);
+  console.log(`${r.status ? 'FAILED' : 'ok    '}  ${real ? 'Start, Stop and EN at bad moments, uploads through the port, faults, AI agents' : `small tests of the parts (${files.length} files)`}`);
   for (const [, name, why] of r.stdout.matchAll(/^\s*﹣ (.+?) \([\d.]+ms\) # (.+)$/gm)) console.log(`skip    ${name}: ${why}`);
 }
 const results = [], waiting = all.entries(), lane = async () => { for (const [i, name] of waiting) { results[i] = await check(name); show(); } };

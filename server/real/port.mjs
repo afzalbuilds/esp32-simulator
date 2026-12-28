@@ -8,7 +8,7 @@ import { createServer } from 'node:net';
 import { ANSWER, BAUD, BITS, CONTROL, DTR_OFF, DTR_ON, Line, order, PARITY, PURGE, RTS_OFF, RTS_ON, SIGNATURE, speed, STOP_BITS } from '../ide/line.mjs';
 import { tell, tellGone } from './platform.mjs';
 
-const [first, last] = (process.env.SIMULATOR_PORTS || '8090-8099').split('-').map(Number);
+const range = (process.env.SIMULATOR_PORTS || '8090-8099').split('-').map(Number);   // only 0: any free one
 const WAITS = 'waiting for download', FULL = 4 << 20;   // what the chip says when it waits for an upload. FULL: so many bytes wait for a program that does not read. More get lost, as on a real board
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 /** At the wrong speed, a real port gives other signs, and not all of them. */
@@ -23,15 +23,15 @@ export class Port {
   constructor(board) { Object.assign(this, { board, number: 0, socket: null, line: null, baud: 115200, dtr: false, rts: false, off: false, upload: '', by: null, heard: '', todo: [], working: false, changes: 0 }); }
   get address() { return `rfc2217://127.0.0.1:${this.number}`; }
 
-  async open() {
+  async open([first, last = first] = range) {
     for (let number = first; number <= last; number++) {
       const server = createServer({ noDelay: true, keepAlive: true }, s => this.visitor(s));
       try { await new Promise((ok, no) => { server.once('error', no); server.listen(number, '127.0.0.1', ok); }); } catch (e) { if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') throw e; continue; }
-      Object.assign(this, { server, number });
+      Object.assign(this, { server, number: server.address().port });
       this.tell();
       return this;
     }
-    throw new Error(`All ports from ${first} to ${last} are in use. Close other windows of the simulator, or other programs.`);
+    throw new Error(`All addresses for the port of a board (port ${first} to ${last}) are in use. Close other simulator windows.`);
   }
   /** The Arduino IDE shows the name of the project beside the port. */
   tell() { tell(this.number, { address: this.address, name: this.board.name(), board: 'devkit-v1' }); }

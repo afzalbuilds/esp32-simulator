@@ -50,7 +50,7 @@ async function browser(t) {
   const until = async (expression, ms = 10000) => { for (const end = Date.now() + ms; !(await js(expression)); await sleep(50)) assert.ok(Date.now() < end, `waited too long for ${expression}`); };
   const at = async where => (typeof where === 'string' ? js(`(() => { const r = document.querySelector(${JSON.stringify(where)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`) : where);
   const mouse = (type, p, clickCount = 1) => send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount });
-  const key = async (name, modifiers = 0) => { const code = { Enter: 13, Escape: 27, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }[name] || name.toUpperCase().charCodeAt(0); for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: name, windowsVirtualKeyCode: code, modifiers, ...(type === 'keyDown' && name === 'Enter' ? { text: '\r' } : {}) }); };
+  const key = async (name, modifiers = 0) => { const code = { Enter: 13, Escape: 27, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }[name] || name.toUpperCase().charCodeAt(0); for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: name, windowsVirtualKeyCode: code, modifiers, ...(type === 'keyDown' && { Enter: 1, ' ': 1 }[name] ? { text: name === 'Enter' ? '\r' : name } : {}) }); };
   await send('Runtime.enable'); await send('Page.enable');
   return {
     js, at, until, errors, answers, key, press: async where => mouse('mousePressed', await at(where)), move: async where => mouse('mouseMoved', await at(where)), release: async where => mouse('mouseReleased', await at(where)),
@@ -59,6 +59,8 @@ async function browser(t) {
     text: where => js(`document.querySelector(${JSON.stringify(where)}).textContent`),
     width: (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
     go: url => send('Page.navigate', { url }),
+    /** Code that runs before the page, every time that one opens. Call the answer to end that. */
+    async early(source) { const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source }); return () => send('Page.removeScriptToEvaluateOnNewDocument', { identifier }); },
     async open(example) { await send('Page.navigate', { url: `${address}/?example=${example}` }); await until(`location.search.includes('${example}') && !!document.querySelector('[data-part=board]')`); },
     async click(where, times = 1) { const p = await at(where); for (let n = 1; n <= times; n++) { await mouse('mousePressed', p, n); await mouse('mouseReleased', p, n); } },
     /** Pulls like a hand, in small steps. Returns the text that was marked on the way or at the end. */
@@ -249,6 +251,50 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.equal(await page.js(`document.querySelector('#real').disabled`), true);
     await page.click('#run');
     await page.until(`!document.querySelector('#real').disabled`);
+  });
+
+  await t.test('the port of the board: its window with the mouse and the keys. The server is pretended here, port.test.mjs has the real one', async () => {
+    const end = await page.early(`(() => {
+      let port = null, there = false, last, hand; const get = window.fetch, answer = x => new Response(JSON.stringify(x)), Events = window.EventSource; window.asked = [];
+      window.fetch = async (url, options) => {
+        const m = url === '/api/do' ? JSON.parse(options.body) : {};
+        if (m.action === 'real') return answer({ ready: true, version: '3', tested: '3', pieces: [] });
+        if (m.action === 'port') { asked.push(m.on + ' ' + m.folder + '/' + m.project); port = m.on ? { address: 'rfc2217://127.0.0.1:8090', used: false, upload: '' } : null; return answer(port || { ok: true }); }
+        if (m.action === 'ide') { if (m.do) there = m.do === 'add'; return answer({ there, folder: '~/Documents/Arduino/hardware/tuts-esp32-simulator', trouble: '' }); }
+        return get(url, options);
+      };
+      window.EventSource = class extends Events { set onmessage(f) { hand = f; super.onmessage = m => { const e = JSON.parse(m.data); if (e.type === 'state') { last = e; e.port = port; } f({ data: JSON.stringify(e) }); }; } };
+      window.tell = (more, status = 'running') => { port = { ...port, ...more }; hand({ data: JSON.stringify({ type: 'status', status }) }); hand({ data: JSON.stringify({ ...last, port }) }); };
+    })()`);
+    const now = () => page.text('#port-now'), top = () => page.js(`document.querySelector('#port-ide').getBoundingClientRect().top`), focus = () => page.js('document.activeElement.id'), broken = `[...document.querySelectorAll('#hints p')].some(p => p.textContent.includes('did not come to its end'))`;
+    await page.width(1280, 720); await page.open('01-blink');
+    assert.equal(await page.js(`document.querySelector('#port').hidden`), true, 'the usual way has no port');
+    await page.click('.real'); await page.until(`!document.querySelector('#port').hidden`); assert.equal(await page.js(`document.querySelector('#port').ariaLabel`), 'Port of the board: off'); assert.deepEqual(await page.js('asked'), [], 'it is off at first');
+    for (const font of Object.keys(fonts)) for (const width of [1280, 1366, 1512, 1920]) {
+      await write(font); await page.width(width, 720);
+      const r = await page.js(`(() => {
+        const word = document.querySelector('#status span'), all = {}, save = new Set(), at = e => e.getBoundingClientRect(), before = word.textContent;
+        for (const t of ['Stopped', 'Building… 100 s', 'Upload…', 'Deep sleep']) { word.textContent = t; all[t] = Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('header > *, header .run > *')].filter(e => e.getClientRects().length).map(e => at(e).right)); save.add(Math.round(at(document.querySelector('#save')).left)); }
+        word.textContent = before; return { all, save: save.size, high: document.querySelector('header').scrollHeight, bar: document.querySelector('header').clientHeight };
+      })()`);
+      assert.ok(Object.values(r.all).every(x => x <= width) && r.high <= r.bar && (font === 'wide font' || r.save === 1), `the header does not fit, or something moves, ${font}, ${width}: ${JSON.stringify(r)}`);
+      await page.click('#port'); await page.until(`document.querySelector('#port-window').open && !!document.querySelector('#port-ide').textContent`);
+      assert.ok(await page.js(`(() => { const r = document.querySelector('#port-window').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`), `the window does not fit, ${font}, ${width}`);
+      await page.key('Escape'); await page.until(`!document.querySelector('#port-window').open`);
+    }
+    await write('own font'); await page.width(1512, 787);
+    await page.click('#port'); await page.until(`document.querySelector('#port-window').open`); assert.equal(await focus(), 'port-on'); assert.match(await now(), /^Off\./);
+    await page.key(' '); await page.until(`document.querySelector('#port-on').checked && document.querySelector('#port-address').value === 'rfc2217://127.0.0.1:8090'`); assert.deepEqual(await page.js('asked'), ['true examples/01-blink']); assert.equal(await focus(), 'port-on', 'the keyboard keeps its place');
+    const place = await top(); await page.click('#port-ide'); await page.until(`!document.querySelector('#port-steps').hidden && document.querySelector('#port-ide').textContent.startsWith('Remove')`); assert.ok(Math.abs(await top() - place) < 2, 'the button stays where it is');
+    await page.key('Escape'); await page.until(`!document.querySelector('#port-window').open`); assert.equal(await page.js(`document.querySelector('#port').ariaLabel`), 'Port of the board: on');
+    const status = () => page.text('#status');
+    await page.js(`tell({ used: true, upload: 'runs' })`); assert.equal(await status(), 'Upload…'); assert.match(await now(), /uploads a sketch/);
+    await page.js(`tell({ used: false, upload: 'waits' })`); assert.equal(await status(), 'Waiting'); assert.equal(await page.js(broken), true); assert.match(await now(), /EN on the board/);
+    await page.js(`tell({ used: true, upload: 'waits' })`); assert.equal(await status(), 'Waiting', 'a Serial Monitor is no upload'); await page.js(`tell({ upload: '' })`); assert.equal(await status(), 'Running'); assert.equal(await page.js(broken), false, 'the hint goes away'); await page.js(`tell({ used: false }, 'stopped')`);
+    await page.js(`(() => { const p = document.querySelector('#project'); p.value = 'examples/02-button'; p.dispatchEvent(new Event('change')); })()`); await page.until(`asked.at(-1) === 'true examples/02-button'`);
+    await page.open('01-blink'); await page.click('.real'); await page.until(`asked.at(-1) === 'true examples/01-blink'`);   // the window was loaded again: its port goes on by itself
+    await page.click('.real'); await page.until(`document.querySelector('#port').hidden && asked.at(-1) === 'false examples/01-blink' && sessionStorage.getItem('port') === null`);
+    await end(); await page.open('01-blink');
   });
 
   await t.test('a page watches the board of an AI agent, uses it, and sees when the agent changes the project', async () => {
