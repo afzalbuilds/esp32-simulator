@@ -25,14 +25,14 @@ process.stdout.on('error', () => {});
 const sockets = new Sockets({ port: server, token, tell: event => tell({ net: event }), names: job.names });
 
 const hint = text => { const say = () => channel.write(`H ${text}\n`); if (channel.connecting) channel.once('connect', say); else say(); };
-const files = job.use && new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint });
+const files = job.use && new FlashFiles({ flash: job.flash, firmware: job.firmware, fresh: job.upload, place: job.files, use: job.use, hint });
 job.images = files ? await files.before().catch(e => files.give(`The tab Files does not work for this board now: ${e.path?.startsWith(job.files) ? `this computer cannot read or write "${e.path.slice(job.files.length + 1)}"` : e.message}. The files on the board stay as they are. EN tries it again.`)) : [];
 const worker = new Worker(new URL('./core.mjs', import.meta.url), { workerData: { job, bell, port: port2 }, transferList: [port2] });
 const crashes = new CrashReader({ firmware: job.firmware, source: job.source, addr2line: job.addr2line, hint });
 let held = null;   // text that waits for its speed: the line with the speed goes another way than the text
 chip.on('message', m => {
   if (typeof m === 'string') { channel.write(m); if (/^B /m.test(m)) { held ||= []; setTimeout(() => { if (held) process.stdout.write(Buffer.concat(held)); held = null; }, 5); } }
-  else if (m.text) { crashes.read(typeof m.text === 'string' ? m.text : Buffer.from(m.text).toString('latin1')); if (held) held.push(Buffer.from(m.text)); else process.stdout.write(m.text); }
+  else if (m.text) { if (!job.port) crashes.read(typeof m.text === 'string' ? m.text : Buffer.from(m.text).toString('latin1')); if (held) held.push(Buffer.from(m.text)); else process.stdout.write(m.text); }
   else if (m.ops) sockets.take(m.ops);
   else if (m.took) sockets.took(m);
   else if (m.visit) sockets.visit(m);

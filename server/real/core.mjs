@@ -217,7 +217,7 @@ function uart(number, speed, rx, tx, data) {
   }
   // The built-in program of the chip always starts with 115200. While the start changes the clocks, the number has no meaning.
   if (!data.length) return;
-  const known = usual.find(b => Math.abs(speed / b - 1) < 0.03) || baud || 115200;
+  const known = !starting && usual.find(b => Math.abs(speed / b - 1) < 0.03) || baud || 115200;
   if (known !== baud) say(`B ${baud = known}`);
   text.push(Buffer.from(data));
 }
@@ -270,7 +270,7 @@ inbox = x.chip_inbox(); reply = x.chip_reply();
 load(0, job.rom);
 const old = existsSync(job.flash) ? readFileSync(job.flash) : null, known = old?.length === FLASH;
 if (known) load(5, job.flash);
-if (!known || job.upload) {   // as an upload does it: a new program, and the start from the first place. Everything else stays
+if (job.firmware && !job.port && (!known || job.upload)) {   // as an upload does it: a new program, and the start from the first place. Everything else stays
   give(Buffer.alloc(0x2000, 0xff), (at, n) => x.chip_write_flash(0xe000, at, n));
   load(1, `${job.firmware}.bootloader.bin`); load(2, `${job.firmware}.partitions.bin`); load(3, `${job.firmware}.bin`);
 }
@@ -301,19 +301,19 @@ const radio = new Radio({ x, give, say, hint, flush, until, later, post: m => po
 const SECRET = 100, bluetooth = job.bluetooth ? new Bluetooth({ x, give, say, hint, own: `02:5a:5e:00:00:${(job.number + 2).toString(16).padStart(2, '0')}`, log: words => { if (job.log) writeSync(2, `${words}\n`); } }) : null;
 
 // ---------- whose program runs? ----------
-// After an update over Wi-Fi it can be another firmware than the one that the simulator has built. Its functions are at other places, and
-// to stop at the old places would destroy it. Every firmware has the checksum of its .elf file inside, so it is easy to know.
-const own = readFileSync(`${job.firmware}.bin`).subarray(0xb0, 0xd0);
+// After an update over Wi-Fi, or an upload through the port, it can be another firmware than the one that the simulator has built. Its functions are
+// at other places, and to stop at the old places would destroy it. Every firmware has the checksum of its .elf file inside, so it is easy to know.
+const own = job.firmware ? readFileSync(`${job.firmware}.bin`).subarray(0xb0, 0xd0) : null;
 let ours = true;
 function look() {
   if (starting === RESET) { x.chip_forget(); starting = BOOT; }
   const at = x.chip_app();
   if (at < 0) return;
   starting = 0;
-  const same = own.equals(u8.subarray(flashAt + at + 0x90, flashAt + at + 0xb0));
+  const same = !!own?.equals(u8.subarray(flashAt + at + 0x90, flashAt + at + 0xb0));
   if (same !== ours) port.postMessage({ ours: ours = same });
   radio.firmware(ours ? job.symbols : {});
-  if (!ours) return hint('The board runs another firmware now: the one that it got over Wi-Fi. The simulator did not build it, so it does not know where its functions are. Bluetooth does not work in it, and a crash has no line numbers. Press Start to bring your own sketch back.');
+  if (!ours) return hint('The board runs another firmware now: the one that it got over Wi-Fi or through its port. The simulator did not build it, so it does not know where its functions are. Bluetooth does not work in it, and a crash has no line numbers. Press Start to bring your own sketch back.');
   if (!bluetooth) return;
   if (give(Buffer.from(job.bluetooth), (at_, n) => x.chip_bluetooth(at_, n))) hint(`Bluetooth does not work here: ${log.at(-1)}`);
   if (job.symbols[PIN]) x.chip_watch(job.symbols[PIN], SECRET);
@@ -322,6 +322,7 @@ function look() {
 // ---------- the time ----------
 until(() => going);
 for (const m of later.filter(m => m.router).slice(-1)) radio.start(m.router);
+if (job.port) x.chip_strap(0x03);   // GPIO 0 is LOW during this start, so the built-in program of the chip waits for an upload. It reads this again later, so only the next restart changes it
 x.chip_boot();
 // A computer that is too slow gets a chip that needs more cycles for one instruction, so its clock stays right. need: what this computer
 // needs. cpi: what the chip has now. It gets less while a sensor with exact times is asked or while the interrupts are off: a slow chip would

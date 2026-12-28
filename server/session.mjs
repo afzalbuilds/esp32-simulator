@@ -15,6 +15,8 @@ import { openBridge, openDoor } from './netbridge.mjs';
 import { Phone } from './phone.mjs';
 import { buildFirmware } from './real/firmware.mjs';
 import { FlashFiles } from './real/flashfs.mjs';
+import { find } from './real/install.mjs';
+import { Port } from './real/port.mjs';
 import { loadSecrets } from './secrets.mjs';
 
 const reasons = { power: 1, button: 1, software: 3, crash: 4, watchdog: 6, deepsleep: 8, brownout: 9 };
@@ -45,6 +47,7 @@ export class Session extends EventEmitter {
     this.placeholders = false;   // only for tests: not the keys of the user
     this.real = false;   // real hardware mode for the next start: see docs/REAL-HARDWARE.md
     this.newProgram = false;   // real hardware mode: the flash memory does not have the program yet that was built last
+    this.port = null;   // real hardware mode: the port for upload programs, see real/port.mjs
     this.monitorBaud = 115200; this.sketchBaud = 0;
     this.status = 'stopped'; this.wifi = 'off'; this.hints = []; this.levels = {}; this.crashes = [];
     this.circuit = new Circuit(); this.pending = this.dirty = false; this.log = '';
@@ -105,14 +108,19 @@ export class Session extends EventEmitter {
     });
   }
 
+  /** The keys, so that no text shows them, and the folder of this board. */
+  async prepare() {
+    this.secrets = await loadSecrets(this.keys || this.project, { all: this.agent, placeholders: this.placeholders });
+    this.tell = this.secrets.pieces(t => this.print(t));
+    return this.dir = join(cache, 'sketches', `${this.project}-${this.id.replace(/\W/g, '')}`);
+  }
   /** Builds the sketch and starts it. With { start: false } it only builds. */
   async run(files, { start = true } = {}) {
     const turn = this.turn = (this.turn || 0) + 1;
+    if (this.real) this.port?.interrupt(); else this.closePort();
     this.stop(false);
     this.hints = []; this.crashes = []; this.log = '';
-    this.secrets = await loadSecrets(this.keys || this.project, { all: this.agent, placeholders: this.placeholders });
-    this.tell = this.secrets.pieces(t => this.print(t));
-    const dir = this.dir = join(cache, 'sketches', `${this.project}-${this.id.replace(/\W/g, '')}`);
+    const dir = await this.prepare();
     await this.ended;   // Windows cannot replace a program that still runs
     await mkdir(dir, { recursive: true });
     for (const b of this.twins()) if (b.listeners_ === 0 && !b.agent) { b.stop(); await b.ended; }   // its window was closed, or loaded again, a moment ago
@@ -159,14 +167,15 @@ export class Session extends EventEmitter {
     await Promise.all([bridge.ready, mkdir(folderOf(this.store), { recursive: true }), this.ended]);
     if (mine !== this.beginning) return bridge.close();   // somebody pressed Stop in the meantime
     this.bridge = bridge;
-    const job = this.job && { ...this.job, flash: join(flash, `${this.store}.bin`), files: folderOf(this.store), number: this.number, upload: reason === 'power' || this.newProgram, names: Object.keys(this.servers).map(n => n.split(':')[0]), log: !!process.env.SIM_CHIP_LOG, slower: +process.env.SIM_CHIP_SLOWER || 1 };
+    const job = this.job && { ...this.job, flash: join(flash, `${this.store}.bin`), files: folderOf(this.store), number: this.number, upload: reason === 'power' || this.newProgram, names: Object.keys(this.servers).map(n => n.split(':')[0]), log: !!process.env.SIM_CHIP_LOG, slower: +process.env.SIM_CHIP_SLOWER || 1,
+      ...(reason === 'upload' ? { port: true, upload: false, use: null } : {}) };   // a program at the port writes into the flash memory now, and nobody else
     try { child = spawn(job ? process.execPath : this.binary, job ? [chip] : [], { stdio: 'pipe', cwd: this.dir, windowsHide: true,
       env: { PATH: process.env.PATH, HOME: this.dir, SIM_PORT: String(bridge.port), SIM_TOKEN: bridge.token, SIM_NVS: relative(this.dir, join(flash, `${this.store}.txt`)), SIM_FILES: relative(this.dir, folderOf(this.store)), SIM_RESET_REASON: String(reasons[reason] || 0), SIM_RTC: 'rtc-memory', SIM_BOARD: String(this.number), ...wake, ...(job ? { SIM_CHIP: JSON.stringify(job) } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), ...(process.env.TZ ? { TZ: process.env.TZ } : {}), ...(process.env.SIMULATOR_CHECK ? checks(this.project) : {}) } }); } catch (e) { return this.refused(e); }
-    this.child = child;
+    this.child = child; this.port?.started();
     this.startedAt = Date.now();
     const decoder = new StringDecoder('utf8');
-    child.stdout.on('data', d => { if (this.child === child) this.serialOut(decoder.write(d)); });
+    child.stdout.on('data', d => { if (this.child !== child) return; const seen = this.port ? this.port.hear(d) : d; if (seen) this.serialOut(decoder.write(seen)); });
     child.stderr.on('data', d => { if (this.child === child) this.hint(`The sketch stopped with a message: ${String(d).slice(0, 300)}`); });
     child.stdin.on('error', () => {});
     child.on('error', e => { if (this.child === child) this.refused(e); });
@@ -182,7 +191,7 @@ export class Session extends EventEmitter {
     }));
     if (job?.use) this.ended = this.ended.then(() => new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint() {} }).after()).catch(() => {});   // the next start says what is wrong
     this.setStatus('running', { reason });
-    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)' }[reason]} ---\n`, true);
+    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n`, true);
     clearInterval(this.ticker);
     this.ticker = setInterval(() => this.logic.tick(), 50);
   }
@@ -231,17 +240,54 @@ export class Session extends EventEmitter {
     this.start('deepsleep', { SIM_WAKE: String(wakes[why]), SIM_WAKE_PINS: String(pins) }).catch(e => this.refused(e));
   }
   /** EN. A board that gets a new program just now has none to start. While a board is off, another window can take its memory: the other one has another program. */
-  async restart() {
-    if (!this.binary || this.status === 'building') return;
+  async restart(reason = 'button') {
+    if (!this.binary && !this.job || this.status === 'building') return;
+    if (reason === 'button') this.port?.interrupt();
     const off = ['stopped', 'error'].includes(this.status), turn = this.turn, before = this.store;
     this.stop(false);
     if (off) { this.take(); if (this.store !== before) { this.newProgram = !!this.job; await this.upload(); } }
-    if (turn === this.turn) return this.start('button');
+    if (reason === 'upload') this.newProgram = false;   // from now on, the flash memory has what the program at the port writes
+    if (turn === this.turn) return this.start(reason);
+  }
+
+  // ---------- the port for upload programs ----------
+  /** The window shows this project now. The program of the project before is not for this board, and every project has a flash memory of its own. */
+  open(project, source) {
+    if (project !== this.project) Object.assign(this, { project, job: null, binary: '', secrets: null, store: '' });
+    this.source = source; this.port?.tell();
+  }
+  /** Real hardware mode: the board gets a port, as if it was connected with a USB cable. See real/port.mjs. */
+  async openPort() {
+    if (this.port) return this.port;
+    if (!this.real) throw new Error('The port only works with real hardware mode. Switch "Real hardware" on first.');
+    for (const b of boards) if (b !== this && b.port && b.listeners_ === 0 && !b.agent) b.closePort();   // its window was closed, or loaded again: then this window gets the same address
+    if ((await find()).need.length) throw new Error('Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
+    const port = new Port({ name: () => this.project, off: () => this.hold(), start: upload => this.plug(upload), write: d => { this.child?.stdin.write(d); }, speed: () => this.sketchBaud, cover: () => this.secrets?.coverStream(), changed: () => this.show() });
+    await port.open();
+    if (this.port || this.closed) { port.close(); return this.port; }
+    this.port = port; this.show();
+    return port;
+  }
+  closePort() { const { port } = this; if (!port) return; this.port = null; port.close(); this.show(); }
+  /** The program at the port makes EN LOW: the chip is off. It is the last wish, so a build that still works does not count any more. */
+  hold() { this.turn = (this.turn || 0) + 1; this.stop(false); this.timer = setTimeout(() => this.setStatus('stopped'), 1000); }
+  /** EN is HIGH again. Without a sketch from the page it is like a new board from the shop: its flash memory is empty, or has what the last upload brought. */
+  async plug(upload) {
+    clearTimeout(this.timer);
+    if (this.status === 'building') this.setStatus('stopped');
+    if (!this.job) {
+      const { chip, rom } = await find();
+      if (!this.secrets) await this.prepare();
+      await mkdir(this.dir, { recursive: true });
+      this.job = { chip, rom, firmware: '', source: '', addr2line: '', symbols: {}, bluetooth: null, use: null };
+    }
+    return this.restart(upload ? 'upload' : 'port');
   }
   /** The voltage falls for a moment. The board starts again, and nothing in the memory is left, also not in the parts. */
   async dip() {
     const { turn } = this;
     if (!['running', 'sleeping'].includes(this.status)) throw new Error('the board is not running');
+    this.port?.interrupt();
     if (this.job && await this.brownout()) return;
     this.stop(false); await this.ended;   // Windows cannot delete a file that is still in use
     await rm(join(this.dir, 'rtc-memory'), { force: true });
@@ -258,6 +304,7 @@ export class Session extends EventEmitter {
     }).then(good => { this.dipping = this.dipped = null; return good || this.child !== child; });
   }
   stop(tell = true) {
+    if (tell) this.port?.interrupt();
     this.beginning = null; clearTimeout(this.timer); clearInterval(this.ticker); this.sleeping = null; this.closeDoors(); this.network = null; this.phone.reset();
     const child = this.child, channel = this.channel; this.child = null; this.channel = null;
     if (child) { child.kill('SIGKILL'); channel?.destroy(); this.bridge.close(); }
@@ -274,7 +321,7 @@ export class Session extends EventEmitter {
   }
   /** The window is gone. Its folder has only the program, and the next window builds its own. keep: only the tests need the program again. */
   close(keep = false) {
-    this.faults.close(); this.stop(); clearTimeout(this.showing); boards.delete(this);
+    this.closed = true; this.closePort(); this.faults.close(); this.stop(); clearTimeout(this.showing); boards.delete(this);
     if (this.dir && !keep) this.ended = Promise.resolve(this.ended).then(() => rm(this.dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })).catch(() => {});
     return this.ended;
   }
@@ -301,7 +348,7 @@ export class Session extends EventEmitter {
     else if (kind === 'U') { if (+d) this.uarts.set(n, { number: n, rx: +b, tx: +c, baud: +d }); else this.uarts.delete(n); }
     else if (kind === 'u') { const port = this.uarts.get(n); if (port) { this.logic.toUart(port, Buffer.from(b || '', 'hex')); this.show(); } }
     else if (kind === 'Q') this.toSketch(`J ${a} ${this.answer(b, line.split(' ').slice(3))}`);
-    else if (kind === 'B') { this.sketchBaud = n; this.checkBaud(); }
+    else if (kind === 'B') { if (!this.port?.upload) { this.sketchBaud = n; this.checkBaud(); } }
     else if (kind === 'H') this.hint(line.slice(2));
     else if (kind === 'f') this.newProgram = false;
     else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); this.changed(); }   // visitors of the own network stay
@@ -404,7 +451,7 @@ export class Session extends EventEmitter {
   covered(view) { if (!this.secrets || !Object.values(view).some(v => typeof v === 'string' || Array.isArray(v))) return view; return Object.fromEntries(Object.entries(view).map(([k, v]) => [k, k === 'image' ? v : typeof v === 'string' ? this.secrets.mask(v) : Array.isArray(v) ? v.map(x => typeof x === 'string' ? this.secrets.mask(x) : x) : v])); }
   state() {
     return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), network: this.network?.ssid ?? null, phone: this.phone.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
-      parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.hand || p.input }])), faults: this.faults.list, real: !!this.real };
+      parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.hand || p.input }])), faults: this.faults.list, real: !!this.real, port: this.port?.state ?? null };
   }
   show() { if (this.showing) return; this.showing = setTimeout(() => { this.showing = null; this.circuit.picture(this.logic); this.say('state', this.news()); if (this.circuit.pictureTaken()) this.changed(); }, 30); }
   /** For the page: only the parts that changed since the last time. */

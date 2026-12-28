@@ -104,6 +104,13 @@ const actions = {
   deleteProject: async (s, m) => { const name = cleanName(m.name); if (!name) throw new Error('Which project?'); s.stop(); await rm(join(base('projects'), name), { recursive: true, force: true }); },
   deleteFile: async (s, m) => { await settled(m.session); await deleteFile(memory(m.session, cleanName(m.project) || 'sketch'), m.place, m.path); told(m.session, m.place); },
   install: async (s, m) => ({ done: await install(m.name, text => s.say('library', { text })) }), remove: (s, m) => remove(m.name),
+  /** Real hardware mode: the port of the board, for upload programs. */
+  port: async (s, m) => {
+    if (!m.on) return s.closePort();
+    s.real = true;
+    if (!s.child && s.status !== 'building') { const name = cleanName(m.project) || s.project; s.open(name, join(base(m.folder), name)); }
+    return (await s.openPort()).state;
+  },
   /** Real hardware mode: what is there, and what is missing. The download starts only here, after a click. */
   real: async (s, m) => { if (m.do === 'install') real.install().catch(() => {}); if (m.do === 'stop') real.stop(); return real.state(); }
 };

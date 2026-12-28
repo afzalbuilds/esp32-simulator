@@ -13,14 +13,14 @@ import { gunzipSync } from 'node:zlib';
 import { cache, home } from '../build.mjs';
 import { readZip } from '../zip.mjs';
 
-const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '';
+const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '', emulator = list['chip-2'];   // chip-1 cannot wait for an upload, see port.mjs
 export const engine = process.env.SIMULATOR_ENGINE || join(home, 'engine');   // the downloads. The folder can be moved to a newer copy of the simulator
 /** The usual place of this system for files that a program can make again. */
 const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: process.env.LOCALAPPDATA }[process.platform] || join(homedir(), '.cache'), 'tuts-esp32-simulator');
 /** Windows allows 259 characters for a path, and the compiler opens files that are 168 characters below its Arduino folder. */
 export const roomy = (folder, platform = process.platform) => platform !== 'win32' || folder.length <= 90;
 /** A small Arduino folder of its own, so that nothing changes in the one of the Arduino IDE. */
-const own = roomy(join(engine, 'arduino')) ? join(engine, 'arduino') : join(caches, 'engine'), chip = join(engine, `chip-${list.chip.version}.wasm`), rom = join(engine, list.rom.inside), ownCli = join(engine, `arduino-cli${exe}`);
+const own = roomy(join(engine, 'arduino')) ? join(engine, 'arduino') : join(caches, 'engine'), chip = join(engine, `chip-${emulator.version}.wasm`), rom = join(engine, list.rom.inside), ownCli = join(engine, `arduino-cli${exe}`);
 const packageOf = data => join(data, 'packages', 'esp32');
 /** Where arduino-cli builds. The ESP32 package hands this path to bash without quotes, so brackets or "&" in it would stop every build.
  *  And below it are long names. Then it is the usual place for such files. */
@@ -48,6 +48,8 @@ async function packageIn(data) {
   const place = join(packageOf(data), 'hardware', 'esp32'), all = await readdir(place).catch(() => []);
   return all.filter(v => /^3\.\d+\.\d+$/.test(v) && existsSync(join(place, v, 'platform.txt'))).sort(older).pop() || '';
 }
+/** The Arduino folder of the Arduino IDE, and the version of the ESP32 package in it, or ''. */
+export const ide = { folder: ideFolder, version: () => packageIn(ideFolder) };
 
 let noLink = false;   // this computer does not allow a link between folders
 /** { cli, data, version, chip, rom, need }. data: the Arduino folder, '' means the one of the Arduino IDE. need: what is missing, as names of steps.
@@ -67,7 +69,7 @@ export const settings = data => ({ ARDUINO_UPDATER_ENABLE_NOTIFICATION: 'false',
 
 // ---------- the list for the page ----------
 const about = {
-  chip: { name: 'Emulated ESP32', what: 'A program that works like the chip.', from: 'github.com/afzalbuilds', license: 'MIT', files: () => [list.chip] },
+  chip: { name: 'Emulated ESP32', what: 'A program that works like the chip.', from: 'github.com/afzalbuilds', license: 'MIT', files: () => [emulator] },
   rom: { name: 'ROM of the ESP32', what: 'The program that is built into every chip.', from: 'github.com/espressif', license: 'Apache-2.0', files: () => [list.rom] },
   cli: { name: `arduino-cli ${list.cli.version}`, what: 'It makes the firmware. The Arduino IDE has it inside.', from: 'github.com/arduino', license: 'GPL-3.0', files: () => [list.cli] },
   package: { name: `ESP32 package ${list.package.version}`, what: 'The official package for the Arduino IDE, with the compiler.', from: 'github.com/espressif, with two small tools from github.com/earlephilhower and github.com/igrr', license: 'LGPL-2.1, tools GPL', files: () => [list.package, ...list.package.tools] }
@@ -203,7 +205,7 @@ async function complete(job) {
   };
   for (const step of steps) {
     const { name } = about[step];
-    if (step === 'chip') { await put(chip, gunzipSync(await readFile(await get(list.chip, name)))); for (const old of await readdir(engine)) if (/^chip-\d+\.wasm$/.test(old) && old !== basename(chip)) await rm(join(engine, old)); }
+    if (step === 'chip') { await put(chip, gunzipSync(await readFile(await get(emulator, name)))); for (const old of await readdir(engine)) if (/^chip-\d+\.wasm$/.test(old) && old !== basename(chip)) await rm(join(engine, old)); }
     if (step === 'rom') { const f = await get(list.rom, name); await put(rom, pick(list.rom.inside, f, await readFile(f))); }
     if (step === 'cli') { const f = await get(list.cli, name); await put(ownCli, pick(`arduino-cli${exe}`, f, await readFile(f)), true); asked.delete(ownCli); }
     if (step === 'package') {
