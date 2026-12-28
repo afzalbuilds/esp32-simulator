@@ -1,9 +1,8 @@
 // Real hardware mode without a chip: the installation, the files that the firmware needs, and what we read from it. The chip itself runs in
 // "node test/run.mjs --real".
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -335,10 +334,10 @@ test('a memory card: files of the person stay, and an old log file only goes whe
 });
 test('a memory card: a file that this computer cannot read is never replaced', t => {
   const place = join(folder, 'closed'), hints = [], file = join(place, 'log.csv'); mkdirSync(place); writeFileSync(file, 'a year of data');
-  // Windows does not know chmod. There, nobody (S-1-1-0 is "everyone") may read the data of the file, until that rule is removed.
-  const close = shut => (process.platform === 'win32' ? execFileSync('icacls', [file, ...(shut ? ['/deny', '*S-1-1-0:(RD)'] : ['/remove:d', '*S-1-1-0'])], { stdio: 'pipe' }) : chmodSync(file, shut ? 0 : 0o644));
+  // Windows does not know chmod. There, another program has the file for itself, like a spreadsheet program (0x10000000 is UV_FS_O_EXLOCK).
+  let other; const close = shut => { if (process.platform !== 'win32') chmodSync(file, shut ? 0 : 0o644); else if (shut) other = openSync(file, 0x10000000); else closeSync(other); };
   close(true);
-  try { readFileSync(file); return t.skip('this user can read everything'); } catch { /* as it should be */ }
+  try { readFileSync(file); close(false); return t.skip('this user can read everything'); } catch { /* as it should be */ }
   const card = new Disk(place, 4, h => hints.push(h));
   rewrite(card, { 'LOG.csv': 'first line' }); assert.equal(card.save(), true);
   close(false);
