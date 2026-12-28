@@ -15,7 +15,7 @@ export class Board {
   /** project: { name, files, circuit }. source: its folder, for the files that go into the memory of the board. */
   constructor(id, project, source) {
     this.log = ''; this.gone = 0; this.from = 0;   // gone: letters at the start of the text that were thrown away. from: the next "wait" looks from here
-    this.built = null; this.project = project; this.patience = 1;
+    this.built = null; this.project = project; this.patience = 1; this.letGo = {};   // letGo: when the hand left a button
     const s = this.s = new Session(id, project.name);
     s.keys = project.keys;   // the project that the file with the keys belongs to, when it is another one
     s.source = source; s.servers = {};
@@ -111,8 +111,9 @@ export const kinds = {
   hint: (b, step, within) => b.until(() => b.s.hints.some(h => h.includes(step.hint)), within, () => `no hint with "${step.hint}", only ${JSON.stringify(b.s.hints)}`),
   // What a hand does.
   set(b, step) { const { p, id, key } = inputOf(b, step.set); b.s.setInput(id, key, step.to); if (step.keep !== false && key !== parts[p.type].sends && (p.hand || p.input)[key] !== step.to) throw new Error(`cannot set ${step.set}`); },
-  /** Presses a button or a key, and lets it go: { "press": "button1.pressed" } or { "press": "keypad1.key", "to": "5" } */
-  async press(b, step) { const { p, id, key } = inputOf(b, step.press), rest = typeof p.input[key] === 'string' ? '' : false; b.s.setInput(id, key, step.to ?? true); try { await b.sleep(step.for ?? 150); } finally { b.s.setInput(id, key, rest); } },
+  /** Presses a button or a key, and lets it go: { "press": "button1.pressed" } or { "press": "keypad1.key", "to": "5" }. A hand needs a moment
+   *  before it presses again, and without that moment a sketch sees one long press, or misses the next key. */
+  async press(b, step) { const { p, id, key } = inputOf(b, step.press), rest = typeof p.input[key] === 'string' ? '' : false, free = (b.letGo[id] || 0) + 150 - Date.now(); if (free > 0) await b.sleep(free); b.s.setInput(id, key, step.to ?? true); try { await b.sleep(step.for ?? 150); } finally { b.s.setInput(id, key, rest); b.letGo[id] = Date.now(); } },
   pulse(b, step) { const { id, key } = inputOf(b, step.pulse); b.s.pulse(id, key); },
   cut(b, step) { const c = b.project.circuit; b.s.setCircuit({ ...c, parts: b.s.circuit.parts.map(p => ({ ...p })), wires: c.wires.filter(w => w.from !== step.cut && w.to !== step.cut) }); },
   async type(b, step, within) { await b.until(() => b.s.sketchBaud, within, () => 'the sketch did not call Serial.begin(), so it cannot get text'); b.s.serialIn(step.type); },

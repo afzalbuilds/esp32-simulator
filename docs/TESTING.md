@@ -91,7 +91,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 
 | Step | What it does |
 |---|---|
-| `{ "press": "button1.pressed", "for": 300 }` | Presses a button and lets it go again. For a keypad: `{ "press": "pad1.key", "to": "5" }` |
+| `{ "press": "button1.pressed", "for": 300 }` | Presses a button and lets it go again. For a keypad: `{ "press": "pad1.key", "to": "5" }`. Several presses in a row are fine: between two presses of the same part there are 150 ms, as with a hand |
 | `{ "set": "dht1.celsius", "to": 30 }` | Sets a value of a part, like the slider in the page |
 | `{ "pulse": "pir1.motion" }` | Starts something that ends by itself, such as a movement |
 | `{ "type": "on\n" }` | Writes into the Serial Monitor |
