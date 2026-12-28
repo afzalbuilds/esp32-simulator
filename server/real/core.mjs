@@ -100,6 +100,7 @@ function heard(line) {
   else if (kind === 'n') radio.board(line);
   else if (kind === 'v') later.push({ dip: true });
   else if (kind === 'b') bluetooth?.line(line.slice(2));
+  else if (kind === 'M') later.push({ microphone: line.split(' ').slice(1).map(Number) });
   else if (kind === 'G') going = true;
 }
 /** The memory cards that are connected now. A card that is taken out keeps its files, and starts from the beginning when it comes back. */
@@ -265,13 +266,26 @@ const event = {
   11: (t, id, a, b, c, data) => { if (id === KEPT) { if (a && b) kept ||= t; } else if (id === SECRET) bluetooth.secret(a, b); else radio.called(t, id, a, data); },
   12: (t, a, b, c, d, packet) => bluetooth?.packet(Buffer.from(packet)),
   13: (t, a, b, c, d, data) => { kept = 0; if (baud !== 'usb') say(`B ${baud = 'usb'}`); text.push(Buffer.from(data)); },   // the USB port has no speed
-  14: (t, a, b, c, d) => { shared = [[a, b], [c, d]].map(mask => all.map(p => p.n).filter(n => bit(mask, n))); }
+  14: (t, a, b, c, d) => { shared = [[a, b], [c, d]].map(mask => all.map(p => p.n).filter(n => bit(mask, n))); },
+  15: (t, route, pads, rate, steps, data) => sound(route, pads, rate, steps, data)
 };
+/** Sound at an I2S port: where it is, and what goes out. The lines are those of a sketch in the usual way, see runtime/src/sim.h. */
+const sounds = new Map();
+function sound(route, pads, rate, steps, data) {
+  const id = route & 255, odd = route >>> 28, way = ['out', 'in', 'pdm-out', 'pdm-in'][route >>> 8 & 255], shape = ['i2s', 'left', 'cut', 'pulse'][route >>> 16 & 255];
+  const next = pads >>> 24 < 255 && !odd ? ` ${way} ${[0, 8, 16].map(at => pinOr(pads >>> at & 255)).join(' ')} ${rate} ${pads >>> 24} ${route >>> 24 & 3} ${shape}` : '';   // rate 0: it is on, but has no clock
+  if (next !== (sounds.get(id) ?? '')) { say(`i ${id}${next}`); sounds.set(id, next); fresh = true; }
+  if (odd) hint(odd === 1 ? 'The sketch sets I2S so that another device makes the clock (slave). No part of the simulator does that, so there is no sound. Use the role master.' : 'The sketch reads or writes the single bits of PDM. The simulator only has the numbers that the chip makes out of them, so there is no sound.');
+  if (!steps) return;
+  say(`a ${id} ${steps}${data.length ? ` ${hex(data)}` : ''}`);
+  if (data.length && pads << 8 >>> 24 === 255) hint('The sketch sends sound, but I2S has no pin for the data.');
+  else if (data.length && route >>> 26 & 1) hint('On the first ESP32, 16 bit numbers for one side go out in the wrong order: 2, 1, 4, 3 and so on. The sound gets a noise from it, also on a real board. Use I2S_SLOT_MODE_STEREO (in driver/i2s.h: I2S_CHANNEL_FMT_RIGHT_LEFT), and write every number twice.');
+}
 /** The voltage was too low, and the chip starts again because of that. The parts have no memory of the time before, so the server says everything again. */
 function lost() { dipped = false; say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; p.said = 0; } }
 /** The outputs and the radio are off. */
 /** held: outputs that the sketch keeps through a sleep or a restart, with gpio_hold_en(). */
-function off(held = [0, 0]) { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = held; modes(now); say('L 254'); radio.reset(); bluetooth?.stop(); }
+function off(held = [0, 0]) { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = held; modes(now); say('L 254'); for (const [id, route] of sounds) if (route) say(`i ${id}`); sounds.clear(); radio.reset(); bluetooth?.stop(); }
 const refresh = () => { const b = x.memory.buffer; if (u8?.buffer === b) return; u8 = new Uint8Array(b); u32 = new Uint32Array(b); f64 = new Float64Array(b); };
 const host = {
   host_log: (ptr, len) => { refresh(); log.push(Buffer.from(u8.subarray(ptr, ptr + len)).toString()); if (log.length > 50) log.shift(); if (job.log) writeSync(2, `${log.at(-1)}\n`); },
@@ -370,6 +384,7 @@ while (!code) {
   for (const m of later.splice(0)) {
     if (m.uart !== undefined) give(m.data, (at, n) => m.uart === 'usb' ? x.chip_usb(at, n) : x.chip_uart(m.uart, at, n));
     else if (m.router) radio.router(m.router);
+    else if (m.microphone) { const [pin, side, clk = 255, ws = -1, pdm = 0, db = 0, hz = 0, offset = 0, claps = 0] = m.microphone; x.chip_microphone(pin, side, clk, ws < 0 ? 255 : ws, pdm, db, hz, offset, claps); }
     else if (m.dip) { if (x.chip_brownout()) dipped = true; else say('v 0'); }
     else if (m.forget) { if (!answers.delete(m.forget)) later.push(m); }
     else radio.message(m);
