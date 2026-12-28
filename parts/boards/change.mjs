@@ -2,7 +2,7 @@
 import { parts, pinsOf, sizeOf } from '../index.mjs';
 import { hides, layWires } from '../wires.mjs';
 import { range } from './chips.mjs';
-import { boardOf, boards, pinOf, usual } from './index.mjs';
+import { behind, boardOf, boards, numberOf, pinOf, usual } from './index.mjs';
 import { schemesOf } from './schemes.mjs';
 
 /** The work of a pin that belongs to a bus or to a serial port. The libraries take the usual pins of the board for it. */
@@ -14,7 +14,7 @@ const gpioFor = (work, b) => !/^[RT]X$/.test(work) || b.usb ? b.names[work] : (b
 export function changeBoard(circuit, model, draw = false) {
   const list = circuit.parts.some(p => p.type === 'board') ? circuit.parts : [{ id: 'board', type: 'board', x: 0, y: 0 }, ...circuit.parts], old = list.find(p => p.type === 'board'), from = boardOf(old), to = boards.get(model);
   if (!to) throw new Error(`There is no board "${model}". The boards are: ${[...boards.keys()].join(', ')}.`);
-  const { model: _, scheme, ...props } = old.props || {}, part = { ...old, props: { ...props, ...(model === usual ? {} : { model }), ...(Object.hasOwn(schemesOf(to), scheme || '') ? { scheme } : {}) } };
+  const { model: _, scheme, numbering, ...props } = old.props || {}, part = { ...old, props: { ...props, ...(model === usual ? {} : { model }), ...(Object.hasOwn(schemesOf(to), scheme || '') ? { scheme } : {}) } };
   if (!Object.keys(part.props).length) delete part.props;
   const [w0, h0] = sizeOf({ type: 'board', props: old.props }), [w1, h1] = sizeOf(part);
   part.x = Math.round((+old.x || 0) + (w0 - w1) / 2); part.y = Math.round((+old.y || 0) + (h0 - h1) / 2);   // its middle stays where it is
@@ -23,37 +23,39 @@ export function changeBoard(circuit, model, draw = false) {
   const wires = circuit.wires || [], ends = first => { const all = new Set([first]); for (const e of all) for (const w of wires) if (w.from === e || w.to === e) for (const x of [w.from, w.to]) if (!isOwn(x)) all.add(x); return [...all].filter(e => !isOwn(e)); };
   const used = [...new Set(wires.flatMap(w => [w.from, w.to]).filter(isOwn).map(pinName))], place = new Map(), taken = new Set(), write = [], bus = [], lost = [];
   const give = (name, gpio) => { const pin = gpio === undefined ? undefined : pinOf(gpio, to); if (!pin || taken.has(pin) || to.pins[pin].kind !== 'gpio') return false; taken.add(pin); place.set(name, pin); return true; };
-  const change = (name, gpio, list = write) => { const [before, now] = [from.numbered ? String(from.gpio[name]) : name, to.numbered ? String(gpio) : pinOf(gpio, to)]; if (from.gpio[name] !== gpio || !from.numbered && before !== now) list.push([before, now]); };
+  // The sketch has numbers for a board with the numbers of the GPIOs, and names for the others. "means": what the same words are on the new board. On an Arduino Nano ESP32, 4 is D4 and not GPIO 4.
+  const words = name => from.numbered ? String(from.gpio[name]) : name, means = name => from.numbered ? behind(from.gpio[name], to) : to.names[name] ?? (to.numbered ? undefined : to.gpio[name]);
+  const change = (name, gpio, list = write) => { if (means(name) !== gpio) list.push([words(name), to.numbered ? String(gpio) : pinOf(gpio, to)]); };
   const signals = used.filter(name => typeof from.gpio[name] === 'number');
   for (const name of signals) {   // first the buses and the serial port
     const work = ends(own + name).map(e => { const [id, ...pin] = e.split('.'), p = byId.get(id); return p && works(p)[pin.join('.')]; }).find(w => w && gpioFor(w, from) === from.gpio[name]);
     if (work && give(name, gpioFor(work, to))) change(name, gpioFor(work, to), /^[RT]X$/.test(work) ? write : bus);
   }
   // A part with an analog value needs a pin that can measure it, and a touch field one that feels a finger. On a board without a USB serial port, two pins belong to the Serial Monitor.
-  const { chip, names } = to, analog = range(chip.adc1), touch = range(chip.touch), was = new Set(range(from.chip.adc1)), readOnly = range(chip.readOnly), monitor = to.usb || !from.usb && from.chipId === to.chipId ? [] : chip.uart[0];
+  const { chip, names } = to, analog = range(chip.adc1), touch = range(chip.touch), was = new Set(range(from.chip.adc1)), readOnly = range(chip.readOnly), monitor = [...(to.usb || !from.usb && from.chipId === to.chipId ? [] : chip.uart[0]), ...['red', 'green', 'blue'].map(color => to.trio?.[color])];   // and not where the board has a light of its own
   const needs = new Map(signals.map(name => [name, ends(own + name).map(e => { const [id, ...pin] = e.split('.'), type = byId.get(id)?.type; return type === 'touch' ? 'touch' : parts[type]?.analog?.includes(pin.join('.')) ? 'analog' : ''; }).find(Boolean) || '']));
   const fits = (name, n) => !monitor.includes(n) && (needs.get(name) !== 'analog' || analog.includes(n)) && (needs.get(name) !== 'touch' || !touch.length || touch.includes(n));
   // Then those that can stay, so that the sketch stays as it is. It has numbers for a board with numbers, and names for the small boards, which all have the same names.
   // But a light must not stay at a pin for analog values when a sensor would find none after it.
   const order = Object.keys(to.pins).filter(k => to.pins[k].kind === 'gpio' && !to.pins[k].hidden).map(k => to.gpio[k]), free = list => order.filter(n => list.includes(n) && !taken.has(pinOf(n, to)));
   const scarce = (name, n) => !needs.get(name) && Object.entries({ analog, touch }).some(([kind, list]) => list.includes(n) && free(list).length <= signals.filter(s => !place.has(s) && needs.get(s) === kind).length);
-  const same = name => from.numbered || to.numbered ? from.gpio[name] : to.gpio[name], open = n => typeof n === 'number' && !monitor.includes(n) && to.pins[pinOf(n, to)]?.kind === 'gpio';
+  const same = name => from.numbered || to.numbered ? behind(numberOf(from.gpio[name], from), to) : to.gpio[name] ?? to.names[name], open = n => typeof n === 'number' && !monitor.includes(n) && to.pins[pinOf(n, to)]?.kind === 'gpio';
   const all = from.chipId === to.chipId && signals.every(name => place.has(name) || open(same(name)));   // the same chip, and all these pins are there: nothing has to change
   for (const name of signals) if (!place.has(name)) { const n = same(name); if (open(n) && (all || fits(name, n) && !scarce(name, n)) && give(name, n)) change(name, n); }
   // The others get a free pin. First those that need a special one, then those at a pin for analog values: nobody knows if a resistor there measures something. Pins with a second job come last.
   const later = [[names.SDA, names.SCL, names.RX], [names.TX, names.SCK, names.MISO, names.MOSI], [...range(`${chip.start} ${chip.boot} ${chip.usb}`), to.rgb?.gpio], readOnly], weight = name => needs.get(name) ? 2 : +was.has(from.gpio[name]);
-  const rank = n => later.findLastIndex(l => l.includes(n));
+  const rank = n => later.findLastIndex(l => l.includes(n)), strange = (n, measures) => +(/^A\d/.test(pinOf(n, to)) !== measures);   // a board with pins A0, A1: they are for sensors, and the others for everything else
   const spot = end => { const [id, ...pin] = end.split('.'), p = byId.get(id), q = p && pinsOf({ props: {}, ...p })[pin.join('.')]; return q ? [(+p.x || 0) + q.x, (+p.y || 0) + q.y] : [part.x, part.y]; };
   const far = (pin, [x, y]) => Math.hypot(part.x + to.pins[pin].x - x, part.y + to.pins[pin].y - y);
   for (const name of signals.filter(n => !place.has(n)).sort((a, b) => weight(b) - weight(a))) {
     const all = free(order).filter(n => fits(name, n)), measure = all.filter(n => analog.includes(n)), maybe = weight(name) === 1 && measure.length;
     const target = spot(ends(own + name)[0] || ''), away = n => far(pinOf(n, to), target);   // of two pins that are just as good, the nearer one
-    const [n] = (maybe ? measure : all).sort((a, b) => rank(a) - rank(b) || (weight(name) ? 0 : analog.includes(a) - analog.includes(b)) || away(a) - away(b));
+    const [n] = (maybe ? measure : all).sort((a, b) => strange(a, !!weight(name)) - strange(b, !!weight(name)) || rank(a) - rank(b) || (weight(name) ? 0 : analog.includes(a) - analog.includes(b)) || away(a) - away(b));
     if (n !== undefined && give(name, n)) change(name, n);
   }
   // Boards have several pins for GND, and some for 3.3 V. Each wire takes the one that is nearest to its other end.
   const power = (name, other) => {
-    const was = from.pins[name], same = Object.keys(to.pins).filter(k => to.pins[k].kind === was?.kind), target = spot(other);
+    const was = from.pins[name], all = Object.keys(to.pins).filter(k => to.pins[k].kind === was?.kind), same = all.filter(k => all.length < 2 || k !== 'VIN'), target = spot(other);
     return same.includes(name) && to.pins[name].side === was.side && to.height === from.height ? name : same.sort((a, b) => far(a, target) - far(b, target))[0];
   };
   const moved = [], kept = wires.map(w => {

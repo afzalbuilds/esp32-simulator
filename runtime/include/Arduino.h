@@ -118,3 +118,8 @@ size_t getArduinoLoopTaskStackSize();
 int simSetTimeOfDay(const struct timeval *tv, const void *tz);
 #define settimeofday(tv, tz) simSetTimeOfDay(tv, tz)
 #endif
+// On some boards a sketch writes other numbers than those of the GPIOs. Then this file has the functions with a pin again, as macros: see
+// server/boards.mjs. It must come last. SIM_RAW_PINS: a library that gives its numbers to the chip as they are, see runtime/compat.
+#if defined(SIM_NUMBERS) && !defined(SIM_RAW_PINS)
+#include SIM_NUMBERS
+#endif

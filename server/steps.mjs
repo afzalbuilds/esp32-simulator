@@ -2,7 +2,7 @@
 // test/run.mjs tests the examples with them, and agent.mjs gives them to AI agents. docs/MCP.md has the list.
 import { createServer } from 'node:http';
 import { changeBoard } from '../parts/boards/change.mjs';
-import { gpioOf } from '../parts/boards/index.mjs';
+import { behind, gpioOf } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { ways } from './faults.mjs';
 import { getFile } from './files.mjs';
@@ -69,10 +69,10 @@ function inputOf(b, path) {
   return { p, id, key };
 }
 function pointOf(b, id) { const { p } = partOf(b, id); if (!parts[p.type].pixel) throw new Error(`${id} has no single points. This works with the parts oled and tft`); return p; }
-/** The name on the board, or the number of the GPIO: on the DevKit V1, "D4", "4", 4 and "GPIO4" are the same pin. */
+/** The name on the board, or the number that a sketch writes: on the DevKit V1, "D4", "4", 4 and "GPIO4" are the same pin. On an Arduino Nano ESP32, 4 is D4 and GPIO 7. */
 export function pinName(pin, board) {
-  const text = String(pin).trim().replace(/^GPIO\s*/i, ''), number = /^\d+$/.test(text) ? +text : null;
-  const found = Object.keys(board.pins).find(n => number === null ? n.toLowerCase() === text.toLowerCase() : gpioOf(n, board) === number);
+  const text = String(pin).trim(), [, gpio, number] = /^(GPIO\s*)?(\d+)$/i.exec(text) || [], n = number === undefined ? null : gpio ? +number : behind(+number, board);
+  const found = Object.keys(board.pins).find(k => n === null ? k.toLowerCase() === text.toLowerCase() : gpioOf(k, board) === n);
   if (!found || gpioOf(found, board) === null) throw new Error(`the board has no pin "${pin}". The pins of the ${board.name} are: ${names(Object.keys(board.pins).filter(n => gpioOf(n, board) !== null && !board.pins[n].hidden))}`);
   return found;
 }

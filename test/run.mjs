@@ -33,6 +33,8 @@ async function firmwareOf(name) {
   s.real = true; s.setCircuit(project.circuit);
   try { return readFileSync(`${(await s.run(project.files, { start: false })).binary}.bin`); } finally { s.close(); }
 }
+/** Another choice for a setting of the board, see parts/board.mjs. */
+const setting = key => (b, step) => { const c = b.project.circuit; b.project.circuit = { ...c, parts: c.parts.map(p => p.type === 'board' ? { ...p, props: { ...p.props, [key]: step[key] } } : p) }; b.s.setCircuit(b.project.circuit); };
 /** More steps, only for our own tests. */
 const moreSteps = {
   stop: b => b.s.stop(),
@@ -42,8 +44,8 @@ const moreSteps = {
   async fails(b, step) { const r = await b.s.run(b.project.files), all = (r.errors || []).map(e => e.text).join(' | '); if (r.ok || !all.includes(step.fails)) throw new Error(r.ok ? 'it compiles, but it must not' : `the error is ${all}`); },
   /** The compiler must warn of this line, also when it had nothing to compile again. */
   warns(b, step) { const all = b.built.warnings.map(sayWarning); if (!all.some(w => w.includes(step.warns))) throw new Error(`the compiler warns of ${all.join(' | ') || 'nothing'}`); },
-  /** Real hardware mode: another choice for the flash memory, see parts/board.mjs. */
-  scheme(b, step) { const c = b.project.circuit; b.project.circuit = { ...c, parts: c.parts.map(p => p.type === 'board' ? { ...p, props: { ...p.props, scheme: step.scheme } } : p) }; b.s.setCircuit(b.project.circuit); },
+  /** How the flash memory is shared, for real hardware mode. And what a number in the sketch means, for an Arduino Nano ESP32. */
+  scheme: setting('scheme'), numbering: setting('numbering'),
   /** { "firmware": true } sends the finished firmware of this sketch to the page of the board, a name the one of another sketch. */
   async visit(b, step, within) {
     const { firmware } = step.upload || {};

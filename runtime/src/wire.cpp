@@ -6,11 +6,11 @@
 using namespace sim;
 TwoWire Wire(0), Wire1(1);
 
-bool TwoWire::setPins(int sda, int scl) { if (open_) return false; sda_ = sda; scl_ = scl; return true; }
+bool TwoWire::setPins(int sda, int scl) { if (open_) return false; sda_ = gpioOf(sda); scl_ = gpioOf(scl); return true; }
 bool TwoWire::begin(int sda, int scl, uint32_t hertz) {
   if (number_ >= board.i2cs) { hint("The %s has only one I2C bus: Wire.", board.chip); return false; }
-  if (sda >= 0) sda_ = sda;
-  if (scl >= 0) scl_ = scl;
+  if (sda >= 0) sda_ = gpioOf(sda);
+  if (scl >= 0) scl_ = gpioOf(scl);
   if (sda_ < 0) sda_ = number_ ? -1 : board.sda;
   if (scl_ < 0) scl_ = number_ ? -1 : board.scl;
   if (number_ && number_ == board.slowI2c && (sda_ != board.slowSda || scl_ != board.slowScl)) { hint("Wire1 of the %s works only at GPIO %d (SDA) and GPIO %d (SCL).", board.chip, board.slowSda, board.slowScl); sda_ = scl_ = -1; return false; }

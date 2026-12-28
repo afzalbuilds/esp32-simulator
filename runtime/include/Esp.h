@@ -25,10 +25,10 @@ class EspClass {
   uint32_t getFreeHeap();
   uint32_t getMinFreeHeap();
   uint32_t getMaxAllocHeap();
-  uint32_t getPsramSize() { return 0; }   // the board has none, or it is off, as in the usual settings of the Arduino IDE
-  uint32_t getFreePsram() { return 0; }
-  uint32_t getMinFreePsram() { return 0; }
-  uint32_t getMaxAllocPsram() { return 0; }
+  uint32_t getPsramSize();   // 0 on most boards: they have none, or it is off, as in the usual settings of the Arduino IDE
+  uint32_t getFreePsram();
+  uint32_t getMinFreePsram();
+  uint32_t getMaxAllocPsram();
   uint32_t getSketchSize() { return 1000000; }
   String getSketchMD5() { return "00000000000000000000000000000000"; }
   uint32_t getFreeSketchSpace() { return 1310720; }

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { boardOf } from '../parts/boards/index.mjs';
+import { boardOf, fqbnOf } from '../parts/boards/index.mjs';
 import { home, root } from '../server/build.mjs';
 
 const cli = [process.env.ARDUINO_CLI, '/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli', '/opt/homebrew/bin/arduino-cli', '/usr/local/bin/arduino-cli', '/usr/bin/arduino-cli'].find(p => p && existsSync(p));
@@ -19,7 +19,7 @@ async function compile(name) {
   await mkdir(dir, { recursive: true });
   for (const f of readdirSync(from).filter(f => /\.(ino|h|cpp)$/.test(f))) await copyFile(join(from, f), join(dir, f === 'sketch.ino' ? `${id}.ino` : f));
   if (/arduino_secrets\.h/.test(readdirSync(from).filter(f => /\.(ino|h)$/.test(f)).map(f => readFileSync(join(from, f), 'utf8')).join())) await copyFile(join(root, 'secrets.example.h'), join(dir, 'arduino_secrets.h'));
-  const r = await new Promise(done => execFile(cli, ['compile', '--fqbn', `esp32:esp32:${board.arduino}`, '--build-path', join(root, '.cache', 'real-build', id), '--warnings', 'default', '--jobs', String(Math.ceil(availableParallelism() / 4)), ...(existsSync(join(home, 'libraries')) ? ['--libraries', join(home, 'libraries')] : []), dir], { maxBuffer: 32 << 20 }, (e, out, err) => done({ ok: !e, out, err })));
+  const r = await new Promise(done => execFile(cli, ['compile', '--fqbn', fqbnOf(board), '--build-path', join(root, '.cache', 'real-build', id), '--warnings', 'default', '--jobs', String(Math.ceil(availableParallelism() / 4)), ...(existsSync(join(home, 'libraries')) ? ['--libraries', join(home, 'libraries')] : []), dir], { maxBuffer: 32 << 20 }, (e, out, err) => done({ ok: !e, out, err })));
   if (!r.ok) bad++;
   const problem = /(?:error|warning): .*/.exec(r.err)?.[0];
   console.log(r.ok ? `ok      ${name}: ${/Sketch uses \d+ bytes \(\d+%\)/.exec(r.out)?.[0] || ''}${problem ? ` (${problem})` : ''}` : `FAILED  ${name}: ${problem || r.err.trim().split('\n').pop()}`);

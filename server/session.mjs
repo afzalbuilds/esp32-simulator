@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { build, cache, home } from './build.mjs';
 import { range } from '../parts/boards/chips.mjs';
-import { named, pinsInWords } from '../parts/boards/index.mjs';
+import { named, pinOf, pinsInWords } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
@@ -336,7 +336,8 @@ export class Session extends EventEmitter {
   }
   /** RGB_BUILTIN is a number of the ESP32 package. On some boards the light is at another pin. */
   otherLight(n) {
-    const { rgb, name } = this.circuit.model;
+    const { model } = this.circuit, { rgb, name, numbers } = model, meant = numbers?.[n], strip = p => p.type === 'neopixel' && this.circuit.node.get(`${p.id}.din`) === this.circuit.nodeOf(meant);
+    if (numbers && this.circuit.parts.some(strip)) this.hint(`The colors go to GPIO ${n}, but the LED strip is at ${pinOf(meant, model)}. Some libraries, for example FastLED, want the GPIO and not the number of the pin. In the sketch, write ${meant} for the pin ${pinOf(meant, model)}.`);
     if (rgb && n === rgb.builtin) this.hint(`RGB_BUILTIN is GPIO ${n}, but the light of the ${name} is at GPIO ${rgb.gpio}. Write rgbLedWrite(${rgb.gpio}, red, green, blue).`);
   }
   /** Questions of the sketch that need an answer from a part. */

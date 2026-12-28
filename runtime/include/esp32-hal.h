@@ -56,13 +56,13 @@
 #define digitalPinCanOutput(pin) ((pin) >= 0 && (pin) < SOC_GPIO_PIN_COUNT && ((SOC_GPIO_VALID_OUTPUT_GPIO_MASK) >> (pin) & 1))
 #define digitalPinToInterrupt(pin) (pin)
 #define digitalPinHasPWM(pin) digitalPinCanOutput(pin)
-#define digitalPinToTouchChannel(pin) simTouchChannel(pin)
+#define digitalPinToTouchChannel(pin) simTouchChannel(digitalPinToGPIONumber(pin))
 #define NOT_A_PIN -1
 #define NOT_A_PORT -1
 #define NOT_AN_INTERRUPT -1
 // The board has two groups of pins: 0 to 31, and 32 and higher.
-#define digitalPinToPort(pin) (((pin) > 31) ? 1 : 0)
-#define digitalPinToBitMask(pin) (1UL << ((pin) & 31))
+#define digitalPinToPort(pin) ((digitalPinToGPIONumber(pin) > 31) ? 1 : 0)
+#define digitalPinToBitMask(pin) (1UL << (digitalPinToGPIONumber(pin) & 31))
 // Writing through these pointers works too, but only the last value before the next call of a function counts.
 #define portOutputRegister(port) (&simPortOut[(port) ? 1 : 0])
 #define portInputRegister(port) (simPortInput((port) ? 1 : 0))
@@ -77,6 +77,14 @@ volatile uint32_t *simPortInput(int group);
 typedef void (*voidFuncPtr)(void);
 typedef void (*voidFuncPtrArg)(void *);
 
+// On most boards a sketch writes the numbers of the GPIOs. On the others these two find the GPIO for a pin, and the pin for a GPIO.
+#if defined(SIM_NUMBERS) || defined(SIM_CORE)
+int8_t digitalPinToGPIONumber(int8_t number);
+int8_t gpioNumberToDigitalPin(int8_t gpio);
+#else
+#define digitalPinToGPIONumber(pin) (pin)
+#define gpioNumberToDigitalPin(gpio) (gpio)
+#endif
 void pinMode(uint8_t pin, uint8_t mode);
 void digitalWrite(uint8_t pin, uint8_t value);
 int digitalRead(uint8_t pin);
@@ -95,6 +103,10 @@ uint32_t getApbFrequency(void);
 uint32_t getXtalFrequencyMhz(void);
 float temperatureRead(void);
 bool psramFound(void);
+bool psramInit(void);
+void *ps_malloc(size_t size);   // NULL without PSRAM
+void *ps_calloc(size_t count, size_t size);
+void *ps_realloc(void *old, size_t size);
 void enableLoopWDT(void);
 void disableLoopWDT(void);
 void feedLoopWDT(void);

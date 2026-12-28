@@ -7,7 +7,7 @@ import { availableParallelism, homedir } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardOf } from '../parts/boards/index.mjs';
-import { definesOf, tableOf } from './boards.mjs';
+import { definesOf, macrosOf, tableOf } from './boards.mjs';
 import { explainAll, explainHeader, knownTroubles } from './explain.mjs';
 import { toCpp } from './sketch.mjs';
 
@@ -150,9 +150,10 @@ async function headersOf(file, more, sketch) {
 /** files: { name: text }. options.model: the name of the board, see parts/boards. Returns { ok, binary, errors, libraries, seconds }. */
 export async function build(files, dir, report = () => {}, options = {}) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], libraries: [], ...r });
-  const board = boardOf({ props: options }), words = definesOf(board), table = tableOf(board), tableFile = join(cache, 'boards', `board-${hash(table)}.cpp`);
+  const board = boardOf({ props: options }), table = tableOf(board), tableFile = join(cache, 'boards', `board-${hash(table)}.cpp`), macros = macrosOf(), macrosFile = join(cache, 'boards', `numbers-${hash(macros)}.h`), words = definesOf(board, slash(macrosFile));
   for (const folder of [join(dir, 'src'), join(cache, 'obj'), join(cache, 'boards')]) await mkdir(folder, { recursive: true });
   if (!existsSync(tableFile)) await writeFile(tableFile, table);
+  if (board.numbers && !existsSync(macrosFile)) await writeFile(macrosFile, macros);
   for (const name of Object.keys(files)) if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return done({ ok: false, errors: [{ file: name, line: 0, text: 'A file name can only have letters, numbers, dot, - and _.' }] });
   const inos = Object.keys(files).filter(f => f.endsWith('.ino'));
   if (!inos.length) return done({ ok: false, errors: [{ file: '', line: 0, text: 'The project has no .ino file.' }] });

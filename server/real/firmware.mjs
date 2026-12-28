@@ -6,7 +6,7 @@ import { constants, existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardOf, notReal } from '../../parts/boards/index.mjs';
+import { boardOf, fqbnOf, notReal } from '../../parts/boards/index.mjs';
 import { schemesOf } from '../../parts/boards/schemes.mjs';
 import { home, libraryFolders, readErrors, root } from '../build.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
@@ -99,8 +99,8 @@ let noCtags = false;      // the ctags of the Arduino IDE cannot run on this com
 const last = new Map();   // the last build of every project
 let core = null;          // the first build also compiles the core, which all sketches share. The others wait for it
 /** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. */
-export async function buildFirmware(files, dir, report, { scheme, model, place }) {
-  const board = boardOf({ props: { model } });
+export async function buildFirmware(files, dir, report, { scheme, model, numbering, place }) {
+  const board = boardOf({ props: { model, numbering } });
   if (notReal(board)) return { ok: false, seconds: 0, warnings: [], libraries: [], errors: [{ file: '', line: 0, text: `${notReal(board)} Use the usual way for this board, without "Real hardware".` }] };
   // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other.
   const mine = Promise.allSettled([last.get(place), core]).then(() => make(files, join(dir, 'real', ino), report, scheme, place, board));
@@ -123,11 +123,11 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
   const schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
-  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, board.arduino).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name } });
+  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbnOf(board)).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary).then(() => true, () => false)) return { ...good(before.answer), same: true };
   report('Compiling the real firmware');
   await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more
-  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', `esp32:esp32:${board.arduino}`, '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
+  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', fqbnOf(board), '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
     { maxBuffer: 32 << 20, timeout: 900000, windowsHide: true, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } }, (error, stdout, stderr) => ready({ ok: !error, said: readAnswer(stdout), text: stderr || error?.message || '' })));
   let r = await build();
   if (!r.ok && !tools.data && !noCtags && /[\\/]ctags(?:\.exe)?\b.*:/.test(r.text + (r.said.error || ''))) { noCtags = true; r = await build(); }
@@ -146,7 +146,7 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   const all = readErrors(text, main).filter(once), isMine = m => m.file in files;
   const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = knownTroubles(used, files, board), warnings = all.filter(m => m.kind === 'warning' && isMine(m));
   if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]),
-    errors: all.some(m => m.kind === 'error') ? explainAll(all.filter(m => m.kind === 'error'), files, board, troubles) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
+    errors: all.some(m => m.kind === 'error') ? explainAll(all.filter(m => m.kind === 'error'), files, board, troubles) : troubles.some(t => t.refuses) ? troubles.filter(t => t.refuses) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
   const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, wanted);
   const addr2line = `${about.get('compiler.path') || ''}${about.get('compiler.prefix') || ''}addr2line${exe}`;
   const kind = 'lfs_mount' in places ? 'littlefs' : 'SPIFFS_mount' in places ? 'spiffs' : '', tool = join(about.get(`runtime.tools.mk${kind}.path`) || '', `mk${kind}${exe}`);

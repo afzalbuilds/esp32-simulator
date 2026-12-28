@@ -1,4 +1,4 @@
-// Memory with a special job. The simulated board has the usual memory only, and no PSRAM. The numbers are invented, see Esp.h.
+// Memory with a special job. Most of the simulated boards have the usual memory only, and no PSRAM. The numbers are invented, see Esp.h.
 #pragma once
 #include <stdbool.h>
 #include <stddef.h>

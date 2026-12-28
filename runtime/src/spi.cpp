@@ -15,6 +15,7 @@ bool SPIClass::begin(int8_t sck, int8_t miso, int8_t mosi, int8_t ss) {
   if (bus_ >= board.spis) { hint("The %s has only one SPI bus. Use SPI, or SPIClass(FSPI).", board.chip); return false; }
   bool own = sck == -1 && miso == -1 && mosi == -1 && ss == -1;
   const int8_t *usual = bus_ == board.spiBus ? board.spi : board.otherSpi;
+  for (int8_t *pin : {&sck, &miso, &mosi, &ss}) *pin = static_cast<int8_t>(gpioOf(*pin));
   if (own && usual_[0] >= 0) { own = false; sck = usual_[0]; miso = usual_[1]; mosi = usual_[2]; }
   if (own && usual[0] < 0) { hint("This SPI bus has no usual pins on the %s. Call begin(SCK, MISO, MOSI, SS) with the numbers of the pins.", board.name); return false; }
   sck_ = own ? usual[0] : sck;
@@ -27,6 +28,7 @@ bool SPIClass::begin(int8_t sck, int8_t miso, int8_t mosi, int8_t ss) {
   return true;
 }
 void SPIClass::end() { open_ = false; }
+int8_t SPIClass::pinSS() { return static_cast<int8_t>(ss_ < 0 ? -1 : numberOf(ss_)); }
 void SPIClass::setHwCs(bool use) { hardware_ = use; if (use && ss_ >= 0) { pinMode(static_cast<uint8_t>(ss_), OUTPUT); digitalWrite(static_cast<uint8_t>(ss_), !invert_); } }
 void SPIClass::setFrequency(uint32_t hertz) { if (hertz) settings_._clock = min<uint32_t>(hertz, 80000000); }
 void SPIClass::setClockDivider(uint32_t divider) { if (divider) setFrequency(80000000 / divider); }

@@ -276,6 +276,7 @@ const x = (await WebAssembly.instantiate(readFileSync(job.chip), { env: host }))
 function give(data, f) { const n = data.length, at = n ? x.chip_alloc(n) : 0; refresh(); if (n) u8.set(data, at); const r = f(at, n); if (n) x.chip_free(at, n); refresh(); return r; }
 const load = (kind, file) => { if (give(readFileSync(file), (at, n) => x.chip_load(kind, at, n))) throw new Error(`${file}: ${log.at(-1)}`); };
 x.chip_new(FLASH >> 20, 0x025a, 0x5e000000 + job.number);
+if (board.psramOn) x.chip_psram(board.psram);
 refresh();
 inbox = x.chip_inbox(); reply = x.chip_reply();
 load(0, job.rom);

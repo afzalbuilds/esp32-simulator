@@ -243,7 +243,8 @@ bool fs::SimFlashFS::begin(bool formatOnFail, const char *basePath, uint8_t maxO
   Lock lock(p_->m);
   std::error_code e;
   std::string folder = flashFolder(p_->name);
-  if (p_->name == "ffat") hint("FFat needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with FATFS.");
+  if (p_->name == "ffat" && !sim::board.fat) hint("FFat needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with FATFS.");
+  if (p_->name != "ffat" && sim::board.fat) hint("%s needs a partition for it, and the %s has one for FFat. In the Arduino IDE choose Tools > Partition Scheme > With SPIFFS partition (advanced), or use FFat.", p_->label.c_str(), sim::board.name);
   if (!disk::is_directory(folder, e)) {
     if (!formatOnFail) { hint("%s.begin() found no file system. A new board needs %s.begin(true) once: it formats the memory.", p_->label.c_str(), p_->label.c_str()); return false; }
     disk::create_directories(folder, e);
@@ -287,6 +288,7 @@ fs::SDFS::SDFS() : FS(std::make_shared<FSImpl>()) { p_->label = "SD"; p_->name =
 bool fs::SDFS::begin(uint8_t ssPin, SPIClass &spi, uint32_t, const char *mountpoint, uint8_t maxFiles, bool) {
   Lock lock(p_->m);
   int8_t sck, miso, mosi;
+  ssPin = static_cast<uint8_t>(sim::gpioOf(ssPin));
   spi.begin();
   spi.simPins(&sck, &miso, &mosi);
   pinMode(ssPin, OUTPUT); digitalWrite(ssPin, HIGH);

@@ -331,7 +331,24 @@ bool Ticker::active() const {
 static std::atomic<uint8_t> rgbValue;
 static bool isRgb(uint8_t pin) { return board.rgb >= 0 && pin == board.rgbName; }
 
+int sim::numberOf(int gpio) {
+  for (int i = 0; i < board.numbers; i++) if (board.gpios[i] == gpio) return i;
+  return board.numbers ? -1 : gpio;
+}
+int sim::gpioOf(int number) {
+  if (!board.numbers || number < 0) return number;
+  if (number < board.numbers) return board.gpios[number];
+  hint("There is no pin %d. On the %s, a sketch writes the number of the pin and not the GPIO: %s.", number, board.name, board.numbersInWords);
+  return -1;
+}
+int8_t digitalPinToGPIONumber(int8_t number) {
+  if (number < 0) hint("There is no pin %d.", number);
+  return static_cast<int8_t>(gpioOf(number));
+}
+int8_t gpioNumberToDigitalPin(int8_t gpio) { return static_cast<int8_t>(numberOf(gpio)); }
+
 static bool badPin(uint8_t pin, const char *what) {
+  if (board.numbers && pin == 255) return true;   // the page knows it already
   if (isRgb(pin)) {
     const std::string name = board.rgb == board.rgbAt ? "RGB_BUILTIN" : std::to_string(board.rgbAt);
     hint("%s does not work with RGB_BUILTIN. This light understands only colors: rgbLedWrite(%s, red, green, blue), each from 0 to 255. Libraries for such lights need its GPIO: %d.", what, name.c_str(), board.rgbAt);
@@ -346,7 +363,16 @@ static bool badPin(uint8_t pin, const char *what) {
   return false;
 }
 static bool isOutput(uint8_t pin) { return (pins[pin].mode & OUTPUT) == OUTPUT; }
-static struct Pwm { bool on = false; uint32_t frequency = 0, duty = 0; uint8_t bits = 8; int8_t channel = -1; bool turned = false; uint32_t fade = 0; } pwm[kPins];
+static struct Pwm {
+  bool on = false; uint32_t frequency = 0, duty = 0; uint8_t bits = 8; int8_t channel = -1; bool turned = false; uint32_t fade = 0;
+  /** The part of the time that the pin is HIGH, from 0 to 1. */
+  double share() const { double d = duty >= (1u << bits) - 1 ? 1.0 : duty / static_cast<double>(1u << bits); return turned ? 1 - d : d; }
+} pwm[kPins];
+
+/** The newer chips do what the official package does, also when that is a surprise: only pinMode() gives a pin to digitalWrite(), and PWM or analogRead() take it away again.
+    The first ESP32 is more friendly than a real board here, because old projects count on it. docs/LIMITS.md says it. */
+static bool strict() { return board.open != 0; }
+static bool taken[kPins];   // by PWM, since the last pinMode()
 static uint8_t adcBits = 12;
 
 // The page draws about 30 pictures a second, but a pin can switch a million times. When it changes more than once during one
@@ -450,9 +476,10 @@ static void writeTick() {
   for (int pin = 0; pin < kPins; pin++) {
     uint64_t since = tooEarly[pin];
     if (!since || realMicros() - since < 500000 || !tooEarly[pin].compare_exchange_strong(since, 0)) continue;
+    if (strict() && taken[pin]) { hint("digitalWrite on GPIO %d has no effect, because analogWrite(), ledcAttach() or tone() took the pin. Call pinMode(%d, OUTPUT) again.", pin, numberOf(pin)); continue; }
     if (isOutput(static_cast<uint8_t>(pin))) continue;
-    if (pins[pin].mode == INPUT && pins[pin].output) hint("digitalWrite on GPIO %d has no effect, because the pin is an input. For the pull-up resistor use pinMode(%d, INPUT_PULLUP).", pin, pin);
-    else hint("digitalWrite on GPIO %d has no effect. Call pinMode(%d, OUTPUT) first.", pin, pin);
+    if (pins[pin].mode == INPUT && pins[pin].output) hint("digitalWrite on GPIO %d has no effect, because the pin is an input. For the pull-up resistor use pinMode(%d, INPUT_PULLUP).", pin, numberOf(pin));
+    else hint("digitalWrite on GPIO %d has no effect. Call pinMode(%d, OUTPUT) first.", pin, numberOf(pin));
   }
 }
 
@@ -460,8 +487,8 @@ static void endRmt(uint8_t pin);
 static void setMode(uint8_t pin, uint8_t mode) {
   endRmt(pin);
   if ((mode & OUTPUT) == OUTPUT) { tooEarly[pin] = 0; wasOutput[pin] = true; }
-  bool same = pins[pin].mode == mode && !pwm[pin].on;
-  pwm[pin].on = false;
+  bool same = pins[pin].mode == mode && !pwm[pin].on, late = strict() && pwm[pin].on;   // late: during PWM, the page did not hear of a new level
+  pwm[pin].on = taken[pin] = false;
   if (dacOff(pin)) { queue("V " + std::to_string(pin)); same = false; }
   pins[pin].mode = mode;
   if (oneWireMode(pin, mode)) return;
@@ -471,7 +498,7 @@ static void setMode(uint8_t pin, uint8_t mode) {
   char line[60];
   snprintf(line, sizeof line, "M %d %d %llu", pin, mode, static_cast<unsigned long long>(realMicros()));
   queue(line);
-  if (isOutput(pin) && pins[pin].output) queue((pins[pin].exact ? "w " : "W ") + std::to_string(pin) + " 1 " + std::to_string(realMicros()));   // the pin remembers its last level
+  if (isOutput(pin) && (pins[pin].output || late)) queue((pins[pin].exact ? "w " : "W ") + std::to_string(pin) + (pins[pin].output ? " 1 " : " 0 ") + std::to_string(realMicros()));   // the pin remembers its last level
   outputsChanged();
 }
 
@@ -486,6 +513,7 @@ static void setLevel(uint8_t pin, uint8_t value) {
     setBit(simPortOut[pin / 32], pin, value);
     if (value) portKnown[pin / 32] |= 1u << (pin & 31); else portKnown[pin / 32] &= ~(1u << (pin & 31));
   }
+  if (strict() && pwm[pin].on) { pins[pin].output = value; return; }   // the level waits for the end of PWM
   setBit(portIn[pin / 32], pin, value);
   bool changed = pins[pin].output != value || pwm[pin].on;
   if (!pins[pin].mode) return;   // since version 3 of the core, a pin does nothing before pinMode()
@@ -518,9 +546,10 @@ void digitalWrite(uint8_t pin, uint8_t value) {
   if (isRgb(pin)) { rgbValue = value; const uint8_t v = value ? RGB_BRIGHTNESS : 0; rgbLedWrite(pin, v, v, v); return; }
   if (badPin(pin, "digitalWrite")) return;
   checkpoint();
-  setLevel(pin, value ? HIGH : LOW);
+  bool refused = strict() && (taken[pin] || pins[pin].mode == ANALOG);
+  if (!refused) setLevel(pin, value ? HIGH : LOW);
   uint64_t never = 0;
-  if (!isOutput(pin) && !wasOutput[pin]) tooEarly[pin].compare_exchange_strong(never, realMicros() + 1);
+  if (refused || (!isOutput(pin) && !wasOutput[pin])) tooEarly[pin].compare_exchange_strong(never, realMicros() + 1);
 }
 
 /** The level at the pin, or kFloating. */
@@ -528,7 +557,7 @@ static int levelAt(uint8_t pin) {
   int level;
   if (oneWireRead(pin, &level) || pulsesRead(pin, &level) || dhtRead(pin, &level)) return level;
   uint8_t mode = pins[pin].mode;
-  if (pwm[pin].on) { const Pwm &p = pwm[pin]; return p.frequency && fmod(static_cast<double>(sim::now()) * p.frequency / 1e6, 1.0) < p.duty / static_cast<double>(1u << p.bits); }
+  if (pwm[pin].on) { const Pwm &p = pwm[pin]; return p.frequency && fmod(static_cast<double>(sim::now()) * p.frequency / 1e6, 1.0) < p.share(); }
   if ((mode & OUTPUT) == OUTPUT && !(mode & OPEN_DRAIN && pins[pin].output)) return pins[pin].output;
   if (channel < 0) return (mode & PULLUP) == PULLUP ? kHigh : kLow;   // an object of a library already reads before setup(), and the parts are not there yet
   sync();
@@ -538,6 +567,10 @@ int digitalRead(uint8_t pin) {
   if (isRgb(pin)) return rgbValue;   // what digitalWrite() said last
   if (badPin(pin, "digitalRead")) return LOW;
   checkpoint();
+  if (strict() && !pwm[pin].on && channel >= 0) {
+    if (!pins[pin].mode && !among(board.open, pin)) { hint("digitalRead: GPIO %d gives always LOW before pinMode(). Call pinMode(%d, INPUT) first.", pin, numberOf(pin)); return LOW; }
+    if (pins[pin].mode == ANALOG) { hint("digitalRead: GPIO %d gives always LOW after analogRead(). Call pinMode(%d, INPUT) again.", pin, numberOf(pin)); return LOW; }
+  }
   int level = levelAt(pin);
   if (level != kFloating) return level;
   if (dht[pin].present) return HIGH;
@@ -556,6 +589,10 @@ uint32_t analogReadMilliVolts(uint8_t pin) {
   if (!adc1 && !adc2) { hint("GPIO %d cannot read analog values. Use %s.", pin, board.analogPins); return 0; }
   if (adc2 && board.adc2Never) { hint("GPIO %d cannot read analog values. It belongs to the second converter of the %s, and that one does not work right. Use %s.", pin, board.chip, board.analogPins); return 0; }
   if (adc2 && WiFi.getMode() != WIFI_OFF) { hint("GPIO %d cannot read analog values while Wi-Fi is on. Use %s.", pin, board.analogPins); return 0; }
+  if (strict() && pins[pin].mode != ANALOG) {
+    if (!isOutput(pin) && pins[pin].mode & (PULLUP | PULLDOWN)) hint("analogRead() switched the resistor of pinMode() at GPIO %d off. Use a real resistor in your circuit.", pin);
+    setMode(pin, ANALOG);
+  }
   sync();
   int mv = pins[pin].millivolts;
   if (mv < 0) { hint("GPIO %d is not connected. Its analog value has no meaning.", pin); return (realMicros() / 9000 * 2654435761u >> 16) % 900; }
@@ -587,11 +624,9 @@ static void sendPwm(uint8_t pin) {
   Pwm &p = pwm[pin];
   endFast(pin);
   if (dacOff(pin)) queue("V " + std::to_string(pin));
-  p.on = true;
+  p.on = taken[pin] = true;
   pins[pin].mode = OUTPUT;
-  double duty = p.duty >= (1u << p.bits) - 1 ? 1.0 : p.duty / static_cast<double>(1u << p.bits);
-  if (p.turned) duty = 1 - duty;
-  send("P %d %.6f %u", pin, p.frequency ? duty : 0.0, p.frequency);
+  send("P %d %.6f %u", pin, p.frequency ? p.share() : 0.0, p.frequency);
   outputsChanged();
 }
 static bool possible(uint32_t frequency, uint8_t bits) {
@@ -659,7 +694,8 @@ uint32_t ledcChangeFrequency(uint8_t pin, uint32_t frequency, uint8_t bits) {
   return frequency;
 }
 bool ledcOutputInvert(uint8_t pin, bool invert) { if (pin >= kPins || !pwm[pin].on) return false; pwm[pin].turned = invert; sendPwm(pin); return true; }
-bool ledcDetach(uint8_t pin) { if (pin >= kPins || !pwm[pin].on) return false; pwm[pin] = Pwm(); pins[pin].output = 0; send("W %d 0", pin); outputsChanged(); return true; }
+static void endPwm(uint8_t pin) { if (!strict()) pins[pin].output = 0; send("W %d %d", pin, pins[pin].output.load()); outputsChanged(); }   // strict: back to the level that digitalWrite() gave it before
+bool ledcDetach(uint8_t pin) { if (pin >= kPins || !pwm[pin].on) return false; pwm[pin] = Pwm(); endPwm(pin); return true; }
 
 static void fadeStep(uint8_t pin, uint32_t id, uint32_t from, uint32_t to, uint64_t start, uint64_t us, std::function<void()> done) {
   Pwm &p = pwm[pin];
@@ -701,9 +737,12 @@ void tone(uint8_t pin, unsigned int frequency, unsigned long duration) {
   pwm[pin] = Pwm();
   pwm[pin].frequency = frequency; pwm[pin].duty = 512; pwm[pin].bits = 10;
   sendPwm(pin);
-  if (duration) interruptAt(realMicros() + duration * 1000ULL, [pin, id] { if (toneId[pin] == id) noTone(pin); });
+  if (duration) interruptAt(realMicros() + duration * 1000ULL, [pin, id] {
+    if (toneId[pin] != id) return;
+    if (strict()) { pwm[pin].duty = 0; sendPwm(pin); } else noTone(pin);   // strict: silent, but the pin belongs to PWM until noTone()
+  });
 }
-void noTone(uint8_t pin) { if (pin < kPins && pwm[pin].on) { ++toneId[pin]; pwm[pin].on = false; pins[pin].output = 0; send("W %d 0", pin); outputsChanged(); } }
+void noTone(uint8_t pin) { if (pin < kPins && pwm[pin].on) { ++toneId[pin]; pwm[pin].on = false; endPwm(pin); } }
 
 unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout) {
   unsigned long width;
@@ -718,12 +757,15 @@ unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout) {
   return micros() - rise;
 }
 
+// These two want the GPIOs, on every board. The sketch may have written the numbers of the pins: the page says so before the start, and a second message would only confuse.
+static void swapped(uint8_t dataPin, uint8_t clockPin) { for (uint8_t pin : {dataPin, clockPin}) if (pin < board.numbers && isOutput(static_cast<uint8_t>(gpioOf(pin)))) tooEarly[pin] = 0; }
 void shiftOut(uint8_t dataPin, uint8_t clockPin, uint8_t order, uint8_t value) {
   for (int i = 0; i < 8; i++) {
     digitalWrite(dataPin, bitRead(value, order == LSBFIRST ? i : 7 - i));
     digitalWrite(clockPin, HIGH);
     digitalWrite(clockPin, LOW);
   }
+  swapped(dataPin, clockPin);
 }
 uint8_t shiftIn(uint8_t dataPin, uint8_t clockPin, uint8_t order) {
   uint8_t value = 0;
@@ -732,6 +774,7 @@ uint8_t shiftIn(uint8_t dataPin, uint8_t clockPin, uint8_t order) {
     value |= digitalRead(dataPin) << (order == LSBFIRST ? i : 7 - i);
     digitalWrite(clockPin, LOW);
   }
+  swapped(clockPin, clockPin);
   return value;
 }
 
@@ -895,7 +938,7 @@ bool rmtInit(int pin, rmt_ch_dir_t direction, rmt_reserve_memsize_t, uint32_t he
 }
 peripheral_bus_type_t perimanGetPinBusType(uint8_t pin) {
   if (pin >= kPins) return ESP32_BUS_TYPE_INIT;
-  return rmt[pin].on ? ESP32_BUS_TYPE_RMT_TX : pwm[pin].on ? ESP32_BUS_TYPE_LEDC : pins[pin].mode ? ESP32_BUS_TYPE_GPIO : ESP32_BUS_TYPE_INIT;
+  return rmt[pin].on ? ESP32_BUS_TYPE_RMT_TX : pwm[pin].on ? ESP32_BUS_TYPE_LEDC : pins[pin].mode && !(strict() && taken[pin]) ? ESP32_BUS_TYPE_GPIO : ESP32_BUS_TYPE_INIT;
 }
 bool rmtDeinit(int pin) { if (pin < 0 || pin >= kPins) return false; rmt[pin].on = false; return true; }
 bool rmtSetEOT(int, uint8_t) { return true; }
@@ -956,7 +999,7 @@ static uint32_t bits(int group, bool (*on)(uint8_t)) { uint32_t v = 0; for (int 
 uint32_t sim::readRegister(int which) {
   auto out = [](uint8_t p) { return pins[p].output != 0; };
   auto enabled = [](uint8_t p) { return isOutput(p); };
-  auto in = [](uint8_t p) { return pins[p].mode && levelAt(p) == kHigh; };
+  auto in = [](uint8_t p) { return (pins[p].mode || among(board.open, p)) && levelAt(p) == kHigh; };
   switch (which) { case 0: return bits(0, out); case 3: return bits(1, out); case 6: return bits(0, enabled); case 9: return bits(1, enabled); case 12: return bits(0, in); case 13: return bits(1, in); default: return 0; }
 }
 void sim::writeRegister(int which, uint32_t value) {
@@ -1099,6 +1142,7 @@ int main() {
   { std::lock_guard<std::mutex> lock(fastMutex); for (Fast &f : fast) { uint8_t level = f.level; f = Fast{}; f.level = level; } }   // the time begins now
   bootTime = port::micros();
   simLoadRtcMemory();
+  for (uint8_t pin = 0; pin < kPins; pin++) if (among(board.high, pin)) { analogWrite(pin, 255); pins[pin].mode = 0; taken[pin] = false; }   // PWM has them, and a sketch must call pinMode() as for any other pin
   try {
     setup();
     for (;;) {

@@ -1,5 +1,8 @@
 // FastLED talks directly to the chip. But it also has a mode for computers without any chip. The simulator uses this mode, and
 // takes the colors at the place where FastLED only pretends to send them.
+#ifdef SIM_LIBRARY_FastLED
+#define SIM_RAW_PINS   // its numbers are those of the GPIOs, on every board
+#endif
 #ifdef __cplusplus
 #include <Arduino.h>
 #if !__has_include(<platforms/stub/clockless_channel_engine_stub.h>) || !__has_include(<platforms/shared/bitbang/bus_traits.h>)

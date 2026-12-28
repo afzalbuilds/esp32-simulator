@@ -1,0 +1,17 @@
+{
+  "title": "The numbers of an Arduino Nano ESP32",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60, "props": { "model": "Arduino Nano ESP32" } },
+    { "id": "pot1", "type": "potentiometer", "x": 60, "y": 60, "input": { "value": 70 } },
+    { "id": "oled1", "type": "oled", "x": 60, "y": 300 },
+    { "id": "button1", "type": "button", "x": 660, "y": 380 },
+    { "id": "reader1", "type": "rfid", "x": 660, "y": 60 }
+  ],
+  "wires": [
+    { "from": "pot1.sig", "to": "board.A1" }, { "from": "pot1.vcc", "to": "board.3V3" }, { "from": "pot1.gnd", "to": "board.GND.1" },
+    { "from": "oled1.sda", "to": "board.A4" }, { "from": "oled1.scl", "to": "board.A5" }, { "from": "oled1.vcc", "to": "board.3V3" }, { "from": "oled1.gnd", "to": "board.GND.1" },
+    { "from": "button1.1b", "to": "board.D2" }, { "from": "button1.2b", "to": "board.GND.2" },
+    { "from": "reader1.cs", "to": "board.D10" }, { "from": "reader1.sck", "to": "board.D13" }, { "from": "reader1.mosi", "to": "board.D11" }, { "from": "reader1.miso", "to": "board.D12" }, { "from": "reader1.rst", "to": "board.3V3" }, { "from": "reader1.gnd", "to": "board.GND.2" }, { "from": "reader1.vcc", "to": "board.3V3" },
+    { "from": "board.D3", "to": "board.D4" }
+  ]
+}

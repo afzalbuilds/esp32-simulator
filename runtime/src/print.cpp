@@ -118,6 +118,7 @@ bool HardwareSerial::monitor() const { return !number_ && !sim::board.usb; }
 void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t rx, int8_t tx, bool, unsigned long, uint8_t) {
   Guard lock(s_->m);
   baud_ = static_cast<uint32_t>(baud ? baud : 115200);
+  rx = static_cast<int8_t>(sim::gpioOf(rx)); tx = static_cast<int8_t>(sim::gpioOf(tx));
   if (monitor()) { sim::send("B %u", baud_); sim::outputsChanged(); sim::sync(); return; }   // the text goes another way than this message and must not come first
   if (number_ >= sim::board.uarts) { sim::hint("The %s has only the serial ports 0%s.", sim::board.chip, sim::board.uarts > 2 ? ", 1 and 2" : " and 1"); baud_ = 0; return; }
   if (number_ == sim::board.slowUart && ((rx >= 0 && rx != s_->rx) || (tx >= 0 && tx != s_->tx))) { sim::hint("Serial%d of the %s works only at GPIO %d (RX) and GPIO %d (TX). Use Serial1 for other pins.", number_, sim::board.chip, s_->rx, s_->tx); baud_ = 0; return; }
@@ -128,7 +129,7 @@ void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t rx, int8_t tx, b
   s_->buffer.clear(); s_->onTheWay.clear();
   sim::send("U %d %d %d %u", number_, s_->rx, s_->tx, baud_);
 }
-bool HardwareSerial::setPins(int8_t rx, int8_t tx, int8_t, int8_t) { if (rx >= 0) s_->rx = rx; if (tx >= 0) s_->tx = tx; if (baud_ && !monitor()) begin(baud_); return true; }
+bool HardwareSerial::setPins(int8_t rx, int8_t tx, int8_t, int8_t) { if (rx >= 0) s_->rx = static_cast<int8_t>(sim::gpioOf(rx)); if (tx >= 0) s_->tx = static_cast<int8_t>(sim::gpioOf(tx)); if (baud_ && !monitor()) begin(baud_); return true; }
 void HardwareSerial::updateBaudRate(unsigned long baud) { begin(baud); }
 void HardwareSerial::end(bool) { flush(); Guard lock(s_->m); baud_ = 0; if (!monitor()) sim::send("U %d -1 -1 0", number_); else sim::send("B 0"); }
 size_t HardwareSerial::setRxBufferSize(size_t size) { s_->bufferSize = size > 128 ? size : 128; return s_->bufferSize; }

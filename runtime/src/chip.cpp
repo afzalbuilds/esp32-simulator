@@ -153,7 +153,8 @@ bool setCpuFrequencyMhz(uint32_t mhz) { for (int ok : board.mhz) if (ok && mhz =
 uint32_t getXtalFrequencyMhz() { return 40; }
 uint32_t getApbFrequency() { return megahertz >= 80 ? 80000000 : megahertz * 1000000; }
 float temperatureRead() { return 53.33f; }
-bool psramFound() { return false; }
+bool psramFound() { return board.psram[0] > 0; }
+bool psramInit() { return psramFound(); }
 static uint8_t boardNumber() { const char *n = getenv("SIM_BOARD"); return n ? static_cast<uint8_t>(atoi(n)) : 1; }
 esp_err_t esp_efuse_mac_get_default(uint8_t *mac) { const uint8_t m[6] = {0x02, 0x5a, 0x5e, 0, 0, boardNumber()}; memcpy(mac, m, 6); return ESP_OK; }
 static uint8_t otherMac[2][6]; static bool hasOther[2];   // esp_wifi_set_mac()
@@ -173,18 +174,26 @@ uint32_t EspClass::getHeapSize() { return board.heap[0]; }
 uint32_t EspClass::getFreeHeap() { return board.heap[1]; }
 uint32_t EspClass::getMinFreeHeap() { return board.heap[2]; }
 uint32_t EspClass::getMaxAllocHeap() { return board.heap[3]; }
+uint32_t EspClass::getPsramSize() { return board.psram[0]; }
+uint32_t EspClass::getFreePsram() { return board.psram[1]; }
+uint32_t EspClass::getMinFreePsram() { return board.psram[2]; }
+uint32_t EspClass::getMaxAllocPsram() { return board.psram[3]; }
 void EspClass::deepSleep(uint64_t us) { esp_deep_sleep(us); }
-// Memory. A sketch that asks for PSRAM gets none, as on this board.
-static size_t memory(uint32_t caps, size_t size) { return caps & MALLOC_CAP_SPIRAM ? 0 : size; }
-void *heap_caps_malloc(size_t size, uint32_t caps) { return memory(caps, 1) ? malloc(size) : nullptr; }
-void *heap_caps_calloc(size_t count, size_t size, uint32_t caps) { return memory(caps, 1) ? calloc(count, size) : nullptr; }
-void *heap_caps_realloc(void *old, size_t size, uint32_t caps) { return memory(caps, 1) ? realloc(old, size) : nullptr; }
+// Memory. A sketch that asks for PSRAM gets none on most boards. Nothing is measured, but a piece that is bigger than all of the PSRAM is refused.
+static size_t memory(uint32_t caps, int which) { return caps & MALLOC_CAP_SPIRAM ? board.psram[which] : board.heap[which]; }
+static bool fits(size_t size, uint32_t caps) { return !(caps & MALLOC_CAP_SPIRAM) || (psramFound() && size <= board.psram[3]); }
+void *heap_caps_malloc(size_t size, uint32_t caps) { return fits(size, caps) ? malloc(size) : nullptr; }
+void *heap_caps_calloc(size_t count, size_t size, uint32_t caps) { return fits(count * size, caps) ? calloc(count, size) : nullptr; }
+void *heap_caps_realloc(void *old, size_t size, uint32_t caps) { return fits(size, caps) ? realloc(old, size) : nullptr; }
 void heap_caps_free(void *old) { free(old); }
-size_t heap_caps_get_total_size(uint32_t caps) { return memory(caps, ESP.getHeapSize()); }
-size_t heap_caps_get_free_size(uint32_t caps) { return memory(caps, ESP.getFreeHeap()); }
-size_t heap_caps_get_minimum_free_size(uint32_t caps) { return memory(caps, ESP.getMinFreeHeap()); }
-size_t heap_caps_get_largest_free_block(uint32_t caps) { return memory(caps, ESP.getMaxAllocHeap()); }
-void heap_caps_get_info(multi_heap_info_t *i, uint32_t caps) { *i = {memory(caps, ESP.getFreeHeap()), memory(caps, ESP.getHeapSize() - ESP.getFreeHeap()), memory(caps, ESP.getMaxAllocHeap()), memory(caps, ESP.getMinFreeHeap()), memory(caps, 200), memory(caps, 10), memory(caps, 210)}; }
+void *ps_malloc(size_t size) { return heap_caps_malloc(size, MALLOC_CAP_SPIRAM); }
+void *ps_calloc(size_t count, size_t size) { return heap_caps_calloc(count, size, MALLOC_CAP_SPIRAM); }
+void *ps_realloc(void *old, size_t size) { return heap_caps_realloc(old, size, MALLOC_CAP_SPIRAM); }
+size_t heap_caps_get_total_size(uint32_t caps) { return memory(caps, 0); }
+size_t heap_caps_get_free_size(uint32_t caps) { return memory(caps, 1); }
+size_t heap_caps_get_minimum_free_size(uint32_t caps) { return memory(caps, 2); }
+size_t heap_caps_get_largest_free_block(uint32_t caps) { return memory(caps, 3); }
+void heap_caps_get_info(multi_heap_info_t *i, uint32_t caps) { size_t some = memory(caps, 0) ? 1 : 0; *i = {memory(caps, 1), memory(caps, 0) - memory(caps, 1), memory(caps, 3), memory(caps, 2), some * 200, some * 10, some * 210}; }
 bool heap_caps_check_integrity_all(bool) { return true; }
 uint32_t esp_get_free_heap_size() { return ESP.getFreeHeap(); }
 uint32_t esp_get_minimum_free_heap_size() { return ESP.getMinFreeHeap(); }

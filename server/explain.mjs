@@ -2,6 +2,7 @@
 // only says that a name is unknown. These sentences say what to write instead. They are true for the Arduino IDE, too.
 import { range } from '../parts/boards/chips.mjs';
 import { pinOf, pinsInWords } from '../parts/boards/index.mjs';
+import { blank } from './sketch.mjs';
 
 const since = 'since version 3 of the ESP32 package';
 const names = [
@@ -25,6 +26,7 @@ const onBoard = b => {
     !b.led && !b.rgb && [/\bLED_BUILTIN\b/, `The ${b.name} has no LED for the sketch. Connect one with a pin and use its ${b.numbered ? 'number, for example 4' : 'name, for example D10'}.`],
     !chip.dac && [/\b(dacWrite|dacDisable|DAC[12])\b/, `The ${chip.name} has no real analog outputs. Use analogWrite(): that is PWM.`],
     !range(chip.touch).length && [/\b(touchRead|touchAttachInterrupt\w*|touchDetachInterrupt|touchSleepWakeUpEnable|esp_sleep_enable_touchpad_wakeup|T\d+)\b/, `The ${chip.name} has no touch pins.`],
+    range(chip.touch).length && !b.names.T1 && [/\bT\d+'/, `The ${b.name} has no names like T0 for touch pins. Write touchRead(${pinOf(range(chip.touch).find(n => pinOf(n, b)), b)}) for example. The other pins for it: ${pinsInWords(chip.touch, b)}.`],
     !chip.classic && [/\bBluetoothSerial\b/, `The ${chip.name} has only Bluetooth LE, so BluetoothSerial does not exist there. The example "Bluetooth LE" shows the other way.`],
     chip.uart.length < 3 && [/'?Serial2\b/, `The ${chip.name} has no Serial2. For another device use Serial1.begin(9600, SERIAL_8N1, ${port});`],
     b.usb && [/too many arguments|no matching (member )?function/i, `On this board Serial is the USB socket. It has no pins. For another device use Serial1.begin(9600, SERIAL_8N1, ${port});`, /\bSerial\.begin\s*\(/],
@@ -33,9 +35,14 @@ const onBoard = b => {
     !chip.counters && [/\bpcnt_\w+/, `The ${chip.name} has no pulse counter. Count with attachInterrupt().`],
     chip.i2c < 2 && [/\bWire1\b/, `The ${chip.name} has only one I2C bus: Wire.`],
     chip.name !== 'ESP32' && [/\bVSPI\b/, 'This chip has other names for SPI. Write FSPI, or use SPI.'],
+    b.numbers && [/'digitalPinToGPIONumber' is not a type|type name 'digitalPinToGPIONumber'/, `For the ${b.name}, the ESP32 package changes the words pinMode, digitalWrite, digitalRead and others of this kind. So a class cannot have a function with such a name, also not in a library. ${legacy}`],
+    b.trio && [/\bRGB_BUILTIN\b/, `The ${b.name} has a light with three pins: LED_RED, LED_GREEN and LED_BLUE. LOW switches a color on: digitalWrite(LED_RED, LOW);`],
+    !b.trio && [/\bLED_(RED|GREEN|BLUE)'/, `The ${b.name} does not have these names. They are for boards with three lights, for example the Arduino Nano ESP32.`],
     !b.numbered && [/\b(D\d+|A\d+)'/, `The ${b.name} has these pins: ${pinsInWords([...b.printed.keys()].filter(n => /^D\d/.test(b.printed.get(n))).join(' '), b)}. Analog: ${Object.keys(b.names).filter(n => /^A\d/.test(n)).join(', ')}.`]
   ].filter(Boolean);
 };
+/** The other way to count the pins, for a board with numbers of its own. */
+const legacy = 'Choose the Pin Numbering "By GPIO number (legacy)", and write names in the sketch: D4 and not 4.';
 /** What a message of the compiler means, or ''. line: this line of the sketch. Some rules have a second sign for it. */
 const explain = (text, board, line = '') => (board ? [...onBoard(board), ...names] : names).find(([sign, , code]) => sign.test(text) && (!code || code.test(line)))?.[1] || '';
 /** Adds to each error what it means. Every explanation comes only once. files: { name: text } of the sketch. troubles: from knownTroubles(). They come first. A library that does not know this chip has many errors inside of itself. They say nothing to a beginner, so they go. */
@@ -47,18 +54,23 @@ export function explainAll(errors, files, board, troubles = []) {
 
 // These libraries do not work on a real board with one of the newer chips. TFT_eSPI does work here in the usual way, because runtime/compat helps it. Nothing may pretend to work, so the page says it.
 // Each line was tried as real firmware with the ESP32 package 3.3.7: [library, newest version with this trouble, chip, what to say, the lines in the sketch that repair it].
+// "numbers" instead of a chip: every board where a sketch writes other numbers than those of the GPIOs. A pattern instead of a library: a function of the ESP32 package itself.
 const refused = (chip, more = '') => `does not know the ${chip}. The Arduino IDE cannot make a program for a real board with it.${more}`;
 const troubles = [
   ['OneWire', '2.3.8', 'esp32c6', refused('ESP32-C6', ' Choose another board, for example the XIAO ESP32C3.')],
   ['TFT_eSPI', '2.5.43', 'esp32c6', refused('ESP32-C6', ' Use another library for the display, for example Adafruit ILI9341.')],
   ['TFT_eSPI', '2.5.43', 'esp32s3', 'does not work on a real ESP32-S3 without two more lines in the file tft_setup.h: #define USE_FSPI_PORT and #define TFT_MISO <MISO>', [/^\s*#\s*define\s+USE_[FH]SPI_PORT\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]],
-  ['TFT_eSPI', '2.5.43', 'esp32c3', 'does not work on a real ESP32-C3 without four more lines in the file tft_setup.h. They are in docs/BOARDS.md, in the part about libraries.', [/^\s*#\s*define\s+REG_SPI_BASE\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]]
+  ['TFT_eSPI', '2.5.43', 'esp32c3', 'does not work on a real ESP32-C3 without four more lines in the file tft_setup.h. They are in docs/BOARDS.md, in the part about libraries.', [/^\s*#\s*define\s+REG_SPI_BASE\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]],
+  ['Adafruit NeoPixel', '1.16.0', 'numbers', `cannot be built for a real <BOARD> with the usual setting. ${legacy}`],
+  ...[['OneWire', '2.3.8'], ['ESP32Servo', '6.0.0'], [/\bshift(Out|In)(?=\s*\()/, '']].map(([name, version]) => [name, version, 'numbers', `wants the GPIO, and not the number of the pin. ${legacy}`, [/\bdigitalPinToGPIONumber\s*\(/]])
 ];
 const older = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)), i = x.findIndex((n, k) => n !== y[k]); return i < 0 || x[i] < (y[i] ?? 0); };   // or the same version
 /** What somebody must know about the libraries of a sketch before they buy a board with this chip. libraries: [{ name, version }]. */
 export const knownTroubles = (libraries, files, board) => troubles.flatMap(([name, version, chip, text, repair]) => {
-  const l = chip === board.chipId && libraries.find(l => l.name === name && older(l.version, version)), code = Object.values(files).join('\n');
-  return l && !repair?.every(line => line.test(code)) ? [{ file: '', line: 0, kind: 'warning', text: `${name} ${l.version} ${text.replace('<MISO>', written(board.names.MISO, board))}`, ...(repair ? {} : { refuses: name }) }] : [];
+  if (chip === 'numbers' ? !board.numbers : chip !== board.chipId) return [];
+  const code = Object.values(files).join('\n'), used = name instanceof RegExp, [file, at] = used && Object.entries(files).map(([f, t]) => [f, blank(t)]).find(([, t]) => name.test(t)) || ['', ''], l = used ? file && { name: `${name.exec(at)[0]}()` } : libraries.find(l => l.name === name && older(l.version, version));
+  if (!l || repair?.every(line => line.test(code))) return [];
+  return [{ file, line: used ? at.slice(0, name.exec(at).index).split('\n').length : 0, kind: 'warning', text: `${l.name} ${l.version ? `${l.version} ` : ''}${text.replace('<MISO>', written(board.names.MISO, board)).replace('<BOARD>', board.name)}`, ...(repair ? {} : { refuses: name }) }];
 });
 
 const headers = {

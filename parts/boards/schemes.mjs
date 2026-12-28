@@ -10,7 +10,9 @@ const all = {
   default_8MB: ['Default with spiffs (3MB APP/1.5MB SPIFFS)', 0x330000],
   max_app_8MB: ['Maximum APP (7.9MB APP No OTA/No FS)', 0x7E0000],
   '8MB': ['8M with spiffs (3MB APP/1.5MB SPIFFS)', 0x330000, 8, 'default_8MB'],   // the same table, with other words on the official boards
-  app3M_fat9M_16MB: ['16M Flash (3MB APP/9.9MB FATFS)', 0x300000, 16]
+  app3M_fat9M_16MB: ['16M Flash (3MB APP/9.9MB FATFS)', 0x300000, 16],
+  nano_fat: ['With FAT partition (default)', 0x300000, undefined, 'app3M_fat9M_fact512k_16MB'],   // the two of the Arduino Nano ESP32
+  nano_spiffs: ['With SPIFFS partition (advanced)', 0x300000, undefined, 'app3M_spiffs9M_fact512k_16MB']
 };
 /** For a board: { words: [table, bytes, flash] }. The first one is what the Arduino IDE takes without a choice, the last one has the most room for the program. */
 export const schemesOf = board => Object.fromEntries(board.schemes.split(' ').map(name => { const [words, bytes, flash, table = name] = all[name]; return [words, [table, bytes, flash]]; }));
