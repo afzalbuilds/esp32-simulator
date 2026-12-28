@@ -22,7 +22,7 @@ const onBoard = b => {
     !chip.dac && [/\b(dacWrite|dacDisable|DAC[12])\b/, `The ${chip.name} has no real analog outputs. Use analogWrite(): that is PWM.`],
     !range(chip.touch).length && [/\b(touchRead|touchAttachInterrupt\w*|touchDetachInterrupt|touchSleepWakeUpEnable|esp_sleep_enable_touchpad_wakeup|T\d+)\b/, `The ${chip.name} has no touch pins.`],
     chip.uart.length < 3 && [/'?Serial2\b/, `The ${chip.name} has no Serial2. For another device use Serial1.begin(9600, SERIAL_8N1, ${rx}, ${tx});`],
-    b.usb && [/(function call to 'begin'|call to member function 'begin'|no matching function for call to .HWCDC::begin|Too many arguments to function call, expected at most single argument)/i, `On this board Serial is the USB socket. It has no pins. For another device use Serial1.begin(9600, SERIAL_8N1, ${rx}, ${tx});`],
+    b.usb && [/too many arguments|no matching (member )?function/i, `On this board Serial is the USB socket. It has no pins. For another device use Serial1.begin(9600, SERIAL_8N1, ${rx}, ${tx});`, /\bSerial\.begin\s*\(/],
     !chip.wake.ext0 && [/\besp_sleep_enable_ext0_wakeup\b/, `The ${chip.name} cannot do that. Write ${wake}`],
     !chip.wake.ext1 && [/\b(esp_sleep_enable_ext1_wakeup\w*|ESP_EXT1_WAKEUP_\w+)\b/, `The ${chip.name} cannot do that. Write ${wake}`],
     !chip.counters && [/\bpcnt_\w+/, `The ${chip.name} has no pulse counter. Count with attachInterrupt().`],
@@ -31,8 +31,8 @@ const onBoard = b => {
     !b.numbered && [/\b(D\d+|A\d+)'/, `The ${b.name} has these pins: ${pinsInWords([...b.printed.keys()].filter(n => /^D\d/.test(b.printed.get(n))).join(' '), b)}. Analog: ${Object.keys(b.names).filter(n => /^A\d/.test(n)).join(', ')}.`]
   ].filter(Boolean);
 };
-/** What a message of the compiler means, or ''. */
-export const explain = (text, board) => (board && (board.chipId !== 'esp32' || !board.numbered) ? [...onBoard(board), ...names] : names).find(([sign]) => sign.test(text))?.[1] || '';
+/** What a message of the compiler means, or ''. line: this line of the sketch. Some rules have a second sign for it. */
+export const explain = (text, board, line = '') => (board && (board.chipId !== 'esp32' || !board.numbered) ? [...onBoard(board), ...names] : names).find(([sign, , code]) => sign.test(text) && (!code || code.test(line)))?.[1] || '';
 
 const headers = {
   'analogWrite.h': 'The ESP32 package has analogWrite() itself. Delete this line.', 'Tone32.h': 'The ESP32 package has tone() itself. Delete this line.',

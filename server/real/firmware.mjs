@@ -7,6 +7,7 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { schemes } from '../../parts/board.mjs';
+import { boardOf, notReal } from '../../parts/boards/index.mjs';
 import { home, libraryFolders, readErrors, root } from '../build.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
 import { symbols } from './elf.mjs';
@@ -96,14 +97,16 @@ let noCtags = false;      // the ctags of the Arduino IDE cannot run on this com
 const last = new Map();   // the last build of every project
 let core = null;          // the first build also compiles the core, which all sketches share. The others wait for it
 /** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. */
-export async function buildFirmware(files, dir, report, { scheme, place }) {
+export async function buildFirmware(files, dir, report, { scheme, model, place }) {
+  const board = boardOf({ props: { model } });
+  if (notReal(board)) return { ok: false, seconds: 0, warnings: [], libraries: [], errors: [{ file: '', line: 0, text: `${notReal(board)} Use the usual way for this board, without "Real hardware".` }] };
   // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other.
-  const mine = Promise.allSettled([last.get(place), core]).then(() => make(files, join(dir, 'real', ino), report, scheme, place));
+  const mine = Promise.allSettled([last.get(place), core]).then(() => make(files, join(dir, 'real', ino), report, scheme, place, board));
   last.set(place, mine); core ||= mine;
   let good = false;
   try { const r = await mine; good = r.ok; return r; } finally { if (last.get(place) === mine) last.delete(place); if (core === mine && !good) core = null; }
 }
-async function make(files, binary, report = () => {}, scheme, place) {
+async function make(files, binary, report = () => {}, scheme, place, board) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [], ...r }), tools = await find(), wrong = (text, file = '') => done({ ok: false, errors: [{ file, line: 0, text }] });
   if (tools.need.length) return wrong('Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
   const main = mainOf(files), given = Object.entries(files);
@@ -118,11 +121,11 @@ async function make(files, binary, report = () => {}, scheme, place) {
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
   const [table, room] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`];
   // Nothing changed since the last time? Then the old answer is still right.
-  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary } });
+  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, board.arduino).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary).then(() => true, () => false)) return { ...good(before.answer), same: true };
   report('Compiling the real firmware');
   await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more
-  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', 'esp32:esp32:esp32doit-devkit-v1', '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
+  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', `esp32:esp32:${board.arduino}`, '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
     { maxBuffer: 32 << 20, timeout: 900000, windowsHide: true, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } }, (error, stdout, stderr) => ready({ ok: !error, said: readAnswer(stdout), text: stderr || error?.message || '' })));
   let r = await build();
   if (!r.ok && !tools.data && !noCtags && /[\\/]ctags(?:\.exe)?\b.*:/.test(r.text + (r.said.error || ''))) { noCtags = true; r = await build(); }

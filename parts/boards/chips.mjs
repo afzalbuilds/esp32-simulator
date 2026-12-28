@@ -16,6 +16,7 @@
 //                      ext1Each: each pin has a level of its own
 //   boot               this pin must be HIGH at the start, or the chip waits for a new program. start: the other pins that the chip reads at the start
 //   heap               invented, but typical: getHeapSize, getFreeHeap, getMinFreeHeap, getMaxAllocHeap
+//   real               real hardware mode has this chip, too. See docs/REAL-HARDWARE.md
 export const chips = {
   esp32: {
     name: 'ESP32', model: 'ESP32 (simulated)', revision: 3, cores: 2, mhz: [240, 160, 80, 40, 20, 10], arch: 'xtensa',
@@ -23,7 +24,7 @@ export const chips = {
     adc1: '32-39', adc2: { pins: '0 2 4 12-15 25-27', why: 'wifi' }, touch: '4 0 2 15 13 12 14 27 33 32', touchUp: false, dac: '25 26',
     uart: [[3, 1], [26, 27], [4, 25]], i2c: 2, spi: { number: 3, count: 4, other: '14 12 13 15' }, ledc: [16, 20, 80], rmt: 8, counters: 8, timers: 4,
     wake: { ext0: '0 2 4 12-15 25-27 32-39', ext1: '0 2 4 12-15 25-27 32-39', ext1Low: 'all', touch: true }, classic: true,
-    boot: 0, start: '2 5 12 15', heap: [320000, 240000, 230000, 110000]
+    boot: 0, start: '2 5 12 15', heap: [320000, 240000, 230000, 110000], real: true
   },
   esp32c3: {
     name: 'ESP32-C3', model: 'ESP32-C3', revision: 4, cores: 1, mhz: [160, 80, 40, 20, 10], arch: 'riscv',

@@ -1,6 +1,7 @@
 // The steps of a test.json: what a hand does with a board, and what an eye sees there.
 // test/run.mjs tests the examples with them, and agent.mjs gives them to AI agents. docs/MCP.md has the list.
 import { createServer } from 'node:http';
+import { changeBoard } from '../parts/boards/change.mjs';
 import { gpioOf } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { ways } from './faults.mjs';
@@ -215,7 +216,10 @@ export const casesOf = test => Array.isArray(test?.tests) ? test.tests.map((t, i
 export async function runTest({ id, name = id, Kind = Board, project, source, test, more, made = () => {}, after = () => {}, fresh = false, keep = false }) {
   const steps = test?.steps;
   if (!Array.isArray(steps) || !steps.length) return { ok: false, error: 'test.json has no steps' };
-  const boards = Array.from({ length: Math.min(4, test.boards || 1) }, (_, i) => { const n = i ? `-${i + 1}` : ''; return new Kind(`${id}${n}`, { ...project, name: `${name}${n}` }, source); });
+  // "model" tests the project on another board, a list has one name for each board. The wires move as in the page, see parts/boards/change.mjs.
+  const models = [test.model ?? []].flat(), circuitFor = i => models.length ? changeBoard(project.circuit, models[i] ?? models.at(-1)).circuit : project.circuit;
+  try { models.map((_, i) => circuitFor(i)); } catch (e) { return { ok: false, error: `"model": ${e.message}` }; }
+  const boards = Array.from({ length: Math.min(4, test.boards || 1) }, (_, i) => { const n = i ? `-${i + 1}` : ''; return new Kind(`${id}${n}`, { ...project, circuit: circuitFor(i), name: `${name}${n}` }, source); });
   const hints = () => { const all = boards.flatMap(b => b.s.hints); return all.length ? ` Hints: ${all.join(' | ')}` : ''; };
   let servers = [], began = Date.now();
   try {

@@ -61,10 +61,15 @@ export class Session extends EventEmitter {
   setCircuit(json) {
     const old = this.circuit;
     this.circuit = new Circuit(json); this.told.clear();   // the page draws the parts again
-    this.circuit.board.gpio = old.board.gpio;
+    const other = this.circuit.model !== old.model, on = ['building', 'running', 'sleeping'].includes(this.status);
+    if (!other) this.circuit.board.gpio = old.board.gpio;
     for (const p of this.circuit.parts) { const before = old.byId.get(p.id); if (before?.type === p.type) { p.mem = before.mem; p.kept = before.kept; } }   // a part that was only moved keeps its memory
     this.faults.carry();
     this.connectLogic();
+    if (other) this.binary = null;   // the program was made for the old board
+    const wish = this.circuit.board.props.model;
+    if (wish && wish !== this.circuit.model.name) this.hint(`This version of the simulator has no board "${wish}". It shows the ${this.circuit.model.name}.`);
+    if (other && on) { this.stop(); this.hint(`The board is now the ${this.circuit.model.name}. Press Start to build the sketch for it.`); }
     this.changed();
   }
   connectLogic() {

@@ -38,7 +38,7 @@ export const compiler = (() => {
 const defines = ['-DARDUINO=10819', '-DESP32', '-DARDUINO_ARCH_ESP32', '-DESP_ARDUINO_VERSION_MAJOR=3', '-DESP32_SIMULATOR',
   ...(windows ? ['-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-D_USE_MATH_DEFINES'] : [])];   // localtime_r() and M_PI
 // The runtime is the same for all boards, see runtime/src/board.h. It gets no pin names, so that nobody uses the pins of one board in it. Only SD.h needs one.
-const forRuntime = ['-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DSIM_PIN_NAMES=SS=0'];
+const forRuntime = ['-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DSIM_PIN_NAMES=SS=0', '-DSIM_CORE'];
 /** For people who have none. */
 export const noCompiler = `The C++ compiler is missing. Install it with:\n\n  ${{ darwin: 'xcode-select --install', win32: 'winget install -e --id MartinStorsjo.LLVM-MinGW.UCRT' }[process.platform] || 'sudo apt install g++'}\n\nThen close this terminal, open a new one, and start the simulator again.`;
 // Which library has which header, for a helpful message when it is missing.
@@ -217,7 +217,7 @@ export async function build(files, dir, report = () => {}, options = {}) {
   const messages = [...found.values()];
   const errors = messages.filter(m => m.kind === 'error'), warnings = messages.filter(m => m.kind === 'warning');
   const said = new Set();   // each explanation only once
-  for (const e of errors) { const tip = explain(e.text, board); if (tip && !said.has(tip)) { said.add(tip); e.text += `. ${tip}`; } }
+  for (const e of errors) { const tip = explain(e.text, board, files[e.file]?.split('\n')[e.line - 1]); if (tip && !said.has(tip)) { said.add(tip); e.text += `. ${tip}`; } }
   if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
 
   report('Linking');

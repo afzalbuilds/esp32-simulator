@@ -11,20 +11,25 @@ const CONNECTED = 1e-7;   // a pin needs a path better than 10 megaohms, or it c
 
 export class Circuit {
   constructor({ parts: list = [], wires = [] } = {}) {
-    this.parts = list.map(create);
+    this.parts = list.filter(p => !p.carried).map(create);
     if (!this.parts.some(p => p.type === 'board')) this.parts.unshift(create({ id: 'board', type: 'board', x: 0, y: 0 }));
     this.byId = new Map(this.parts.map(p => [p.id, p]));
     this.board = this.parts.find(p => p.type === 'board');
     this.board.gpio = {};
     this.model = boardOf(this.board);   // which board it is, see parts/boards
     this.boardPins = Object.entries(this.model.gpio).filter(([, n]) => n !== null);
+    this.fixed = [];   // the wires of the parts on the board itself, for example its slot for a memory card. The page does not draw them
+    for (const { id, type, props, pins } of this.model.carries || []) {
+      const p = Object.assign(create({ id: `${this.board.id}-${id}`, type, props }), { carried: true });
+      this.parts.push(p); this.byId.set(p.id, p); this.fixed.push(...Object.entries(pins).map(([a, b]) => ({ from: `${p.id}.${a}`, to: `${this.board.id}.${b}` })));
+    }
     this.lit = new Set();   // LEDs that conduct
     this.setWires(wires);
   }
 
   setWires(wires) {
     const known = end => { const [id, ...pin] = String(end).split('.'); const p = this.byId.get(id); return p && pinsOf(p)[pin.join('.')]; };
-    this.wires = wires.filter(w => known(w.from) && known(w.to));
+    this.wires = [...wires.filter(w => known(w.from) && known(w.to) && !this.fixed.includes(w)), ...this.fixed];
     const parent = new Map(), root = k => { while (parent.get(k) !== k) k = parent.get(k); return k; };
     for (const p of this.parts) for (const pin of Object.keys(pinsOf(p))) parent.set(`${p.id}.${pin}`, `${p.id}.${pin}`);
     for (const w of this.wires) parent.set(root(w.from), root(w.to));
@@ -155,7 +160,12 @@ export class Circuit {
   /** true: a share ended with this picture. */
   pictureTaken() { let ended = false; for (const io of Object.values(this.board.gpio)) { io.seen = true; if (io.over) { io.over = false; io.share = undefined; ended = true; } } return ended; }
   /** Displays draw their own memory. That does not need a new calculation. */
-  paint() { for (const p of this.parts) if (p.sum && parts[p.type].view) p.view = parts[p.type].view(p.sum, p, { png }); }
+  paint() { for (const p of this.parts) if (p.sum && parts[p.type].view) p.view = this.look(p); }
+  /** What a part shows in the page. The parts say "Use the VIN pin", and some boards have another name for the pin with 5 V. */
+  look(p) {
+    const view = parts[p.type].view?.(p.sum, p, { png }) || {}, [five] = this.model.plus5;
+    return five === 'VIN' || !view.warn ? view : { ...view, warn: view.warn.replace('Use the VIN pin.', five ? `Use the ${five} pin.` : 'Use a power supply.') };
+  }
 
   /** Adds what the parts measure to `sums`. PWM pins switch within one period. All of them start together, so the period has one
    *  section per different duty. The longest one comes last and decides levels and relay states. */
@@ -202,7 +212,7 @@ export class Circuit {
     const devices = [];
     for (const p of this.parts) {
       p.sum = sums.get(p.id);
-      p.view = parts[p.type].view?.(p.sum, p, { png }) || {};
+      p.view = this.look(p);
       if (parts[p.type].device) devices.push(...parts[p.type].device(this.reader(p, last), p));
     }
     if (!picture) this.lastPins = pins;

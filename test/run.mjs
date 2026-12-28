@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
+import { changeBoard } from '../parts/boards/change.mjs';
 import { home, root } from '../server/build.mjs';
 import { open } from '../server/http.mjs';
 import { prepareSecrets } from '../server/secrets.mjs';
@@ -90,7 +91,14 @@ for (const n of names.filter(n => !all.includes(n))) { console.error(places.some
 if (process.exitCode) process.exit();
 
 // First only the compiler works, and then the tests. What it made stays in .cache, so the tests do not wait for it.
-const building = all.values(), make = async () => { for (const name of building) { const project = await load(name), s = new Session(`test-${name}`, `test-${name}`); s.real = real; s.setCircuit(project.circuit); await s.run(project.files, { start: false }); s.close(true); } };
+const building = all.values(), make = async () => {
+  for (const name of building) {
+    const project = await load(name), s = new Session(`test-${name}`, `test-${name}`), models = new Set(casesOf(JSON.parse(readFileSync(join(dirOf(name), 'test.json')))).flatMap(t => t.model ?? ''));
+    s.real = real;
+    for (const model of models) { s.setCircuit(model ? changeBoard(project.circuit, model).circuit : project.circuit); await s.run(project.files, { start: false }); }
+    s.close(true);
+  }
+};
 await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
 
 let bad = 0;

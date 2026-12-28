@@ -1,3 +1,5 @@
+import { changeBoard, changeInWords } from '/parts/boards/change.mjs';
+import { boardOf, factsOf, notReal } from '/parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { makeEditor } from '/web/editor.mjs';
@@ -18,8 +20,8 @@ async function api(action, data = {}) {
 }
 const quiet = (action, data) => api(action, data).catch(e => hint(e.message));
 const isOn = () => status === 'running' || status === 'sleeping', isBusy = () => isOn() || status === 'building';
-const panels = makePanels({ api, quiet, hint, session, project: () => project, running: isOn, cards: () => [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id) }), { print } = panels;
-const real = makeReal({ api, hint, changed: () => { address(); inspect(); } });
+const panels = makePanels({ api, quiet, hint, session, project: () => project, running: isOn, cards: () => { const b = boardPart(); return [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id).concat((boardOf(b).carries || []).filter(c => c.type === 'sd').map(c => `${b?.id}-${c.id}`)); } }), { print } = panels;
+const real = makeReal({ api, hint, changed: () => { address(); inspect(); }, refuse: () => watching ? '' : notReal(boardOf(boardPart())) });
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
 
@@ -72,6 +74,7 @@ function problems(list, kind) {
 const marks = list => editor.mark(list.filter(p => p.file === current).map(p => p.line));
 
 // ---------- drawing ----------
+const titleOf = p => parts[p.type].title?.(p) ?? parts[p.type].label, boardPart = () => [...items.values()].find(i => i.part.type === 'board')?.part;
 const pinAt = end => { const [id, ...rest] = end.split('.'), p = items.get(id)?.part, q = p && pinsOf(p)[rest.join('.')]; return q && { x: p.x + q.x, y: p.y + q.y, side: q.side }; };
 const out = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
 /** A wire with corner points ("via" in circuit.json) has straight lines and round corners. Other wires are curves. */
@@ -94,7 +97,7 @@ function drawAll(fit = true) {
   }).join('');
   for (const it of items.values()) { it.el = $(`[data-part="${CSS.escape(it.part.id)}"]`); refresh(it); }
   $('#layer-pins').innerHTML = [...items.values()].flatMap(({ part: p }) => Object.entries(pinsOf(p)).filter(([, q]) => !q.hidden).map(([n, q]) =>
-    `<circle class="pin" data-pin="${esc(p.id)}.${esc(n)}" cx="${p.x + q.x}" cy="${p.y + q.y}" r="11"><title>${esc(parts[p.type].label)}: ${esc(q.label || n)}</title></circle>`)).join('');
+    `<circle class="pin" data-pin="${esc(p.id)}.${esc(n)}" cx="${p.x + q.x}" cy="${p.y + q.y}" r="11"><title>${esc(titleOf(p))}: ${esc(q.label || n)}${q.about ? `. ${esc(q.about)}` : ''}</title></circle>`)).join('');
   drawWires();
   if (fit) fitView();
   inspect();
@@ -155,18 +158,20 @@ function remember() { const now = JSON.stringify(circuit()); saved = false; if (
 const circuitChanged = () => { remember(); quiet('circuit', { circuit: circuit() }); };
 function step(from, to) {
   if (!from.length) return;
-  to.push(last); last = from.pop(); saved = false; selected = null;
+  to.push(last); last = from.pop(); saved = false; selected = null; hintAt(told)?.remove();
   const c = JSON.parse(last);
   items = new Map(c.parts.map(p => { const part = create(p), old = items.get(p.id)?.part; if (old) Object.assign(part, { view: old.view, input: old.input }); return [p.id, { part }]; })); wires = c.wires;
-  drawAll(false); quiet('circuit', { circuit: circuit() });
+  drawAll(false); real.fit(); quiet('circuit', { circuit: circuit() });
 }
 
 function inspect() {
   const box = $('#inspector'), it = selected?.part && items.get(selected.part);
   for (const e of svg.querySelectorAll('.part')) e.classList.toggle('selected', e.dataset.part === selected?.part);
   if (it?.part.type === 'board') {
-    const { scheme } = parts.board.props;
-    box.innerHTML = `<h3>ESP32 board</h3>${real.on() ? `<label>${esc(scheme.label)}<select data-prop="scheme">${scheme.options.map(o => `<option${o === it.part.props.scheme ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>` : ''}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>` + faultList('power', 'Power', 'good', ['low']) + '<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip</button>' + faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow']);
+    const board = boardOf(it.part), choice = (key, now) => { const { label, options } = parts.board.props[key]; return `<label>${esc(label)}<select data-prop="${key}">${options.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`; };
+    const box_ = (name, inside, kind = '') => `<details class="menu" name="board"><summary>${name}</summary><div class="drop ${kind}">${inside}</div></details>`;
+    box.innerHTML = `${choice('model', board.name)}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() ? choice('scheme', it.part.props.scheme) : ''}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>`
+      + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}`, 'faults');
   } else if (it) {
     const kind = parts[it.part.type];
     box.innerHTML = `<h3>${esc(kind.label)}</h3>${kind.sends ? `<form data-sends="${kind.sends}"><input autocomplete="off" aria-label="Text to send" placeholder="Text to send"><button class="quiet">Send</button></form>` : ''}${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}${faultList(it.part.id, 'Fault', 'none', ['silent', 'loose', ...(Object.keys(it.part.input).length ? ['stuck'] : []), ...(/data-(slide|pad)=/.test(kind.draw(it.part)) ? ['noisy'] : [])])}<button class="quiet bad" data-delete>Remove part</button>`;
@@ -180,6 +185,7 @@ $('#inspector').addEventListener('submit', e => { e.preventDefault(); const fiel
 $('#inspector').addEventListener('change', e => {
   const it = items.get(selected?.part);
   if ('fault' in e.target.dataset) return quiet('fault', { what: e.target.dataset.fault, how: e.target.value });
+  if (e.target.dataset.prop === 'model') return takeBoard(e.target.value);
   if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
   if (e.target.dataset.prop && it) { it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value; drawAll(false); }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
@@ -187,6 +193,19 @@ $('#inspector').addEventListener('change', e => {
   circuitChanged();
 });
 $('#inspector').addEventListener('click', e => { if ('delete' in e.target.dataset) removeSelected(); if ('dip' in e.target.dataset) quiet('fault', { what: 'power', how: 'dip' }); if ('erase' in e.target.dataset) { quiet('erase'); hint('The flash memory is empty now.'); } });
+/** Another board. The wires move to the pins that do the same work there, see parts/boards/change.mjs. Who only looks at some boards gets the first circuit back together with the first board. */
+let first = null, told = '';   // the circuit before the first change of the board, and what the page said about the last one
+const state = () => JSON.stringify([circuit(), project.files]);
+function takeBoard(model) {
+  if (boardPart() && boardOf(boardPart()).name === model) return;
+  const from = first?.then === state() ? first.circuit : circuit(), old = from.parts.find(p => p.type === 'board');
+  const r = old && boardOf(old).name === model ? { circuit: from, write: [], lost: [] } : changeBoard(from, model);
+  for (const p of r.circuit.parts) { const was = items.get(p.id)?.part; items.set(p.id, { part: Object.assign(create(p), was && p.type !== 'board' ? { view: was.view, input: was.input } : {}) }); }
+  wires = r.circuit.wires; selected = { part: boardPart().id }; first = { circuit: from, then: state() };
+  drawAll(); $('#hints').replaceChildren(); told = changeInWords(r); if (told) hint(told);   // the older hints were about another board
+  real.fit();
+  circuitChanged();
+}
 function removeSelected() {
   if (selected?.wire !== undefined) wires.splice(selected.wire, 1);
   else if (selected?.part && items.get(selected.part)?.part.type !== 'board') { items.delete(selected.part); wires = wires.filter(w => ![w.from, w.to].some(e => e.split('.')[0] === selected.part)); } else return;
@@ -284,7 +303,7 @@ svg.addEventListener('pointerdown', e => {
 });
 svg.addEventListener('pointermove', e => { if (loose) loose.el.setAttribute('d', wirePath(pinAt(loose.from), point(e))); });
 svg.addEventListener('pointerup', e => { const pin = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-pin]'); if (loose && pin && pin.dataset.pin !== loose.from) finish(pin.dataset.pin); });
-function wireColor(a, b) { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][wires.length % 5]; }
+function wireColor(a, b) { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|5V|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][wires.length % 5]; }
 function finish(to) {
   const from = loose.from; dropLoose();
   if (from === to || wires.some(w => [w.from, w.to].includes(from) && [w.from, w.to].includes(to))) return;
@@ -330,7 +349,7 @@ document.addEventListener('keydown', e => {
 
 // ---------- parts menu ----------
 const groups = Map.groupBy(Object.values(parts).filter(p => p.group), p => p.group);
-$('#part-list').innerHTML = [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('');
+$('#part-list').innerHTML = `<div><h3>Board</h3>${parts.board.props.model.options.map(m => `<button data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>` + [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('');
 /** A button that opens a small window below it. */
 function drop(button, box, opened = () => {}) {
   const set = open => { box.hidden = !open; button.setAttribute('aria-expanded', open); if (open) opened(); };
@@ -342,10 +361,10 @@ function drop(button, box, opened = () => {}) {
 const findPart = $('#find-part');
 function filterParts() {
   const words = findPart.value.toLowerCase().split(/\s+/).filter(Boolean);
-  for (const b of $('#part-list').querySelectorAll('button')) { const t = `${b.textContent} ${b.dataset.type} ${b.closest('div').querySelector('h3').textContent}`.toLowerCase(); b.hidden = !words.every(w => t.includes(w)); }
+  for (const b of $('#part-list').querySelectorAll('button')) { const t = `${b.textContent} ${b.dataset.type || 'board'} ${b.closest('div').querySelector('h3').textContent}`.toLowerCase(); b.hidden = !words.every(w => t.includes(w)); }
   for (const d of $('#part-list').children) d.hidden = !d.querySelector('button:not([hidden])');
 }
-const menu = drop($('#add'), $('#parts'), () => { findPart.value = ''; filterParts(); findPart.focus(); });
+const menu = drop($('#add'), $('#parts'), () => { const now = boardOf(boardPart()).name; for (const b of $('#part-list').querySelectorAll('[data-model]')) b.ariaCurrent = b.dataset.model === now; findPart.value = ''; filterParts(); findPart.focus(); });
 findPart.addEventListener('input', filterParts);
 findPart.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#part-list button:not([hidden])')?.click(); } });
 /** A place in the picture where nothing is. */
@@ -363,7 +382,7 @@ function addPart(type, like) {
 }
 /** Ctrl+D: one more of the selected part. */
 function twin() { const p = items.get(selected?.part)?.part; if (p && p.type !== 'board') addPart(p.type, p); }
-$('#parts').addEventListener('click', e => { const type = e.target.dataset.type; if (type) { menu(false); addPart(type); } });
+$('#parts').addEventListener('click', e => { const { type, model } = e.target.dataset; if (type || model) menu(false); if (type) addPart(type); if (model) takeBoard(model); });
 
 // ---------- sound ----------
 let audio, tone;
@@ -490,7 +509,7 @@ async function openProject(folder, name) {
   panels.empty(); $('#hints').replaceChildren(); problems([], '');
   $('#about').textContent = $('#about').title = project.circuit.about || ''; if (project.circuit.about) print(`${project.circuit.about}\n`, 'said');
   showFile(Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();
-  past = []; undone = []; last = JSON.stringify(circuit());
+  past = []; undone = []; last = JSON.stringify(circuit()); real.fit();
   if (watching) { print('You watch the board of an AI agent. You can use its buttons and sensors, too.\n', 'said'); listen(); } else quiet('circuit', { circuit: circuit() });
   panels.project();
 }

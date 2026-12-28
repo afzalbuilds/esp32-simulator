@@ -3,7 +3,7 @@ import { esc } from '/parts/shared.mjs';
 
 const $ = s => document.querySelector(s), size = n => n < 1e8 ? `${(n / 1e6).toFixed(1)} MB` : n < 1e9 ? `${Math.round(n / 1e6)} MB` : `${(n / 1e9).toFixed(1)} GB`;
 
-/** sim: { api, hint, changed() } */
+/** sim: { api, hint, changed(), refuse(): why this mode cannot run the board of the project, or '' } */
 export function makeReal(sim) {
   const box = $('#real'), label = $('#real-now'), window_ = $('#real-window'), get = $('#real-get'), close = $('#real-close'), bar = $('#real-bar');
   let now = null, busy = false, seen = false;
@@ -31,6 +31,7 @@ export function makeReal(sim) {
   }
   function turn(on) { box.checked = on; sim.changed(); }
   async function ask() {
+    if (sim.refuse()) return sim.hint(`${sim.refuse()} Use the usual way for this board.`);
     try { now = await sim.api('real'); } catch (e) { return sim.hint(e.message); }
     draw();
     if (now.ready) {
@@ -43,6 +44,8 @@ export function makeReal(sim) {
   close.addEventListener('click', () => window_.close());
   return {
     on: () => box.checked, show, ask,
+    /** Another board came into the circuit. */
+    fit() { if (box.checked && sim.refuse()) { turn(false); sim.hint(`${sim.refuse()} So this mode is off now.`); } },
     /** The page watches the board of somebody else, who chooses the mode. */
     follow(on) { if (on !== seen) turn(seen = on); },
     /** The mode of a sketch that runs cannot change. */

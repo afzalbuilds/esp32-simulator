@@ -10,4 +10,4 @@ export const s3 = {
     T1=1 T2=2 T3=3 T4=4 T5=5 T6=6 T7=7 T8=8 T9=9`,
   led: { gpio: 21, on: 0, volts: 2, ohms: 1500, colors: ['#4a4f52', '#ffb35c'] }, boot: 0
 };
-export default { ...xiao({ word: 'ESP32S3', buttons: 'top', led: '#ff9a2e', more: connector + antenna(34, 252) }), ...s3, name: 'XIAO ESP32S3' };
+export default { ...xiao({ word: 'ESP32S3', buttons: 'top', led: '#ff9a2e', more: connector + antenna(34, 258) }), ...s3, name: 'XIAO ESP32S3' };

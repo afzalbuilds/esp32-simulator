@@ -37,7 +37,7 @@ uint64_t esp_sleep_get_ext1_wakeup_status(void);
 esp_err_t esp_sleep_enable_touchpad_wakeup(void);
 int esp_sleep_get_touchpad_wakeup_status(void);
 #endif
-#if SOC_GPIO_SUPPORT_DEEPSLEEP_WAKEUP
+#if SOC_GPIO_SUPPORT_DEEPSLEEP_WAKEUP || defined(SIM_CORE)   // the core of the simulator is built once for all boards
 esp_err_t esp_deep_sleep_enable_gpio_wakeup(uint64_t mask, esp_deepsleep_gpio_wake_up_mode_t mode);
 uint64_t esp_sleep_get_gpio_wakeup_status(void);
 #endif

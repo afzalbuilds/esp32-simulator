@@ -2,7 +2,7 @@ import { antenna, xiao } from './xiao.mjs';
 // Pins: https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/ ("Hardware overview"), compared with the ESP32 package 3.3.7. The LED and its
 // resistor of 1.5 kΩ are in the circuit diagram of the maker.
 export default {
-  ...xiao({ word: 'ESP32C6', buttons: 'top', led: '#ffd23e', more: `<rect x="70" y="222" width="60" height="18" rx="3" fill="#e9eef0"/>${antenna(34, 252)}` }),
+  ...xiao({ word: 'ESP32C6', buttons: 'top', led: '#ffd23e', more: `<rect x="70" y="222" width="60" height="18" rx="3" fill="#e9eef0"/>${antenna(34, 258)}` }),
   name: 'XIAO ESP32C6', chip: 'esp32c6', arduino: 'XIAO_ESP32C6', usb: true, flash: 4, psram: 0,
   left: 'D0=0 D1=1 D2=2 D3=21 D4=22 D5=23 D6=16', right: '5V GND 3V3 D10=18 D9=20 D8=19 D7=17',
   hidden: { LED: { gpio: 15, x: 112, y: 64 }, BOOT: { gpio: 9, x: 166, y: 32 } }, inside: '3 14',

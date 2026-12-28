@@ -42,7 +42,23 @@ export function changeBoard(circuit, model) {
     if (a && b) return { ...rest, from: a, to: b };
     lost.push(w); return null;
   }).filter(Boolean);
+  around(kept.filter(w => isOwn(w.from) !== isOwn(w.to)), part, end => { const [id, ...pin] = end.split('.'), p = id === part.id ? part : byId.get(id), q = p && pinsOf({ props: {}, ...p })[pin.join('.')]; return q && { x: +p.x + q.x, y: +p.y + q.y, side: q.side, own: p === part }; });
   return { circuit: { ...circuit, parts: list.map(p => p === old ? part : p), wires: kept }, write, lost };
+}
+/** A wire to a part on the other side goes around the board, above or below it. Else it would hide the names of the pins. */
+function around(wires, part, at) {
+  const [w, h] = sizeOf(part), top = part.y, bottom = part.y + h, middle = part.x + w / 2, rows = { left: [], right: [] };
+  for (const wire of wires) {
+    const a = at(wire.from), b = at(wire.to); if (!a || !b) continue;
+    const [pin, end] = a.own ? [a, b] : [b, a];
+    if (pin.side === 'left' ? end.x > middle : end.x < middle) rows[pin.side].push({ wire, pin, end, up: end.side === 'top' || (end.side !== 'bottom' && Math.abs(end.y - top) < Math.abs(end.y - bottom)) });
+  }
+  for (const [side, row] of Object.entries(rows)) for (const up of [true, false]) row.filter(r => r.up === up).sort((p, q) => up ? p.pin.y - q.pin.y : q.pin.y - p.pin.y).forEach(({ wire, pin, end }, i) => {
+    const far = 30 + 10 * i, out = far + (up ? 0 : 10 * row.filter(r => r.up).length), x = side === 'left' ? pin.x - out : pin.x + out, flat = /left|right/.test(end.side), clear = flat && (up ? end.y < top - 10 : end.y > bottom + 10);   // clear: the end is so far above or below that the wire can go there at its height
+    const y = clear ? end.y : up ? Math.min(top - far, end.side === 'top' ? end.y - 20 : Infinity) : Math.max(bottom + far, end.side === 'bottom' ? end.y + 20 : -Infinity), last = end.x + (end.side === 'left' ? -20 : 20);
+    const via = [[x, pin.y], [x, y], ...(clear ? [] : flat ? [[last, y], [last, end.y]] : [[end.x, y]])].map(p => p.map(Math.round));
+    wire.via = wire.from.startsWith(`${part.id}.`) ? via : via.reverse();
+  });
 }
 /** What somebody must know after it, in one or two sentences, or ''. */
 export function changeInWords({ circuit, write, lost }) {

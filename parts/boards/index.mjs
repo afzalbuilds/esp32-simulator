@@ -8,6 +8,7 @@
 //   hidden             pins that lead only to something on the board: { name: { gpio, x, y } }. inside: GPIOs for things on the board that the simulator does not need
 //   names              the names of pins that a sketch can use
 //   led                null, or the light on the board: { gpio, on: the level that switches it on, volts, ohms, colors: [off, on] }
+//   carries            parts that are soldered onto the board: [{ id, type, props, pins: { pin of the part: pin of the board } }]. circuit.json does not have them
 //   notes              what a beginner must know about this board, in short sentences: for the page and for AI agents
 //   boot               the GPIO of the BOOT button. usb: is Serial the USB socket?
 //   width, height, top, draw()     the picture. Below "top" there is a pin every 27 points
@@ -16,6 +17,7 @@ import devkit from './esp32-devkit-v1.mjs';
 import xiaoC3 from './xiao-esp32c3.mjs';
 import xiaoC6 from './xiao-esp32c6.mjs';
 import xiaoS3 from './xiao-esp32s3.mjs';
+import xiaoSense from './xiao-esp32s3-sense.mjs';
 
 const step = 27, pairs = list => Object.fromEntries((list || '').split(/\s+/).filter(Boolean).map(t => { const [name, gpio] = t.split('='); return [name, gpio === undefined ? null : +gpio]; }));
 /** What a pin is: "ground", "3.3 V", "5 V", "gpio", or "" for EN and others. */
@@ -38,7 +40,7 @@ function complete(b) {
   return { macro: b.arduino, usb: false, ...b, chip, chipId: b.chip, numbered, names, pins, gpio, printed, grounds: all('ground'), plus3: all('3.3 V'), plus5: all('5 V'), size: [b.width, b.height] };
 }
 
-export const boards = new Map([devkit, xiaoC3, xiaoS3, xiaoC6].map(b => [b.name, complete(b)]));
+export const boards = new Map([devkit, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, complete(b)]));
 export const usual = devkit.name;
 /** The board of a circuit: the data for its setting "model". */
 export const boardOf = part => boards.get(part?.props?.model) || boards.get(usual);
@@ -71,4 +73,6 @@ export function factsOf(board) {
     ...(board.usb ? [`Serial is the USB socket. ${chip.uart.length > 2 && !chip.slow ? 'Serial1 and Serial2 are' : 'Serial1 is'} free for other devices: name the pins in begin().`] : []), ...(board.notes || [])
   ].filter(Boolean);
 }
+/** Why real hardware mode cannot run this board, or ''. */
+export const notReal = board => board.chip.real ? '' : `Real hardware mode does not have the chip of the ${board.name} yet: the ${board.chip.name}.`;
 const place = (gpio, board) => pinOf(gpio, board) ? board.numbered ? pinOf(gpio, board) : `${pinOf(gpio, board)} (GPIO ${gpio})` : `GPIO ${gpio}`;
