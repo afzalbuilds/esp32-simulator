@@ -7,6 +7,7 @@ Checked on 26 December 2026 with the library sources and a real TLS connection.
 - Servers
 - Expected results
 - Build notes
+- Updates over the air
 
 ## The way of a value
 
@@ -35,7 +36,7 @@ Do not call the simulator "works with Arduino Cloud" until a user has seen the l
 
 ## Build notes
 
-- `ARDUINO_ARCH_ESP32` selects `BOARD_ESP`, `BOARD_HAS_SECRET_KEY` and `HAS_TCP` in `AIoTC_Config.h`, and also switches on wireless updates (OTA). Updates over the air are not simulated: the headers must exist, the functions must report "not supported".
+- `ARDUINO_ARCH_ESP32` selects `BOARD_ESP`, `BOARD_HAS_SECRET_KEY` and `HAS_TCP` in `AIoTC_Config.h`, and also switches on wireless updates (OTA). In the usual way, updates over the air are not simulated: the headers must exist, the functions must report "not supported". In real hardware mode they work, see below.
 - From 2.x on the library needs `Arduino_CloudUtils` (CBOR, SHA-256, retry timing).
 - The library expects from `Arduino.h` alone: `esp_partition_t` (through `Esp.h`), `PRIu32` and the functions of `WCharacter.h`. Without the first one, the compiler shows about 40 errors about `ArduinoIoTCloudTCP`, which have nothing to do with the cause.
 - `open_memstream.c` in `Arduino_CloudUtils` has a branch for macOS that new versions of clang refuse. The build allows it for C files of libraries. Nobody calls the function.
@@ -43,3 +44,17 @@ Do not call the simulator "works with Arduino Cloud" until a user has seen the l
 - Rules that surprise people, read in the source and seen in the tests: after every new login the last value of the cloud wins (`CLOUD_WINS`); a Read Only value is sent once at the first login, also when it is still 0; `On change` sends at most every 500 ms; the callback runs only for values from the cloud; `CloudSchedule::isActive()` asks the internet for the time as long as it has none, so do not call it in every `loop()`.
 - 2.10.0 still prints `Arduino IoT Cloud - 2.9.0` at the start. That is the text of the library, not an old copy.
 - The library has its own network requirements page: [Configure your network for Arduino Cloud](https://support.arduino.cc/hc/en-us/articles/360017279260-Configure-your-network-for-Arduino-Cloud).
+
+## Updates over the air
+
+Read in the source of version 2.10.0, and tried on 28 December 2026 in real hardware mode against a stand-in on this computer. **Nobody has tried it with the real Arduino Cloud.**
+
+1. After the login, the board sends `OtaBeginUp` (CBOR tag 0x010000) with the SHA-256 of the sketch that runs.
+2. The cloud answers with `OtaUpdateCmdDown` (0x010100): an id, an address, and the SHA-256 of the old and of the new sketch.
+3. The board loads the file, writes it into the other half of its flash memory, and sends `OtaProgressCmdUp` (0x010200) on the way. Then it restarts and logs in again.
+
+- The address must begin with `https`, and the certificate of its server must fit to the list `AIoTUPCert` of the library.
+- The library looks for the header `Content-Length` in exactly this spelling. With `content-length` it stops with the error -11.
+- The file is not the `.bin` of the compiler. It is packed (LZSS), behind a head with its length, its CRC32, the magic number `0x45535033` and a version of 8 bytes.
+- The flash memory needs two places for a sketch, so the partition schemes **No OTA** and **Huge APP** do not work.
+- Arduino's page [Over-the-air updates](https://docs.arduino.cc/arduino-cloud/sketches-editor/upload-over-the-air/) says which boards and plans have them.

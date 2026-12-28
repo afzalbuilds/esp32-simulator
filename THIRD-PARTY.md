@@ -60,7 +60,7 @@ They are separate programs that come together in one image. The license of one d
 
 | What | License |
 |---|---|
-| [esp32sim](https://github.com/mikroverk/esp32sim) 0.5.0, the emulated chip | MIT. The file that you download is made from its source with additions of this project, for example for the parts of the circuit and for Bluetooth. It comes from the release `chip-1` of this repository, together with the license and all our changes |
+| [esp32sim](https://github.com/mikroverk/esp32sim) 0.5.0, the emulated chip | MIT. The file that you download is made from its source with additions of this project, for example for the parts of the circuit and for Bluetooth. It comes from the release `chip-2` of this repository, together with the license and all our changes |
 | [ROM of the ESP32](https://github.com/espressif/esp-rom-elfs), the program that is built into the chip | Apache-2.0 |
 | [arduino-cli](https://github.com/arduino/arduino-cli) | GPL-3.0. It runs as a separate program |
 | [ESP32 package for Arduino](https://github.com/espressif/arduino-esp32) | LGPL-2.1 |
@@ -68,6 +68,16 @@ They are separate programs that come together in one image. The license of one d
 | Tools in this package: the compiler, [esptool](https://github.com/espressif/esptool), [mklittlefs](https://github.com/earlephilhower/mklittlefs), [mkspiffs](https://github.com/igrr/mkspiffs) | GPL-3.0 with the exception for compiled programs, GPL-2.0, MIT, MIT. They run as separate programs |
 
 The files in `server/real` are our own. The simulated phone was written from the public Bluetooth specification, and the memory card from the public descriptions of FAT and SD cards.
+
+**[The port of the board](docs/UPLOAD.md)** was written from public documents, too. No code was copied:
+
+| What | Document |
+|---|---|
+| The port, `server/real/port.mjs` and `server/ide/line.mjs` | The standard [RFC 2217](https://www.rfc-editor.org/rfc/rfc2217.txt) |
+| The upload program, `server/ide/loader.mjs` | Espressif's description of the [serial protocol](https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/serial-protocol.html) |
+| The board package and its other programs | Arduino's specifications for a [platform](https://arduino.github.io/arduino-cli/latest/platform-specification/), a [port search](https://arduino.github.io/arduino-cli/latest/pluggable-discovery-specification/) and a [monitor](https://arduino.github.io/arduino-cli/latest/pluggable-monitor-specification/) |
+
+The description of the board in this package comes from the ESP32 package (LGPL-2.1) on your own computer. The simulator reads it there when you press **Add it to the Arduino IDE**, and we give you no copy of it.
 
 ## Data and names
 

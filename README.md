@@ -10,6 +10,7 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
 - **Real hardware mode:** if you want, the same firmware that goes onto a real board runs on an emulated ESP32 chip. [More about it](docs/REAL-HARDWARE.md).
+- **Upload from the Arduino IDE:** in real hardware mode, the board can have a port, like a board on a USB cable. [How to do it](docs/UPLOAD.md).
 - It finds typical mistakes: a missing resistor, a missing `pinMode`, a wrong Serial speed.
 - It works with the real Arduino libraries, without changes. You install more of them in the page.
 - **Test your projects with one command**, also on GitHub after every change. **Break things on purpose:** a silent sensor, a lost Wi-Fi, a weak battery.
@@ -58,6 +59,8 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 
 **[Real hardware mode](docs/REAL-HARDWARE.md)**: what it is, what it downloads, and what is different.
 
+**[Upload from the Arduino IDE](docs/UPLOAD.md)**: the port of the board, also for arduino-cli and esptool, and what is possible with Arduino Cloud.
+
 | System | State |
 |---|---|
 | Mac with an Apple chip | Tested, with and without Docker. The simulator is made and used on such a Mac |
@@ -65,6 +68,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 | [Real hardware mode](docs/REAL-HARDWARE.md) | Tested on a Mac with an Apple chip, and in the Docker image for ARM. **Not tested yet** on Windows, on Intel computers, and side by side with a real board |
+| [Upload from the Arduino IDE](docs/UPLOAD.md) | Tested on a Mac with an Apple chip. **Not tested yet** on Windows, Linux and Intel computers. Not possible with Docker |
 
 ## The examples
 
@@ -83,7 +87,7 @@ All parts are listed in [docs/PARTS.md](docs/PARTS.md).
 
 ## Is it safe?
 
-The simulator compiles sketches and runs them as normal programs on your computer. **Run only sketches that you trust**, as with any other program. With Docker, the sketches run in a closed box and do not see the files of your computer. The page can be opened only from your own computer. An [AI agent](docs/MCP.md#is-it-safe) that uses the simulator runs sketches in the same way.
+The simulator compiles sketches and runs them as normal programs on your computer. **Run only sketches that you trust**, as with any other program. With Docker, the sketches run in a closed box and do not see the files of your computer. The page can be opened only from your own computer. The [port of the board](docs/UPLOAD.md#is-it-safe) is off until you switch it on, and only programs on your own computer can use it. An [AI agent](docs/MCP.md#is-it-safe) that uses the simulator runs sketches in the same way.
 
 ## Tests
 

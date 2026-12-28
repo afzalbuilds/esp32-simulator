@@ -83,6 +83,8 @@ You then see an error of the compiler, not a sketch that does strange things.
 - **Other boards**, for example ESP32-S3, ESP32-C3 or Arduino Uno. The board here is an ESP32 DevKit V1 with 30 pins
 - Camera, I2S sound, Ethernet, USB, Matter, Zigbee
 - Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` works too
+- Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It was tested only on a Mac with an Apple chip. With Docker it is not possible
+- Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Updates from Arduino Cloud over Wi-Fi are [not tested yet](UPLOAD.md#and-arduino-cloud)
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
 - Counting the board's own pulses: the pulse counter only counts pulses that come from a part
 - The check of a server by a fingerprint (`verify()` of `WiFiClientSecure`). It always says no. Use a certificate with `setCACert()`
@@ -126,4 +128,4 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 
 - One browser can have about five simulator windows open at the same time.
 - A sketch that switches a pin in every `loop()` without any delay keeps one processor core of your computer busy.
-- Keys are hidden in the Serial Monitor when they appear as they are. A sketch that changes a key first, for example prints it backwards, can still show it. So do not print keys.
+- Keys are hidden in the Serial Monitor when they appear as they are. A sketch that changes a key first, for example prints it backwards, can still show it. So do not print keys. The same is true for a key in a sketch that you uploaded from another program: the simulator does not know it.

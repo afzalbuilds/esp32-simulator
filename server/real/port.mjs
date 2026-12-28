@@ -33,7 +33,7 @@ export class Port {
     }
     throw new Error(`All addresses for the port of a board (port ${first} to ${last}) are in use. Close other simulator windows.`);
   }
-  /** The Arduino IDE shows the name of the project beside the port. */
+  /** For the Arduino IDE: the address, the kind of board, and the project. */
   tell() { tell(this.number, { address: this.address, name: this.board.name(), board: 'devkit-v1' }); }
   close() { this.closed = true; tellGone(this.number); this.server?.close(); this.drop(); }
   /** The program loses the port, as when somebody pulls the cable. */

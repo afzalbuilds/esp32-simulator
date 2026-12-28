@@ -10,7 +10,9 @@
 - All 51 examples and all parts work in both modes. A board in one mode can talk to a board in the other one.
 - A crash shows the real text of the chip, and below it an explanation with the line of the sketch.
 - The board has a new setting for this mode: **Partition Scheme**, as in the Arduino IDE. A sketch that is too big gets a message that says what to choose.
+- **Upload from the Arduino IDE:** the button **Port** gives the simulated board a port, like a board on a USB cable. The Arduino IDE and arduino-cli find it, upload a sketch and show what it prints. For that, the page writes a small board package into your Arduino folder, and removes it again when you want. It is not a driver. esptool for Python can use the port, too. It is off until you switch it on. **Tested so far:** only a Mac with an Apple chip. It does not work with Docker. See [docs/UPLOAD.md](docs/UPLOAD.md).
 - A board can get a new firmware over its own web page (`Update`), restart, and run it.
+- The board can also update itself over Wi-Fi with the library of Arduino Cloud. This was tested only with a stand-in for Arduino Cloud.
 - Several `.ino` files are put together, as in the Arduino IDE.
 - The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows, Intel computers, and the same sketch on a real board side by side.
 - **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.

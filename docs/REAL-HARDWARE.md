@@ -14,6 +14,7 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 - Before you put your project on a real board. The memory is as small as on the board, and the compiler is the one of the board.
 - When a library does not work in the usual way, because it needs the real ESP32 code.
 - To learn what a crash, a watchdog or a full memory looks like on a real board.
+- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md).
 - As the last check of a [test](TESTING.md#with-the-real-firmware), or of a project that an [AI agent](MCP.md#what-the-agent-can-do) wrote.
 
 ## Switch it on
@@ -38,7 +39,7 @@ You can also do the download in the terminal:
 node simulator.mjs --install real
 ```
 
-With Docker it works too. The download goes into your storage `tuts-esp32-simulator`, so it stays there when you update.
+With Docker it works too, but without [the port of the board](UPLOAD.md). The download goes into your storage `tuts-esp32-simulator`, so it stays there when you update.
 
 ### What it downloads
 
@@ -67,6 +68,7 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | The router goes away | The sketch hears it at once | The firmware notices it after about 8 seconds, as on a board |
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
 | A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
+| Upload from the Arduino IDE | Not possible | Works, with [the port of the board](UPLOAD.md) |
 | Analog inputs | Clean and linear | Bent like the real ones: nothing under 0.14 V, and less exact near 3.3 V |
 | Several `.ino` files | Each one is compiled for itself | Put together, as in the Arduino IDE: first `sketch.ino`, or the one with `setup()`, then the others |
 | A file that you add or delete in the tab **Files** | The sketch sees it at once | The sketch sees it after the next start of the board. Press **EN** |
@@ -107,14 +109,15 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 - **The same sketch on a real board, side by side.** We compared with the documents of the chip, not with a board
 - Windows, a Mac with an Intel chip, and Linux on Intel or AMD. The chip program is the same file for all of them, and the other programs come from Arduino and Espressif, but nobody has tried it
 - Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one
+- Updates over Wi-Fi from the real Arduino Cloud. With a stand-in for it they work, see [And Arduino Cloud?](UPLOAD.md#and-arduino-cloud)
 
 ## What does not work
 
 - **Other chips**, for example ESP32-S3 or ESP32-C3. The board is the ESP32 DevKit V1
 - **Sound with I2S.** A sketch that sends sound stops there
 - Camera, Ethernet, CAN bus: not tested
-- `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board
-- Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
+- `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board in the Wi-Fi. Use [the port of the board](UPLOAD.md) for that
+- Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi or through its port that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
 - On Windows, the tab **Files** cannot show a file with a name that Windows does not allow, for example `12:30.txt`. The sketch itself can use it
 - SPIFFS allows only 31 letters for a name, together with its folders. The tab **Files** cannot bring a file with a longer name onto the board, and tells you so. LittleFS has room for longer names
 - A file in the folder of the memory card that your computer does not let the simulator read: the sketch does not see it. When the sketch writes a file with the same name, it gets the ending `.card` on your computer
@@ -159,6 +162,7 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 | `radio.mjs`, `sockets.mjs` | Wi-Fi, internet, web pages of the board, ESP-NOW |
 | `bluetooth.mjs`, `btwords.mjs`, `gatt.mjs`, `pairing.mjs`, `serialbt.mjs` | The phone, as the radio of the chip sees it |
 | `crash.mjs` | Explains a crash and finds the line |
+| `port.mjs`, `platform.mjs` | The port of the board, and the small board package for the Arduino IDE. Its programs are in `server/ide`. See [UPLOAD.md](UPLOAD.md) |
 
 ## For developers
 
@@ -166,11 +170,12 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 node test/run.mjs --real
 ```
 
-This runs all examples and test sketches in real hardware mode, and the tests that need the chip: Start, Stop and EN at bad moments, faults, AI agents. You can also name some examples or test sketches: `node test/run.mjs --real 01-blink crash`. A step in `test.json` can have other values for this mode: `"real": { "wait": "…" }`, or `"real": false` to leave it out. With `--slower=4`, the chip runs as on a computer that is four times slower.
+This runs all examples and test sketches in real hardware mode, and the tests that need the chip: Start, Stop and EN at bad moments, uploads through the port, faults, AI agents. You can also name some examples or test sketches: `node test/run.mjs --real 01-blink crash`. A step in `test.json` can have other values for this mode: `"real": { "wait": "…" }`, or `"real": false` to leave it out. With `--slower=4`, the chip runs as on a computer that is four times slower.
 
 | Variable | For |
 |---|---|
 | `SIMULATOR_ENGINE` | Another place for the folder `engine`, for example one that several copies of the simulator share |
 | `SIMULATOR_DOWNLOADS` | The address of a server with the same files, for example in a school |
 | `ARDUINO_CLI`, `ARDUINO_DIRECTORIES_DATA` | Another place for `arduino-cli` and for the folder of the Arduino IDE |
+| `SIMULATOR_PORTS` | Other numbers for the ports of the boards, for example `8200-8209`. Usually they are 8090 to 8099 |
 | `SIM_CHIP_LOG` | Writes messages of the emulated chip to the terminal |
