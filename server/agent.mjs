@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { boardIn, notReal } from '../parts/boards/index.mjs';
-import { parts } from '../parts/index.mjs';
+import { parts, types as every } from '../parts/index.mjs';
 import { compiler, noCompiler } from './build.mjs';
 import { listFiles } from './files.mjs';
 import { base, list, share } from './http.mjs';
@@ -219,8 +219,8 @@ export const tools = {
     input: object({ types: { type: 'array', maxItems: 10, items: { type: 'string' }, description: 'For example ["dht22", "oled"]. "board" is the ESP32: it shows all the boards that you can choose, with their pins.' } }),
     async run({ types = [] }) {
       if (!types.length) return { data: { parts: catalog() } };
-      const bad = types.find(t => !Object.hasOwn(parts, t));
-      if (bad !== undefined) throw new Error(`There is no part "${bad}". The parts are: ${Object.keys(parts).join(', ')}.`);
+      const bad = types.find(t => !every.includes(t));
+      if (bad !== undefined) throw new Error(`There is no part "${bad}". The parts are: ${every.join(', ')}.`);
       return { data: { parts: await Promise.all([...new Set(types)].map(describe)) } };
     }
   },

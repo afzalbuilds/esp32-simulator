@@ -114,7 +114,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 
 | Step | What it does |
 |---|---|
-| `{ "press": "button1.pressed", "for": 300 }` | Presses a button and lets it go again. For a keypad: `{ "press": "pad1.key", "to": "5" }` |
+| `{ "press": "button1.pressed", "for": 300 }` | Presses a button and lets it go again. For a keypad: `{ "press": "pad1.key", "to": "5" }`. For a touch display: `{ "press": "tft1.finger", "to": "120 160" }`, the point as with `setRotation(0)` |
 | `{ "set": "dht1.celsius", "to": 30 }` | Sets a value of a part, like the slider in the page |
 | `{ "pulse": "pir1.motion" }` | Starts something that ends by itself, such as a movement |
 | `{ "type": "on\n" }` | Writes into the Serial Monitor |
@@ -124,6 +124,8 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "router": { "on": false } }` | Changes the router. Also `"internet"`, `"ssid"`, `"password"`, `"rssi"` |
 | `{ "cut": "led1.anode" }` | Takes the wires off a pin until the next start |
 | `{ "baud": 9600 }` | Changes the speed of the Serial Monitor. At the start it is the speed in the sketch |
+
+The parts on a board have the name of the board in front. On the Cheap Yellow Display, they are `board-display`, `board-light` and `board-card`: `{ "set": "board-light.light", "to": 0 }` makes the room dark.
 
 The examples have a `test.json` for every part of the simulator. They are a good place to copy from.
 
@@ -158,7 +160,7 @@ The examples have a `test.json` for every part of the simulator. They are a good
 - `{ "repair": "all" }` ends all faults.
 - The faults always come in the same rhythm. So a test that passed once also passes the next time.
 
-**In the page** you find the same faults: click on a part and choose a **Fault**. For the voltage and the Wi-Fi, click on the board and open **Faults**.
+**In the page** you find the same faults: click on a part and choose a **Fault**. For the voltage, the Wi-Fi and the parts on the board, for example its display, click on the board and open **Faults**.
 
 The example **When things break** (`51-when-things-break`) shows a sketch that lives through a broken sensor, a lost Wi-Fi and a weak battery, with three tests.
 

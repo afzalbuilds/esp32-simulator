@@ -9,7 +9,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Topic | What you can use |
 |---|---|
 | The language | Everything of Arduino C++: `String`, `Serial.printf`, your own files, `Ticker`, timers, interrupts |
-| Boards | Twelve boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
+| Boards | Thirteen boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Parts | 63 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
@@ -25,12 +25,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 66 examples for these things.
+There are 67 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 66 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 67 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -114,12 +114,15 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | `digitalRead()` without `pinMode()` | On the ESP32, it shows the level of the pin. On the newer chips, as on the real board | On many pins it is always LOW. Write `pinMode(pin, INPUT)` first |
 | `digitalWrite()` after `analogWrite()`, `ledcAttach()` or `tone()` at the same pin | On the ESP32, it works. On the newer chips, as on the real board | It has no effect until you write `pinMode(pin, OUTPUT)` again |
 | `analogRead()` at a pin with `INPUT_PULLUP` | On the ESP32, the resistor stays on. On the newer chips, as on the real board | It switches the resistor off. Write `pinMode(pin, INPUT_PULLUP)` again before the next `digitalRead()` |
+| `pinMode()`, `analogRead()` or `analogWrite()` for a pin that belongs to SPI, after `SPI.begin()` | On the ESP32, SPI goes on, and a hint appears. On the newer chips, as on the real board | It takes the pin away from SPI, and then SPI does not work any more |
 | `tone()` | Every pin can play. A new tone begins at once | Only one pin can play. A tone waits for the end of the one before, when that one has a length |
 | Touch pins | ESP32: about 1900 without a finger, about 320 with a finger. S3: about 30,000, and about 117,000 with a finger. The numbers with a finger are estimates | On a real ESP32 we measured 1300 to 2200 without a finger. The numbers depend on the pin, on your wires and on the version of the ESP32 core. Print them first, then choose your limit |
 | Fading with `ledcFade` | Works. On the ESP32, a hint appears | With version 3.3.7 of the ESP32 core, a real ESP32 stops there and the sketch does not go on. In real hardware mode it is the same. Use `ledcWrite` in small steps. On the newer chips it works in real hardware mode |
 | Electricity | The page calculates voltage and current and tells you about usual mistakes. Nothing breaks, and nothing gets hot | A wrong wire can destroy a part. Check the voltages, for example of a 5 V sensor at a pin for 3.3 V |
 | Flame, rain and water level sensor | Their numbers are typical ones, calculated from the circuit of the board | Every board is a little different, and so is every kind of water. Print the numbers first, then choose your limit |
 | Touch display | One finger, always with the same force, and no jumping numbers. The chip of the glass does not measure its temperature and voltage. There is no slot for a memory card. In real hardware mode, T_IRQ does not go LOW for a moment during each measurement | The numbers jump a little, and every glass has others. Calibrate it, as the example or your library shows |
+| Light sensor of the Cheap Yellow Display | 300 kΩ in the dark, 5 to 10 kΩ in light, as in its catalog. How much light that is, we had to guess. The slider begins at the middle again when you open the project | Every board is different. Print the numbers first, then choose your limit |
+| Speaker of the Cheap Yellow Display | You hear what a passive buzzer would play. The sound is not weaker or worse through the amplifier | It is quiet, and it does not sound good |
 | Vibration sensor | It always sends the same pulses, 1 to 11 milliseconds long. Nobody measured them at a real one | Every knock looks different |
 | Buttons, switches, the tilt switch and the door sensor | They open and close cleanly | They jump between open and closed for some milliseconds (they "bounce") |
 | Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |

@@ -2,12 +2,13 @@
 
 You can choose a board for each project. A project that says nothing about its board gets the ESP32 DevKit V1, as before.
 
-![The twelve boards of the simulator, from the big ESP32-S3-DevKitC-1 with 44 pins to the small XIAO boards with 14 pins](boards.png)
+![The thirteen boards of the simulator, from the Cheap Yellow Display with its big screen to the small XIAO boards with 14 pins](boards.png)
 
 | Board | Chip | Speed | Flash | Light for the sketch | [Real hardware mode](REAL-HARDWARE.md) |
 |---|---|---|---|---|---|
 | **ESP32 DevKit V1**, 30 pins | ESP32, 2 cores | 240 MHz | 4 MB | GPIO 2, on at HIGH | Yes |
 | **ESP32-C3 SuperMini**, 16 pins | ESP32-C3, 1 core | 160 MHz | 4 MB | GPIO 8, on at LOW | Yes |
+| **Cheap Yellow Display (ESP32-2432S028R)**, 14 pins | ESP32, 2 cores | 240 MHz | 4 MB | GPIO 4 red, 16 green, 17 blue, on at LOW | Yes |
 | **Arduino Nano ESP32**, 30 pins | ESP32-S3, 2 cores | 240 MHz | 16 MB | D13, on at HIGH. Three more for red, green and blue, on at LOW | Yes |
 | **ESP32-DevKitC V4**, 38 pins | ESP32, 2 cores | 240 MHz | 4 MB | None | Yes |
 | **ESP32-S3-DevKitC-1**, 44 pins | ESP32-S3, 2 cores | 240 MHz | 16 MB | GPIO 48, every color | Yes |
@@ -19,7 +20,7 @@ You can choose a board for each project. A project that says nothing about its b
 | **XIAO ESP32S3 Sense**, 14 pins | ESP32-S3, 2 cores | 240 MHz | 8 MB | GPIO 21, on at LOW | Yes |
 | **XIAO ESP32C6**, 14 pins | ESP32-C6, 1 core | 160 MHz | 4 MB | GPIO 15, on at LOW | Yes |
 
-The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, and the Nano by Arduino. Many makers sell the DevKit V1 and the SuperMini.
+The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, and the Nano by Arduino. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
 
 - [Which one do I have?](#which-one-do-i-have)
 - [Choose a board](#choose-a-board)
@@ -27,6 +28,7 @@ The names with **DevKitC** and **DevKitM** are the official boards of Espressif,
 - [Libraries on the newer chips](#libraries-on-the-newer-chips)
 - [The pins of the XIAO boards](#the-pins-of-the-xiao-boards)
 - [The pins of the Arduino Nano ESP32](#the-pins-of-the-arduino-nano-esp32)
+- [The Cheap Yellow Display](#the-cheap-yellow-display)
 - [The pins of the other boards](#the-pins-of-the-other-boards)
 - [How exact is it?](#how-exact-is-it)
 
@@ -38,6 +40,7 @@ Count the pins, and read the metal cover on your board.
 |---|---|
 | 30 pins, `ESP-WROOM-32` on the cover | ESP32 DevKit V1 |
 | 30 pins in two rows close together, with names like `D2` and `A0`, made by Arduino | Arduino Nano ESP32 |
+| A yellow board with a color display of 2.8 inches, and `ESP32-2432S028R` on its back | Cheap Yellow Display |
 | 38 pins, `ESP32-WROOM-32` or a similar name on the cover | ESP32-DevKitC V4. Many cheap boards with 38 pins are copies of it. Some of them have a light at GPIO 2 |
 | 44 pins, two USB sockets, `ESP32-S3-WROOM-1` on the cover | ESP32-S3-DevKitC-1. Does your board say `RGB@IO38`? Then it is version 1.1 |
 | 30 pins, `ESP32-C3-MINI-1` on the cover | ESP32-C3-DevKitM-1 |
@@ -49,7 +52,7 @@ Count the pins, and read the metal cover on your board.
 
 ## Choose a board
 
-**In the page:** press **Add part** and choose a board at the top of the list. Or click the board in the circuit and choose another one there.
+**In the page:** press **Add part**, and choose a board at the end of the list, or type its name. Or click the board in the circuit and choose another one there.
 
 The wires go with it. An analog sensor gets an analog pin again, a display with I2C gets the pins SDA and SCL, and so on. They take new ways around the parts, so they do not hide the names of the pins.
 
@@ -57,7 +60,7 @@ The wires go with it. An analog sensor gets an analog pin again, a display with 
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Eight examples show the new boards, for example a doorbell, a kitchen timer and a color mixer. They are at the end of the list of examples.
+The board is saved with your project. Nine examples show the new boards, for example a doorbell, a kitchen timer and a panel with touch buttons. They are 52 to 59 and 67 in the list of examples.
 
 **In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board.
 
@@ -65,6 +68,7 @@ The board is saved with your project. Eight examples show the new boards, for ex
 |---|---|
 | ESP32 DevKit V1 | DOIT ESP32 DEVKIT V1 |
 | ESP32-C3 SuperMini | Nologo ESP32C3 Super Mini |
+| Cheap Yellow Display (ESP32-2432S028R) | ESP32-2432S028R CYD |
 | Arduino Nano ESP32 | Arduino Nano ESP32 |
 | ESP32-DevKitC V4 | ESP32 Dev Module |
 | ESP32-S3-DevKitC-1, both versions | ESP32S3 Dev Module |
@@ -75,6 +79,7 @@ The board is saved with your project. Eight examples show the new boards, for ex
 | XIAO ESP32C6 | XIAO_ESP32C6 |
 
 - **SuperMini:** many instructions say *ESP32C3 Dev Module*. That works too, but then set **Tools > USB CDC On Boot** to **Enabled**. Without it, the Serial Monitor stays empty.
+- **Cheap Yellow Display:** many guides choose *ESP32 Dev Module*. That works, too. Only the words that begin with `CYD_`, for example `CYD_LED_RED`, do not exist there.
 - **Arduino Nano ESP32:** two packages have this board. *esp32* is by Espressif, and *Arduino ESP32 Boards* is by Arduino. The simulator does what the one by Espressif does.
 - **The two boards with two USB sockets:** with the usual settings, `Serial` is the socket **UART**. So put the cable there.
 - **Flash Size:** the menu says 4 MB, but the ESP32-S3-DevKitC-1 has 16 MB and the ESP32-C6-DevKitC-1 has 8 MB. Choose the right size there before you choose a bigger **Partition Scheme**.
@@ -255,6 +260,54 @@ Write the printed names in the sketch. Only RX0 and TX1 have other names there: 
 - **Another device:** `Serial1.begin(9600, SERIAL_8N1, D2, D3)`. The first pin is RX, the second one TX.
 - **Wake up from deep sleep:** A0 to A7, D2 to D10 and B1. The functions for it want the GPIO: `esp_sleep_enable_ext0_wakeup((gpio_num_t)digitalPinToGPIONumber(D2), 0)`.
 
+## The Cheap Yellow Display
+
+This board has an ESP32 at the back and a touch display at the front. Its real name is **ESP32-2432S028R**. In the simulator you look at the display. The buttons, the sockets, the light and the memory card are on the back of a real board. Here they look out at the edges.
+
+| Part on the board | Its GPIOs | In the sketch |
+|---|---|---|
+| Display ILI9341, 240 x 320 points | SCK 14, MISO 12, MOSI 13, CS 15, DC 2 | `SPIClass screenBus(HSPI);` The pin for the reset is `-1` |
+| Light of the display | 21 | `digitalWrite(21, HIGH)` switches it on, `analogWrite(21, 80)` makes it weaker |
+| Touch panel XPT2046 | CLK 25, OUT 39, DIN 32, CS 33, IRQ 36 | `SPIClass touchBus(VSPI);` and `touchBus.begin(25, 39, 32, 33);` |
+| Memory card | SCK 18, MISO 19, MOSI 23, CS 5 | `SD.begin(5)` |
+| Light with three colors | red 4, green 16, blue 17 | On at LOW |
+| Light sensor | 34 | `analogSetAttenuation(ADC_0db)` first. A lower number is more light |
+| Sound for the socket SPEAK | 26 | `tone(26, 440)` |
+| The button BOOT | 0 | `digitalRead(0)` is LOW while you hold it |
+
+| Socket | Its pins | For |
+|---|---|---|
+| CN1 | GND, IO22, IO27, 3.3V | Your own parts. For I2C, write `Wire.begin(27, 22)` |
+| P3 | GND, IO35, IO22, IO21 | IO35 can only read. Leave IO21 free: it is the light of the display |
+| P1 | VIN, TX, RX, GND | TX and RX belong to the Serial Monitor |
+| SPEAK | the two wires of a small speaker | Sound. In the simulator, take a passive buzzer |
+
+- **Only three pins are free:** GPIO 22, 27 and 35. When you change to this board, the page gives them to your parts, and it names the wires that found no pin.
+- **The touch panel and the memory card share one bus.** An ESP32 has two SPI buses for a sketch, and the display needs one of them. So the touch panel and the card take turns: only the one that began last works. To change over, end one and begin the other: `touchBus.end();` and then `SD.begin(5);`. Back again: `SD.end(); SPI.end();` and then `touchBus.begin(25, 39, 32, 33);`. A hint tells you when the wrong one is on.
+- **The button Turn** on the board turns the drawing. Choose the position that fits `setRotation()` in your sketch, so that you can read the picture.
+- **A newer version of this board has two USB sockets.** Many of them show the wrong colors: white is black. Then write `tft.invertDisplay(true);` on the real board. The simulator has the version with one socket.
+
+With the library **TFT_eSPI**, these lines tell it what is where. Here they belong into the file [`tft_setup.h`](USE.md#libraries). For the Arduino IDE, they belong into the file `User_Setup.h` of the library.
+
+```cpp
+#define ILI9341_2_DRIVER
+#define TFT_WIDTH 240
+#define TFT_HEIGHT 320
+#define TFT_SCLK 14
+#define TFT_MISO 12
+#define TFT_MOSI 13
+#define TFT_CS 15
+#define TFT_DC 2
+#define TFT_RST -1
+#define TFT_BL 21
+#define TFT_BACKLIGHT_ON HIGH
+#define USE_HSPI_PORT
+#define SPI_FREQUENCY 55000000
+#define LOAD_GLCD
+```
+
+The touch functions of TFT_eSPI do not work with this board, because its touch panel has other pins than its display. The example **Cheap Yellow Display: panel** has a small file `touch.h` that you can copy. Or use the library XPT2046_Touchscreen on your real board. We have not tested that library.
+
 ## The pins of the other boards
 
 On these boards, the numbers of the GPIOs are printed, and you write the same numbers in the sketch. The ESP32 DevKit V1 prints a D before them: there, D4 is GPIO 4.
@@ -299,6 +352,9 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 | Free memory (`ESP.getFreeHeap()`) | It begins with the number of a small sketch in real hardware mode, and counts what your sketch takes. In real hardware mode, it is the one of the real firmware | |
 | [Upload from the Arduino IDE](UPLOAD.md) | Only with the ESP32 DevKit V1. With another board, the button **Port** is not there | |
 | The extra memory of the S3 (PSRAM) | Off, as in the usual settings of the Arduino IDE. You cannot switch it on. On the Arduino Nano ESP32 it is always on, as on the real board | **Tools > PSRAM** |
+| The light sensor of the Cheap Yellow Display | 300 kΩ in the dark and 5 to 10 kΩ in light, as in its catalog. The catalog does not say how much light, so our numbers with lux are a guess | People who know this board well write that the sensor is not reliable |
+| The speaker of the Cheap Yellow Display | The sound is as strong as it can be, and the first wire makes it alone | The amplifier drives both wires. People write that it sounds bad |
+| Two of the sockets of the Cheap Yellow Display | IO22 is in CN1 and in P3, as people measured it | The diagram of the maker says that this pin of CN1 leads to nothing |
 | Camera and microphone of the Sense | Not there. D11 and D12 belong to the microphone, so they are not there either | |
 | Contacts for a battery, choice of the antenna on the XIAO ESP32C6 | Not there. `WIFI_ENABLE` and `WIFI_ANT_CONFIG` change nothing | |
 | Zigbee, Thread and Matter on the C6, USB keyboard on the S3 | Not there | |

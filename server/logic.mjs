@@ -21,6 +21,9 @@ import { performance } from 'node:perf_hooks';
 import { gpioOf } from '../parts/boards/index.mjs';
 import { parts, pinsOf } from '../parts/index.mjs';
 
+/** A chip can answer, but nobody listens there. now, own: GPIOs */
+export const oneBus = (now, own) => `Two SPIClass objects share one SPI bus of the chip. It listens only at the MISO pin of the last begin(). That is GPIO ${now} now, not GPIO ${own}. Take another bus for one of them. Or call end() for both, and then begin() for the one that you need.`;
+
 export class Logic {
   /** board: { send(line), level(gpio, level), changed(), hint(text), ports, exact() } */
   constructor(circuit, board) {
@@ -157,25 +160,24 @@ export class Logic {
     if (level === 1) { s.in = (s.in << 1 | (c.net[at.mosi]?.level === 1 ? 1 : 0)) & 255; if (++s.bits === 8) { s.bits = 0; s.out = does.byte(c.p, s.in, c.api) ?? 0; } } else if (does.answers) this.out(c, at.miso, s.out >> (7 - s.bits) & 1);
   }
   selected({ c, at }) { return !c.pins[at.cs] || c.net[at.cs]?.level === 0; }
-  /** Bytes of the SPI hardware. Returns what comes back on MISO. */
+  /** Bytes of the SPI hardware. sck and mosi: "18", or "18+25" when more pins have this signal. Returns what comes back on MISO. */
   spi(sck, miso, mosi, data, wanted) {
-    const clock = this.gpio.get(sck), line = this.gpio.get(mosi), back = this.gpio.get(miso), answer = wanted ? Buffer.alloc(data.length, back?.level === 1 ? 255 : 0) : null;
-    if (!clock) return answer;
+    const lines = pins => [...new Set(pins.split('+').map(n => this.gpio.get(+n)).filter(Boolean))], clocks = lines(sck), sent = lines(mosi), back = this.gpio.get(+miso), answer = wanted ? Buffer.alloc(data.length, back?.level === 1 ? 255 : 0) : null;
     let single = false;
-    for (const { c, chip, role } of clock.ears) {
+    for (const { c, chip, role } of clocks.flatMap(line => [...line.ears])) {
       if (!c.kind.spi) { single = true; continue; }
       if (role !== 'sck' || !this.selected(chip)) continue;
-      const { does, state, at } = chip, heard = c.net[at.mosi] === line && line, s = c.p.mem[state] ||= { bits: 0, in: 0, out: 0 };
-      if (!heard && !does.answers) { this.board.hint(`The data pin of the ${c.kind.label} is not connected with MOSI (GPIO ${mosi}).`); continue; }
+      const { does, state, at } = chip, heard = sent.includes(c.net[at.mosi]), s = c.p.mem[state] ||= { bits: 0, in: 0, out: 0 };
+      if (!heard && !does.answers) { this.board.hint(`The data pin of the ${c.kind.label} is not connected with MOSI (GPIO ${mosi.replaceAll('+', ' or ')}).`); continue; }
       if (!wanted && does.bytes) { does.bytes(c.p, data, c.api); continue; }
       const talks = answer && does.answers && c.net[at.miso] === back;
+      if (answer && does.answers && !talks && sck.includes('+') && c.net[at.miso]?.gpios.length) this.board.hint(oneBus(miso, c.net[at.miso].gpios[0]));
       for (let i = 0; i < data.length; i++) { if (talks) answer[i] = s.out; s.out = does.byte(c.p, heard ? data[i] : 255, c.api) ?? 0; }
     }
     if (single) for (let i = 0; i < data.length; i++) for (let b = 7; b >= 0; b--) {   // simple chips see single clocks
-      if (line) { line.g = data[i] >> b & 1; this.settle(line); }
+      for (const line of sent) { line.g = data[i] >> b & 1; this.settle(line); }
       if (answer && back) answer[i] = answer[i] & ~(1 << b) | (back.level === 1 ? 1 << b : 0);
-      clock.g = 1; this.settle(clock);
-      clock.g = 0; this.settle(clock);
+      for (const level of [1, 0]) for (const line of clocks) { line.g = level; this.settle(line); }
     }
     return answer;
   }

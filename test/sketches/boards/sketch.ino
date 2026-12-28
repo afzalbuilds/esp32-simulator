@@ -3,6 +3,9 @@
 #include <Wire.h>
 
 void setup() {
+#if ARDUINO_ESP32_2432S028R        // it has only names for the pins that lead somewhere
+  const int A0 = A6, T4 = T7;
+#endif
   Serial.begin(115200);
   Serial.printf("Chip %s, %d core(s), %lu MHz, %lu MB flash, target %s, board %s\n", ESP.getChipModel(), ESP.getChipCores(), (unsigned long)getCpuFrequencyMhz(), (unsigned long)(ESP.getFlashChipSize() >> 20), CONFIG_IDF_TARGET, ARDUINO_BOARD);
   Serial.printf("Pins SDA %d SCL %d, SCK %d MISO %d MOSI %d SS %d, TX %d RX %d, A0 %d, loop on core %d\n", SDA, SCL, SCK, MISO, MOSI, SS, TX, RX, A0, xPortGetCoreID());
@@ -25,6 +28,8 @@ void setup() {
 #endif
 #if ARDUINO_ESP32_DEV              // FIRST: the pin that parts/boards/change.mjs gives to the wire of circuit.json. SECOND: a free one
   const int FIRST = 34, SECOND = 32;
+#elif ARDUINO_ESP32_2432S028R
+  const int FIRST = 35, SECOND = 22;
 #elif ARDUINO_ESP32S3_DEV
   const int FIRST = 5, SECOND = 4;
 #elif ARDUINO_ESP32C6_DEV

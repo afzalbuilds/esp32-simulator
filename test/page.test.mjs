@@ -13,7 +13,7 @@ import { after, test } from 'node:test';
 const folder = mkdtempSync(join(tmpdir(), 'simulator-data-'));
 process.env.SIMULATOR_DATA = folder;
 // For real hardware mode, this is a computer without the Arduino IDE. The downloads come from a server that sends a wrong file, as big as the first one.
-const { size } = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url)))['chip-3'].files.all, wrongFiles = createServer((req, res) => res.end(Buffer.alloc(size, 'x'))).listen(0, '127.0.0.1');
+const { size } = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url)))['chip-4'].files.all, wrongFiles = createServer((req, res) => res.end(Buffer.alloc(size, 'x'))).listen(0, '127.0.0.1');
 await new Promise(r => wrongFiles.once('listening', r));
 Object.assign(process.env, { SIMULATOR_ENGINE: join(folder, 'engine'), ARDUINO_DIRECTORIES_DATA: join(folder, 'nothing'), ARDUINO_CLI: join(folder, 'nothing'), SIMULATOR_DOWNLOADS: `http://127.0.0.1:${wrongFiles.address().port}/` });
 after(() => { wrongFiles.closeAllConnections(); wrongFiles.close(); });
@@ -108,13 +108,33 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   await t.test('another board: the wires go with it, the page says what to write, and Ctrl+Z brings the old one back', async () => {
     await page.width(1512, 787); await page.open('02-button');
     const wires = () => page.js(`[...document.querySelectorAll('#layer-wires [data-wire]')].map(w => w.outerHTML).join()`), shown = name => page.until(`document.querySelector('[data-part=board] .board-name').textContent === '${name}'`), says = text => page.until(`document.querySelector('#hints').textContent.includes('${text}')`), before = await wires();
-    await page.click('#add'); await page.click('[data-model="XIAO ESP32C3"]'); await shown('XIAO'); await says('In the sketch, write D3 instead of 18.');
+    await page.click('#add'); await page.type('esp32c3'); await page.click('[data-model="XIAO ESP32C3"]'); await shown('XIAO'); await says('In the sketch, write D3 instead of 18.');
     await page.key('z', 2); await shown('ESP32'); assert.equal(await wires(), before); assert.equal(await page.text('#hints'), '');
     await page.click('[data-part=board] .board-name'); await takeBoard('XIAO ESP32C6'); await shown('XIAO'); await says('write D3 instead of 4.');
     await takeBoard('XIAO ESP32S3'); await says('write D0 instead of 18.'); await takeBoard('ESP32 DevKit V1'); await shown('ESP32'); assert.equal(await wires(), before, 'the first board has its old wires again');
     await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Running'`, 90000);
     await takeBoard('XIAO ESP32C3'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`); await says('Press Start to build the sketch for it.');
     await page.open('54-xiao-esp32s3-sense'); await page.click('#tab-files'); await page.until(`document.querySelector('[data-place="sd-board-card"] h3')?.textContent.includes('on the board')`); await page.click('#tab-serial');
+  });
+
+  await t.test('a board with a touch display: the mouse and the keys are a finger, and the button Turn turns it', async () => {
+    await page.width(1512, 787); await page.open('67-yellow-display');
+    const glass = '[data-part=board-display] [data-touch]', wide = () => page.js(`(() => { const r = document.querySelector('${glass}').getBoundingClientRect(); return r.width > r.height; })()`), log = text => page.until(`document.querySelector('#log').textContent.includes(${JSON.stringify(text)})`, 90000);
+    const lies = () => page.js(`(() => { const m = document.querySelector('${glass}').getScreenCTM(); return [m.a, m.b, m.c, m.d].map(v => Math.sign(Math.round(v * 100))).join(' '); })()`), first = await lies(), ways = [];
+    for (let i = 0; i < 4; i++) { ways.push(`${await lies()} ${await wide()}`); await page.click('[data-action=turn]'); }
+    assert.equal(new Set(ways).size, 4, 'four positions'); assert.deepEqual(ways.map(w => w.endsWith('true')), [true, false, true, false]); assert.equal(await lies(), first, 'after four times it lies as before');
+    await page.click('[data-action=turn]'); await page.click('#run'); await log('Bright'); await page.until(`document.querySelector('#layer-notes').textContent.includes('setRotation(1)')`);
+    await page.click('[data-action=turn]'); assert.equal(await lies(), first, 'one click, and it lies as the sketch wants it'); await page.until(`!document.querySelector('#layer-notes').textContent.includes('setRotation')`);
+    const away = () => page.until(`!document.querySelector('${glass} .finger.on')`);
+    await page.click(glass); await log('Green on'); await away();
+    await page.js(`document.querySelector('${glass}').focus()`); await page.key(' '); await log('Green off'); await away();   // the shortest press that there is
+    for (let i = 0; i < 12; i++) await page.key('ArrowLeft');
+    await page.key('Enter'); await log('Red on');
+    await page.click('[data-part=board] [aria-label*="RST"], [data-part=board] [data-action=restart]'); await page.until(`document.querySelector('#log').textContent.split('Bright').length === 3`, 20000);
+    await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('[data-part=board] text')].find(e => e.textContent === 'simulated').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`));
+    const choose = how => page.js(`(() => { const s = document.querySelector('[data-fault="board-display"]'); s.value = '${how}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await choose('silent'); await page.until(`document.querySelector('#layer-notes').textContent === 'Fault: Display, no answer'`); await choose(''); await page.until(`!document.querySelector('#layer-notes').textContent.includes('Fault')`);
+    await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`);
   });
 
   await t.test('Arduino Nano ESP32: the menu Tools says what a number in the sketch means, and stays open', async () => {

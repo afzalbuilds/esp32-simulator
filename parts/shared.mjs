@@ -29,6 +29,8 @@ export const pads = (pins, o = {}) => Object.values(pins).filter(q => !q.hidden)
 }).join('');
 /** Pins in a row. names: { key: label } */
 export const row = (names, side, x, y, step) => Object.fromEntries(Object.entries(names).map(([k, label], i) => [k, { x: side === 'left' || side === 'right' ? x : x + i * step, y: side === 'left' || side === 'right' ? y + i * step : y, side, label }]));
+/** A sketch turns its picture with setRotation(). The display must lie in the same way, or the picture is upside down, as on a table. How often it is turned to the right, when it is drawn as for setRotation(1). */
+export const lying = { 'for setRotation(0)': 1, 'for setRotation(1)': 0, 'for setRotation(2)': 3, 'for setRotation(3)': 2 }, usualPosition = 'for setRotation(1)';
 /** A module that lies on the table in another way: "quarters" says how often it is turned to the right. w, h, pins: as it is drawn. The names of the pins stay readable: those at the top and at the bottom go upward. */
 export function turned(quarters, w, h, pins) {
   const spot = ({ x, y }) => [{ x, y }, { x: h - y, y: x }, { x: w - x, y: h - y }, { x: y, y: w - x }][quarters], sides = ['top', 'right', 'bottom', 'left'];

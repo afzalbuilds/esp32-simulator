@@ -2,17 +2,18 @@
 
 ## Next version (not released yet)
 
-**Eleven more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. By Arduino: the Arduino Nano ESP32. Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
+**Twelve more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. By Arduino: the Arduino Nano ESP32. With a touch display: the Cheap Yellow Display (ESP32-2432S028R). Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
 
 - Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, on new ways around the parts, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).
 - Each board has the limits of its chip: the analog and touch pins, the number of cores and buses, the ways out of deep sleep, `Serial` over USB, and the light that is on at LOW. A sketch for another chip gets a message that says what to write.
 - Tests and AI agents can choose the board, too: `"model"` in `circuit.json` and in `test.json`.
+- The Cheap Yellow Display has all its parts on the board: the display, the touch panel, the slot for a memory card, the light sensor, the three lights, and the socket for a speaker. The button **Turn** turns it, so that you can read the picture. The words that begin with `CYD_` work, as in the Arduino IDE. These parts can break on purpose, too: see the box **Faults** of the board.
 - The XIAO ESP32S3 Sense has its slot for a memory card. Its camera and its microphone are not simulated.
 - The light on the boards of Espressif with a newer chip shows every color, with `rgbLedWrite()`, `digitalWrite()` and the usual libraries for such lights. A hint says what to write when the light of your board is at another pin.
 - `docs/BOARDS.md` helps you to find out which board you have, and which name it has in the Arduino IDE.
 - On the Arduino Nano ESP32, a number in the sketch is a pin of the board and not a GPIO, as in the Arduino IDE. The new menu **Tools** of the board has the setting **Pin Numbering** for libraries that want the GPIO, and the page tells you when a library needs it. Its three lights for red, green and blue work, too.
 - The pins of the newer chips do what the real ones do, also when it is a surprise: `digitalRead()` without `pinMode()` gives LOW at some pins, and `digitalWrite()` has no effect after `analogWrite()` or `tone()` at the same pin until you write `pinMode()` again. A hint tells you. The boards with the first ESP32 are more friendly here.
-- Eight new examples for these boards.
+- Nine new examples for these boards.
 - The room for files (LittleFS, SPIFFS, FFat) follows the **Partition Scheme** of the board. A hint tells you when a real board has no room for this kind of files.
 - The new boards work in both ways: the usual one, and real hardware mode with the emulated chips ESP32-C3, ESP32-S3 and ESP32-C6. The page downloads only what your board needs, and shows how big it is. Nobody has compared these boards with a real one yet.
 - The page tells you when a library does not work on a real board with the chip that you chose. We found two: OneWire on the ESP32-C6, and TFT_eSPI without some extra lines. See [docs/BOARDS.md](docs/BOARDS.md#libraries-on-the-newer-chips).
@@ -35,6 +36,7 @@
 
 - New example: a dimmer on the screen. The touch functions of the library TFT_eSPI work, too, also its calibration. See [docs/PARTS.md](docs/PARTS.md#touch-display).
 - While a sketch runs, a button, a slider or a display can be used also where a wire lies over it.
+- A very short press of the space bar on a button or a display is now as long as a short click. Before, the sketch could miss it.
 - The yellow notes of the parts are now above the wires, and their letters stay readable in a big circuit.
 
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
@@ -72,6 +74,8 @@ In the usual way:
 - The clock starts in 1970 and gets its time after `configTime`, as on the board.
 - **`WiFi.status()` gives the numbers of the board**, measured with a real router and version 3.3.7 of the ESP32 core. After `WiFi.begin()` it is 6, then 0 when the router has accepted the board, and 3 one second later, with the address. With a wrong password it stays 6, not 4. With a wrong name it is 6, too, and only for some milliseconds after each try 1. The page still says what is wrong.
 - `WiFi.begin()` leaves the network and joins it again, also with the same name and password. The events `WIFI_READY` and `WIFI_OFF` come, and `STA_LOST_IP` comes two minutes after the connection was lost, not at once.
+- **Two SPIClass objects with the same bus share it**, as with version 3.3.7 of the ESP32 core. The answers come only from the MISO pin of the last `begin()`. The `end()` of one stops the bus for both, and so does a second `begin()` with the same pins. For each of these a hint says what to do. A hint also comes when `pinMode()`, `analogRead()` or `analogWrite()` takes a pin that belongs to SPI. In real hardware mode, all this is the same.
+- `analogSetPinAttenuation()` has no effect before the first `analogRead()` of the pin, and `analogReadMilliVolts()` does not know of it, as with version 3.3.7 of the ESP32 core. A hint tells you to use `analogSetAttenuation()`.
 - A server that does not answer is given up after 3 seconds, as on the board. Before, it took 10. `WiFi.hostByName()` returns -54 for an unknown name and empties the address.
 - `HTTPClient.getSize()` keeps the size after the page was read.
 - `LittleFS.usedBytes()`, `Serial.baudRate()`, the reasons for a lost Wi-Fi connection and the limits of timers and ESP-NOW are the ones of the board.

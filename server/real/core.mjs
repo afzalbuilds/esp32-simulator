@@ -105,7 +105,7 @@ function heard(line) {
 /** The memory cards that are connected now. A card that is taken out keeps its files, and starts from the beginning when it comes back. */
 function insert(list) {
   cards.clear();
-  for (const [cs, sck, id, gb] of list) { if (!models.has(id)) models.set(id, new Card(`${job.files}/sd-${id}`, +gb, hint)); cards.set(+cs, { sck: +sck, model: models.get(id) }); }
+  for (const [cs, sck, mosi, miso, id, gb] of list) { if (!models.has(id)) models.set(id, new Card(`${job.files}/sd-${id}`, +gb, hint)); cards.set(+cs, { sck: +sck, mosi: +mosi, miso: +miso, model: models.get(id) }); }
   for (const [id, model] of models) if (!list.some(c => c[2] === id)) { model.on = false; if (model.save(now)) models.delete(id); }
 }
 /** Pulses that a part makes, for example an infrared receiver: for every pin a delay, then the times LOW, HIGH, LOW ... in microseconds. first = 1: HIGH, LOW, HIGH ...
@@ -195,12 +195,22 @@ function pwm(p, share, hz) {
   fresh = true;
 }
 const pinOr = n => n === 255 ? -1 : n;
+/** [clocks, data]: the pins of an SPI bus when one of these signals has more than one. It comes right before the transfer. */
+let shared = null;
+let empty = 0;   // transfers without a byte, one after the other
 /** Bytes on an SPI bus. Returns what comes back. */
 function spi(route, count, low, data) {
-  const sck = pinOr(route & 255), miso = pinOr(route >>> 8 & 255), mosi = pinOr(route >>> 16 & 255);
-  for (const [cs, card] of cards) if (bit(low, cs) && card.sck === sck) return card.model.transfer(data, count);
+  empty = count || data.length ? 0 : empty + 1;
+  if (empty === 2) hint('The SPI bus is stopped, so nothing was sent. This happens when one of two SPIClass objects on the same bus calls end(), or when begin() or pinMode() wants a pin that the bus still has. Use one SPIClass for all parts with the same pins, and do not call pinMode() for them.');
+  const miso = pinOr(route >>> 8 & 255), [clocks, sent] = shared || [route, route >>> 16].map(n => [pinOr(n & 255)]), sck = clocks.join('+') || '-1', mosi = sent.join('+') || '-1';
+  shared = null;
+  for (const [cs, card] of cards) if (bit(low, cs) && clocks.includes(card.sck) && sent.includes(card.mosi)) {
+    const back = card.model.transfer(data, count);
+    if (card.miso === miso) return back;
+    if (count && !card.unheard) { card.unheard = true; ask(`sd ${sck} ${miso} ${mosi} ${cs}`); }   // the chip does not listen to this card: the simulator says why
+  }
   if (data.length === 6 && data[0] === 0x40 && data[5] === 0x95) {   // the first command for a memory card, but there is none: the simulator says why
-    const cs = all.filter(p => bit(low, p.n) && ![sck, miso, mosi].includes(p.n)).sort((a, b) => b.down - a.down)[0];
+    const cs = all.filter(p => bit(low, p.n) && ![...clocks, miso, ...sent].includes(p.n)).sort((a, b) => b.down - a.down)[0];
     if (cs) ask(`sd ${sck} ${miso} ${mosi} ${cs.n}`);
   }
   if (!count || !spiAnswers || spiAnswers.length && !spiAnswers.some(n => pins[n].out ? bit(low, n) : pins[n].wanted === 0)) {   // no chip is there that answers now
@@ -254,7 +264,8 @@ const event = {
   10: (t, a, b, c, d, frame) => radio.air(t, frame),
   11: (t, id, a, b, c, data) => { if (id === KEPT) { if (a && b) kept ||= t; } else if (id === SECRET) bluetooth.secret(a, b); else radio.called(t, id, a, data); },
   12: (t, a, b, c, d, packet) => bluetooth?.packet(Buffer.from(packet)),
-  13: (t, a, b, c, d, data) => { kept = 0; if (baud !== 'usb') say(`B ${baud = 'usb'}`); text.push(Buffer.from(data)); }   // the USB port has no speed
+  13: (t, a, b, c, d, data) => { kept = 0; if (baud !== 'usb') say(`B ${baud = 'usb'}`); text.push(Buffer.from(data)); },   // the USB port has no speed
+  14: (t, a, b, c, d) => { shared = [[a, b], [c, d]].map(mask => all.map(p => p.n).filter(n => bit(mask, n))); }
 };
 /** The voltage was too low, and the chip starts again because of that. The parts have no memory of the time before, so the server says everything again. */
 function lost() { dipped = false; say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; p.said = 0; } }

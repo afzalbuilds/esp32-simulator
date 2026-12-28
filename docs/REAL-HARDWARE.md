@@ -51,7 +51,7 @@ It depends on the chip of your board, and a little on your system. These are the
 
 | Chip | Boards | Download | Must be free on the disk | Stays on the disk |
 |---|---|---|---|---|
-| ESP32 | ESP32 DevKit V1, ESP32-DevKitC V4 | 475 to 555 MB | 2 GB | 1.4 GB |
+| ESP32 | ESP32 DevKit V1, ESP32-DevKitC V4, Cheap Yellow Display | 475 to 555 MB | 2 GB | 1.4 GB |
 | ESP32-S3 | ESP32-S3-DevKitC-1, Arduino Nano ESP32, XIAO ESP32S3, also the Sense | 495 to 575 MB | 2.1 GB | 1.4 GB |
 | ESP32-C3 | ESP32-C3-DevKitM-1, SuperMini, XIAO ESP32C3 | 750 to 870 MB | 3.5 GB | 2.5 GB |
 | ESP32-C6 | ESP32-C6-DevKitC-1, XIAO ESP32C6 | 760 to 880 MB | 3.5 GB | 2.5 GB |
@@ -154,6 +154,8 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 **XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6:** Their own four examples pass on the same Mac, and also our test sketches for pins, buses, Wi-Fi, Bluetooth LE, ESP-NOW between two of these boards, Arduino Cloud up to the login, deep sleep, light sleep and crashes. Then we took the first 51 examples of the ESP32 DevKit V1, chose a XIAO, and wrote the pins into the sketch that the page names. Without another change, 45 of them pass on the XIAO ESP32S3, 41 on the XIAO ESP32C3 and 39 on the XIAO ESP32C6. Two of these wait for the message that a DHT22 does not answer. On the C3 and the C6, they pass only now and then, because [text can get stuck there](BOARDS.md#on-the-xiao-boards-and-the-supermini). With one more `delay(2);` they passed every time. We looked at each of the others. They use something that the chip does not have, for example Bluetooth Serial, voltage outputs or a second core, or a library that does not know the chip, or their test waits for an exact number of the ESP32.
 
 **Arduino Nano ESP32:** On the same Mac, its own example passes, and also our test sketches for its pins, both kinds of pin numbers, its lights, its files, its extra memory, deep sleep and light sleep. Of the first 51 examples, 43 pass when you choose the **Pin Numbering** *By GPIO number (legacy)* and write the pins that the page names. Arduino Cloud was tested up to the login. The others use something that this board does not have, or another **Partition Scheme**, or their test waits for an exact number of the ESP32.
+
+**Cheap Yellow Display:** On the same Mac, its own example passes, and our test sketches for everything on this board: the display with the libraries Adafruit ILI9341 and TFT_eSPI, the touch panel, the memory card, the three lights, the light sensor, the sound for the speaker, and two things that share one SPI bus.
 
 **The other boards** have the same chips. On the same Mac, their own three examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 

@@ -13,6 +13,12 @@
       { "wait": "LED_BUILTIN 8" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits does not work" }, { "hint": "PWM needs a frequency above 0 and a resolution of 1 to 14 bits.", "real": false }, { "wait": "Slider 8" }, { "wait": "No touch" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 9 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 9 is HIGH" }
     ] },
+    { "name": "Cheap Yellow Display", "model": "Cheap Yellow Display (ESP32-2432S028R)", "steps": [
+      { "wait": "Chip ESP32-D0WD-V3, 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_2432S028R" },
+      { "wait": "Pins SDA 21 SCL 22, SCK 18 MISO 19 MOSI 23 SS 5, TX 1 RX 3, A0 34, loop on core 1" },
+      { "wait": "No LED_BUILTIN" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 7" }, { "wait": "small numbers" }, { "wait": "I2C works" },
+      { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 0 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 0 is HIGH" }
+    ] },
     { "name": "Arduino Nano ESP32", "model": "Arduino Nano ESP32", "steps": [
       { "wait": "Chip ESP32-S3, 2 core(s), 240 MHz, 16 MB flash, target esp32s3, board NANO_ESP32" },
       { "wait": "Pins SDA 21 SCL 22, SCK 13 MISO 12 MOSI 11 SS 10, TX 1 RX 0, A0 17, loop on core 1" },

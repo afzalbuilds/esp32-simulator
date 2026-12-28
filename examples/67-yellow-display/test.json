@@ -1,0 +1,24 @@
+{
+  "steps": [
+    { "wait": "Bright" },
+    { "pixel": "board-display", "at": [129, 55], "is": "#000000", "within": 5000 },
+    { "colors": "board", "led": 0, "is": "#000000" },
+    { "set": "board-display.finger", "to": "129 55" },
+    { "wait": "Red on" },
+    { "colors": "board", "led": 0, "is": "#ff0000", "within": 3000 },
+    { "pixel": "board-display", "at": [129, 55], "is": "#ff0000", "within": 5000 },
+    { "never": "Red off", "for": 500 },
+    { "set": "board-display.finger", "to": "" },
+    { "pause": 300 },
+    { "set": "board-display.finger", "to": "129 265" },
+    { "wait": "Blue on" },
+    { "colors": "board", "led": 0, "is": "#ff00ff", "within": 3000 },
+    { "part": "board-display.light", "above": 0.9 },
+    { "set": "board-light.light", "to": 0 },
+    { "wait": "Dark" },
+    { "part": "board-display.light", "below": 0.6, "within": 3000 },
+    { "set": "board-light.light", "to": 80 },
+    { "wait": "Bright" },
+    { "part": "board-display.light", "above": 0.9, "within": 3000 }
+  ]
+}

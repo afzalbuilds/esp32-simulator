@@ -10,7 +10,7 @@ import { changeBoard, changeInWords, numbersInstead } from '../parts/boards/chan
 import { chips, range } from '../parts/boards/chips.mjs';
 import { behind, boardOf, boards, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usual } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
-import { hides } from '../parts/wires.mjs';
+import { hides, makeRoom } from '../parts/wires.mjs';
 import { everyScheme, filesOf, schemesOf } from '../parts/boards/schemes.mjs';
 import { build, compiler, readErrors, root } from '../server/build.mjs';
 import { explainAll, knownTroubles } from '../server/explain.mjs';
@@ -28,16 +28,16 @@ for (const b of boards.values()) test(`${b.name}: its pins fit its chip and its 
   for (const [name, n] of [...Object.entries(b.gpio), ...Object.entries(b.names)]) if (n !== null) assert.ok(all.includes(n), `${name} is GPIO ${n}`);
   for (const n of Object.values(b.names)) assert.ok(!flash.includes(n), `a sketch has a name for GPIO ${n}, but that belongs to the flash memory`);
   for (const [name, p] of shown) assert.equal(p.kind === 'memory', [...flash, ...range(b.memory)].includes(b.gpio[name]), `${name} is for the memory`);
-  for (const [name] of shown) if (/^\d+$/.test(name)) assert.equal(b.gpio[name], +name); else if (b.gpio[name] === null && !name.startsWith('NC')) assert.notEqual(b.pins[name].kind, 'nothing', `${name} is not known`);
-  assert.equal(new Set(numbers).size, numbers.length, 'two pins have the same GPIO');
-  assert.equal(`${b.left} ${b.right}`.trim().split(/\s+/).length, shown.length, 'two pins have the same name, so one of them is lost');
+  for (const [name] of shown) if (/^\d+$/.test(name)) assert.equal(b.gpio[name], +name); else if (b.gpio[name] === null && !name.startsWith('NC') && !b.uses?.[name.split('.')[0]]) assert.notEqual(b.pins[name].kind, 'nothing', `${name} is not known`);
+  assert.equal(new Set(numbers).size + b.twins.length, numbers.length, 'two pins have the same GPIO, and the board does not join them');
+  assert.equal([b.left, b.right, ...(b.sockets || []).map(s => s.pins)].join(' ').trim().split(/\s+/).length, shown.length, 'two pins have the same name, so one of them is lost');
   if (b.numbers) { assert.equal(new Set(b.numbers).size, b.numbers.length); for (const n of [...numbers, ...Object.values(b.names)]) assert.ok(b.numbers.includes(n), `no number of the sketch leads to GPIO ${n}`); }
-  for (const [name, p] of shown) assert.ok(p.x > 0 && p.x < b.size[0] && p.y > 0 && p.y < b.size[1], `${name} is outside of the picture`);
+  for (const way of Object.values(b.lying || { usual: b })) for (const [name] of shown) { const p = way.pins[name]; assert.ok(p.x > 0 && p.x < way.size[0] && p.y > 0 && p.y < way.size[1], `${name} is outside of the picture`); }
   for (const [name] of shown) if (name in b.names) assert.equal(b.names[name], b.gpio[name], `${name} in a sketch is another pin than ${name} on the board`);
   assert.ok(b.grounds.length && b.plus3.length && b.plus5.length && (b.boot === null || b.printed.has(b.boot)) && (!b.led || b.printed.has(b.led.gpio)) && (!b.rgb || b.printed.has(b.rgb.gpio)) && Object.entries(b.trio || {}).every(([color, n]) => !/^(red|green|blue)$/.test(color) || b.printed.has(n)));
   for (const part of b.carries || []) for (const pin of Object.values(part.pins)) assert.ok(pin in b.pins, pin);
   assert.ok(factsOf(b).every(f => /^[A-Za-z].*\.$/.test(f) && !/undefined|null|NaN/.test(f)), factsOf(b).join('\n'));
-  assert.ok(!/undefined|NaN/.test(b.draw()));
+  for (const way of Object.values(b.lying || { usual: b })) assert.ok(!/undefined|NaN/.test(b.draw(way.quarters)));
 });
 
 test('names of pins: numbers for the DevKit, printed names for the others', () => {
@@ -155,13 +155,20 @@ for (const from of boards.values()) test(`from ${from.name} to every other board
       for (const pin of parts[p.type].analog || []) for (const n of gpiosAt(p, pin)) assert.ok(range(to.chip.adc1).includes(n), `${where}: ${p.id}.${pin} cannot be measured at GPIO ${n}`);
       if (p.type === 'touch' && touch.length) for (const n of gpiosAt(p, 'pad')) assert.ok(touch.includes(n), `${where}: GPIO ${n} does not feel a finger`);
     }
-    // A wire may only be lost when the new board has too few pins, or too few that can measure a voltage.
-    const before = new Circuit(old), pins = [...new Set(old.wires.flatMap(w => [w.from, w.to]).filter(e => e.startsWith('board.')).map(e => e.slice(6)))].filter(pin => typeof from.gpio[pin] === 'number'), printed = Object.keys(to.pins).filter(k => to.pins[k].kind === 'gpio' && !to.pins[k].hidden).map(k => to.gpio[k]);
+    // A wire may only be lost when the new board has too few pins, too few that can measure a voltage, or none for a bus that the libraries take.
+    const before = new Circuit(old), pins = [...new Set(old.wires.flatMap(w => [w.from, w.to]).filter(e => e.startsWith('board.')).map(e => e.slice(6)))].filter(pin => typeof from.gpio[pin] === 'number'), lights = [to.trio?.red, to.trio?.green, to.trio?.blue], printed = [...new Set(Object.keys(to.pins).filter(k => to.pins[k].kind === 'gpio' && !to.pins[k].hidden).map(k => to.gpio[k]))].filter(n => !lights.includes(n) && !to.uses?.[n] && (to.usb || !to.chip.uart[0].includes(n)));
     const measured = pins.filter(pin => old.parts.some(p => (parts[p.type].analog || []).some(a => before.node.get(`${p.id}.${a}`) === before.node.get(`board.${pin}`))));
-    if (pins.length <= printed.length - (to.usb ? 0 : 2) && measured.length <= printed.filter(n => range(to.chip.adc1).includes(n)).length) assert.deepEqual(lost, [], where);
+    const reads = b => n => range(b.chip.readOnly).includes(n), inputs = pins.filter(pin => measured.includes(pin) || reads(from)(from.gpio[pin])), noBus = ['SCK', 'MISO', 'MOSI'].some(n => !pinOf(to.names[n], to) && pins.some(pin => from.gpio[pin] === from.names[n]));
+    if (!noBus && pins.length <= printed.length && pins.length - inputs.length <= printed.filter(n => !reads(to)(n)).length && measured.length <= printed.filter(n => range(to.chip.adc1).includes(n)).length) assert.deepEqual(lost, [], where);
+    for (const p of circuit.parts) if (p.type === 'led' || (parts[p.type].listens || []).length) for (const pin of p.type === 'led' ? ['anode'] : parts[p.type].listens) for (const n of gpiosAt(p, pin)) assert.ok(!reads(to)(n) || reads(from)(before.gpioAt.get(before.node.get(`${p.id}.${pin}`))?.[0]), `${where}: GPIO ${n} can only read, but ${p.id}.${pin} listens`);
+    // SPI.begin() takes its three pins, also when a display has no wire for MISO. So nothing else may be there while other pins are free.
+    const spi = ['SCK', 'MISO', 'MOSI'], ofBus = (b, n) => spi.some(k => b.names[k] === n), room = printed.filter(n => !ofBus(to, n)), rest = pins.filter(pin => !ofBus(from, from.gpio[pin]));
+    const others = (map, b) => spi.flatMap(k => map.parts.flatMap(p => p.type === 'board' || p.carried ? [] : Object.keys(pinsOf(p)).filter(pin => !/^(sck|miso|mosi|tclk|tdin|tdo|clk|din|dout)$/.test(pin) && map.node.get(`${p.id}.${pin}`) === map.nodeOf(b.names[k])).map(pin => `${p.id}.${pin}`)));
+    if (circuit.parts.some(p => (parts[p.type].spi || ['sd', 'max7219'].includes(p.type)) && (gpiosAt(p, 'sck').concat(gpiosAt(p, 'clk'))).includes(to.names.SCK)) && !others(before, from).length && rest.length <= room.length && measured.length <= room.filter(n => range(to.chip.adc1).includes(n)).length)
+      assert.deepEqual(others(c, to), [], `${where}: SPI.begin() takes this pin`);
     if (from !== to && !to.usb) for (const n of to.chip.uart[0]) assert.ok(!(c.gpioAt.get(c.nodeOf(n)) && circuit.wires.some(w => [w.from, w.to].includes(`board.${pinOf(n, to)}`))), `${where}: GPIO ${n} belongs to the Serial Monitor`);
     // The sketch has a number on the DevKit V1 and a name on the small boards. With the new words, it must find the pin where the wire is now.
-    const other = w => w.from.startsWith('board.') ? [w.from.slice(6), w.to] : [w.to.slice(6), w.from], own = w => /^board\./.test(w.from) !== /^board\./.test(w.to), isBus = pin => ['SDA', 'SCL', 'SCK', 'MISO', 'MOSI'].some(n => from.names[n] === from.gpio[pin]);
+    const other = w => w.from.startsWith('board.') ? [w.from.slice(6), w.to] : [w.to.slice(6), w.from], own = w => /^board\./.test(w.from) !== /^board\./.test(w.to), isBus = pin => ['SDA', 'SCL', 'SCK', 'MISO', 'MOSI'].some(n => (from.better?.[n] ?? from.names[n]) === from.gpio[pin]);
     for (const w of old.wires.filter(own)) {
       const [pin, end] = other(w), now = circuit.wires.filter(own).map(other).find(([, e]) => e === end)?.[0];
       if (now === undefined || typeof from.gpio[pin] !== 'number' || isBus(pin)) continue;
@@ -177,6 +184,7 @@ test('another board: the new ways of the wires hide nothing, and no wire lies on
   for (const [name, old] of examples) for (const { name: model } of boards.values()) {
     const { circuit, lost } = changeBoard(old, model, true), where = `${name} with the ${model}`, was = old.wires.filter(w => !lost.includes(w)), own = circuit.wires.filter(w => [w.from, w.to].some(e => e.startsWith('board.')));
     const all = circuit.parts.map(p => { const q = create(p), [w, h] = sizeOf(q); return { id: q.id, x0: q.x, y0: q.y, x1: q.x + w, y1: q.y + h, pins: pinsOf(q) }; }), at = end => { const [id, ...pin] = end.split('.'), b = all.find(q => q.id === id), q = b.pins[pin.join('.')]; return [b.x0 + q.x, b.y0 + q.y]; };
+    const [board, ...others] = [...all].sort((a, b) => (b.id === 'board') - (a.id === 'board')); for (const b of others) assert.ok(b.x1 <= board.x0 || b.x0 >= board.x1 || b.y1 <= board.y0 || b.y0 >= board.y1, `${where}: ${b.id} is under the board`);
     const ways = own.map(w => {
       const had = was[circuit.wires.indexOf(w)].via?.length, points = [at(w.from), ...(w.via || []), at(w.to)];
       if (!w.via) assert.ok(!hides(circuit, w), `${where}: ${w.from} to ${w.to} goes over a part`);
@@ -192,6 +200,17 @@ test('another board: the new ways of the wires hide nothing, and no wire lies on
       if (upright(a) && upright(b) && Math.abs(a[k] - b[k]) < 5) assert.ok(along < 12, `${where}: ${v.ends.join(' to ')} lies on ${w.ends.join(' to ')}`);
     } }));
   }
+});
+
+test('a part that has grown gets room: its neighbors move away, all of one side together, and only when they must', () => {
+  const at = (id, x, y, type = 'led') => ({ id, type, x, y }), yellow = { model: 'Cheap Yellow Display (ESP32-2432S028R)' }, [w, h] = sizeOf(create({ id: 'board', type: 'board' })), was = { x: 0, y: 0, w, h };
+  const circuit = (props, ...parts) => ({ parts: [{ id: 'board', type: 'board', x: 0, y: 0, props }, ...parts], wires: [{ from: 'near.anode', to: 'far.anode', via: [[w + 60, 300], [w + 400, 300]] }, { from: 'near.cathode', to: 'left.cathode', via: [[w + 60, 900], [-90, 900]] }] });
+  const parts = [at('near', w + 30, 50), at('far', w + 400, 50), at('left', -300, 0), at('above', 100, -400)], small = circuit({}, ...parts), before = JSON.stringify(small);
+  const same = makeRoom(small, 'board', was); assert.deepEqual([same.parts, same.wires, same.again], [small.parts, small.wires, []]);
+  const big = circuit(yellow, ...parts), r = makeRoom(big, 'board', was), x = id => r.parts.find(p => p.id === id).x, [w1] = sizeOf(create(big.parts[0]));
+  assert.equal(JSON.stringify(circuit({}, ...parts)), before); assert.ok(x('near') >= w1 + 100); assert.equal(x('far') - x('near'), 370); assert.deepEqual([x('left'), x('above')], [-300, 100]);
+  assert.deepEqual(r.wires[0].via, [[x('near') + 30, 300], [x('far'), 300]]);   // both ends went the same way, so the corners do, too
+  assert.deepEqual([r.wires[1].via, r.again], [undefined, [r.wires[1]]]);   // one end stayed: this wire needs a new way
 });
 
 // The sketches of the internet are for the first ESP32. On other chips, the message must say what to do.
@@ -268,12 +287,12 @@ test('a board has only its own Partition Schemes', () => {
 });
 
 /** The names in the menu of the Arduino IDE, where they are not the same as the short name for arduino-cli. */
-const inIde = { 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module' };
+const inIde = { 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module', jczn_2432s028r: 'ESP32-2432S028R CYD' };
 test('docs/BOARDS.md says the same as the data', () => {
   const text = readFileSync(join(root, 'docs', 'BOARDS.md'), 'utf8'), rows = text.split('\n').filter(l => l.startsWith('| ')).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
   for (const b of boards.values()) {
     const row = rows.find(r => r[0] === `**${b.name}**, ${Object.values(b.pins).filter(p => !p.hidden).length} pins`); assert.ok(row, b.name);
-    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, `${b.flash} MB`, b.trio ? 'D13, on at HIGH. Three more for red, green and blue, on at LOW' : b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.real ? 'Yes' : 'Not yet'], b.name);
+    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, `${b.flash} MB`, b.trio && b.led ? 'D13, on at HIGH. Three more for red, green and blue, on at LOW' : b.trio ? `GPIO ${b.trio.red} red, ${b.trio.green} green, ${b.trio.blue} blue, on at LOW` : b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.real ? 'Yes' : 'Not yet'], b.name);
     assert.ok(rows.some(r => r[1] === (inIde[b.arduino] || b.arduino)), `${b.name} in the Arduino IDE`);
   }
   // The boards with numbers: one column for boards with the same pins.

@@ -15,7 +15,7 @@ import { boardOf, boards, notReal } from '../../parts/boards/index.mjs';
 import { cache, home } from '../build.mjs';
 import { readZip, writeZip } from '../zip.mjs';
 
-const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '', emulator = list['chip-3'];   // chip-1 cannot wait for an upload, see port.mjs. chip-3 was compared with a real board, see test/board
+const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '', emulator = list['chip-4'];   // chip-1 cannot wait for an upload, see port.mjs. chip-3 was compared with a real board, see test/board. chip-4 is the same, and names all pins of an SPI bus
 export const engine = process.env.SIMULATOR_ENGINE || join(home, 'engine');   // the downloads. The folder can be moved to a newer copy of the simulator
 /** The usual place of this system for files that a program can make again. */
 const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: process.env.LOCALAPPDATA }[process.platform] || join(homedir(), '.cache'), 'tuts-esp32-simulator');

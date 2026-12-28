@@ -6,7 +6,8 @@
 //                     F pin share frequency: it switches faster than the page draws, F pin: not any more
 //                     w pin level time: one change of a pin that a chip listens to (microseconds since the start)
 //                     k id: answer when everything before it is done     V pin millivolts: analog output, V pin: not any more
-//                     S sck miso mosi mode data: bytes on an SPI bus     Z pin data: colors for a chain of NeoPixels
+//                     S sck miso mosi mode data: bytes on an SPI bus. "18+25": two pins have this signal. The same in Q id spi and Q id sd
+//                     Z pin data: colors for a chain of NeoPixels
 //                     U number rx tx baud | u number data: the serial ports that go to pins
 //                     O port, o port: the sketch opened or closed a server
 //                     Q id question: the server answers with J. Q id i2c ..., Q id spi ..., Q id sd ...
@@ -63,6 +64,7 @@ void flushQueue();
 std::string ask(const std::string &question);                              // waits for the answer. "" = no answer
 void outputsChanged();                                                     // the next reading of a pin must wait for the server
 void sync();                                                               // now the server knows everything, and its news are here
+void spiLoses(uint8_t pin, const char *function);   // this function gives the pin another task
 void hint(const char *format, ...) __attribute__((format(printf, 1, 2)));  // shown in the page once, not in Serial
 void clockTick(bool internet);
 void wifiTick();                                                           // called every few milliseconds

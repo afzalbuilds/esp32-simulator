@@ -10,7 +10,7 @@ struct Board {
   int revision, cores, mhz[8], apb;                 // mhz: the usual speed first, 0 at the end. apb: MHz of the clock for the parts of the chip
   uint32_t flash, heap[4], psram[4], files;         // bytes. heap, psram: all of it, free, least free, the biggest piece. psram is 0 when the board has none, or when it is off. files: the part of the flash memory for files
   bool slowFlash;                                   // the program is read through two wires (DIO) and not through four (QIO)
-  uint64_t gpio, readOnly, memoryPins, usbPins, high, open, up;   // a bit for each GPIO. high: before setup(), the ESP32 package leaves these pins with PWM at 100 %. open: these pins can be read without pinMode(). 0: not known for this chip. up: they read HIGH then
+  uint64_t gpio, readOnly, memoryPins, usbPins, high, outputs, open, up;   // a bit for each GPIO. high: before setup(), the ESP32 package leaves these pins with PWM at 100 %. outputs: it has made them outputs at HIGH. open: these pins can be read without pinMode(). 0: not known for this chip. up: they read HIGH then
   int numbers; int8_t gpios[32];                    // 0: a number in the sketch is a GPIO. On some boards it is the number of a pin: so many pins have one, and gpios has the GPIO of each
   uint64_t adc1, adc2, ext0, ext1, wakePins;        // ext0, ext1, wakePins: they end a deep sleep, each in its own way
   bool adc2Never, touchUp, touchWake, ext1Any, ext1Each, usb, fat;   // adc2Never: also without Wi-Fi. ext1Any: one LOW pin is enough. ext1Each: a mode for each pin. usb: Serial is the USB socket. fat: the room for files is for FFat, and not for LittleFS and SPIFFS

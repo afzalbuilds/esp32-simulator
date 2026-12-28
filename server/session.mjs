@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { build, cache, home } from './build.mjs';
 import { range } from '../parts/boards/chips.mjs';
-import { named, noPort, pinOf, pinsInWords } from '../parts/boards/index.mjs';
+import { named, noPort, pinOf, pinsInWords, sameBoard } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
 import { eraseFiles, flash, folderOf, uploadFiles } from './files.mjs';
-import { Logic } from './logic.mjs';
+import { Logic, oneBus } from './logic.mjs';
 import { openBridge, openDoor } from './netbridge.mjs';
 import { Phone } from './phone.mjs';
 import { buildFirmware } from './real/firmware.mjs';
@@ -64,9 +64,9 @@ export class Session extends EventEmitter {
   setCircuit(json) {
     const old = this.circuit;
     this.circuit = new Circuit(json); this.told.clear();   // the page draws the parts again
-    const other = this.circuit.model !== old.model, on = ['building', 'running', 'sleeping'].includes(this.status);
+    const other = !sameBoard(this.circuit.model, old.model), on = ['building', 'running', 'sleeping'].includes(this.status);
     if (!other) this.circuit.board.gpio = old.board.gpio;
-    for (const p of this.circuit.parts) { const before = old.byId.get(p.id); if (before?.type === p.type) { p.mem = before.mem; p.kept = before.kept; } }   // a part that was only moved keeps its memory
+    for (const p of this.circuit.parts) { const before = old.byId.get(p.id); if (before?.type === p.type) { p.mem = before.mem; p.kept = before.kept; if (p.carried) p.input = before.hand || before.input; } }   // a part that was only moved keeps its memory. circuit.json does not know the parts on the board, so they keep what the hand has set, too
     this.faults.carry();
     this.connectLogic();
     if (other) this.binary = null;   // the program was made for the old board
@@ -355,7 +355,7 @@ export class Session extends EventEmitter {
     else if (kind === 'P') { board.setPin(n, { mode: 3, duty: +b, frequency: +c, share: undefined, volts: undefined }); this.changed(); }
     else if (kind === 'F') { if (b !== undefined) { board.setShare(n, +b, +c); this.show(); } else if (board.endShare(n)) this.changed(); }
     else if (kind === 'V') { board.setPin(n, { volts: b === undefined ? undefined : +b / 1000, duty: undefined, share: undefined }); this.changed(); }
-    else if (kind === 'S') { this.logic.spi(n, +b, +c, Buffer.from(e || '', 'hex')); this.show(); }
+    else if (kind === 'S') { this.logic.spi(a, b, c, Buffer.from(e || '', 'hex')); this.show(); }
     else if (kind === 'Z') { if (!this.logic.colors(board.nodeOf(n), Buffer.from(b || '', 'hex'))) this.otherLight(n); this.show(); }
     else if (kind === 'U') { if (+d) this.uarts.set(n, { number: n, rx: +b, tx: +c, baud: +d }); else this.uarts.delete(n); }
     else if (kind === 'u') { const port = this.uarts.get(n); if (port) { this.logic.toUart(port, Buffer.from(b || '', 'hex')); this.show(); } }
@@ -398,15 +398,15 @@ export class Session extends EventEmitter {
       return `${r.status} ${r.data ? r.data.toString('hex') : ''}`;
     }
     if (kind === 'sd') {   // sck miso mosi cs: is there a card on these pins? Its files are in a folder of this computer
-      const [sck, miso, mosi, cs] = words.map(n => this.logic.line(this.circuit.nodeOf(+n))), all = this.circuit.parts.filter(p => p.type === 'sd'), at = (p, pin) => this.logic.line(this.circuit.node.get(`${p.id}.${pin}`));
+      const [sck, miso, mosi, [cs]] = words.map(pins => pins.split('+').map(n => this.logic.line(this.circuit.nodeOf(+n)))), all = this.circuit.parts.filter(p => p.type === 'sd'), at = (p, pin) => this.logic.line(this.circuit.node.get(`${p.id}.${pin}`));
       const card = all.find(p => at(p, 'cs') === cs);
       if (!card) { this.hint(all.length ? `No SD card has its CS pin at GPIO ${words[3]}.` : 'There is no SD card in the circuit. Add the part "microSD card".'); return '0'; }
-      const wrong = [['sck', sck, words[0]], ['miso', miso, words[1]], ['mosi', mosi, words[2]]].find(([pin, node]) => at(card, pin) !== node);
-      if (wrong) { this.hint(`${wrong[0].toUpperCase()} of the SD card must be at GPIO ${wrong[2]}.`); return '0'; }
+      const wrong = [['sck', sck, words[0]], ['miso', miso, words[1]], ['mosi', mosi, words[2]]].find(([pin, nodes]) => !nodes.includes(at(card, pin))), own = wrong?.[0] === 'miso' && words[0].includes('+') ? this.gpioAt(card, 'miso') : undefined;
+      if (wrong) { this.hint(own !== undefined ? oneBus(words[1], own) : `${wrong[0].toUpperCase()} of the SD card must be at GPIO ${wrong[2].replaceAll('+', ' or ')}.`); return '0'; }
       if (!card.mem.on) { this.hint('The SD card has no power. Check VCC and GND.'); return '0'; }
       return card.props.size === 'no card' ? '0' : `${parseInt(card.props.size)} ${card.id}`;
     }
-    if (kind === 'spi') { const [sck, miso, mosi, , data] = words, r = this.logic.spi(+sck, +miso, +mosi, Buffer.from(data || '', 'hex'), true); this.show(); return r ? r.toString('hex') : ''; }
+    if (kind === 'spi') { const [sck, miso, mosi, , data] = words, r = this.logic.spi(sck, miso, mosi, Buffer.from(data || '', 'hex'), true); this.show(); return r ? r.toString('hex') : ''; }
     return '';
   }
 
@@ -468,10 +468,11 @@ export class Session extends EventEmitter {
     for (const [key, [, end]] of this.sentDevices) if (!now.has(key)) this.toSketch(end);
     this.sentDevices = now;
   }
-  /** The real firmware talks with a memory card itself, so it must know which pins the cards have: cs, sck, name, size. */
+  /** The GPIO at a pin of a part, or undefined. */
+  gpioAt(p, pin) { const k = this.logic.line(this.circuit.node.get(`${p.id}.${pin}`)); return Object.keys(this.circuit.board.gpio).map(Number).find(n => this.logic.line(this.circuit.nodeOf(n)) === k); }
+  /** The real firmware talks with a memory card itself, so it must know which pins the cards have: cs, sck, mosi, miso, name, size. */
   cards() {
-    const pins = Object.keys(this.circuit.board.gpio).map(Number), at = (p, pin) => pins.find(n => this.logic.line(this.circuit.nodeOf(n)) === this.logic.line(this.circuit.node.get(`${p.id}.${pin}`)));
-    const card = p => p.type === 'sd' && p.mem.on && p.props.size !== 'no card' && [at(p, 'cs'), at(p, 'sck'), at(p, 'mosi'), at(p, 'miso')].every(n => n !== undefined) ? `${at(p, 'cs')},${at(p, 'sck')},${p.id},${parseInt(p.props.size)}` : '';
+    const card = p => { if (p.type !== 'sd' || !p.mem.on || p.props.size === 'no card') return ''; const at = ['cs', 'sck', 'mosi', 'miso'].map(pin => this.gpioAt(p, pin)); return at.includes(undefined) ? '' : `${at},${p.id},${parseInt(p.props.size)}`; };
     return ['s', ...this.circuit.parts.map(card).filter(Boolean)].join(' ');
   }
   /** Text that a display or a terminal shows can have a key in it. */

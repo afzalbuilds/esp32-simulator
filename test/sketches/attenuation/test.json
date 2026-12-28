@@ -1,0 +1,22 @@
+{
+  "tests": [
+    { "name": "ESP32 DevKit V1", "model": "ESP32 DevKit V1", "steps": [
+      {"wait": "Too early: a small number, a right voltage"},
+      {"hint": "has no effect before the first analogRead", "real": false},
+      {"wait": "One pin: a big number, a wrong voltage"},
+      {"hint": "gives a wrong number, because it does not know of analogSetPinAttenuation()", "real": false},
+      {"wait": "After pinMode: a small number, a right voltage"},
+      {"wait": "All pins: a big number, a right voltage"},
+      {"wait": "As before: a small number, a right voltage"}
+    ] },
+    { "name": "XIAO ESP32C3", "model": "XIAO ESP32C3", "steps": [
+      {"wait": "Too early: a small number, a right voltage"},
+      {"hint": "has no effect before the first analogRead", "real": false},
+      {"wait": "One pin: a big number, a wrong voltage"},
+      {"hint": "gives a wrong number, because it does not know of analogSetPinAttenuation()", "real": false},
+      {"wait": "After pinMode: a small number, a right voltage"},
+      {"wait": "All pins: a big number, a right voltage"},
+      {"wait": "As before: a small number, a right voltage"}
+    ] }
+  ]
+}

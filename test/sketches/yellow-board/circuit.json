@@ -1,0 +1,11 @@
+{
+  "title": "The parts of the Cheap Yellow Display",
+  "parts": [
+    { "id": "board", "type": "board", "x": 160, "y": 60, "props": { "model": "Cheap Yellow Display (ESP32-2432S028R)" } },
+    { "id": "buzzer1", "type": "buzzer", "x": 960, "y": 60, "props": { "kind": "passive" } }
+  ],
+  "wires": [
+    { "from": "buzzer1.plus", "to": "board.SPEAK.1" },
+    { "from": "buzzer1.minus", "to": "board.SPEAK.2" }
+  ]
+}

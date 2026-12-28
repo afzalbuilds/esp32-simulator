@@ -41,7 +41,7 @@ const resistive = ({ type, label, group, face, key, start, range, ohms, value })
 });
 /** 0 to 100 of the slider are 0.1 to 10000 lux, as the eye sees it. */
 export const lux = v => 10 ** (v / 20 - 1);
-const luxText = v => { const l = lux(v); return `${l < 10 ? round(l, 1) : Math.round(l / 10 ** Math.floor(Math.log10(l) - 1)) * 10 ** Math.floor(Math.log10(l) - 1)} lux`; };
+export const luxText = v => { const l = lux(v); return `${l < 10 ? round(l, 1) : Math.round(l / 10 ** Math.floor(Math.log10(l) - 1)) * 10 ** Math.floor(Math.log10(l) - 1)} lux`; };
 const lightOhms = v => Math.min(1e6, 15000 * (lux(v) / 10) ** -0.7);
 export const ldr = resistive({ type: 'ldr', label: 'Light resistor (LDR)', group: SENSORS.more, key: 'light', start: 50, range: { min: 0, max: 100 }, ohms: lightOhms, value: luxText,
   face: '<circle cx="75" cy="30" r="27" fill="#c9793a"/><path d="M57 22h30q6 0 6 5t-6 5H63q-6 0-6 5t6 5h30" fill="none" stroke="#7a3d12" stroke-width="4"/>' });

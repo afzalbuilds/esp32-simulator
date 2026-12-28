@@ -10,11 +10,11 @@ const text = t => JSON.stringify(String(t));
 
 /** The table for the runtime as C++. scheme: the Partition Scheme, if one is chosen. */
 export function tableOf(board, scheme) {
-  const files = filesOf(board, scheme), { chip, names, rgb, trio, numbers } = board, { wake, slow = {}, spi } = chip, spiPins = [names.SCK, names.MISO, names.MOSI, names.SS];
+  const files = filesOf(board, scheme), { chip, names, rgb, trio, numbers } = board, lights = trio ? [trio.red, trio.green, trio.blue] : [], { wake, slow = {}, spi } = chip, spiPins = [names.SCK, names.MISO, names.MOSI, names.SS];
   return `#include "board.h"
 const sim::Board sim::board = {
   ${[board.name, chip.name, chip.model].map(text).join(', ')}, ${chip.revision}, ${chip.cores}, ${`{${[...chip.mhz, 0].join(', ')}}`}, ${chip.apb}, ${board.flash * 1024 * 1024}, {${chip.heap.join(', ')}}, {${(board.psramOn ? [1, 0.9997, 0.9996, 0.9843] : [0, 0, 0, 0]).map(share => Math.round(board.psram * share * 1024 * 1024) || 0).join(', ')}}, ${files.bytes}, ${!!board.slowFlash},
-  ${[chip.gpio, chip.readOnly, chip.flash, board.usb ? chip.usb : '', trio ? [trio.red, trio.green, trio.blue] : '', chip.open, chip.up].map(mask).join(', ')}, ${numbers?.length ?? 0}, ${list(numbers || [], 32)},
+  ${[chip.gpio, chip.readOnly, chip.flash, board.usb ? chip.usb : '', trio?.ready ? '' : lights, trio?.ready ? lights : '', chip.open, chip.up].map(mask).join(', ')}, ${numbers?.length ?? 0}, ${list(numbers || [], 32)},
   ${[chip.adc1, chip.adc2?.pins, wake.ext0, wake.ext1, wake.gpio].map(mask).join(', ')},
   ${[chip.adc2?.why === 'never', chip.touchUp, wake.touch, wake.ext1Low === 'any', wake.ext1Each, board.usb, files.fat].map(Boolean).join(', ')},
   ${list(range(chip.touch), 16)}, ${list(range(chip.dac), 2)}, {${(chip.curve || [[0]]).map(c => `{${c.join(', ')}}`).join(', ')}}, ${chip.uart.length}, ${list(chip.uart.map(u => u[0]), 3)}, ${list(chip.uart.map(u => u[1]), 3)}, {${chip.baud.map(mhz => mhz * 1e6).join(', ')}},
@@ -48,5 +48,5 @@ export function macrosOf() {
 /** The words that the compiler gets for the sketch and its libraries, as in the real build. macros: the file with macrosOf(), for a board that needs it. */
 export function definesOf(board, macros) {
   return [`-DARDUINO_${board.macro}`, `-DARDUINO_BOARD="${board.macro}"`, ...(board.chipId === 'esp32' ? [] : [`-DCONFIG_IDF_TARGET_${board.chipId.toUpperCase()}=1`, `-DARDUINO_USB_MODE=${+!board.tinyUsb}`, `-DARDUINO_USB_CDC_ON_BOOT=${+board.usb}`]), ...(board.psramOn ? ['-DBOARD_HAS_PSRAM'] : []), ...(board.numbers ? [`-DSIM_NUMBERS="${macros}"`] : []),
-    `-DSIM_PIN_NAMES=${[...Object.entries(board.names).map(([name, n]) => [name, numberOf(n, board)]), ['BOOT_PIN', board.chip.boot]].map(([name, n]) => `${name}=${n}`).join(',')}`, ...(board.led && !('LED_BUILTIN' in board.names) ? [`-DSIM_LED=${numberOf(board.led.gpio, board)}`] : []), ...(board.rgb ? [`-DSIM_RGB=${board.rgb.builtin}`] : [])];
+    `-DSIM_PIN_NAMES=${[...Object.entries(board.names).map(([name, n]) => [name, numberOf(n, board)]), ['BOOT_PIN', board.chip.boot]].map(([name, n]) => `${name}=${n}`).join(',')}`, ...(board.led && !('LED_BUILTIN' in board.names) ? [`-DSIM_LED=${numberOf(board.led.gpio, board)}`] : []), ...(board.rgb ? [`-DSIM_RGB=${board.rgb.builtin}`] : []), ...Object.entries(board.defines || {}).map(([name, value]) => `-D${name}=${value}`)];
 }

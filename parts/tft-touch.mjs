@@ -1,4 +1,4 @@
-import { glass, pads, power, row, screen, showFinger, turned } from './shared.mjs';
+import { glass, lying, pads, power, row, screen, showFinger, turned, usualPosition } from './shared.mjs';
 import tft from './tft.mjs';
 // A color display with a touch panel. The display is the ILI9341 of tft.mjs. The panel is two thin foils: a finger presses them together, and the chip
 // XPT2046 measures where. It has its own pins for the SPI bus: a sketch can use the same bus for both chips, or a second one.
@@ -30,19 +30,18 @@ const panel = {
     return answer >> 8;
   }
 };
-// A sketch turns its picture with setRotation(). The module must lie in the same way, or the picture is upside down, as on a table. It is drawn as for setRotation(1), and then turned.
 const pins = row({ tirq: 'T_IRQ', tdo: 'T_DO', tdin: 'T_DIN', tcs: 'T_CS', tclk: 'T_CLK', miso: 'SDO(MISO)', led: 'LED', sck: 'SCK', mosi: 'SDI(MOSI)', dc: 'DC', reset: 'RESET', cs: 'CS', gnd: 'GND', vcc: 'VCC' }, 'right', 654, 33, 26);
-const long = 662, short = 404, positions = Object.fromEntries([['for setRotation(0)', 1], ['for setRotation(1)', 0], ['for setRotation(2)', 3], ['for setRotation(3)', 2]].map(([name, quarters]) => [name, turned(quarters, long, short, pins)]));
-const place = p => positions[p.props.position] || positions['for setRotation(1)'];
+const long = 662, short = 404, positions = Object.fromEntries(Object.entries(lying).map(([name, quarters]) => [name, turned(quarters, long, short, pins)]));
+const place = p => positions[p.props.position] || positions[usualPosition];
 /** The picture and the glass over it, in points of the upright picture. */
-const display = `${screen(0, 0, W, H, '#10171a')}<rect width="${W}" height="${H}" fill="#0b1114" data-id="dark" pointer-events="none"/>${glass('finger', W, H, 'Touch display: touch it with the mouse. Or move the finger with the arrow keys and press the space bar')}`;
+const face = `${screen(0, 0, W, H, '#10171a')}<rect width="${W}" height="${H}" fill="#0b1114" data-id="dark" pointer-events="none"/>${glass('finger', W, H, 'Touch display: touch it with the mouse. Or move the finger with the arrow keys and press the space bar')}`;
 
-export default {
-  ...tft, type: 'tft-touch', label: 'Touch display (TFT, SPI)', size: p => place(p).size, pins: p => place(p).pins,
-  props: { position: { label: 'Position', options: Object.keys(positions), value: 'for setRotation(1)' } }, input: { finger: '' },
-  solve(c, p) {
+const touch = {
+  ...tft, type: 'tft-touch', label: 'Touch display (TFT, SPI)', size: p => place(p).size, pins: p => place(p).pins, turnIt: 'Click the red edge of the display and choose this position.',
+  props: { position: { label: 'Position', options: Object.keys(positions), value: usualPosition } }, input: { finger: '' },
+  solve(c, p) { tft.solve(c, p); this.panel(c, p); },
+  panel(c, p) {
     const { on, volts, out } = p.mem, v = Math.min(3.3, volts);
-    tft.solve(c, p);
     if (on) c.source('tirq', 'gnd', out?.tirq === 0 ? 0 : v, out?.tirq === 0 ? 500 : 50000);
     if (on && out?.tdo != null) c.source('tdo', 'gnd', out.tdo ? v : 0, 100);
   },
@@ -51,12 +50,21 @@ export default {
   onInput: (p, key, api) => irq(p, api),
   /** The sketch has told the display which way it lies. When that is another way than here, the picture is upside down or on its side. */
   view(m, p, tools) {
-    const v = tft.view(m, p, tools), way = { 0x40: 0, 0x20: 1, 0x80: 2, 0xE0: 3 }[p.mem.d?.turn & 0xE0];
-    return v.image && !v.warn && way !== undefined && place(p) !== positions[`for setRotation(${way})`] ? { ...v, warn: `The sketch uses setRotation(${way}). Click the red edge of the display and choose this position.` } : v;
+    const v = tft.view.call(this, m, p, tools), way = { 0x40: 0, 0x20: 1, 0x80: 2, 0xE0: 3 }[p.mem.d?.turn & 0xE0];
+    return v.image && !v.warn && way !== undefined && (p.props.position || usualPosition) !== `for setRotation(${way})` ? { ...v, warn: `The sketch uses setRotation(${way}). ${this.turnIt}`, turn: `for setRotation(${way})` } : v;
   },
   draw(p) {
     return `<g transform="${place(p).transform}"><rect x="3" y="3" width="${long - 6}" height="${short - 6}" rx="8" fill="#b3252e"/>${[[18, 18], [18, short - 18], [long - 14, 14], [long - 14, short - 14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#0004"/>`).join('')}${[0, 1, 2, 3].map(i => `<circle cx="16" cy="${163 + i * 26}" r="5" class="pad"/>`).join('')}
-      <rect x="30" y="12" width="522" height="380" rx="3" fill="#d9dddb"/><rect x="34" y="18" width="514" height="368" fill="#0b1114"/><g transform="translate(38 382) rotate(-90) scale(${big})">${display}</g></g>${pads(place(p).pins)}`;
+      <rect x="30" y="12" width="522" height="380" rx="3" fill="#d9dddb"/><rect x="34" y="18" width="514" height="368" fill="#0b1114"/><g transform="translate(38 382) rotate(-90) scale(${big})">${face}</g></g>${pads(place(p).pins)}`;
   },
   update(root, p) { tft.update(root, p); showFinger(root, 'finger', p.input.finger); }
+};
+export default touch;
+/** The same display without its module, for a board that carries it. There a transistor switches its light, so the pin LED takes no current. A resistor to GND keeps the light off while nobody says anything. It lies as the board lies. */
+export const display = {
+  ...touch, type: 'display', label: 'Display of the board', group: null, turnIt: 'Click "Turn".', dark: 'The light of the display is off. The sketch must switch it on, see "About" in the settings of the board.', size: [W, H],
+  pins: Object.fromEntries(['vcc', 'gnd', 'cs', 'reset', 'dc', 'mosi', 'sck', 'led', 'miso', 'tclk', 'tcs', 'tdin', 'tdo', 'tirq'].map(name => [name, { x: 0, y: 0, hidden: true }])),
+  solve(c, p) { c.resistor('vcc', 'gnd', p.mem.on ? 330 : 5000); c.resistor('reset', 'vcc', 10000); c.resistor('led', 'gnd', 10000); this.panel(c, p); },
+  measure: c => ({ mA: c.volts('led', 'gnd') > 1.5 ? 20 : 0 }),
+  draw: () => face
 };

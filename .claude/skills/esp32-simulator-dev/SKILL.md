@@ -92,7 +92,7 @@ A green test shows that the logic works. It does not show that a wire ends on th
 
 1. Copy the closest file in `parts/boards/` and add it to the list in `index.mjs`. The comment there explains each field. A new chip also needs a row in `chips.mjs` and its part in `runtime/include/sdkconfig.h`. `test/boards.test.mjs` compares the two.
 2. Take the pins from the pin map of the maker, and compare them with the ESP32 package. Take what the chip can do from Espressif's documents. Never from memory. Write the addresses into the file.
-3. Give the pins the names printed on the board, at their real places. Draw it yourself, without logos.
+3. Give the pins the names printed on the board, at their real places. Draw it yourself, without logos. A board with a display or other parts on it has them in `carries`, its plugs in `sockets`, and its resistors in `pulls`: see `cheap-yellow-display.mjs`. The names of such parts in a test begin with the name of the board: `board-display.finger`.
 4. The runtime is compiled once for all boards. It asks `board` (`runtime/src/board.h`) for the numbers. No `#if` for a chip around a virtual function or a member of a class: the sketch and the runtime would not fit together.
 5. Add an example, the board to `test/sketches/boards/test.json`, and its rows in `docs/BOARDS.md`. Compile the example with `npm run check-real`.
 6. Say in `docs/BOARDS.md` what is not exact, and that nobody compared it with a real board, until somebody did.

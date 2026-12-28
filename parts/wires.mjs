@@ -91,3 +91,29 @@ export function hides(circuit, wire) {
   const inside = (x, y) => boxes.some(o => x > o.x && y > o.y && x < o.x + o.w && y < o.y + o.h && Math.min(Math.hypot(x - a.x, y - a.y), Math.hypot(x - b.x, y - b.y)) > 25);
   return Array.from({ length: 39 }, (_, i) => (i + 1) / 40).some(t => inside(at(t, 0), at(t, 1)));
 }
+const GAP = 110;   // between a part that has grown and its neighbors, so that five or six wires find a way there
+/** A part has grown, or it lies in another way now, and other parts are under it. They move away, only as far as they must, and all parts of one side together:
+    two parts that did not touch each other do not touch each other after it. id: the part that has grown. was: its old place, { x, y, w, h }.
+    Returns the parts and the wires, as new objects where something changed, and "again": the wires that need a new way with layWires(). */
+export function makeRoom({ parts, wires }, id, was) {
+  const place = p => { const q = create(p), [w, h] = sizeOf(q); return { x: q.x, y: q.y, right: q.x + w, bottom: q.y + h }; }, own = parts.find(p => p.id === id), now = place(own), before = { x: was.x, y: was.y, right: was.x + was.w, bottom: was.y + was.h };
+  const others = parts.filter(p => p !== own).map(p => { const b = place(p); return { ...b, id: p.id, left: b.right <= before.x + 1, after: b.x >= before.right - 1, above: b.bottom <= before.y + 1, below: b.y >= before.bottom - 1 }; }), far = { left: 0, after: 0, above: 0, below: 0 };
+  const step = o => [(o.after && far.after) - (o.left && far.left), (o.below && far.below) - (o.above && far.above)].map(Number);
+  const lack = (o, gap) => { const [dx, dy] = step(o), need = { left: o.right + dx + gap - now.x, after: now.right + gap - o.x - dx, above: o.bottom + dy + gap - now.y, below: now.bottom + gap - o.y - dy }; return Object.values(need).every(n => n > 0) ? need : null; };
+  if (!others.some(o => (o.left || o.after || o.above || o.below) && lack(o, 0))) return { parts, wires, again: [] };
+  for (const o of others.sort((a, b) => (a.left || a.after) + (a.above || a.below) - (b.left || b.after) - (b.above || b.below))) {   // first those that can only go one way
+    const need = lack(o, GAP), [side] = need ? Object.keys(far).filter(k => o[k]).sort((a, b) => need[a] - need[b]) : [];
+    if (side) far[side] += Math.ceil(need[side]);
+  }
+  const steps = new Map(others.map(o => [o.id, step(o)])), of = end => steps.get(end.split('.')[0]) || [0, 0], again = [];
+  const over = (w, [a, b]) => w.via.some((q, i) => { const p = w.via[i - 1]; return p && Math.max(p[0], q[0]) > now.x && Math.min(p[0], q[0]) < now.right && Math.max(p[1], q[1]) > now.y && Math.min(p[1], q[1]) < now.bottom; }) || a[0] !== b[0] || a[1] !== b[1];
+  const moved = parts.map(p => { const [dx, dy] = steps.get(p.id) || [0, 0]; return dx || dy ? { ...p, x: Math.round((+p.x || 0) + dx), y: Math.round((+p.y || 0) + dy) } : p; });
+  const next = wires.map(w => {
+    const ends = [of(w.from), of(w.to)], [[dx, dy]] = ends; if (!w.via?.length || [w.from, w.to].some(e => e.split('.')[0] === id)) return w;
+    const shifted = dx || dy ? { ...w, via: w.via.map(([x, y]) => [x + dx, y + dy]) } : w; if (!over(shifted, ends)) return shifted;
+    const { via, ...rest } = w; again.push(rest); return rest;
+  });
+  const free = next.filter(w => !w.via?.length && !again.includes(w) && ![w.from, w.to].some(e => e.split('.')[0] === id)), after = { parts: moved, wires: next };
+  for (const w of free) if (!hides({ parts, wires }, w) && hides(after, w)) again.push(w);
+  return { ...after, again };
+}

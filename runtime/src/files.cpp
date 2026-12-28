@@ -288,29 +288,30 @@ fs::SPIFFSFS SPIFFS("SPIFFS", spiffs(room(false, 0x160000)));
 fs::F_Fat FFat("FFat", room(true, 1028096));
 
 // ---------- memory card ----------
-static std::string cardQuestion;
+static SPIClass *cardBus = nullptr;
+static int cardPin = -1;   // CS
 static uint64_t cardGigabytes = 0;
+static std::string askForCard(const char *bus) { return bus ? sim::ask(std::string("sd ") + bus + " " + std::to_string(cardPin)) : ""; }
 /** The card can be taken out while the sketch runs. */
 static bool card() {
   static uint64_t asked = 0;
-  if (cardQuestion.empty()) return false;
-  if (asked && sim::realMicros() - asked < 100000) return cardGigabytes > 0;
-  asked = sim::realMicros();
-  std::string answer = sim::ask(cardQuestion);
-  cardGigabytes = strtoull(answer.c_str(), nullptr, 10);
+  static std::string before;
+  const char *bus = cardBus ? cardBus->simBus() : nullptr;
+  if (!bus) return false;
+  if (asked && before == bus && sim::realMicros() - asked < 100000) return cardGigabytes > 0;
+  asked = sim::realMicros(); before = bus;
+  cardGigabytes = strtoull(askForCard(bus).c_str(), nullptr, 10);
   return cardGigabytes > 0;
 }
 fs::SDFS::SDFS() : FS(std::make_shared<FSImpl>()) { p_->label = "SD"; p_->name = "sd"; p_->anyCase = true; p_->there = card; }
 bool fs::SDFS::begin(uint8_t ssPin, SPIClass &spi, uint32_t, const char *mountpoint, uint8_t maxFiles, bool) {
   Lock lock(p_->m);
-  int8_t sck, miso, mosi;
   ssPin = static_cast<uint8_t>(sim::gpioOf(ssPin));
   spi.begin();
-  spi.simPins(&sck, &miso, &mosi);
+  cardBus = &spi; cardPin = ssPin;
   pinMode(ssPin, OUTPUT); digitalWrite(ssPin, HIGH);
   sim::sync();
-  cardQuestion = "sd " + std::to_string(sck) + " " + std::to_string(miso) + " " + std::to_string(mosi) + " " + std::to_string(ssPin);
-  std::string answer = sim::ask(cardQuestion);
+  std::string answer = askForCard(spi.simBus());
   cardGigabytes = strtoull(answer.c_str(), nullptr, 10);
   if (!cardGigabytes) { delay(500); return false; }
   std::string id = answer.substr(min(answer.size(), answer.find(' ') + 1)), clean;
@@ -322,7 +323,7 @@ bool fs::SDFS::begin(uint8_t ssPin, SPIClass &spi, uint32_t, const char *mountpo
   p_->count();
   return true;
 }
-void fs::SDFS::end() { p_->folder.clear(); cardQuestion.clear(); cardGigabytes = 0; }
+void fs::SDFS::end() { p_->folder.clear(); cardBus = nullptr; cardGigabytes = 0; }
 sdcard_type_t fs::SDFS::cardType() { return p_->folder.empty() || !card() ? CARD_NONE : cardGigabytes > 2 ? CARD_SDHC : CARD_SD; }
 uint64_t fs::SDFS::cardSize() { return cardType() == CARD_NONE ? 0 : cardGigabytes * 1000000000ULL / 512 * 512; }
 uint64_t fs::SDFS::totalBytes() { return cardType() == CARD_NONE ? 0 : p_->size; }

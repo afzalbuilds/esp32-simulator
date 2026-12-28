@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "wait": "Type T, C" }, { "set": "board-display.finger", "to": "120 160" },
+    { "type": "T" }, { "wait": "The touch panel begins: 1" }, { "type": "t" }, { "wait": "The touch panel works" },
+    { "type": "C" }, { "wait": "The card begins: 1" }, { "type": "c" }, { "wait": "The card works" }, { "type": "t" }, { "wait": "The touch panel does not work" }, { "hint": "That is GPIO 19 now, not GPIO 39." },
+    { "type": "e" }, { "wait": "The touch panel ends" }, { "type": "c" }, { "wait": "The card does not work", "within": 8000 }, { "hint": "Another SPIClass with the same bus has called end()", "real": { "hint": "The SPI bus is stopped, so nothing was sent." } },
+    { "type": "E" }, { "wait": "The card ends" }, { "type": "T" }, { "wait": "The touch panel begins: 1" }, { "type": "t" }, { "wait": "The touch panel works" },
+    { "type": "C" }, { "wait": "The card begins: 1" }, { "type": "c" }, { "wait": "The card works" }, { "type": "e" }, { "wait": "The touch panel ends" }, { "type": "E" }, { "wait": "The card ends" }, { "type": "C" }, { "wait": "The card begins: 1" }, { "type": "c" }, { "wait": "The card works" },
+    { "type": "T" }, { "wait": "The touch panel begins: 1" }, { "type": "t" }, { "wait": "The touch panel does not work" }, { "hint": "GPIO 25 still belonged to an older begin()", "real": false },
+    { "type": "e" }, { "wait": "The touch panel ends" }, { "type": "E" }, { "wait": "The card ends" }, { "type": "C" }, { "wait": "The card begins: 1" }, { "type": "c" }, { "wait": "The card works" }, { "type": "e" }, { "type": "T" }, { "wait": "The touch panel begins: 1" }, { "type": "t" }, { "wait": "The touch panel works" }, { "type": "c" }, { "wait": "The card does not work", "within": 8000 }, { "hint": "That is GPIO 39 now, not GPIO 19." },
+    { "type": "e" }, { "wait": "The touch panel ends" }, { "type": "T" }, { "wait": "The touch panel begins: 1" }, { "type": "t" }, { "wait": "The touch panel works" }, { "type": "2" }, { "wait": "The twin begins: 1" }, { "type": "t" }, { "wait": "The touch panel does not work" }, { "type": "e" }, { "wait": "The touch panel ends" }, { "type": "T" }, { "wait": "The touch panel begins: 1" }, { "type": "t" }, { "wait": "The touch panel works" }
+  ]
+}

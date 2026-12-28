@@ -1,0 +1,8 @@
+{
+  "title": "Cheap Yellow Display: panel",
+  "about": "This board has a display with a touch panel, a light with three colors and a light sensor, so it needs no wires. Touch the buttons with the mouse, and make the room dark with the slider over the board.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 260, "y": 70, "props": { "model": "Cheap Yellow Display (ESP32-2432S028R)" } }
+  ],
+  "wires": []
+}

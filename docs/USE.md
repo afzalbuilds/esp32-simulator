@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 66 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 67 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 ## Your own circuit
 
@@ -33,13 +33,14 @@ The colors of the pins show what happens: red is HIGH, gray is LOW, orange is PW
 | Remove a part or a wire | Click it, then the Delete key |
 | Make the drawing bigger or smaller | The buttons **+** and **−** in the corner, or hold Ctrl and turn the mouse wheel. **100 %** shows everything |
 | Move the whole drawing | Drag an empty place |
+| Turn a board with a display | The button **Turn** on the board |
 | Use a part without a mouse | Go to it with the Tab key, then use the arrow keys or the space bar |
 
 On a Mac, use Command instead of Ctrl.
 
 ## Another board
 
-The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, an Arduino Nano ESP32, a SuperMini or a XIAO? Press **Add part** and choose it at the top of the list. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
+The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, an Arduino Nano ESP32, a Cheap Yellow Display, a SuperMini or a XIAO? Press **Add part** and choose it at the end of the list, or type its name. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
 
 [BOARDS.md](BOARDS.md) has the pins of all boards, helps you to [find out which one you have](BOARDS.md#which-one-do-i-have), and names the surprises that a sketch for another ESP32 can bring.
 

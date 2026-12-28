@@ -42,7 +42,7 @@ class SPIClass {
   spi_t *bus() { return nullptr; }
   int8_t pinSS();
 
-  bool simPins(int8_t *sck, int8_t *miso, int8_t *mosi) const { *sck = sck_; *miso = miso_; *mosi = mosi_; return open_; }
+  const char *simBus() const;   // the pins of its bus as text, or nullptr when nothing works there
   void simUsual(int8_t sck, int8_t miso, int8_t mosi) { usual_[0] = sck; usual_[1] = miso; usual_[2] = mosi; }   // the pins of begin() without pins
 
  private:

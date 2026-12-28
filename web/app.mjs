@@ -1,9 +1,9 @@
 import { changeBoard, changeInWords, numbersInstead } from '/parts/boards/change.mjs';
 import { boardOf, factsOf, makers, noPort, notReal, numberingOf, numberings } from '/parts/boards/index.mjs';
 import { schemesOf } from '/parts/boards/schemes.mjs';
-import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
-import { esc } from '/parts/shared.mjs';
-import { curve, hides, layWires } from '/parts/wires.mjs';
+import { carriedBy, create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
+import { esc, lying, usualPosition } from '/parts/shared.mjs';
+import { curve, hides, layWires, makeRoom } from '/parts/wires.mjs';
 import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
 import { makePort } from '/web/port.mjs';
@@ -13,7 +13,7 @@ const $ = s => document.querySelector(s), svg = $('#circuit');
 // With "?board=…" the page watches the board of an AI agent, see docs/MCP.md. Then the project comes from there, and the page never sends its own.
 const watching = new URLSearchParams(location.search).get('board'), session = watching || `s${crypto.randomUUID().slice(0, 12)}`;
 const colors = { green: '#2fae5b', yellow: '#f0b429', blue: '#3c7ff0', orange: '#ee7d22', purple: '#9b5de0', white: '#eef2f0', red: '#e23b32', black: '#2a3237' };
-let project = { name: 'sketch', folder: 'examples', files: {}, circuit: { parts: [], wires: [] } }, current = 'sketch.ino', items = new Map(), wires = [], selected = null, status = 'stopped', saved = true;
+let project = { name: 'sketch', folder: 'examples', files: {}, circuit: { parts: [], wires: [] } }, current = 'sketch.ino', items = new Map(), inner = new Map(), wires = [], selected = null, status = 'stopped', saved = true;
 
 async function api(action, data = {}) {
   const r = await fetch('/api/do', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session, project: project.name, action, ...data }) }).catch(() => null);
@@ -35,6 +35,10 @@ let broken = {};
 const faultWords = { silent: 'no answer', loose: 'loose contact', stuck: 'value is stuck', noisy: 'values jump', low: 'weak battery', drops: 'comes and goes', slow: 'slow internet' };
 /** A list of faults for the settings of a part. what: its name, "power" or "wifi". */
 const faultList = (what, label, good, ways) => `<label>${label}<select data-fault="${esc(what)}">${['', ...ways].map(w => `<option value="${w}"${w === (broken[what] || '') ? ' selected' : ''}>${w ? faultWords[w] : good}</option>`).join('')}</select></label>`;
+/** How this part can break. */
+const faultsOf = p => ['silent', 'loose', ...(Object.keys(p.input).length ? ['stuck'] : []), ...(/data-(slide|pad)=/.test(parts[p.type].draw(p)) ? ['noisy'] : [])];
+/** The parts on the board that can break, for example its display. Their short names. */
+const onBoard = board => carriedBy(board).filter(p => p.carried.id !== 'rgb').map(p => [p, parts[p.type].label.replace(' of the board', '')]);
 function showFaults(now) {
   if (JSON.stringify(now) === JSON.stringify(broken)) return;
   broken = now;
@@ -94,13 +98,25 @@ function wirePath(a, b, via) {
   const [p, q, r, s] = curve(a, b).map(c => c.join(' '));
   return `M${p}C${q} ${r} ${s}`;
 }
+/** The parts that a hand can use and that send news: those of the circuit, and those that the board carries, for example its display. The page never sends or saves the second kind, because circuit.json does not have them. */
+const itemOf = id => items.get(id) || inner.get(id);
+/** The parts on the board, as a picture inside of the picture of the board. They keep what they show and what a hand has set. */
+function carry(board) {
+  const old = inner; inner = new Map();
+  return carriedBy(board).filter(p => p.carried.at || p.carried.above).map(p => {
+    const was = old.get(p.id)?.part, { at, above } = p.carried, art = `<g data-part="${esc(p.id)}" transform="${at || above}">${parts[p.type].draw(p)}</g>`;
+    if (was?.type === p.type) Object.assign(p, { view: was.view, input: was.input });
+    inner.set(p.id, { part: p, on: board.id });
+    return at ? `<g transform="${boardOf(board).transform}">${art}</g>` : art;
+  }).join('');
+}
 function drawAll(fit = true) {
   $('#layer-parts').innerHTML = [...items.values()].map(({ part: p }) => {
     const [w, h] = sizeOf(p);
-    return `<g class="part" data-part="${esc(p.id)}" transform="translate(${p.x} ${p.y})"><rect class="frame" x="-5" y="-5" width="${w + 10}" height="${h + 10}" rx="8"/><g class="art">${parts[p.type].draw(p)}</g></g>`;
+    return `<g class="part" data-part="${esc(p.id)}" transform="translate(${p.x} ${p.y})"><rect class="frame" x="-5" y="-5" width="${w + 10}" height="${h + 10}" rx="8"/><g class="art">${parts[p.type].draw(p)}${p.type === 'board' ? carry(p) : ''}</g></g>`;
   }).join('');
   $('#layer-notes').innerHTML = [...items.keys()].map(id => `<g class="warn-tag" data-note="${esc(id)}"></g>`).join('');
-  for (const [id, it] of items) { it.el = $(`[data-part="${CSS.escape(id)}"]`); it.tag = $(`[data-note="${CSS.escape(id)}"]`); it.warn = undefined; refresh(it); }
+  for (const [id, it] of [...inner, ...items]) { it.el = $(`[data-part="${CSS.escape(id)}"]`); it.tag = $(`[data-note="${CSS.escape(id)}"]`); it.warn = undefined; if (it.on) parts[it.part.type].update?.(it.el, it.part); else refresh(it); }
   $('#layer-pins').innerHTML = [...items.values()].flatMap(({ part: p }) => Object.entries(pinsOf(p)).filter(([, q]) => !q.hidden).map(([n, q]) =>
     `<circle class="pin" data-pin="${esc(p.id)}.${esc(n)}" cx="${p.x + q.x}" cy="${p.y + q.y}" r="11"><title>${esc(titleOf(p))}: ${esc(q.label || n)}${q.about ? `. ${esc(q.about)}` : ''}</title></circle>`)).join('');
   drawWires();
@@ -142,20 +158,24 @@ function refresh(it) {
   const { part: p, el } = it;
   if (!el) return;
   parts[p.type].update?.(el, p);
+  if (it.on) return refresh(items.get(it.on));   // its note belongs to the board
   el.classList.toggle('off', !!p.view.off && isOn());
   el.classList.toggle('broken', p.id in broken);
-  const warn = broken[p.id] ? `Fault: ${faultWords[broken[p.id]]}` : isOn() ? p.view.warn || '' : '';
+  const [hurt, name] = p.type === 'board' && onBoard(p).find(([c]) => c.id in broken) || [];
+  it.about = hurt ? inner.get(hurt.id) : p.type === 'board' && !p.view.warn && [...inner.values()].find(i => i.part.view.warn);   // the note is about a part on the board
+  const warn = broken[p.id] ? `Fault: ${faultWords[broken[p.id]]}` : hurt ? `Fault: ${name}, ${faultWords[broken[hurt.id]]}` : isOn() ? (it.about?.part || p).view.warn || '' : '';
   if (it.warn === warn) return;
   it.warn = warn;
   it.tag.innerHTML = warn ? `<rect height="29" rx="7"/><text x="12" y="20">${esc(warn)}</text>` : '';
   note(it);
 }
-/** The place of a yellow note: above its part, over the wires, never outside of the picture. In a big circuit its letters do not get smaller. */
-function note({ part: p, tag, warn }) {
+/** The place of a yellow note: above its part, over the wires, never outside of the picture. A note about a part on the board lies in the middle of it. In a big circuit the letters do not get smaller. */
+function note({ part: p, tag, warn, about }) {
   if (!warn) return;
+  const r = about && about.el.getBoundingClientRect(), on = r && new DOMPoint(r.x + r.width / 2, r.y + r.height / 2).matrixTransform(svg.getScreenCTM().inverse());
   const v = svg.viewBox.baseVal, k = Math.max(1, 1 / svg.getScreenCTM().a), long = tag.lastChild.getComputedTextLength() + 24, within = (at, from, size, room) => Math.max(from + 6, Math.min(from + size - room - 6, at));
   tag.firstChild.setAttribute('width', long);
-  tag.setAttribute('transform', `translate(${within(p.x + (sizeOf(p)[0] - long * k) / 2, v.x, v.width, long * k)} ${within(p.y - 11 - 29 * k, v.y, v.height, 29 * k)}) scale(${k})`);
+  tag.setAttribute('transform', `translate(${within((on ? on.x : p.x + sizeOf(p)[0] / 2) - long * k / 2, v.x, v.width, long * k)} ${within(on ? on.y - 14.5 * k : p.y - 11 - 29 * k, v.y, v.height, 29 * k)}) scale(${k})`);
 }
 const circuit = () => ({ title: project.circuit.title, about: project.circuit.about, parts: [...items.values()].map(({ part: p }) => ({ id: p.id, type: p.type, x: Math.round(p.x), y: Math.round(p.y), ...(Object.values(p.props).some(v => v !== undefined) ? { props: p.props } : {}), ...(Object.keys(p.input).length ? { input: p.input } : {}) })), wires });
 // Undo: every change of the drawing is one step.
@@ -180,10 +200,10 @@ function inspect() {
     const tools = `${numbers ? `${choice('numbering', list(numberings, it.part.props.numbering))}<p>${esc(numbers)}</p>` : ''}${choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme))}${erase}`;
     const box_ = (name, inside, kind = '') => `<details class="menu" name="board"><summary>${name}</summary><div class="drop ${kind}">${inside}</div></details>`;
     box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() || numbers || it.part.props.scheme ? box_('Tools', tools, 'tools') : erase}`
-      + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}`, 'faults');
+      + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}${onBoard(it.part).map(([p, name]) => faultList(p.id, name, 'good', faultsOf(p))).join('')}`, 'faults');
   } else if (it) {
     const kind = parts[it.part.type];
-    box.innerHTML = `<h3>${esc(kind.label)}</h3>${kind.sends ? `<form data-sends="${kind.sends}"><input autocomplete="off" aria-label="Text to send" placeholder="Text to send"><button class="quiet">Send</button></form>` : ''}${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}${faultList(it.part.id, 'Fault', 'none', ['silent', 'loose', ...(Object.keys(it.part.input).length ? ['stuck'] : []), ...(/data-(slide|pad)=/.test(kind.draw(it.part)) ? ['noisy'] : [])])}<button class="quiet bad" data-delete>Remove part</button>`;
+    box.innerHTML = `<h3>${esc(kind.label)}</h3>${kind.sends ? `<form data-sends="${kind.sends}"><input autocomplete="off" aria-label="Text to send" placeholder="Text to send"><button class="quiet">Send</button></form>` : ''}${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}${faultList(it.part.id, 'Fault', 'none', faultsOf(it.part))}<button class="quiet bad" data-delete>Remove part</button>`;
   } else if (selected?.wire !== undefined && wires[selected.wire]) {
     const w = wires[selected.wire];
     box.innerHTML = `<h3>Wire</h3><span>${esc(w.from)} to ${esc(w.to)}</span><label>Color<select data-color>${Object.keys(colors).map(c => `<option${c === w.color ? ' selected' : ''}>${c}</option>`).join('')}</select></label><button class="quiet bad" data-delete>Remove wire</button>`;
@@ -191,21 +211,32 @@ function inspect() {
   box.hidden = false; $('#router').hidden = $('.sound').hidden = true;   // the settings use the place of the router, so they never cover the circuit
 }
 $('#inspector').addEventListener('submit', e => { e.preventDefault(); const field = e.target.querySelector('input'); quiet('input', { part: selected.part, key: e.target.dataset.sends, value: field.value }); field.value = ''; });
+/** Another value for a setting. When the part lies in another way after it, its neighbors make room for it, and its wires need other ways. */
+function setProp(it, name, value) {
+  const { part: p } = it, places = JSON.stringify(pinsOf(p)), [w, h] = sizeOf(p), was = { x: p.x, y: p.y, w, h };
+  p.props[name] = value;
+  const turned = JSON.stringify(pinsOf(p)) !== places;
+  if (turned) {
+    if (p.type === 'board') { const [w1, h1] = sizeOf(p); p.x += (w - w1) / 2; p.y += (h - h1) / 2; }   // its middle stays where it is
+    const { again, ...c } = makeRoom(circuit(), p.id, was); wires = c.wires; for (const q of c.parts) Object.assign(items.get(q.id).part, { x: q.x, y: q.y });
+    layWires(c, [...wires.filter(v => [v.from, v.to].some(end => end.split('.')[0] === p.id) && (v.via?.length || hides(c, v))), ...again]);
+  }
+  drawAll(turned && !eye);
+}
+/** The button "Turn" on a board with a display: a quarter to the right, or as the sketch that runs needs it. */
+function turnBoard() {
+  const it = items.get(boardPart().id), next = (lying[it.part.props.position || usualPosition] + 1) % 4, wanted = isOn() && [...inner.values()].map(i => i.part.view.turn).find(Boolean), way = wanted || Object.keys(lying).find(k => lying[k] === next), there = document.activeElement?.dataset?.action === 'turn';
+  setProp(it, 'position', way === usualPosition ? undefined : way); circuitChanged();
+  if (there) svg.querySelector('[data-action=turn]').focus();
+}
 $('#inspector').addEventListener('change', e => {
   const it = items.get(selected?.part);
   if ('fault' in e.target.dataset) return quiet('fault', { what: e.target.dataset.fault, how: e.target.value });
   if (e.target.dataset.prop === 'model') return takeBoard(e.target.value);
   if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
   if (e.target.dataset.prop && it) {
-    const before = it.part.type === 'board' && boardOf(it.part), places = JSON.stringify(pinsOf(it.part));
-    it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value;
-    const turned = JSON.stringify(pinsOf(it.part)) !== places;
-    if (turned) {   // the part lies in another way now, so its wires need other ways
-      const c = circuit(); wires = c.wires;
-      layWires(c, wires.filter(w => [w.from, w.to].some(end => end.split('.')[0] === it.part.id) && (w.via?.length || hides(c, w))));
-    }
-    const name = e.target.dataset.prop, menu = e.target.closest('details')?.querySelector('summary').textContent;
-    drawAll(turned && !eye);
+    const before = it.part.type === 'board' && boardOf(it.part), name = e.target.dataset.prop, menu = e.target.closest('details')?.querySelector('summary').textContent;
+    setProp(it, name, typeof parts[it.part.type].props[name].value === 'number' ? +e.target.value : e.target.value);
     // All settings are new now. The menu stays open, because its words can be others, and the keyboard stays at the same setting.
     for (const d of $('#inspector').querySelectorAll('details')) d.open = d.querySelector('summary').textContent === menu;
     $('#inspector').querySelector(`[data-prop=${name}]`)?.focus();
@@ -248,7 +279,7 @@ async function sendInputs() {
 }
 /** every: no value may get lost, for example a short press. held: the hand is still there, so the server does not change this value. */
 function input(id, key, value, { every = false, held = false } = {}) {
-  const it = items.get(id), p = it?.part;
+  const it = itemOf(id), p = it?.part;
   if (!p || (!every && p.input[key] === value)) { if (p && !held) touched.delete(`${id}.${key}`); return; }
   p.input[key] = value; refresh(it);
   touched.set(`${id}.${key}`, { held }); waiting.set(every ? ++number : `${id}.${key}`, { part: id, key, value }); sendInputs();
@@ -261,14 +292,18 @@ function lean(g, id, x, y) {
 }
 const letGo = (g, id) => { for (const k of g.dataset.pad.split(' ')) input(id, k, 0, { every: true }); };
 const press = (g, id) => input(id, g.dataset.hold, g.dataset.value ?? true, { every: true, held: true }), release = (g, id) => input(id, g.dataset.hold, g.dataset.value === undefined ? false : '', { every: true });
-const turn = (g, id) => input(id, g.dataset.add, (+items.get(id).part.input[g.dataset.add] || 0) + +g.dataset.by, { every: true }), flip = (g, id) => input(id, g.dataset.toggle, !items.get(id).part.input[g.dataset.toggle], { every: true });
-/** The finger on a touch display. The glass has the points of its picture as units, also when the display lies on its side. */
+const turn = (g, id) => input(id, g.dataset.add, (+itemOf(id).part.input[g.dataset.add] || 0) + +g.dataset.by, { every: true }), flip = (g, id) => input(id, g.dataset.toggle, !itemOf(id).part.input[g.dataset.toggle], { every: true });
+/** Where the hand is, in the units of what it touches. A glass has the points of its picture as units, also when the display lies on its side. */
 const spot = (g, e) => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(g.getScreenCTM().inverse()); return [q.x, q.y]; };
 function feel(g, id, [x, y], down, every = false) {
   const d = g.dataset; d.at = [[x, d.w], [y, d.h]].map(([v, most]) => Math.floor(Math.min(most - 1, Math.max(0, v + 1e-6)))).join(' ');
-  if (down) input(id, d.touch, d.at, { every, held: true }); else refresh(items.get(id));
+  if (down) input(id, d.touch, d.at, { every, held: true }); else refresh(itemOf(id));
 }
 const lift = (g, id) => input(id, g.dataset.touch, '', { every: true });
+/** Lets go of a button or of the glass. A tap on a trackpad, or on a key, can be shorter than one round of loop(): then it stays down for 120 milliseconds. */
+const takeOff = (g, id, since) => setTimeout(() => (g.dataset.hold ? release : lift)(g, id), Math.max(0, 120 - (Date.now() - since)));
+let keyDown = 0;
+const act = name => name === 'turn' ? turnBoard() : quiet(name);
 const controls = '[data-slide],[data-pad],[data-hold],[data-toggle],[data-add],[data-pulse],[data-touch],[data-action]';
 /** The corners of a wire next to a moved part move, too. So the wire keeps its straight lines. */
 function straighten(id, dx, dy, old) {
@@ -288,7 +323,7 @@ svg.addEventListener('pointerdown', e => {
   if (e.button) return;
   // While the sketch runs, a button or a glass under a wire can be used. Without a sketch, a click there selects the wire.
   const target = isOn() && e.target.closest('[data-wire]') && document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest(controls)) || e.target;
-  const pin = target.closest('[data-pin]'), part = target.closest('[data-part]'), wire = target.closest('[data-wire]');
+  const pin = target.closest('[data-pin]'), part = target.closest('.part'), wire = target.closest('[data-wire]');
   if (pin) {
     if (loose) return finish(pin.dataset.pin);
     loose = { from: pin.dataset.pin, at: point(e), el: document.createElementNS(svg.namespaceURI, 'path') };
@@ -309,19 +344,19 @@ svg.addEventListener('pointerdown', e => {
     move_ = (q, ev) => { const dx = (ev.clientX - e.clientX) / size, dy = (ev.clientY - e.clientY) / size; if (eye !== null || Math.hypot(dx, dy) * size > 5) { svg.classList.add('pulled'); look({ ...v, x: v.x - dx, y: v.y - dy }); } };
     up = () => svg.classList.remove('pulled');
   } else {
-    const id = part.dataset.part, p = items.get(id).part, d = control?.dataset;
-    if (d?.slide) { move_ = q => slide(control, id, q.x - p.x); up = () => input(id, d.slide, p.input[d.slide], { every: true }); move_(start); }
-    else if (d?.pad) { move_ = q => lean(control, id, q.x - p.x - d.x, q.y - p.y - d.y); up = () => letGo(control, id); move_(start); }
-    else if (d?.hold || d?.touch) {   // a tap on a trackpad is shorter than a real press
-      const at = Date.now(), end = d.hold ? release : lift;
+    const id = (control || part).closest('[data-part]').dataset.part, p = itemOf(id).part, d = control?.dataset;
+    if (d?.slide) { move_ = (q, ev) => slide(control, id, spot(control, ev)[0]); up = () => input(id, d.slide, p.input[d.slide], { every: true }); move_(start, e); }
+    else if (d?.pad) { move_ = (q, ev) => { const [x, y] = spot(control, ev); lean(control, id, x - d.x, y - d.y); }; up = () => letGo(control, id); move_(start, e); }
+    else if (d?.hold || d?.touch) {
+      const at = Date.now();
       if (d.hold) press(control, id); else { feel(control, id, spot(control, e), true, true); move_ = (q, ev) => feel(control, id, spot(control, ev), true); }
-      up = () => setTimeout(() => end(control, id), Math.max(0, 120 - (Date.now() - at)));
+      up = () => takeOff(control, id, at);
     }
     else if (d?.add) { turn(control, id); let more = setTimeout(function again() { turn(control, id); more = setTimeout(again, 110); }, 400); up = () => clearTimeout(more); }
     else if (d?.toggle) return flip(control, id);
     else if (d?.pulse) return quiet('pulse', { part: id, key: d.pulse });
-    else if (d?.action) return quiet(d.action);
-    else {
+    else if (d?.action) return act(d.action);
+    else {   // the body of a part: move it
       const from = { x: p.x, y: p.y }, old = wires.map(w => w.via?.map(c => [...c])); let moved = false;
       move_ = q => {
         const dx = q.x - start.x, dy = q.y - start.y;
@@ -357,19 +392,19 @@ svg.addEventListener('keydown', e => {
   const d = g.dataset, go = e.key === ' ' || e.key === 'Enter', way = { ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowLeft: [-1, 0], ArrowDown: [0, 1] }[e.key];
   if (!go && !way) return;
   e.preventDefault(); e.stopPropagation();
-  if (d.slide && way) { const v = +items.get(id).part.input[d.slide] + (way[0] - way[1]) * d.step; input(id, d.slide, +Math.min(+d.max, Math.max(+d.min, v)).toFixed(4)); }
+  if (d.slide && way) { const v = +itemOf(id).part.input[d.slide] + (way[0] - way[1]) * d.step; input(id, d.slide, +Math.min(+d.max, Math.max(+d.min, v)).toFixed(4)); }
   else if (d.pad && way) d.pad.split(' ').forEach((k, i) => { if (way[i]) input(id, k, way[i] * 100, { every: true, held: true }); });
-  else if (d.add && way) input(id, d.add, (+items.get(id).part.input[d.add] || 0) + Math.sign(way[0] - way[1]), { every: true });
+  else if (d.add && way) input(id, d.add, (+itemOf(id).part.input[d.add] || 0) + Math.sign(way[0] - way[1]), { every: true });
   else if (d.touch && way) {   // the finger goes where the arrow points, whichever way the display lies
     const m = g.getScreenCTM().inverse(), far = (e.shiftKey ? 1 : 8) / Math.hypot(m.a, m.b), [x, y] = d.at.split(' ').map(Number);
-    feel(g, id, [x + (m.a * way[0] + m.c * way[1]) * far, y + (m.b * way[0] + m.d * way[1]) * far], !!items.get(id).part.input[d.touch]);
+    feel(g, id, [x + (m.a * way[0] + m.c * way[1]) * far, y + (m.b * way[0] + m.d * way[1]) * far], !!itemOf(id).part.input[d.touch]);
   }
   else if (d.add && go) turn(g, id);
-  else if (go && !e.repeat) { if (d.hold) press(g, id); else if (d.touch) feel(g, id, d.at.split(' ').map(Number), true, true); else if (d.toggle) flip(g, id); else if (d.pulse) quiet('pulse', { part: id, key: d.pulse }); else if (d.action) quiet(d.action); }
+  else if (go && !e.repeat) { keyDown = Date.now(); if (d.hold) press(g, id); else if (d.touch) feel(g, id, d.at.split(' ').map(Number), true, true); else if (d.toggle) flip(g, id); else if (d.pulse) quiet('pulse', { part: id, key: d.pulse }); else if (d.action) act(d.action); }
 });
 svg.addEventListener('keyup', e => {
   const g = e.target.closest('[data-hold],[data-pad],[data-touch]'), id = e.target.closest('[data-part]')?.dataset.part;
-  if (g?.dataset.pad && e.key.startsWith('Arrow')) letGo(g, id); else if (g && !g.dataset.pad && (e.key === ' ' || e.key === 'Enter')) (g.dataset.hold ? release : lift)(g, id);
+  if (g?.dataset.pad && e.key.startsWith('Arrow')) letGo(g, id); else if (g && !g.dataset.pad && (e.key === ' ' || e.key === 'Enter')) takeOff(g, id, keyDown);
 });
 document.addEventListener('keydown', e => {   // the usual keys of every program
   const key = e.key.toLowerCase();
@@ -389,7 +424,7 @@ document.addEventListener('keydown', e => {
 
 // ---------- parts menu ----------
 const groups = Map.groupBy(Object.values(parts).filter(p => p.group), p => p.group);
-$('#part-list').innerHTML = [...makers].map(([maker, all]) => `<div><h3>Board: ${esc(maker)}</h3>${all.map(m => `<button data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`).join('') + [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('');
+$('#part-list').innerHTML = [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('') + [...makers].map(([maker, all]) => `<div><h3>Board: ${esc(maker)}</h3>${all.map(m => `<button data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`).join('');   // the boards come last: most people look for a part
 /** A button that opens a small window below it. */
 function drop(button, box, opened = () => {}) {
   const set = open => { box.hidden = !open; button.setAttribute('aria-expanded', open); if (open) opened(); };
@@ -464,7 +499,7 @@ const handle = {
   serial: e => print(e.text), hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text), real: e => real.show(e),
   state: e => {   // only the parts that changed are in it
     for (const [id, s] of Object.entries(e.parts)) {
-      const it = items.get(id);
+      const it = itemOf(id);
       if (!it) continue;
       it.part.view = s.view;
       for (const [k, v] of Object.entries(s.input)) if (!touched.has(`${id}.${k}`)) it.part.input[k] = v;

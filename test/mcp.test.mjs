@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), folder = mkdtempSync(join(tmpdir(), 'simulator-mcp-'));
 process.env.SIMULATOR_CACHE ||= join(process.env.SIMULATOR_DATA || root, '.cache');
 process.env.SIMULATOR_DATA = folder;
-const { closeBoards, serve } = await import('../server/http.mjs'), { Agent, tools, wrong } = await import('../server/agent.mjs'), { describe, inspect, notes } = await import('../server/projects.mjs'), { parts } = await import('../parts/index.mjs');
+const { closeBoards, serve } = await import('../server/http.mjs'), { Agent, tools, wrong } = await import('../server/agent.mjs'), { describe, inspect, notes } = await import('../server/projects.mjs'), { parts, types } = await import('../parts/index.mjs');
 const now = '2026-07-28', P = 'io.modelcontextprotocol/', about = { [`${P}protocolVersion`]: now, [`${P}clientCapabilities`]: {}, [`${P}clientInfo`]: { name: 'test', version: '1' } };
 const sleep = ms => new Promise(r => setTimeout(r, ms)), open = new Set();
 const until = async (ok, what, ms = 8000) => { for (const end = Date.now() + ms; !await ok(); await sleep(20)) assert.ok(Date.now() < end, `waited too long: ${what}`); };
@@ -134,7 +134,7 @@ test('wrong input gets an answer that helps, and changes nothing', async () => {
   assert.ok(!existsSync(join(folder, 'projects', 'empty')));
 
   // Every part finds a place next to the others, wherever the board is. The answer must come soon.
-  const kinds = Object.keys(parts).filter(t => t !== 'board').map((type, i) => ({ id: `p${i}`, type }));
+  const kinds = types.filter(t => t !== 'board').map((type, i) => ({ id: `p${i}`, type }));
   for (const at of [{}, { x: 320, y: -3000 }, { x: -4000, y: 4000 }, { x: 4000, y: -4000 }]) { const r = await c.use('write_project', { project: 'full', files: [{ name: 'sketch.ino', text: lamp }], circuit: { parts: [{ id: 'esp', type: 'board', ...at }, ...kinds, ...kinds.map((k, i) => ({ ...k, id: `q${i}`, ...(i % 3 ? {} : { x: i * 9, y: -i }) }))], wires: [{ from: 'esp.D4', to: 'p0.anode' }] } }); assert.ok(!r.isError, r.text); }
   assert.ok(!(await c.use('write_project', { project: 'as-files', files: [{ name: 'sketch.ino', text: lamp }, { name: 'circuit.json', text: JSON.stringify(circuit) }, { name: 'test.json', text: '{"steps":[{"wait":"Ready"}]}' }] })).isError);
   assert.deepEqual((await c.use('run_test', { project: 'as-files' })).ok, true);
@@ -326,7 +326,7 @@ test('boards that nobody uses stop, and there is a limit for them', async () => 
 
 test('all parts are described, and the check finds nothing wrong in the examples', async () => {
   assert.deepEqual(Object.keys(notes).filter(type => !parts[type]), []);
-  for (const type of Object.keys(parts)) { const d = await describe(type); assert.ok(d.pins.length && d.example, `${type} has no example`); for (const [k, i] of Object.entries(d.inputs || {})) assert.ok(i.do, `nobody knows how to use ${type}.${k}`); }
+  for (const type of types) { const d = await describe(type); assert.ok(d.pins.length && d.example, `${type} has no example`); for (const [k, i] of Object.entries(d.inputs || {})) assert.ok(i.do, `nobody knows how to use ${type}.${k}`); }
   for (const name of readdirSync(join(root, 'examples')).filter(n => /^\d/.test(n))) { const { problems, warnings } = inspect(JSON.parse(readFileSync(join(root, 'examples', name, 'circuit.json'), 'utf8'))); assert.deepEqual([...problems, ...warnings], [], name); }
   const fed = (type, pin) => inspect({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 's', type, x: 400, y: 0 }], wires: [{ from: 's.vcc', to: `board.${pin}` }, { from: 's.gnd', to: 'board.GND.1' }] }).warnings;
   assert.deepEqual(fed('rain', 'D25'), [], 'a pin can feed a small sensor'); assert.match(fed('rain', 'D34').join(), /no power/, 'this pin can only read'); assert.match(fed('gas', 'D25').join(), /no power/, 'the heater of this one needs too much');

@@ -1,4 +1,5 @@
 import board from './board.mjs';
+import { boardOf } from './boards/index.mjs';
 import button from './button.mjs';
 import buzzer from './buzzer.mjs';
 import { hc165, hc595 } from './chips.mjs';
@@ -14,6 +15,7 @@ import { dcMotor, diode, l298n, servo, stepDriver, stepper, transistor } from '.
 import { fan, pump } from './motor.mjs';
 import neopixel from './neopixel.mjs';
 import oled from './oled.mjs';
+import { amplifier, photocell } from './on-board.mjs';
 import pir from './pir.mjs';
 import potentiometer from './potentiometer.mjs';
 import relay from './relay.mjs';
@@ -22,7 +24,7 @@ import rgb from './rgb-led.mjs';
 import { ds18b20, gas, hcsr04, hx711, ldr, lightSensor, ntc } from './sensors.mjs';
 import soil from './soil.mjs';
 import supply from './supply.mjs';
-import tftTouch from './tft-touch.mjs';
+import tftTouch, { display } from './tft-touch.mjs';
 import tft from './tft.mjs';
 
 export const parts = Object.fromEntries([board,
@@ -36,7 +38,10 @@ export const parts = Object.fromEntries([board,
   servo, dcMotor, l298n, stepper, stepDriver,
   oled, lcd, lcdWires, tft, tftTouch, sevenSegment, tm1637, max7219,
   hc595, hc165,
-  sdCard, rfid, gps, infrared, terminal].map(p => [p.type, p]));
+  sdCard, rfid, gps, infrared, terminal,
+  display, photocell, amplifier].map(p => [p.type, p]));   // the last ones belong to a board: they have no group, and no circuit.json can name them
+/** The types for a circuit.json. */
+export const types = Object.keys(parts).filter(t => t === 'board' || parts[t].group);
 
 /** Some parts change their size and their pins with their settings. */
 export const pinsOf = p => { const { pins } = parts[p.type]; return typeof pins === 'function' ? pins.call(parts[p.type], p) : pins; };
@@ -50,3 +55,5 @@ export function create(entry) {
   const input = Object.fromEntries(Object.entries(kind.input || {}).map(([k, v]) => [k, entry.input?.[k] ?? v]));
   return { id: String(entry.id), type: entry.type, x: +entry.x || 0, y: +entry.y || 0, props, input, mem: {}, view: {} };
 }
+/** The parts that a board carries, for example its display. circuit.json does not have them. "carried" is what the data of the board says about them. A display lies as the board lies. */
+export const carriedBy = board => (boardOf(board).carries || []).map(c => Object.assign(create({ id: `${board.id}-${c.id}`, type: c.type, props: { position: board.props.position, ...c.props } }), { carried: c }));

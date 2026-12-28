@@ -22,12 +22,13 @@ const written = (n, b) => b.numbered ? n : pinOf(n, b) ?? n;
 const freePort = b => (b.usb ? [b.names.RX, b.names.TX] : b.chip.uart[1]).map(n => written(n, b)).join(', ');
 /** The same for other boards: most sketches are written for the first ESP32 on a DevKit V1, and other boards and chips do not have everything of it. */
 const onBoard = b => {
-  const { chip } = b, port = freePort(b), pin = b.numbered ? [4, 2].find(n => !range(chip.start).includes(n)) : 'D1', wake = chip.wake.gpio && !chip.wake.ext1 ? `esp_deep_sleep_enable_gpio_wakeup(1ULL << ${pin}, ESP_GPIO_WAKEUP_GPIO_LOW);` : `esp_sleep_enable_ext1_wakeup(1ULL << ${pin}, ESP_EXT1_WAKEUP_ANY_LOW);`;
+  const { chip, trio } = b, colors = trio && ['red', 'green', 'blue'].map(c => trio[c]), feel = range(chip.touch).filter(n => pinOf(n, b)), port = freePort(b), pin = b.numbered ? [4, 2].find(n => !range(chip.start).includes(n)) : 'D1', wake = chip.wake.gpio && !chip.wake.ext1 ? `esp_deep_sleep_enable_gpio_wakeup(1ULL << ${pin}, ESP_GPIO_WAKEUP_GPIO_LOW);` : `esp_sleep_enable_ext1_wakeup(1ULL << ${pin}, ESP_EXT1_WAKEUP_ANY_LOW);`;
   return [
-    !b.led && !b.rgb && [/\bLED_BUILTIN\b/, `The ${b.name} has no LED for the sketch. Connect one with a pin and use its ${b.numbered ? 'number, for example 4' : 'name, for example D10'}.`],
+    !b.led && trio && [/\bLED_BUILTIN\b/, `The ${b.name} has no LED_BUILTIN. Its light has three pins: GPIO ${colors[0]} is red, ${colors[1]} is green and ${colors[2]} is blue. LOW switches a color on: digitalWrite(${colors[0]}, LOW);`],
+    !b.led && !b.rgb && !trio && [/\bLED_BUILTIN\b/, `The ${b.name} has no LED for the sketch. Connect one with a pin and use its ${b.numbered ? 'number, for example 4' : 'name, for example D10'}.`],
     !chip.dac && [/\b(dacWrite|dacDisable|DAC[12])\b/, `The ${chip.name} has no real analog outputs. Use analogWrite(): that is PWM.`],
     !range(chip.touch).length && [/\b(touchRead|touchAttachInterrupt\w*|touchDetachInterrupt|touchSleepWakeUpEnable|esp_sleep_enable_touchpad_wakeup|T\d+)\b/, `The ${chip.name} has no touch pins.`],
-    range(chip.touch).length && !b.names.T1 && [/\bT\d+'/, `The ${b.name} has no names like T0 for touch pins. Write touchRead(${pinOf(range(chip.touch).find(n => pinOf(n, b)), b)}) for example. The other pins for it: ${pinsInWords(chip.touch, b)}.`],
+    range(chip.touch).length && !b.names.T1 && [/\bT\d+'/, `The ${b.name} has no names like T0 for touch pins. Write touchRead(${written(feel[0], b)})${feel.length > 1 ? ` for example. The other pins for it: ${pinsInWords(chip.touch, b)}` : ''}.`],
     !chip.classic && [/\bBluetoothSerial\b/, `The ${chip.name} has only Bluetooth LE, so BluetoothSerial does not exist there. The example "Bluetooth LE" shows the other way.`],
     chip.uart.length < 3 && [/'?Serial2\b/, `The ${chip.name} has no Serial2. For another device use Serial1.begin(9600, SERIAL_8N1, ${port});`],
     b.usb && [/too many arguments|no matching (member )?function/i, `On this board Serial is the USB socket. It has no pins. For another device use Serial1.begin(9600, SERIAL_8N1, ${port});`, /\bSerial\.begin\s*\(/],
@@ -37,8 +38,8 @@ const onBoard = b => {
     chip.i2c < 2 && [/\bWire1\b/, `The ${chip.name} has only one I2C bus: Wire.`],
     chip.name !== 'ESP32' && [/\bVSPI\b/, 'This chip has other names for SPI. Write FSPI, or use SPI.'],
     b.numbers && [/'digitalPinToGPIONumber' (is not a type|has not been declared)|type name 'digitalPinToGPIONumber'|function-like macro invocation|\bmacro "\w+" (requires|passed) \d+ argument/, `For the ${b.name}, the ESP32 package changes the words pinMode, digitalWrite, digitalRead and others of this kind. So a class cannot have a function with such a name, also not in a library. ${legacy}`, changed],
-    b.trio && [/\bRGB_BUILTIN\b/, `The ${b.name} has a light with three pins: LED_RED, LED_GREEN and LED_BLUE. LOW switches a color on: digitalWrite(LED_RED, LOW);`],
-    !b.trio && [/\bLED_(RED|GREEN|BLUE)'/, `The ${b.name} does not have these names. They are for boards with three lights, for example the Arduino Nano ESP32.`],
+    trio && [/\bRGB_BUILTIN\b/, `The ${b.name} has a light with three pins: ${'LED_RED' in b.names ? 'LED_RED, LED_GREEN and LED_BLUE' : `GPIO ${colors[0]} is red, ${colors[1]} is green and ${colors[2]} is blue`}. LOW switches a color on: digitalWrite(${'LED_RED' in b.names ? 'LED_RED' : colors[0]}, LOW);`],
+    !('LED_RED' in b.names) && [/\bLED_(RED|GREEN|BLUE)'/, trio ? `The ${b.name} does not have these names. Write the number of the GPIO: ${colors[0]} is red, ${colors[1]} is green and ${colors[2]} is blue.` : `The ${b.name} does not have these names. They are for boards with three lights, for example the Arduino Nano ESP32.`],
     !b.numbered && [/\b(D\d+|A\d+)'/, `The ${b.name} has these pins: ${pinsInWords([...b.printed.keys()].filter(n => /^D\d/.test(b.printed.get(n))).join(' '), b)}. Analog: ${Object.keys(b.names).filter(n => /^A\d/.test(n)).join(', ')}.`]
   ].filter(Boolean);
 };

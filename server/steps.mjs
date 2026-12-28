@@ -76,11 +76,11 @@ function inputOf(b, path) {
   if (!(key in p.input)) throw new Error(`${id} has no input "${key}". Its inputs are: ${names(Object.keys(p.input))}`);
   return { p, id, key };
 }
-function pointOf(b, id) { const { p } = partOf(b, id); if (!parts[p.type].pixel) throw new Error(`${id} has no single points. This works with the parts oled and tft`); return p; }
+function pointOf(b, id) { const { p } = partOf(b, id); if (!parts[p.type].pixel) throw new Error(`${id} has no single points. This works with displays, for example oled and tft`); return p; }
 /** The name on the board, or the number that a sketch writes: on the DevKit V1, "D4", "4", 4 and "GPIO4" are the same pin. On an Arduino Nano ESP32, 4 is D4 and GPIO 7. */
 export function pinName(pin, board) {
   const text = String(pin).trim(), [, gpio, number] = /^(GPIO\s*)?(\d+)$/i.exec(text) || [], n = number === undefined ? null : gpio ? +number : behind(+number, board);
-  const found = Object.keys(board.pins).find(k => n === null ? k.toLowerCase() === text.toLowerCase() : gpioOf(k, board) === n);
+  const found = Object.keys(board.pins).find(k => n === null ? [k, k.replace(/\.\d+$/, '')].some(name => name.toLowerCase() === text.toLowerCase()) : gpioOf(k, board) === n);   // a name that is printed twice, such as IO22: the first one
   if (!found || gpioOf(found, board) === null) throw new Error(`the board has no pin "${pin}". The pins of the ${board.name} are: ${names(Object.keys(board.pins).filter(n => gpioOf(n, board) !== null && !board.pins[n].hidden))}`);
   return found;
 }

@@ -2,7 +2,7 @@
 //
 // Every wire joins two pins to one node. Parts add resistors, voltage sources and diodes between nodes. Then one
 // linear equation per node is solved. LEDs are not linear, so their state is guessed and corrected until it fits.
-import { create, parts, pinsOf } from '../parts/index.mjs';
+import { carriedBy, create, parts, pinsOf } from '../parts/index.mjs';
 import { boardOf } from '../parts/boards/index.mjs';
 import { png } from './png.mjs';
 
@@ -17,12 +17,12 @@ export class Circuit {
     this.board = this.parts.find(p => p.type === 'board');
     this.board.gpio = {};
     this.model = boardOf(this.board);   // which board it is, see parts/boards
-    this.boardPins = Object.entries(this.model.gpio).filter(([, n]) => n !== null);
-    this.fixed = [];   // the wires of the parts on the board itself, for example its slot for a memory card. The page does not draw them
-    for (const { id, type, props, pins } of this.model.carries || []) {
-      const p = Object.assign(create({ id: `${this.board.id}-${id}`, type, props }), { carried: true });
-      if (id === 'rgb') this.board.rgb = p;   // the light belongs to the picture of the board
-      this.parts.push(p); this.byId.set(p.id, p); this.fixed.push(...Object.entries(pins).map(([a, b]) => ({ from: `${p.id}.${a}`, to: `${this.board.id}.${b}` })));
+    const own = pin => `${this.board.id}.${pin}`;
+    this.boardPins = [...this.model.printed].map(([n, pin]) => [pin, n]);   // one pin for each GPIO
+    this.fixed = this.model.twins.map(([a, b]) => ({ from: own(a), to: own(b) }));   // the wires on the board itself, for example to its slot for a memory card. The page does not draw them
+    for (const p of carriedBy(this.board)) {
+      if (p.carried.id === 'rgb') this.board.rgb = p;   // the light belongs to the picture of the board
+      this.parts.push(p); this.byId.set(p.id, p); this.fixed.push(...Object.entries(p.carried.pins).map(([a, b]) => ({ from: `${p.id}.${a}`, to: own(b) })));
     }
     this.lit = new Set();   // LEDs that conduct
     this.setWires(wires);
@@ -46,6 +46,7 @@ export class Circuit {
       this.gpioAt.set(at, [...(this.gpioAt.get(at) || []), n]);
     }
     this.nodeOfGpio = new Map([...this.gpioAt].flatMap(([k, list]) => list.map(n => [n, k])));
+    this.sound = new Map(this.parts.flatMap(p => Object.entries(parts[p.type].passes || {}).map(([to, from]) => [this.node.get(`${p.id}.${to}`), this.node.get(`${p.id}.${from}`)])));   // behind an amplifier, the frequency is that of its input
   }
   nodeOf(gpio) { return this.nodeOfGpio.get(gpio); }
   /** The voltage of a node in the last solution, or null when nothing holds it. */
@@ -136,7 +137,7 @@ export class Circuit {
   }
   /** What a pin of the board sends to this node, when it switches fast. */
   signal(k) {
-    for (const n of this.gpioAt.get(k) || []) { const io = this.board.gpio[n]; if (io?.share > 0) return { share: io.share, hertz: io.hertz }; if (io?.duty > 0) return { share: io.duty, hertz: io.frequency }; }
+    for (const n of this.gpioAt.get(this.sound.get(k) ?? k) || []) { const io = this.board.gpio[n]; if (io?.share > 0) return { share: io.share, hertz: io.hertz }; if (io?.duty > 0) return { share: io.duty, hertz: io.frequency }; }
     return { share: 0, hertz: 0 };
   }
   /** Pins of the board that are connected through resistors, as in a voltage divider. */
@@ -219,7 +220,7 @@ export class Circuit {
     if (!picture) this.lastPins = pins;
     this.result = last;
     this.board.levels = {};
-    for (const [pin, n] of this.boardPins) if (this.board.gpio[n]) this.board.levels[pin] = pwm.has(n) ? 'pwm' : pins[n].floating ? 'float' : pins[n].level ? 'high' : 'low';
+    for (const [pin, n] of Object.entries(this.model.gpio)) if (n !== null && this.board.gpio[n]) this.board.levels[pin] = pwm.has(n) ? 'pwm' : pins[n].floating ? 'float' : pins[n].level ? 'high' : 'low';
     return { pins, devices, faults: [...faults] };
   }
 
@@ -245,8 +246,8 @@ export class Circuit {
   }
   /** One change of a pin that a chip listens to. This must be fast. */
   setLevel(n, level) { const io = this.board.gpio[n] ||= { mode: 0, output: 0 }; io.output = level; io.duty = io.share = undefined; this.applyMode(io); }
-  /** power: the parts lose their memory. After the EN button, a display still shows its old picture. */
-  reset(power = true) { this.board.gpio = {}; this.lastPins = null; if (power) for (const p of this.parts) p.mem = {}; }
+  /** power: the parts lose their memory. After the EN button, a display still shows its old picture. But a board can have a display that restarts with it. */
+  reset(power = true) { this.board.gpio = {}; this.lastPins = null; for (const p of this.parts) if (power || p.carried?.resets) p.mem = {}; }
 }
 
 function gauss(m, n) {

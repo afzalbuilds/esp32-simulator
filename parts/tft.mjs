@@ -43,7 +43,7 @@ function pixels(d, bytes) {
   }
 }
 export default {
-  type: 'tft', label: 'TFT color display (SPI)', group: 'Displays', size: p => { const m = modelOf(p); return m.w === 128 ? [330, 372] : m.h === 240 ? [350, 312] : [350, 392]; }, pins,
+  type: 'tft', label: 'TFT color display (SPI)', group: 'Displays', dark: 'The light is off. Connect LED with 3V3.', size: p => { const m = modelOf(p); return m.w === 128 ? [330, 372] : m.h === 240 ? [350, 312] : [350, 392]; }, pins,
   props: { model: { label: 'Type', options: Object.keys(models), value: usual } },
   solve(c, p) { c.resistor('vcc', 'gnd', p.mem.on ? 330 : 5000); c.diode('light', 'led', 'gnd', 2.7, 30); c.resistor('reset', 'vcc', 10000); },
   after: (c, p) => power(c, p, 2.9),
@@ -74,7 +74,7 @@ export default {
       p.mem.points = out;
       p.mem.image = png(w, h, out);
     }
-    return { image: p.mem.image, light, warn: warn || (light < 0.05 ? 'The light is off. Connect LED with 3V3.' : '') };
+    return { image: p.mem.image, light, warn: warn || (light < 0.05 ? this.dark : '') };
   },
   /** For the tests: the color of one point, as the eye sees it. */
   pixel(p, x, y) { const at = (y * modelOf(p).w + x) * 3; return p.view.image ? `#${p.mem.points.toString('hex', at, at + 3)}` : ''; },

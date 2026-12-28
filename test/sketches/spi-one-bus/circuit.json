@@ -1,0 +1,5 @@
+{
+  "title": "Two SPI objects on one bus",
+  "parts": [{ "id": "board", "type": "board", "x": 40, "y": 60, "props": { "model": "Cheap Yellow Display (ESP32-2432S028R)" } }],
+  "wires": []
+}

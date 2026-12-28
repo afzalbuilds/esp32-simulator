@@ -423,6 +423,7 @@ static struct Pwm { bool on = false; uint32_t frequency = 0, duty = 0; uint8_t b
     The first ESP32 is more friendly than a real board here, because old projects count on it. docs/LIMITS.md says it. */
 static bool strict() { return board.open != 0; }
 static bool taken[kPins];   // by PWM, since the last pinMode()
+static bool measured[kPins];   // by analogRead(), since the last pinMode()
 static uint8_t adcBits = 12;
 
 // The page draws about 30 pictures a second, but a pin can switch a million times. When it changes more than once during one
@@ -590,6 +591,8 @@ void pinMode(uint8_t pin, uint8_t mode) {
   if (badPin(pin, "pinMode")) return;
   checkpoint();
   if (among(board.readOnly, pin) && (mode & OUTPUT) == OUTPUT) { hint("GPIO %d can only read. It cannot be an OUTPUT.", pin); return; }
+  measured[pin] = false;
+  spiLoses(pin, "pinMode");
   if (among(board.readOnly, pin) && (mode & (PULLUP | PULLDOWN)) && mode != ANALOG) hint("GPIO %d has no internal pull-up or pull-down. Add a resistor.", pin);
   setMode(pin, mode);
 }
@@ -633,11 +636,19 @@ int digitalRead(uint8_t pin) {
   return LOW;   // measured: free pins of a real board read LOW
 }
 
-void analogReadResolution(uint8_t bits) { adcBits = constrain(bits, 1, 16); }
-void analogSetWidth(uint8_t bits) { adcBits = constrain(bits, 9, 12); }
-static uint8_t attenuation[kPins];   // 3 minus the setting, so 0 is the usual one: 11 dB
-void analogSetPinAttenuation(uint8_t pin, adc_attenuation_t a) { if (pin < kPins && a < ADC_ATTENDB_MAX) attenuation[pin] = static_cast<uint8_t>(ADC_11db - a); }
-void analogSetAttenuation(adc_attenuation_t a) { for (uint8_t i = 0; i < kPins; i++) analogSetPinAttenuation(i, a); }
+// The attenuation of the ESP32 package: a pin takes the one of analogSetAttenuation() at its first analogRead(). Before that, the package forgets analogSetPinAttenuation().
+// And analogReadMilliVolts() always counts with the one of analogSetAttenuation().
+static uint8_t attenuation[kPins], usualAttenuation;   // 3 minus the setting, so 0 is the usual one: 11 dB
+static void setAttenuation(uint8_t a) { usualAttenuation = a; for (uint8_t i = 0; i < kPins; i++) attenuation[i] = a; }
+void analogSetAttenuation(adc_attenuation_t a) { if (a < ADC_ATTENDB_MAX) setAttenuation(static_cast<uint8_t>(ADC_11db - a)); }
+void analogSetPinAttenuation(uint8_t pin, adc_attenuation_t a) {
+  if (pin >= kPins || a >= ADC_ATTENDB_MAX) return;
+  uint8_t own = static_cast<uint8_t>(ADC_11db - a);
+  if (measured[pin]) attenuation[pin] = own;
+  else if (own != usualAttenuation) hint("analogSetPinAttenuation(%d, ...) has no effect before the first analogRead(%d). Use analogSetAttenuation() instead: it is for all pins, and works at once.", numberOf(pin), numberOf(pin));
+}
+void analogSetWidth(uint8_t bits) { adcBits = constrain(bits, 9, 12); setAttenuation(usualAttenuation); }
+void analogReadResolution(uint8_t bits) { adcBits = constrain(bits, 1, 16); if (!strict()) setAttenuation(usualAttenuation); }   // on the first ESP32, it sets up every pin again
 bool adcAttachPin(uint8_t pin) { return pin < kPins; }
 /** The converter of the first ESP32 sees nothing below about 0.14 V. Above 2.45 V it is not straight any more, and from about 3.1 V on it always says 4095.
  *  The lines are the ones of a middle chip, for the four attenuations and the two converters. A real board was at most 60 mV away from them.
@@ -679,6 +690,7 @@ static int convert(uint8_t pin) {
     if (!isOutput(pin) && pins[pin].mode & (PULLUP | PULLDOWN)) hint("analogRead() switched the resistor of pinMode() at GPIO %d off. Use a real resistor in your circuit.", pin);
     setMode(pin, ANALOG);
   }
+  if (!measured[pin]) { measured[pin] = true; attenuation[pin] = usualAttenuation; spiLoses(pin, "analogRead"); }
   uint64_t start = realMicros();
   sync();
   int mv = pins[pin].millivolts;
@@ -687,7 +699,12 @@ static int convert(uint8_t pin) {
   if (mv < 0) { hint("GPIO %d is not connected. Its analog value has no meaning.", pin); return static_cast<int>((realMicros() / 9000 * 2654435761u >> 16) % 10); }   // measured: free pins of a real board gave 0 to 9
   return adcNumber(min(mv, 3300), secondAdc(pin), ADC_11db - attenuation[pin]);
 }
-uint32_t analogReadMilliVolts(uint8_t pin) { int v = convert(pin); return v < 0 ? 0 : adcVolts(v, secondAdc(pin), ADC_11db - attenuation[pin]); }
+uint32_t analogReadMilliVolts(uint8_t pin) {
+  int v = convert(pin);
+  if (v < 0) return 0;
+  if (attenuation[pin] != usualAttenuation) hint("analogReadMilliVolts(%d) gives a wrong number, because it does not know of analogSetPinAttenuation(). Use analogSetAttenuation() instead.", numberOf(pin));
+  return adcVolts(v, secondAdc(pin), ADC_11db - usualAttenuation);
+}
 uint16_t analogRead(uint8_t pin) { int v = max(0, convert(pin)); return static_cast<uint16_t>(adcBits > 12 ? v << (adcBits - 12) : v >> (12 - adcBits)); }
 
 bool dacWrite(uint8_t pin, uint8_t value) {
@@ -716,6 +733,7 @@ static void sendPwm(uint8_t pin) {
   endFast(pin);
   if (dacOff(pin)) queue("V " + std::to_string(pin));
   p.on = taken[pin] = true;
+  measured[pin] = false;
   pins[pin].mode = OUTPUT;
   double duty = shareOf(p);
   if (p.turned) duty = 1 - duty;
@@ -737,6 +755,7 @@ static bool attachPwm(uint8_t pin, uint32_t frequency, uint8_t bits, int channel
   if (badPin(pin, "ledcAttach")) return false;
   if (among(board.readOnly, pin)) { hint("GPIO %d can only read. It cannot make PWM.", pin); return false; }
   if (!possible(frequency, bits)) return false;
+  spiLoses(pin, "analogWrite() or ledcAttach");
   int busy = 0;   // each pin needs a channel of its own, if the sketch does not give the same one to several pins
   std::set<std::pair<uint32_t, int>> clocks{{frequency, bits}};   // pins with the same frequency and as many bits share a clock
   for (int i = 0; i < kPins; i++) {
@@ -1334,7 +1353,10 @@ int main() {
   bootTime = port::micros();
   simLoadRtcMemory();
   simStartMemory();
-  for (uint8_t pin = 0; pin < kPins; pin++) if (among(board.high, pin)) { analogWrite(pin, 255); pins[pin].mode = 0; taken[pin] = false; }   // PWM has them, and a sketch must call pinMode() as for any other pin
+  for (uint8_t pin = 0; pin < kPins; pin++) {
+    if (among(board.high, pin)) { analogWrite(pin, 255); pins[pin].mode = 0; taken[pin] = false; }   // PWM has them, and a sketch must call pinMode() as for any other pin
+    if (among(board.outputs, pin)) { pinMode(pin, OUTPUT); digitalWrite(pin, HIGH); }
+  }
   try {
     setup();
     for (;;) {

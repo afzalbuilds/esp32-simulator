@@ -5,19 +5,28 @@
 //   chip               see chips.mjs. arduino: its name for the Arduino IDE (esp32:esp32:...). macro: ARDUINO_... for the sketch, if that is another word
 //   flash, psram       megabytes. slowFlash: ESP.getFlashChipMode() says DIO, not QIO. psramOn: the Arduino IDE always switches the PSRAM of this board on. schemes: how the flash memory can be shared, see schemes.mjs. Without it: what all boards with 4 MB can do
 //   left, right        the pins as printed on the board, from the top to the bottom: "D4=6" is the pin D4 with GPIO 6, and "4" is GPIO 4. Two pins with the same name get .1 and .2
+//   sockets            for a board whose pins are not in two long rows: [{ side, x, y, gap, pins }], the place of the first pin. The others follow every 27 points, to the right or downward.
+//                      gap: how far away the names are, when they do not fit into the socket
+//   positions          for a board with a display: it can lie in four ways on the table, see "lying" in ../shared.mjs. It is drawn as for setRotation(1). above: room for things over the board that do not turn with it
 //   prints             for pins with another text on the board than their name here: { GND: 'G' }
 //   hidden             pins that lead only to something on the board: { name: { gpio, x, y } }. inside: GPIOs for things on the board that the simulator does not need
 //   numbers            only for a board where a sketch writes other numbers than those of the GPIOs: the GPIO behind 0, 1, 2 and so on. With '44 43 5', digitalWrite(2, HIGH) switches GPIO 5
-//   names              the names of pins that a sketch can use
+//   names              the names of pins that a sketch can use. defines: more words that the ESP32 package has for this board, as macros: { NAME: value }
+//   uses               what else hangs on a GPIO, so that it is not free, or what a pin without a GPIO is for: { 21: 'the light of the display', SPEAK: 'for a speaker' }
+//   pulls              resistors on the board, from a GPIO to 3.3 V: { 27: 10000 }
 //   led                null, or the light on the board: { gpio, on: the level that switches it on, volts, ohms, colors: [off, on] }. transistor: it takes its current from somewhere else, and the pin only switches it
-//   trio               three lights in one, each between 3.3 V and a pin, so it is on at LOW: { red, green, blue: the GPIOs, volts: [of red, green, blue], ohms }
+//   trio               three lights in one, each between 3.3 V and a pin, so it is on at LOW: { red, green, blue: the GPIOs, volts: [of red, green, blue], ohms }. ready: the ESP32 package has made the three pins outputs before setup()
 //   rgb                a light with a chip inside (WS2812), for every color: { gpio }. builtin: the GPIO of RGB_BUILTIN in the ESP32 package, if that is another one
 //   memory             more pins that the memory of this board needs: '35-37'. The flash pins of the chip are known, see chips.mjs
-//   carries            parts that are soldered onto the board: [{ id, type, props, pins: { pin of the part: pin of the board } }]. circuit.json does not have them
+//   carries            parts that are soldered onto the board: [{ id, type, props, pins: { pin of the part: pin of the board } }]. circuit.json does not have them. at: its place in the picture of the board, or
+//                      above: its place over the board, as in "transform". Without a place, it cannot be seen. resets: the pin RST of the board restarts it, too
+//   better             pins that are better than the usual ones, because those have other work on this board: { SDA: 27, SCL: 22 }
 //   notes              what a beginner must know about this board, in short sentences: for the page and for AI agents
 //   boot               the GPIO of the BOOT button, or null. usb: is Serial the USB socket? tinyUsb: the Arduino IDE takes TinyUSB for it. options: for real hardware mode, more choices in the menus of the Arduino IDE
-//   width, height, top, draw()     the picture. Below "top" there is a pin every 27 points
+//   width, height, top, draw()     the picture. Below "top" there is a pin every 27 points. dark: the names of the pins are dark. draw() gets how often the board is turned to the right
+import { lying, turned } from '../shared.mjs';
 import nano from './arduino-nano-esp32.mjs';
+import yellow from './cheap-yellow-display.mjs';
 import { chips, range } from './chips.mjs';
 import superMini from './esp32-c3-supermini.mjs';
 import devkitC3 from './esp32-c3-devkitm-1.mjs';
@@ -43,36 +52,46 @@ function complete(b) {
   /** The memory needs these pins. Some boards have them on their edge anyway. */
   const flash = range(chip.flash), psram = range(b.memory), taken = n => flash.includes(n) || psram.includes(n);
   /** Does the board have the numbers of the GPIOs printed? Then D4 is GPIO 4. */
-  const numbered = [...pairs(b.left), ...pairs(b.right)].every(([name, n]) => n === null || taken(n) || !/^(D|IO|G|GPIO)?\d+$/.test(name) || +name.replace(/\D/g, '') === n);
+  const rows = [...(b.left ? [{ side: 'left', x: 12, y: b.top, pins: b.left }] : []), ...(b.right ? [{ side: 'right', x: b.width - 12, y: b.top, pins: b.right }] : []), ...(b.sockets || [])];
+  const numbered = rows.flatMap(r => pairs(r.pins)).every(([name, n]) => n === null || taken(n) || !/^(D|IO|G|GPIO)?\d+$/.test(name) || +name.replace(/\D/g, '') === n);
   /** What the page says about a pin next to its name: "GPIO 6, SDA". */
   const about = (name, n) => {
-    if (b === devkit || n === null) return b !== devkit && kindOf(name) === 'nothing' ? 'it leads to nothing' : '';
-    const own = numbers?.indexOf(n) ?? -1, words = numbered && /\d/.test(name) && +name.replace(/\D/g, '') === n ? [] : [...(own >= 0 && !(/^D\d+$/.test(name) && name === `D${own}`) ? [`${own} in the sketch`] : []), `GPIO ${n}`], also = Object.keys(names).filter(k => names[k] === n && k !== name && /^(SDA|SCL|SCK|MISO|MOSI|TX|RX|A\d+)$/.test(k));
+    if (b === devkit || n === null) return b.uses?.[name.split('.')[0]] ?? (b !== devkit && kindOf(name) === 'nothing' ? 'it leads to nothing' : '');
+    const own = numbers?.indexOf(n) ?? -1, words = numbered && /\d/.test(name) && +name.split('.')[0].replace(/\D/g, '') === n ? [] : [...(own >= 0 && !(/^D\d+$/.test(name) && name === `D${own}`) ? [`${own} in the sketch`] : []), `GPIO ${n}`], also = Object.keys(names).filter(k => names[k] === n && k !== name && /^(SDA|SCL|SCK|MISO|MOSI|TX|RX|A\d+)$/.test(k));
     if (taken(n)) return [...words, `it belongs to the ${flash.includes(n) ? 'flash memory' : 'PSRAM'}, do not use it`].join(', ');
-    return [...words, ...also, ...(analog.has(n) && !also.some(k => /^A/.test(k)) ? ['analog'] : []), ...(b.led?.gpio === n ? ['the light'] : []), ...(b.rgb?.gpio === n ? ['the RGB light'] : []), ...['red', 'green', 'blue'].filter(color => b.trio?.[color] === n).map(color => `${color} of the RGB light`), ...(b.boot === n ? ['the button BOOT'] : [])].join(', ');
+    return [...words, ...also, ...(analog.has(n) && !also.some(k => /^A/.test(k)) ? ['analog'] : []), ...(b.led?.gpio === n ? ['the light'] : []), ...(b.rgb?.gpio === n ? ['the RGB light'] : []), ...['red', 'green', 'blue'].filter(color => b.trio?.[color] === n).map(color => `${color} of the RGB light`), ...(b.boot === n ? ['the button BOOT'] : []), ...(b.uses?.[n] ? [b.uses[n]] : []), ...(b.pulls?.[n] ? ['the board has a resistor to 3.3 V there'] : [])].join(', ');
   };
-  for (const side of ['left', 'right']) pairs(b[side]).forEach(([name, n], i) => {
-    const [first] = name.split('.');
-    pins[name] = { x: side === 'left' ? 12 : b.width - 12, y: b.top + i * step, side, label: b.prints?.[first] ?? first, kind: n === null ? kindOf(name) : taken(n) ? 'memory' : 'gpio', about: about(name, n) };
+  const twins = [];   // two pins with the same GPIO: a wire inside of the board joins them
+  for (const { side, x, y, gap, pins: list } of rows) pairs(list).forEach(([name, n], i) => {
+    const [first] = name.split('.'), across = side === 'top' || side === 'bottom';
+    pins[name] = { x: across ? x + i * step : x, y: across ? y : y + i * step, side, label: b.prints?.[first] ?? first, kind: n === null ? kindOf(name) : taken(n) ? 'memory' : 'gpio', about: about(name, n), ...(gap ? { gap } : {}) };
     gpio[name] = n;
-    if (n !== null) printed.set(n, name);
+    if (n !== null) { if (printed.has(n)) twins.push([printed.get(n), name]); else printed.set(n, name); }
   });
   for (const [name, { gpio: n, x, y }] of Object.entries(b.hidden || {})) { pins[name] = { x, y, side: 'right', label: name, hidden: true, kind: 'gpio' }; gpio[name] = n; if (!printed.has(n)) printed.set(n, name); }
   const all = kind => Object.keys(pins).filter(name => pins[name].kind === kind), grounds = all('ground'), plus3 = all('3.3 V'), plus5 = all('5 V'), [reset] = all('reset');
   const light = b.rgb && { id: 'rgb', type: 'neopixel', props: { shape: 'one LED' }, pins: { din: printed.get(b.rgb.gpio), vcc: plus3[0], gnd: grounds[0] } };
-  return { macro: b.arduino, options: '', usb: false, schemes: 'default default_ffat min_spiffs no_ota huge_app', ...b, ...(light ? { carries: [...(b.carries || []), light], rgb: { builtin: b.rgb.gpio, ...b.rgb } } : {}),
-    chip, chipId: b.chip, numbered, numbers, names, pins, gpio, printed, grounds, plus3, plus5, reset, size: [b.width, b.height],
-    own: new Set([b.boot, ...(b.led && !b.led.on ? [b.led.gpio] : []), ...(b.trio ? [b.trio.red, b.trio.green, b.trio.blue] : [])]) };   // GPIOs with a level from the board itself: the button BOOT, and lights at 3.3 V
+  const board = { macro: b.arduino, options: '', usb: false, schemes: 'default default_ffat min_spiffs no_ota huge_app', ...b, ...(light ? { carries: [...(b.carries || []), light], rgb: { builtin: b.rgb.gpio, ...b.rgb } } : {}),
+    chip, chipId: b.chip, numbered, numbers, names, pins, gpio, printed, twins, grounds, plus3, plus5, reset, size: [b.width, b.height],
+    own: new Set([b.boot, ...(b.led && !b.led.on ? [b.led.gpio] : []), ...(b.trio ? [b.trio.red, b.trio.green, b.trio.blue] : []), ...Object.keys(b.pulls || {}).map(Number)]) };   // GPIOs with a level from the board itself: the button BOOT, lights at 3.3 V, and resistors
+  return b.positions ? { ...lie(board, 0), lying: Object.fromEntries(Object.entries(lying).map(([name, quarters]) => [name, lie(board, quarters)])) } : board;
+}
+/** The same board, turned to the right. Only its picture and the places of its pins are others. */
+function lie(b, quarters) {
+  const { size: [w, h], transform, pins } = turned(quarters, b.width, b.height, b.pins), { above = 0 } = b;
+  return { ...b, quarters, transform: `translate(0 ${above}) ${transform}`, size: [w, h + above], pins: Object.fromEntries(Object.entries(pins).map(([name, q]) => [name, { ...q, y: q.y + above }])) };
 }
 
 /** The menu "Pin Numbering" of the Arduino IDE. Only boards with "numbers" have it. The first one is what it takes without a choice. */
 export const numberings = ['By Arduino pin (default)', 'By GPIO number (legacy)'];
-export const boards = new Map([devkit, superMini, nano, devkitC, devkitS3, devkitS3v11, devkitC3, devkitC6, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, { ...complete(b), ...(b.numbers ? { withGpios: { ...complete({ ...b, numbers: undefined, options: [b.options, 'PinNumbers=byGPIONumber'].filter(Boolean).join(',') }), byGpio: true } } : {}) }]));
+export const boards = new Map([devkit, superMini, yellow, nano, devkitC, devkitS3, devkitS3v11, devkitC3, devkitC6, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, { ...complete(b), ...(b.numbers ? { withGpios: { ...complete({ ...b, numbers: undefined, options: [b.options, 'PinNumbers=byGPIONumber'].filter(Boolean).join(',') }), byGpio: true } } : {}) }]));
 export const usual = devkit.name;
 /** maker → the names of its boards, for the lists in the page */
 export const makers = new Map([...Map.groupBy(boards.values(), b => b.maker)].map(([maker, all]) => [maker, all.map(b => b.name)]));
 /** The board of a circuit: the data for its setting "model". */
-export const boardOf = part => { const b = boards.get(part?.props?.model) || boards.get(usual); return b.withGpios && part.props.numbering === numberings[1] ? b.withGpios : b; };
+export const boardOf = part => { const b = boards.get(part?.props?.model) || boards.get(usual); return b.withGpios && part.props.numbering === numberings[1] ? b.withGpios : b.lying?.[part.props.position] || b; };
+/** Does a program for the one board run on the other one, too? A board that only lies in another way is the same one. */
+export const sameBoard = (a, b) => a.name === b.name && !a.byGpio === !b.byGpio;
 /** The same for a whole circuit. */
 export const boardIn = circuit => boardOf(circuit?.parts?.find?.(p => p?.type === 'board'));
 /** The number of the GPIO behind a printed name, or null: "D4" → 6 */
@@ -118,12 +137,13 @@ export const numberingOf = board => board.numbers ? `A sketch writes the number 
 
 /** What is special about a board, in short sentences: for the settings in the page, and for AI agents. */
 export function factsOf(board) {
-  const { chip, led, rgb, trio, names } = board, serial = [names.SDA, names.SCL].every(n => n !== undefined) ? `I2C: SDA is ${place(names.SDA, board)}, SCL is ${place(names.SCL, board)}.` : '';
+  const { chip, led, rgb, trio, names } = board, there = pins => board.sockets ? range(pins).filter(n => pinOf(n, board)).join(' ') : pins;   // a board with a few sockets: only the pins that somebody can reach
+  const serial = board.better?.SDA !== undefined ? '' : [names.SDA, names.SCL].every(n => n !== undefined) ? `I2C: SDA is ${place(names.SDA, board)}, SCL is ${place(names.SCL, board)}.` : '';
   return [
     `Chip ${chip.name}: ${chip.cores === 1 ? 'one core' : 'two cores'}, ${chip.mhz[0]} MHz, ${board.flash} MB flash${board.psram ? `, ${board.psram} MB PSRAM${board.psramOn ? '' : ' (off in the usual settings)'}` : ''}. ${chip.classic ? 'Wi-Fi, Bluetooth LE and Bluetooth Classic' : 'Wi-Fi and Bluetooth LE, no Bluetooth Classic'}.`,
     numberingOf(board),
-    `analogRead: ${pinsInWords(chip.adc1, board)}.${!board.numbered && chip.adc2?.why === 'wifi' && range(chip.adc2.pins).some(n => pinOf(n, board)) ? ` Without Wi-Fi also ${pinsInWords(chip.adc2.pins, board)}.` : ''}`, ...(range(chip.touch).length ? [`touchRead: ${pinsInWords(chip.touch, board)}.`] : ['It has no touch pins.']), ...(chip.dac ? [] : ['It has no dacWrite().']),
-    serial, led ? `LED_BUILTIN is ${place(led.gpio, board)}. It is on at ${led.on ? 'HIGH' : 'LOW'}.` : rgb ? `Its light has every color: rgbLedWrite(${rgb.builtin === rgb.gpio ? 'RGB_BUILTIN' : rgb.gpio}, red, green, blue), each from 0 to 255. It is at GPIO ${rgb.gpio}.` : 'It has no LED for the sketch, and the name LED_BUILTIN does not exist.',
+    `analogRead: ${pinsInWords(there(chip.adc1), board)}.${(!board.numbered || board.sockets) && chip.adc2?.why === 'wifi' && range(chip.adc2.pins).some(n => pinOf(n, board)) ? ` Without Wi-Fi also ${pinsInWords(there(chip.adc2.pins), board)}.` : ''}`, ...(range(chip.touch).length ? [`touchRead: ${pinsInWords(there(chip.touch), board)}.`] : ['It has no touch pins.']), ...(chip.dac ? [] : ['It has no dacWrite().']),
+    serial, led ? `LED_BUILTIN is ${place(led.gpio, board)}. It is on at ${led.on ? 'HIGH' : 'LOW'}.` : rgb ? `Its light has every color: rgbLedWrite(${rgb.builtin === rgb.gpio ? 'RGB_BUILTIN' : rgb.gpio}, red, green, blue), each from 0 to 255. It is at GPIO ${rgb.gpio}.` : trio ? 'The name LED_BUILTIN does not exist.' : 'It has no LED for the sketch, and the name LED_BUILTIN does not exist.',
     ...(board.usb ? [`Serial is the USB socket. ${chip.uart.length > 2 && !chip.slow ? 'Serial1 and Serial2 are' : 'Serial1 is'} free for other devices: name the pins in begin().`] : []), ...(board.notes || [])
   ].filter(Boolean);
 }
@@ -133,4 +153,4 @@ export const fqbnOf = board => `esp32:esp32:${board.arduino}${board.options ? `:
 export const notReal = board => board.chip.real ? '' : `Real hardware mode does not have the chip of the ${board.name} yet: the ${board.chip.name}.`;
 /** Why this board has no port for upload programs, or ''. They talk to the program that is built into the chip, and that was made to work only for the first ESP32. */
 export const noPort = board => board.name === usual ? '' : `The port works only with the ${usual}, not with the ${board.name}.`;
-const place = (gpio, board) => { const name = pinOf(gpio, board); return !name || board.numbered && +name === gpio ? `GPIO ${gpio}` : board.numbered ? name : `${name} (GPIO ${gpio})`; };
+const place = (gpio, board) => { const name = pinOf(gpio, board); return !name || board.numbered && +name === gpio ? `GPIO ${gpio}` : board.numbered ? name.split('.')[0] : `${name} (GPIO ${gpio})`; };

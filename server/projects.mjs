@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { boardOf, boards, factsOf, gpioOf, named, usual } from '../parts/boards/index.mjs';
 import { range } from '../parts/boards/chips.mjs';
 import { schemesOf } from '../parts/boards/schemes.mjs';
-import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
+import { carriedBy, create, parts, pinsOf, sizeOf, types } from '../parts/index.mjs';
 import { root } from './build.mjs';
 import { Circuit } from './circuit.mjs';
 import { walk } from './files.mjs';
@@ -66,10 +66,10 @@ export function tidy(circuit, old = null) {
   const bad = [], before = new Map((old?.parts || []).map(p => [p.id, p])), all = [], byId = new Map(), added = [];
   if (!Array.isArray(circuit?.parts) || !Array.isArray(circuit?.wires ?? [])) return { bad: ['A circuit needs "parts": [ … ] and "wires": [ … ].'] };
   for (const p of circuit.parts) {
-    const id = String(p?.id ?? ''), kind = Object.hasOwn(parts, p?.type) && parts[p.type];
+    const id = String(p?.id ?? ''), kind = types.includes(p?.type) && parts[p.type];
     if (!/^[A-Za-z][\w-]{0,40}$/.test(id)) { bad.push(`A part needs an "id" of letters and numbers, for example "led1". This one has ${JSON.stringify(p?.id)}.`); continue; }
     if (byId.has(id)) { bad.push(`Two parts have the id "${id}".`); continue; }
-    if (!kind) { bad.push(`${id}: there is no part type "${p.type}".${near(p.type, Object.keys(parts)) || ' describe_parts shows all types.'}`); continue; }
+    if (!kind) { bad.push(`${id}: there is no part type "${p.type}".${near(p.type, types) || ' describe_parts shows all types.'}`); continue; }
     if (p.type === 'board' && all.some(q => q.type === 'board')) { bad.push('A circuit has only one board.'); continue; }
     const props = {};
     for (const [k, v] of Object.entries(p.props || {})) {
@@ -84,6 +84,7 @@ export function tidy(circuit, old = null) {
       if (!has.includes(props.scheme)) bad.push(`${id}: the ${board.name} has no Partition Scheme ${JSON.stringify(props.scheme)}. It can be: ${names(has)}.`);
     }
     if (p.type === 'board' && props.numbering && boards.has(props.model || usual) && !boards.get(props.model || usual).numbers) bad.push(`${id}: the setting "numbering" is only for these boards: ${names([...boards.values()].filter(b => b.numbers).map(b => b.name))}.`);
+    if (p.type === 'board' && props.position && boards.has(props.model || usual) && !boards.get(props.model || usual).positions) bad.push(`${id}: the setting "position" is only for a board with a display: ${names([...boards.values()].filter(b => b.positions).map(b => b.name))}.`);
     for (const k of Object.keys(p.input || {})) if (!(k in (kind.input || {}))) bad.push(`${id}: ${p.type} has no input "${k}". It has: ${names(Object.keys(kind.input || {})) || 'none'}.`);
     const was = before.get(id), at = isPlace(p) ? p : was?.type === p.type && isPlace(was) ? was : p.type === 'board' ? { x: 320, y: 40 } : null;
     if ((p.x ?? p.y) !== undefined && !isPlace(p)) bad.push(`${id}: x and y are numbers from -4000 to 4000. Leave them out, and the part gets a free place.`);
@@ -91,6 +92,7 @@ export function tidy(circuit, old = null) {
     all.push(part); byId.set(id, part);
   }
   if (!all.some(p => p.type === 'board')) { const was = [...before.values()].find(p => p.type === 'board'), b = { id: was?.id || 'board', type: 'board', ...(was && isPlace(was) ? { x: was.x, y: was.y } : { x: 320, y: 40 }) }; if (byId.has(b.id)) bad.push(`The id "${b.id}" belongs to the ESP32 board.`); else { all.unshift(b); byId.set(b.id, b); } }
+  for (const c of carriedBy(create(all.find(p => p.type === 'board')))) if (byId.has(c.id)) bad.push(`The id "${c.id}" belongs to a part on the board itself (${parts[c.type].label}). circuit.json does not have it. Give your part another id.`);
   if (bad.length) return { bad };
   const wires = [], oldWires = new Map((old?.wires || []).map(w => [`${w.from} ${w.to}`, w]));
   for (const w of circuit.wires || []) {
@@ -110,13 +112,14 @@ export function tidy(circuit, old = null) {
 const wireColor = (a, b, n) => { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|VBUS|5V|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][n % 5]; };
 /** A free place on the side of the board where the wires of the part go to. */
 function freePlace(part, all, wires) {
-  const board = all.find(p => p.type === 'board'), [bw] = sizeOf(create(board)), [w, h] = sizeOf(create(part)), pins = pinsOf(create(board));
+  const board = all.find(p => p.type === 'board'), [bw, bh] = sizeOf(create(board)), [w, h] = sizeOf(create(part)), pins = pinsOf(create(board));
   const seen = new Set([part.id]), found = [];
   for (const id of seen) for (const q of wires) for (const [a, b] of [[q.from, q.to], [q.to, q.from]]) if (a.split('.')[0] === id) { const [other, ...pin] = b.split('.'); if (other !== board.id) seen.add(other); else if (!/GND|3V3|VIN|VBUS|5V/.test(b)) found.push(pins[pin.join('.')]); }
-  const right = found.filter(q => q.side === 'right').length >= found.length / 2, wanted = board.y + (found.length ? found.reduce((sum, q) => sum + q.y, 0) / found.length : 200) - h / 2;
+  const count = s => found.filter(q => q.side === s).length, side = ['right', 'left', 'bottom', 'top'].sort((a, b) => count(b) - count(a))[0], across = side === 'bottom' || side === 'top', middle = k => found.reduce((sum, q) => sum + q[k], 0) / found.length;
+  const wanted = across ? board.x + middle('x') - w / 2 : board.y + (found.length ? middle('y') : 200) - h / 2, away = far => ({ right: board.x + bw + far, left: board.x - far - w, bottom: board.y + bh + far, top: board.y - far - h })[side];
   const others = all.filter(p => p.x !== undefined).map(p => { const [ow, oh] = sizeOf(create(p)); return [p.x - 24, p.y - 24, p.x + ow + 24, p.y + oh + 24]; });
   const free = (x, y) => others.every(([x0, y0, x1, y1]) => x + w <= x0 || x >= x1 || y + h <= y0 || y >= y1);
-  for (let far = 70; far < 12000; far += 40) for (let off = 0; off <= 320; off += 20) for (const y of [wanted + off, wanted - off]) { const x = right ? board.x + bw + far : board.x - far - w; if (y >= Math.min(-40, board.y) && free(x, y)) return { x: Math.round(x), y: Math.round(y) }; }
+  for (let far = 70; far < 12000; far += 40) for (let off = 0; off <= 320; off += 20) for (const along of [wanted + off, wanted - off]) { const [x, y] = across ? [along, away(far)] : [away(far), along]; if ((across || y >= Math.min(-40, board.y)) && free(x, y)) return { x: Math.round(x), y: Math.round(y) }; }
   return { x: board.x, y: board.y };   // cannot happen, but this must end in any case
 }
 
@@ -133,13 +136,13 @@ export function inspect(json) {
   const fed = new Circuit(circuit);
   for (const p of fed.parts) for (const n of fed.gpioAt.get(fed.node.get(`${p.id}.vcc`)) || []) if (!range(fed.model.chip.readOnly).includes(n)) fed.setPin(n, { mode: 3, output: 1 });
   fed.solve();
-  for (const p of c.parts) if (p !== c.board) { if (!wired.has(p.id)) warnings.push(`${p.id} (${p.type}) has no wires.`); else if (p.view.off && fed.byId.get(p.id).view.off) warnings.push(`${p.id} (${p.type}) has no power. Check its wires to a power pin and to GND.`); else if (p.view.warn) warnings.push(`${p.id} (${p.type}): ${p.view.warn}`); }
+  for (const p of c.parts) if (p !== c.board && !p.carried) { if (!wired.has(p.id)) warnings.push(`${p.id} (${p.type}) has no wires.`); else if (p.view.off && fed.byId.get(p.id).view.off) warnings.push(`${p.id} (${p.type}) has no power. Check its wires to a power pin and to GND.`); else if (p.view.warn) warnings.push(`${p.id} (${p.type}): ${p.view.warn}`); }
   for (const [pin, { hidden, label }] of Object.entries(pinsOf(c.board))) {
     const gpio = gpioOf(pin, c.model), name = c.model.numbered || label !== pin ? pin : `${pin} (GPIO ${gpio})`;
-    if (gpio === null || (hidden && !c.model.numbered)) continue;
+    if (gpio === null || (hidden && !c.model.numbered) || c.model.printed.get(gpio) !== pin) continue;
     const k = c.node.get(own + pin), ends = [], behind = [];
     for (const end of at(k)) {
-      if (end === own + pin) continue;
+      if (end.startsWith(own) && gpioOf(end.slice(own.length), c.model) === gpio) continue;   // the pin itself, or a second one with the same GPIO
       ends.push(end);
       const [id, leg] = end.split('.'), p = c.byId.get(id);
       if (p.type === 'resistor') { const k2 = c.node.get(`${id}.${leg === 'a' ? 'b' : 'a'}`); behind.push(...(k2 === -1 ? ['GND'] : at(k2).filter(e => e.split('.')[0] !== id)).map(e => `${e} (through ${id}, ${p.props.ohms} ohm)`)); }
@@ -216,7 +219,9 @@ export async function exampleOf(type) {
 /** What the names of the pins do not tell, for agents. For people it is in docs/PARTS.md. */
 const divider = 'It is only a resistor. Build a voltage divider: 3V3, this part, a GPIO with an analog input, a resistor of 10 kΩ, GND.';
 export const notes = {
-  board: 'The setting "model" chooses the board, see "boards". Without it, this is the ESP32 DevKit V1 with 30 pins. There D4 is GPIO 4. TX2 is GPIO 17, RX2 is 16, VP is 36, VN is 39. D34, D35, VP and VN can only read. 3V3 gives 3.3 V, VIN gives 5 V. A pin allows 3.3 V and about 40 mA. With Wi-Fi on, analogRead works only with D32 to D35, VP and VN. The setting "scheme" is the Partition Scheme: how much room the flash memory has for the sketch and for files. A sketch can be too big only in real hardware mode. Not every board has every scheme. The setting "numbering" is only for the Arduino Nano ESP32: there a sketch writes the number of a pin and not the GPIO, see its facts.',
+  board: 'The setting "model" chooses the board, see "boards". Without it, this is the ESP32 DevKit V1 with 30 pins. There D4 is GPIO 4. TX2 is GPIO 17, RX2 is 16, VP is 36, VN is 39. D34, D35, VP and VN can only read. 3V3 gives 3.3 V, VIN gives 5 V. A pin allows 3.3 V and about 40 mA. With Wi-Fi on, analogRead works only with D32 to D35, VP and VN. The setting "scheme" is the Partition Scheme: how much room the flash memory has for the sketch and for files. A sketch can be too big only in real hardware mode. Not every board has every scheme. The setting "numbering" is only for the Arduino Nano ESP32: there a sketch writes the number of a pin and not the GPIO, see its facts. The setting "position" is only for a board with a display: it must fit to setRotation() of the sketch.',
+  display: 'The display of the board and its touch panel. Look at it with read_board and "pictures". Steps: {"press":"board-display.finger","to":"120 160"} is a touch in the middle, {"pixel":"board-display","at":[120,160],"is":"red"} reads the color of one point. Both count as with setRotation(0). The touch panel measures 200 to 3700 along the long side and 240 to 3800 along the short one.',
+  photocell: 'It is at an analog pin of the board. More light gives a LOWER voltage: about 15 mV in a normal room, and more than 100 mV only when it is nearly dark. So the sketch needs analogSetAttenuation(ADC_0db), or analogRead gives 0.',
   led: 'It needs a resistor of about 220 to 330 Ω in its line.', 'rgb-led': 'Common minus. Each color needs its own resistor.', neopixel: 'Connect dout with the next din for a longer chain.', buzzer: 'A passive one needs tone(), an active one only HIGH.',
   button: '1a and 1b are one side, 2a and 2b the other one. Between a GPIO with INPUT_PULLUP and GND it reads LOW while it is pressed.', 'slide-switch': 'com is connected with a, and with b when it is on.', joystick: 'vrx and vry are analog, sw is LOW while it is pressed (INPUT_PULLUP).', touch: 'For touchRead(): a low number when it is touched. On an ESP32-S3 it is the other way around: a high one.',
   ds18b20: 'dq needs a resistor of 4.7 kΩ to vcc.', ldr: divider, ntc: divider, soil: 'out is analog. Wet soil gives a LOWER voltage.', pir: 'It needs 5 V (pin VIN, 5V or VBUS).', hcsr04: 'The 5 V type gives 5 V at echo, too much for the ESP32. Choose the type HC-SR04P with 3V3.',
@@ -229,6 +234,11 @@ export const notes = {
   oled: 'Look at it with read_board and "pictures". Steps: lit counts the points that are on, pixel reads one point.', tft: 'Connect led with 3V3, or it stays dark. Look at it with read_board and "pictures". Steps: pixel reads the color of one point.', 'tft-touch': 'An ILI9341 with 240x320 points and the touch chip XPT2046. Connect led with 3V3, or it stays dark. Both chips can share one SPI bus: sck and tclk, mosi and tdin, miso and tdo at one GPIO each, but cs and tcs at two. tirq is LOW while a finger is there. The setting position must fit to setRotation() of the sketch. The chip measures 200 to 3700 along the long side and 240 to 3800 along the short one. For setTouch() of TFT_eSPI with setRotation(1) these are {200, 3500, 240, 3560, 1}, with setRotation(3) {200, 3500, 240, 3560, 7}. Steps: {"press":"tft1.finger","to":"120 160"} is a touch in the middle, pixel reads the color of one point. Both count as with setRotation(0).', lcd: 'It needs 5 V (pin VIN, 5V or VBUS). Its text is the value "text".', 'lcd-wires': 'It needs 5 V (pin VIN, 5V or VBUS). Connect rw with GND. Its text is the value "text".',
   'seven-segment': 'Each segment needs a resistor.', max7219: 'It needs 5 V (pin VIN, 5V or VBUS).', '74hc595': 'oe needs GND, mr needs 3V3.', '74hc165': 'ce needs GND.', rfid: 'Only 3.3 V.'
 };
+/** The parts on a board that somebody can use or look at, with the names that they have on a board with the id "board". */
+function builtIn(b) {
+  const all = carriedBy(create({ id: 'board', type: 'board', props: { model: b.name } })).filter(p => notes[p.type] && p.carried.id !== 'rgb').map(p => [p.id, { about: notes[p.type], inputs: inputsOf(p.type, p.props) }]);
+  return all.length ? { parts: Object.fromEntries(all) } : {};
+}
 export async function describe(type) {
   const kind = parts[type], ex = await exampleOf(type), p = create({ id: 'x', type }), inputs = inputsOf(type), one = ex?.circuit.parts.find(q => q.type === type);
   const wires = one && type !== 'board' ? ex.circuit.wires.filter(w => [w.from, w.to].some(e => e.split('.')[0] === one.id)).map(w => [w.from, w.to].sort((a, b) => b.startsWith(`${one.id}.`) - a.startsWith(`${one.id}.`)).join(' - ')) : [];
@@ -239,7 +249,7 @@ export async function describe(type) {
   return { type, label: kind.label, ...(notes[type] ? { about: notes[type] } : {}),
     pins: Object.entries(pinsOf(p)).filter(([, q]) => !q.hidden).map(([n, q]) => q.label && q.label.toLowerCase() !== n.toLowerCase() && type !== 'board' ? `${n} (${q.label})` : n),
     ...(Object.keys(kind.props || {}).length ? { settings: Object.fromEntries(Object.entries(kind.props).map(([k, s]) => [k, { about: s.label, start: k === 'model' ? usual : s.value, ...(s.options ? { options: s.options } : {}) }])) } : {}),
-    ...(type === 'board' ? { boards: Object.fromEntries([...boards.values()].slice(1).map(b => [b.name, { pins: Object.entries(b.pins).filter(([, q]) => !q.hidden).map(([n, q]) => q.about ? `${n} (${q.about})` : n), facts: factsOf(b) }])) } : {}),
+    ...(type === 'board' ? { boards: Object.fromEntries([...boards.values()].slice(1).map(b => [b.name, { pins: Object.entries(b.pins).filter(([, q]) => !q.hidden).map(([n, q]) => q.about ? `${n} (${q.about})` : n), facts: factsOf(b), ...builtIn(b) }])) } : {}),
     ...(Object.keys(inputs).length ? { inputs } : {}), ...(values.size ? { values: [...values] } : {}),
     ...(ex ? { example: { project: `examples/${ex.name}`, ...(wires.length ? { wires } : {}), ...(ex.libraries ? { libraries: ex.libraries } : {}) } } : {}) };
 }
