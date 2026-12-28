@@ -128,7 +128,7 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | `node test/run.mjs <names>` | Only these examples and sketches. Without names, everything |
 | `node test/run.mjs --real` | The same in real hardware mode, and the tests with the chip (`test/chip.mjs`, `test/chip-tools.mjs`, `test/faults.test.mjs`). It needs that mode to be installed, and about ten minutes |
 | `… --memory`, `… --threads` | Looks for wrong use of memory, and for tasks that disturb each other. Run `--threads` in the Linux container: a Mac does not see two locks that wait for each other. Two small tests always fail then, because they make a mistake on purpose: a missing `loop()` and a crash |
-| `docker build -t esp32-simulator .`, then `docker run --rm esp32-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
+| `docker build -t tuts-esp32-simulator .`, then `docker run --rm tuts-esp32-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
 | `SIMULATOR_ADDRESS=http://localhost:8032 node --test test/page.test.mjs` | Tests the page of a simulator that is already running, for example in a container |
 
 Rules:

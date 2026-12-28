@@ -20,33 +20,33 @@ There are two ways. Choose one:
 | **The client starts the simulator** | You installed the simulator [without Docker](INSTALL.md) | The command `node …/simulator.mjs --mcp` |
 | **The simulator runs already** | You use [Docker](DOCKER.md), or you have the page open anyway | The address `http://localhost:8032/mcp` |
 
-In the commands below, write the real folder of the simulator instead of `/path/to/esp32-simulator`. On Windows it looks like `C:/path/to/esp32-simulator`. Use `/` there too, because `\` has a special meaning in these files.
+In the commands below, write the real folder of the simulator instead of `/path/to/tuts-esp32-simulator`. On Windows it looks like `C:/path/to/tuts-esp32-simulator`. Use `/` there too, because `\` has a special meaning in these files.
 
 ### Claude Code
 
 Run one of these commands in a terminal. `--scope user` means: in all your folders.
 
 ```bash
-claude mcp add --scope user --transport stdio esp32-simulator -- node /path/to/esp32-simulator/simulator.mjs --mcp
+claude mcp add --scope user --transport stdio tuts-esp32-simulator -- node /path/to/tuts-esp32-simulator/simulator.mjs --mcp
 ```
 
 ```bash
-claude mcp add --scope user --transport http esp32-simulator http://localhost:8032/mcp
+claude mcp add --scope user --transport http tuts-esp32-simulator http://localhost:8032/mcp
 ```
 
-Then type `/mcp` in Claude Code. It shows `esp32-simulator` as connected.
+Then type `/mcp` in Claude Code. It shows `tuts-esp32-simulator` as connected.
 
 ### Claude Desktop
 
 1. Open **Settings**, then **Developer**, and press **Edit Config**. This opens the file `claude_desktop_config.json`.
-2. Write this into it. Is there an `mcpServers` already? Then add only the part with `esp32-simulator`.
+2. Write this into it. Is there an `mcpServers` already? Then add only the part with `tuts-esp32-simulator`.
 
    ```json
    {
      "mcpServers": {
-       "esp32-simulator": {
+       "tuts-esp32-simulator": {
          "command": "node",
-         "args": ["/path/to/esp32-simulator/simulator.mjs", "--mcp"]
+         "args": ["/path/to/tuts-esp32-simulator/simulator.mjs", "--mcp"]
        }
      }
    }
@@ -63,15 +63,15 @@ Write this into the file `.cursor/mcp.json` in your home folder (for all project
 ```json
 {
   "mcpServers": {
-    "esp32-simulator": {
+    "tuts-esp32-simulator": {
       "command": "node",
-      "args": ["/path/to/esp32-simulator/simulator.mjs", "--mcp"]
+      "args": ["/path/to/tuts-esp32-simulator/simulator.mjs", "--mcp"]
     }
   }
 }
 ```
 
-With Docker, the part inside is shorter: `"esp32-simulator": { "url": "http://localhost:8032/mcp" }`
+With Docker, the part inside is shorter: `"tuts-esp32-simulator": { "url": "http://localhost:8032/mcp" }`
 
 ### VS Code
 
@@ -80,28 +80,28 @@ Press `Ctrl+Shift+P` (on a Mac `Cmd+Shift+P`), choose **MCP: Add Server**, then 
 ```json
 {
   "mcpServers": {
-    "esp32-simulator": {
+    "tuts-esp32-simulator": {
       "type": "stdio",
       "command": "node",
-      "args": ["/path/to/esp32-simulator/simulator.mjs", "--mcp"],
+      "args": ["/path/to/tuts-esp32-simulator/simulator.mjs", "--mcp"],
       "tools": ["*"]
     }
   }
 }
 ```
 
-With Docker, the part inside is: `"esp32-simulator": { "type": "http", "url": "http://localhost:8032/mcp", "tools": ["*"] }`
+With Docker, the part inside is: `"tuts-esp32-simulator": { "type": "http", "url": "http://localhost:8032/mcp", "tools": ["*"] }`
 
 ### Codex
 
 ```bash
-codex mcp add esp32-simulator -- node /path/to/esp32-simulator/simulator.mjs --mcp
+codex mcp add tuts-esp32-simulator -- node /path/to/tuts-esp32-simulator/simulator.mjs --mcp
 ```
 
 With Docker, write this into the file `.codex/config.toml` in your home folder:
 
 ```toml
-[mcp_servers.esp32-simulator]
+[mcp_servers.tuts-esp32-simulator]
 url = "http://localhost:8032/mcp"
 ```
 
@@ -112,9 +112,9 @@ In the file `opencode.json`:
 ```json
 {
   "mcp": {
-    "esp32-simulator": {
+    "tuts-esp32-simulator": {
       "type": "local",
-      "command": ["node", "/path/to/esp32-simulator/simulator.mjs", "--mcp"],
+      "command": ["node", "/path/to/tuts-esp32-simulator/simulator.mjs", "--mcp"],
       "enabled": true
     }
   }
@@ -123,7 +123,7 @@ In the file `opencode.json`:
 
 ### Another client
 
-Look for "MCP server" in its settings. A **local** or **stdio** server wants the command `node` with the arguments `/path/to/esp32-simulator/simulator.mjs` and `--mcp`. A **remote**, **HTTP** or **Streamable HTTP** server wants the address `http://localhost:8032/mcp`. No password and no key is needed.
+Look for "MCP server" in its settings. A **local** or **stdio** server wants the command `node` with the arguments `/path/to/tuts-esp32-simulator/simulator.mjs` and `--mcp`. A **remote**, **HTTP** or **Streamable HTTP** server wants the address `http://localhost:8032/mcp`. No password and no key is needed.
 
 An agent that runs on the internet, and not on your computer, cannot reach the simulator. That is on purpose.
 
@@ -134,9 +134,9 @@ The client can start a container of its own. It uses the same projects as your o
 ```json
 {
   "mcpServers": {
-    "esp32-simulator": {
+    "tuts-esp32-simulator": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "-v", "esp32-simulator:/data", "afzalbuilds/esp32-simulator", "node", "simulator.mjs", "--mcp"]
+      "args": ["run", "-i", "--rm", "-v", "tuts-esp32-simulator:/data", "afzalbuilds/tuts-esp32-simulator", "node", "simulator.mjs", "--mcp"]
     }
   }
 }
@@ -145,7 +145,7 @@ The client can start a container of its own. It uses the same projects as your o
 Or it can use the container that runs already. Then the `args` are:
 
 ```json
-["exec", "-i", "esp32-simulator", "/app/server/container.sh", "node", "simulator.mjs", "--mcp"]
+["exec", "-i", "tuts-esp32-simulator", "/app/server/container.sh", "node", "simulator.mjs", "--mcp"]
 ```
 
 In both cases there is no page to [watch](#watch-the-agent). With the address `http://localhost:8032/mcp` there is one.
@@ -186,7 +186,7 @@ Wi-Fi passwords and other keys belong into the file `secrets/arduino_secrets.h`,
 ## Is it safe?
 
 - **The agent runs programs on your computer.** A sketch is a normal program: it can read your files and use the internet, as any other program that you start. Most clients ask you before they use a tool. Read what they ask, above all for `write_project` and `start_board`.
-- **Do you not trust the agent, or do you let it work alone? Use Docker,** with a storage of its own that has no keys: write `-v esp32-agent:/data` instead of `-v esp32-simulator:/data`. A sketch then sees only the container. It can still use the internet.
+- **Do you not trust the agent, or do you let it work alone? Use Docker,** with a storage of its own that has no keys: write `-v esp32-agent:/data` instead of `-v tuts-esp32-simulator:/data`. A sketch then sees only the container. It can still use the internet.
 - The tools read and write only in the folder `projects`. Examples stay as they are. The agent must read an existing project before it can change it, and it cannot delete a project.
 - Only your own computer can reach the simulator. A web page that you visit cannot use it either.
 - Nothing is sent to the makers of the simulator. What your client sends to the maker of its AI model is another question. That includes your sketches and the text of the Serial Monitor, and with some clients also other files, for example your notes for other agents.
@@ -212,9 +212,9 @@ What the simulator itself can and cannot do is in [LIMITS.md](LIMITS.md) and, fo
 | "The C++ compiler is missing" | The agent can read and write, but not build. See [INSTALL.md](INSTALL.md) |
 | The first start is slow | The first build of a sketch with big libraries can take a minute. After that it takes one or two seconds |
 | "Real hardware mode is not complete on this computer" | Press the switch **Real hardware** in the page, or run `node simulator.mjs --install real` |
-| The agent does not use the simulator | Say it: *"Use the esp32-simulator tools."* |
+| The agent does not use the simulator | Say it: *"Use the tuts-esp32-simulator tools."* |
 
-Do you want to see if the simulator answers at all? Run this command in its folder. It must print one long line with `"name":"esp32-simulator"` in it:
+Do you want to see if the simulator answers at all? Run this command in its folder. It must print one long line with `"name":"tuts-esp32-simulator"` in it:
 
 ```bash
 echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{}}}' | node simulator.mjs --mcp

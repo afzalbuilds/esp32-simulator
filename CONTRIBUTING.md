@@ -2,7 +2,7 @@
 
 Thank you! Small steps are welcome.
 
-**The most useful help right now:** use it on your own Windows or Linux computer. All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml), but nobody has used it on a normal computer there, for example with a virus scanner. Then open an issue with your system and what happened, also if everything worked.
+**The most useful help right now:** use it on your own Windows or Linux computer. All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml), but nobody has used it on a normal computer there, for example with a virus scanner. Then open an issue with your system and what happened, also if everything worked.
 
 1. Look at [docs/LIMITS.md](docs/LIMITS.md) for things that are missing.
 2. Install the libraries that the tests need: `node simulator.mjs --install examples tests`

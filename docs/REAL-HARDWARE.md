@@ -38,7 +38,7 @@ You can also do the download in the terminal:
 node simulator.mjs --install real
 ```
 
-With Docker it works too. The download goes into your storage `esp32-simulator`, so it stays there when you update.
+With Docker it works too. The download goes into your storage `tuts-esp32-simulator`, so it stays there when you update.
 
 ### What it downloads
 
@@ -49,7 +49,7 @@ With Docker it works too. The download goes into your storage `esp32-simulator`,
 | [ROM of the ESP32](https://github.com/espressif/esp-rom-elfs) | The program that is built into every chip | 5 MB | Apache-2.0 |
 | Emulated ESP32 | A program that works like the chip. It is [`esp32sim`](https://github.com/mikroverk/esp32sim) with some additions of ours | 1 MB | MIT |
 
-Every file is checked: a file that is not exactly the one that its makers published is deleted. Everything is in the folder `engine` of the simulator. Delete this folder to get rid of it. On Windows, it can also be `esp32-simulator` in the folder `AppData\Local`, when the simulator is in a folder with a long name.
+Every file is checked: a file that is not exactly the one that its makers published is deleted. Everything is in the folder `engine` of the simulator. Delete this folder to get rid of it. On Windows, it can also be `tuts-esp32-simulator` in the folder `AppData\Local`, when the simulator is in a folder with a long name.
 
 ## What is different from the usual way
 

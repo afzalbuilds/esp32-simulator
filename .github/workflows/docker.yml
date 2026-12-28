@@ -72,7 +72,7 @@ jobs:
           send() { docker tag simulator "$1:half-${{ github.run_id }}-${{ matrix.arch }}"; docker push "$1:half-${{ github.run_id }}-${{ matrix.arch }}"; }
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           send "$GITHUB_IMAGE"
-          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; send "$HUB_USER/esp32-simulator"; fi
+          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; send "$HUB_USER/tuts-esp32-simulator"; fi
 
   publish:
     name: Put both halves together
@@ -96,4 +96,4 @@ jobs:
           join() { docker buildx imagetools create $(for t in $tags; do echo "--tag $1:$t"; done) "$1:half-${{ github.run_id }}-amd64" "$1:half-${{ github.run_id }}-arm64"; }
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           join "$GITHUB_IMAGE"
-          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; join "$HUB_USER/esp32-simulator"; else echo "::notice::Docker Hub was left out, because the secret DOCKERHUB_TOKEN is not set."; fi
+          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; join "$HUB_USER/tuts-esp32-simulator"; else echo "::notice::Docker Hub was left out, because the secret DOCKERHUB_TOKEN is not set."; fi

@@ -485,7 +485,7 @@ async function openProject(folder, name) {
   if (Object.keys(broken).length && !watching) await quiet('fault', { what: 'all' });
   project = await r.json(); selected = null; saved = true;
   items = new Map(project.circuit.parts.map(p => [p.id, { part: create(p) }])); wires = project.circuit.wires;
-  $('#project').value = `${folder}/${name}`; document.title = `${project.circuit.title || name} – ESP32 Simulator`;
+  $('#project').value = `${folder}/${name}`; document.title = `${project.circuit.title || name} – Tuts ESP32 Simulator`;
   address();
   panels.empty(); $('#hints').replaceChildren(); problems([], '');
   $('#about').textContent = $('#about').title = project.circuit.about || ''; if (project.circuit.about) print(`${project.circuit.about}\n`, 'said');
