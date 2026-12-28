@@ -10,7 +10,7 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
 - **Real hardware mode:** if you want, the same firmware that goes onto a real board runs on an emulated ESP32 chip. [More about it](docs/REAL-HARDWARE.md).
-- **Upload from the Arduino IDE:** in real hardware mode, the board can have a port, like a board on a USB cable. [How to do it](docs/UPLOAD.md).
+- **Upload from the Arduino IDE:** in real hardware mode, the board can have a port, like a board on a USB cable. Arduino Cloud can send sketches to it over the air. [How to do it](docs/UPLOAD.md).
 - It finds typical mistakes: a missing resistor, a missing `pinMode`, a wrong Serial speed.
 - It works with the real Arduino libraries, without changes. You install more of them in the page.
 - **Test your projects with one command**, also on GitHub after every change. **Break things on purpose:** a silent sensor, a lost Wi-Fi, a weak battery.
@@ -59,7 +59,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 
 **[Real hardware mode](docs/REAL-HARDWARE.md)**: what it is, what it downloads, and what is different.
 
-**[Upload from the Arduino IDE](docs/UPLOAD.md)**: the port of the board, also for arduino-cli and esptool, and what is possible with Arduino Cloud.
+**[Upload from the Arduino IDE](docs/UPLOAD.md)**: the port of the board, also for arduino-cli and esptool, and updates over the air from Arduino Cloud.
 
 | System | State |
 |---|---|

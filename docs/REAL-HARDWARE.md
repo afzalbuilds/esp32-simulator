@@ -14,7 +14,7 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 - Before you put your project on a real board. The memory is as small as on the board, and the compiler is the one of the board.
 - When a library does not work in the usual way, because it needs the real ESP32 code.
 - To learn what a crash, a watchdog or a full memory looks like on a real board.
-- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md).
+- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md). Or from Arduino Cloud, [over the air](UPLOAD.md#with-arduino-cloud).
 - As the last check of a [test](TESTING.md#with-the-real-firmware), or of a project that an [AI agent](MCP.md#what-the-agent-can-do) wrote.
 
 ## Switch it on
@@ -69,6 +69,7 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
 | A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
 | Upload from the Arduino IDE | Not possible | Works, with [the port of the board](UPLOAD.md) |
+| Upload from Arduino Cloud | Not possible | Works [over the air](UPLOAD.md#with-arduino-cloud) |
 | Analog inputs | Clean and linear | Bent like the real ones: nothing under 0.14 V, and less exact near 3.3 V |
 | Several `.ino` files | Each one is compiled for itself | Put together, as in the Arduino IDE: first `sketch.ino`, or the one with `setup()`, then the others |
 | A file that you add or delete in the tab **Files** | The sketch sees it at once | The sketch sees it after the next start of the board. Press **EN** |
@@ -102,14 +103,15 @@ All 51 examples pass their automatic tests as real firmware, on a Mac with an Ap
 
 Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · all 53 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over a web page of the board (`Update`).
 
+Arduino Cloud was tested by hand, with the real one: the login, and [new sketches over the air](UPLOAD.md#with-arduino-cloud).
+
 A board in real hardware mode can talk with a board in the usual way, for example with ESP-NOW or Bluetooth.
 
 **Not tested yet:**
 
 - **The same sketch on a real board, side by side.** We compared with the documents of the chip, not with a board
 - Windows, a Mac with an Intel chip, and Linux on Intel or AMD. The chip program is the same file for all of them, and the other programs come from Arduino and Espressif, but nobody has tried it
-- Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one
-- Updates over Wi-Fi from the real Arduino Cloud. With a stand-in for it they work, see [And Arduino Cloud?](UPLOAD.md#and-arduino-cloud)
+- Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one. Only small sketches from Arduino Cloud were tried, which were compiled there with version 2.0.17. They work
 
 ## What does not work
 

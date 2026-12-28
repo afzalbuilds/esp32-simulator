@@ -30,7 +30,7 @@ There are 51 examples for these things.
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
 - All 51 examples also compile with the original tools for the real ESP32 (core 3.3.7), without an error.
-- **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
+- **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. In [real hardware mode](REAL-HARDWARE.md), Arduino Cloud also sent new sketches to the board over the air. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
 ### Not tested yet
@@ -82,9 +82,9 @@ You then see an error of the compiler, not a sketch that does strange things.
 - **MicroPython.** The simulator only runs Arduino sketches in C++
 - **Other boards**, for example ESP32-S3, ESP32-C3 or Arduino Uno. The board here is an ESP32 DevKit V1 with 30 pins
 - Camera, I2S sound, Ethernet, USB, Matter, Zigbee
-- Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` works too
+- Updates over Wi-Fi (`ArduinoOTA`, `Update`, updates from Arduino Cloud). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` and [updates from Arduino Cloud](UPLOAD.md#with-arduino-cloud) work too
 - Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It was tested only on a Mac with an Apple chip. With Docker it is not possible
-- Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Updates from Arduino Cloud over Wi-Fi are [not tested yet](UPLOAD.md#and-arduino-cloud)
+- Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Use updates over the air for that
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
 - Counting the board's own pulses: the pulse counter only counts pulses that come from a part
 - The check of a server by a fingerprint (`verify()` of `WiFiClientSecure`). It always says no. Use a certificate with `setCACert()`

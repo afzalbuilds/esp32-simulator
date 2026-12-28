@@ -165,6 +165,8 @@ The first lines say `Connection to "Simulator-WiFi" failed` and `Retrying`. This
 
 The example **Arduino Cloud** has the same form, with a sensor for temperature and humidity. It also needs the `DHT sensor library`.
 
+In [real hardware mode](REAL-HARDWARE.md), you only copy the sketch once. After that, Arduino Cloud can send every change to the board over the air: **[With Arduino Cloud](UPLOAD.md#with-arduino-cloud)**.
+
 Do not copy the tab with your secrets into the page. The file in the folder `secrets` replaces it.
 
 `Error: 5` in the Serial Monitor means: the server refused the login. Check the device ID and the key. `Error: -2` means: the board did not reach the server.
