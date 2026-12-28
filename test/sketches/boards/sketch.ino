@@ -32,6 +32,13 @@ void setup() {
   Serial.println("No touch");
 #endif
   Serial.printf("I2C %s\n", Wire.begin() ? "works" : "does not work");
+  pinMode(BOOT_PIN, INPUT_PULLUP);          // the button BOOT, or B on a XIAO
 }
 
-void loop() { delay(10); }
+void loop() {
+  static bool was = false;
+  bool down = digitalRead(BOOT_PIN) == LOW;
+  if (down != was) Serial.printf("BOOT_PIN %d is %s\n", BOOT_PIN, down ? "LOW" : "HIGH");
+  was = down;
+  delay(10);
+}

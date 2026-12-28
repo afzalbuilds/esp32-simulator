@@ -1,7 +1,7 @@
 // A small code editor: a transparent text field on top of the colored text.
 const keywords = new Set('if else for while do return break continue switch case default struct class enum const static new delete true false public private virtual override using namespace typedef sizeof this nullptr volatile unsigned template inline extern'.split(' '));
 const kinds = new Set('void int long short float double bool char byte String uint8_t uint16_t uint32_t uint64_t int8_t int16_t int32_t size_t auto'.split(' '));
-const names = new Set('HIGH LOW INPUT OUTPUT INPUT_PULLUP INPUT_PULLDOWN LED_BUILTIN Serial WiFi ArduinoCloud READ READWRITE ON_CHANGE SECONDS NULL'.split(' '));
+const names = new Set('HIGH LOW INPUT OUTPUT INPUT_PULLUP INPUT_PULLDOWN LED_BUILTIN BOOT_PIN Serial WiFi ArduinoCloud READ READWRITE ON_CHANGE SECONDS NULL'.split(' '));
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // With the flag m, $ is the end of a line. The end of the text is (?![\s\S]). A long comment needs that one.
 const token = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))|(R"(\w*)\([\s\S]*?(?:\)\3"|(?![\s\S]))|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)|(^[ \t]*#[^\n]*)|(\b\d[\w.]*\b)|([A-Za-z_]\w*)(?=(\s*\()?)/gm;

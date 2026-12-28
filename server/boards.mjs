@@ -27,5 +27,5 @@ const sim::Board sim::board = {
 /** The words that the compiler gets for the sketch and its libraries, as in the real build. */
 export function definesOf(board) {
   return [`-DARDUINO_${board.macro}`, `-DARDUINO_BOARD="${board.macro}"`, ...(board.chipId === 'esp32' ? [] : [`-DCONFIG_IDF_TARGET_${board.chipId.toUpperCase()}=1`]), ...(board.usb ? ['-DARDUINO_USB_MODE=1', '-DARDUINO_USB_CDC_ON_BOOT=1'] : []),
-    `-DSIM_PIN_NAMES=${Object.entries(board.names).map(([name, n]) => `${name}=${n}`).join(',')}`, ...(board.led ? [`-DSIM_LED=${board.led.gpio}`] : [])];
+    `-DSIM_PIN_NAMES=${Object.entries({ ...board.names, BOOT_PIN: board.chip.boot }).map(([name, n]) => `${name}=${n}`).join(',')}`, ...(board.led ? [`-DSIM_LED=${board.led.gpio}`] : [])];
 }
