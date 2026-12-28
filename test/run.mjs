@@ -72,6 +72,9 @@ async function check(name) {
     const trouble = boards.flatMap(b => b.log.match(/^.*Check the wires.*$/gm) || []).find(line => !all.some(s => s.wait && line.includes(s.wait)));
     if (trouble) throw new Error(`the sketch says "${trouble}"`);
     if (warnings.length) throw new Error(`compiler warning: ${warnings[0]}`);
+    // The page would show this hint to everybody who tries the example.
+    const hint = boards.flatMap(b => b.s.hints).find(h => !all.some(s => s.hint && h.includes(s.hint)));
+    if (hint) throw new Error(`a hint that no step waits for: "${hint}"`);
   };
   const cases = casesOf(test);
   let steps = 0;
@@ -115,7 +118,7 @@ let shown = 0;
 function show() {
   for (let r; (r = results[shown]); shown++) {
     if (!r.ok && !r.skipped) bad++;
-    console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}`);
+    console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}${r.log && !r.error.includes('Last text') ? ` The board says: ${JSON.stringify(r.log.slice(-400))}` : ''}`);
   }
 }
 await Promise.all(Array.from({ length: real ? small ? 1 : 3 : small ? 3 : all.length }, lane));

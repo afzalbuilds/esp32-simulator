@@ -1,6 +1,7 @@
 { "steps": [
   { "wait": "Wi-Fi is ready.", "within": 15000 },
   { "wait": "Bluetooth is ready.", "within": 10000 },
+  { "hint": "Wi-Fi and Bluetooth together are too big for the usual setting of the real board.", "real": false },
   { "phone": { "what": "connect", "kind": "ble" }, "within": 10000 },
   { "phone": { "what": "read", "uuid": "7a1c0002-5b2d-4c3e-8f4a-9b5c6d7e8f90" }, "within": 10000 },
   { "phone": "no visit", "within": 10000 },
