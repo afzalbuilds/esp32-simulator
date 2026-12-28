@@ -31,7 +31,7 @@ In real hardware mode:
 In the usual way:
 
 - `analogRead` has the curve of a real converter: 0 below about 0.14 V, 4095 from about 3.1 V.
-- A division by zero, and a call of a function that is not there, stop the sketch as on the board. Before, a Mac with an Apple chip went on.
+- A division by zero, and a call of a function that is not there, stop the sketch as on the board. Before, a Mac with an Apple chip and Windows on ARM went on.
 - When a sketch works too long without interrupts, the interrupt watchdog restarts the board.
 - `Preferences`: a key or a name can be empty or have spaces, and a too long one behaves as on the board.
 - The clock starts in 1970 and gets its time after `configTime`, as on the board.

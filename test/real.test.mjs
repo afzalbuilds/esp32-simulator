@@ -1,6 +1,7 @@
 // Real hardware mode without a chip: the installation, the files that the firmware needs, and what we read from it. The chip itself runs in
 // "node test/run.mjs --real".
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -332,11 +333,14 @@ test('a memory card: files of the person stay, and an old log file only goes whe
   assert.deepEqual(Object.values(list(place)).sort(), ['and a folder again', 'from the person', 'this week']);   // some computers see no difference between log.old and LOG.OLD
 });
 test('a memory card: a file that this computer cannot read is never replaced', t => {
-  const place = join(folder, 'closed'), hints = []; mkdirSync(place); writeFileSync(join(place, 'log.csv'), 'a year of data'); chmodSync(join(place, 'log.csv'), 0);
-  try { readFileSync(join(place, 'log.csv')); return t.skip('here everybody can read it'); } catch { /* as it should be */ }
+  const place = join(folder, 'closed'), hints = [], file = join(place, 'log.csv'); mkdirSync(place); writeFileSync(file, 'a year of data');
+  // Windows does not know chmod. There, nobody (S-1-1-0 is "everyone") may read the data of the file, until that rule is removed.
+  const close = shut => (process.platform === 'win32' ? execFileSync('icacls', [file, ...(shut ? ['/deny', '*S-1-1-0:(RD)'] : ['/remove:d', '*S-1-1-0'])], { stdio: 'pipe' }) : chmodSync(file, shut ? 0 : 0o644));
+  close(true);
+  try { readFileSync(file); return t.skip('this user can read everything'); } catch { /* as it should be */ }
   const card = new Disk(place, 4, h => hints.push(h));
   rewrite(card, { 'LOG.csv': 'first line' }); assert.equal(card.save(), true);
-  chmodSync(join(place, 'log.csv'), 0o644);
+  close(false);
   assert.deepEqual(list(place), { 'log.csv': 'a year of data', 'log.csv.card': 'first line' }); assert.match(hints[0], /cannot read "\/log\.csv"/); assert.match(hints[1], /is in "\/log\.csv\.card"/);
 });
 test('a memory card: a folder becomes a disk, and a disk becomes a folder', () => {

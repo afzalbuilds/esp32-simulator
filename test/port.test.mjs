@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, afterEach, test } from 'node:test';
@@ -180,7 +180,8 @@ test('the board package: the settings of the real board, our upload, and nothing
     `${real}.build.core=esp32`, `${real}.build.variant=someVariant`, `${real}.build.board=SOME_BOARD`, `${real}.menu.FlashFreq.80=80MHz`, `${real}.menu.UploadSpeed.921600=921600`].join('\r\n'));
   writeFileSync(join(official, 'platform.txt'), 'name=ESP32 Arduino\nversion=3.3.7\n# {runtime.platform.path} in a comment\ntools.table.cmd="{runtime.platform.path}/tools/table"\ncompiler.flags=-Os\n');
   mkdirSync(join(book, 'hardware', 'another-package'), { recursive: true });
-  assert.deepEqual(await platform.add(), { there: true, folder: join(book, 'hardware', 'tuts-esp32-simulator'), trouble: '' });
+  const added = await platform.add();   // "~" is the home folder. In a container, and on most Windows computers, the folder of this test is in there
+  assert.deepEqual({ ...added, folder: added.folder.replace(/^~/, () => homedir()) }, { there: true, folder: join(book, 'hardware', 'tuts-esp32-simulator'), trouble: '' });
   const boards = open('boards.txt').split('\n'), rules = open('platform.txt').split('\n'), value = (list, name) => list.find(l => l.startsWith(`${name}=`))?.slice(name.length + 1);
   for (const [name, is] of Object.entries({ name: 'ESP32 DevKit V1 (simulated)', 'build.core': 'esp32:esp32', 'build.variant': 'esp32:someVariant', 'build.board': 'SOME_BOARD', 'bootloader.tool': 'esp32:esptool_py', 'upload.tool.default': 'simulator', 'upload.maximum_data_size': '327680', 'upload_port.board': 'devkit-v1', 'menu.FlashFreq.80': '80MHz', 'menu.PartitionScheme.huge_app.upload.maximum_size': '3145728' })) assert.equal(value(boards, `devkit-v1.${name}`), is, name);
   assert.ok(!boards.some(l => /UploadSpeed|other|PSRAM|esp32doit|\r/.test(l)), 'nothing that does not work here');
