@@ -2,8 +2,6 @@
 
 ## Next version (not released yet)
 
-- **New name: Tuts ESP32 Simulator.** The project was called "ESP32 Simulator" before. The old address on GitHub still leads here.
-
 **Eleven more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. By Arduino: the Arduino Nano ESP32. Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
 
 - Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, on new ways around the parts, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).
@@ -13,8 +11,9 @@
 - The light on the boards of Espressif with a newer chip shows every color, with `rgbLedWrite()`, `digitalWrite()` and the usual libraries for such lights. A hint says what to write when the light of your board is at another pin.
 - `docs/BOARDS.md` helps you to find out which board you have, and which name it has in the Arduino IDE.
 - On the Arduino Nano ESP32, a number in the sketch is a pin of the board and not a GPIO, as in the Arduino IDE. The new menu **Tools** of the board has the setting **Pin Numbering** for libraries that want the GPIO, and the page tells you when a library needs it. Its three lights for red, green and blue work, too.
-- The pins of the newer chips do what the real ones do, also when it is a surprise: `digitalRead()` without `pinMode()` gives LOW at some pins, and `digitalWrite()` has no effect after `analogWrite()` or `tone()` at the same pin until you write `pinMode()` again. A hint tells you. On the ESP32 DevKit V1, nothing has changed.
+- The pins of the newer chips do what the real ones do, also when it is a surprise: `digitalRead()` without `pinMode()` gives LOW at some pins, and `digitalWrite()` has no effect after `analogWrite()` or `tone()` at the same pin until you write `pinMode()` again. A hint tells you. On the boards with the first ESP32, nothing has changed.
 - Eight new examples for these boards.
+- The room for files (LittleFS, SPIFFS, FFat) follows the **Partition Scheme** of the board. A hint tells you when a real board has no room for this kind of files.
 - The new boards work in both ways: the usual one, and real hardware mode with the emulated chips ESP32-C3, ESP32-S3 and ESP32-C6. The page downloads only what your board needs, and shows how big it is. Nobody has compared these boards with a real one yet.
 - The page tells you when a library does not work on a real board with the chip that you chose. We found two: OneWire on the ESP32-C6, and TFT_eSPI without some extra lines. See [docs/BOARDS.md](docs/BOARDS.md#libraries-on-the-newer-chips).
 - On the XIAO ESP32C3, the XIAO ESP32C6 and the ESP32-C3 SuperMini, a text for the Serial Monitor can get stuck at the USB port, for example your message that a DHT sensor does not answer. Real hardware mode shows this, and a hint says what to write.
@@ -37,8 +36,16 @@
 - **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.
 - For developers: `node test/run.mjs --real` runs all examples in this mode.
 
-**AI agents, tests with one command, and faults on purpose:**
+**Also new, in both modes:**
 
+- Other boards see a board under the Bluetooth address that it prints itself. Before, the two were different.
+- Your keys are covered better: also a key that has another key in it, and keys in the errors of the compiler.
+
+## 0.2.0 (28 December 2026)
+
+**The big one: Docker, 53 parts, 51 examples, Bluetooth, web pages on the board, tests with one command, and AI agents.**
+
+- **New name: Tuts ESP32 Simulator.** The project was called "ESP32 Simulator" before. The old address on GitHub still leads here.
 - **AI agents can use the simulator.** Claude Code, Claude Desktop, Cursor, VS Code, Codex and other programs connect with MCP: `node simulator.mjs --mcp`, or the address `http://localhost:8032/mcp` when the simulator runs, for example in Docker. With 12 tools an agent finds examples and parts, writes a project, checks the wires, reads the errors of the compiler, runs the sketch, presses buttons, sets sensors, looks at the displays and runs tests. See [docs/MCP.md](docs/MCP.md).
 - **Watch the agent:** it gets a link to a page that shows its board. You can use the buttons there, too.
 - An agent never sees your keys, and it works only in the folder `projects`.
@@ -49,20 +56,11 @@
 - New example: **When things break**.
 - `--install` also takes a text file with one library in each line.
 - Tests: the new step `press` presses a button and lets it go again.
-- Your keys are covered better: also a key with a quotation mark or a backslash, a key that has another key in it, and keys in the errors of the compiler.
+- A key with a quotation mark or a backslash is now covered in the Serial Monitor, too.
 - On a busy computer a press on the remote control could get lost. Now an interrupt always sees the exact time of its pulse.
-
-Also new, in both modes:
-
-- Other boards see a board under the Bluetooth address that it prints itself. Before, the two were different.
-
-## 0.2.0 (27 December 2026)
-
-**The big one: Docker, 53 parts, 50 examples, Bluetooth, and web pages on the board.**
-
 - **Docker:** one command starts the simulator on Windows, Linux and Mac. The compiler, all libraries and all examples are already in the image. See [docs/DOCKER.md](docs/DOCKER.md).
 - **53 parts** instead of 14. New: OLED, LCD and color displays, LED strips and matrix, seven-segment displays, keypad, joystick, rotary knob, touch, card reader, remote control, servo, DC and stepper motors with their drivers, many sensors, clock, scale, GPS, microSD card, a chip for more inputs, and others. All of them are in [docs/PARTS.md](docs/PARTS.md).
-- **50 examples** instead of 14, in groups, each one with a test.
+- **51 examples** instead of 14, in groups, each one with a test.
 - **Libraries:** the new tab **Libraries** installs them from the official list of Arduino, also with one press from an error message. About 60 libraries were tried, among them FastLED, TFT_eSPI, U8g2, IRremote, WiFiManager and ESP Async WebServer. [docs/LIMITS.md](docs/LIMITS.md#libraries) has the list.
 - **Web pages on the board:** `WebServer`, `ESPAsyncWebServer`, WebSockets, and a network of the board's own (access point). You open the page in your browser.
 - **Bluetooth:** Bluetooth Serial and Bluetooth Low Energy, with a simulated phone in the tab **Phone**. Two boards find each other in two windows, with BLE or ESP-NOW.
