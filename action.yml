@@ -1,5 +1,5 @@
 # Tests Arduino sketches for the ESP32 on a simulated board, on GitHub's computers. How to use it: docs/TESTING.md
-name: ESP32 Simulator
+name: Tuts ESP32 Simulator
 description: Builds your ESP32 sketches, runs them on a simulated board, and does the steps of their test.json.
 branding:
   icon: cpu
@@ -40,7 +40,7 @@ runs:
       shell: bash
       env:
         LIBRARIES: ${{ inputs.libraries }}
-        SIMULATOR_DATA: ${{ runner.temp }}/esp32-simulator
+        SIMULATOR_DATA: ${{ runner.temp }}/tuts-esp32-simulator
       run: |
         names=()
         while read -r name; do if [ -n "$name" ]; then names+=("$name"); fi; done <<< "$LIBRARIES"
@@ -52,7 +52,7 @@ runs:
         REPORT: ${{ inputs.report }}
         LIMIT: ${{ inputs.limit }}
         PATIENCE: ${{ inputs.patience }}
-        SIMULATOR_DATA: ${{ runner.temp }}/esp32-simulator
+        SIMULATOR_DATA: ${{ runner.temp }}/tuts-esp32-simulator
       run: |
         folders=()
         while read -r folder; do if [ -n "$folder" ]; then folders+=("$folder"); fi; done <<< "$FOLDERS"

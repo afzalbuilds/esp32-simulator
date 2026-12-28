@@ -1,4 +1,4 @@
-# ESP32 Simulator
+# Tuts ESP32 Simulator
 
 Runs Arduino sketches for the ESP32 on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
 
@@ -24,10 +24,10 @@ This is an early version. Please read [what it cannot do](docs/LIMITS.md).
 Everything is already in the box: the compiler, the libraries and all examples. You only need [Docker](https://www.docker.com/products/docker-desktop/). This is one line:
 
 ```bash
-docker run -d --name esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v esp32-simulator:/data afzalbuilds/esp32-simulator
+docker run -d --name tuts-esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v tuts-esp32-simulator:/data afzalbuilds/tuts-esp32-simulator
 ```
 
-Then open <http://localhost:8032>. Stop it with `docker stop esp32-simulator`, start it again with `docker start esp32-simulator`.
+Then open <http://localhost:8032>. Stop it with `docker stop tuts-esp32-simulator`, start it again with `docker start tuts-esp32-simulator`.
 
 **[Use the simulator with Docker](docs/DOCKER.md)** explains the command, updates, your keys, and usual errors.
 
@@ -62,7 +62,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 |---|---|
 | Mac with an Apple chip | Tested, with and without Docker. The simulator is made and used on such a Mac |
 | Docker image, for Intel or AMD and for ARM | All tests pass in both kinds of the image |
-| Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
+| Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 | [Real hardware mode](docs/REAL-HARDWARE.md) | Tested on a Mac with an Apple chip, and in the Docker image for ARM. **Not tested yet** on Windows, on Intel computers, and side by side with a real board |
 

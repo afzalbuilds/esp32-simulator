@@ -218,7 +218,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: afzalbuilds/esp32-simulator@main
+      - uses: afzalbuilds/tuts-esp32-simulator@main
         with:
           path: sketches
           libraries: |
@@ -233,7 +233,7 @@ jobs:
 
 A failed test shows up as a red cross. A mistake in a sketch is marked at its line in the pull request, and the page of the run has a table with all tests.
 
-`@main` always takes the newest simulator. Write a version from the [list of releases](https://github.com/afzalbuilds/esp32-simulator/releases) in its place, if nothing should change by itself.
+`@main` always takes the newest simulator. Write a version from the [list of releases](https://github.com/afzalbuilds/tuts-esp32-simulator/releases) in its place, if nothing should change by itself.
 
 | Input | What it is | Without it |
 |---|---|---|
@@ -250,7 +250,7 @@ It is made for `ubuntu-latest` and `macos-latest`. With Windows it was not tried
 The image has everything in it, also the libraries of the examples. This tests all projects in the folder where you are, and writes `report.xml`:
 
 ```bash
-docker run --rm -v "$PWD":/work:ro afzalbuilds/esp32-simulator node simulator.mjs --test /work --junit - > report.xml
+docker run --rm -v "$PWD":/work:ro afzalbuilds/tuts-esp32-simulator node simulator.mjs --test /work --junit - > report.xml
 ```
 
 GitLab, in the file `.gitlab-ci.yml`:
@@ -258,7 +258,7 @@ GitLab, in the file `.gitlab-ci.yml`:
 ```yaml
 esp32:
   image:
-    name: afzalbuilds/esp32-simulator
+    name: afzalbuilds/tuts-esp32-simulator
     entrypoint: [""]
   script:
     - node /app/simulator.mjs --test . --junit report.xml --patience 3
