@@ -36,7 +36,7 @@ const reasons = [
 /** Other texts of the system that need an answer. */
 const news = [
   [/SPIFFS: mount failed/, 'SPIFFS'], [/esp_littlefs: mount failed/, 'LittleFS'], [/SPIFFS: .*could not be found/, 'SPIFFS', true], [/esp_littlefs: partition .* could not be found/, 'LittleFS', true]
-].map(([sign, name, nowhere]) => [sign, nowhere ? `${name} needs a partition for it. Click the board, open "Flash memory" and choose a Partition Scheme with SPIFFS. In the Arduino IDE it is in Tools > Partition Scheme.`
+].map(([sign, name, nowhere]) => [sign, nowhere ? `${name} needs a partition for it. Click the board, open "Tools" and choose a Partition Scheme with SPIFFS. The Arduino IDE has it in its menu Tools, too.`
   : `${name}.begin() found no file system. A new board needs ${name}.begin(true) once: it formats the memory.`, nowhere ? '' : name]);
 /** Does the sketch write LittleFS.begin(true)? Then the text of the system is only the first look at an empty memory. */
 function formats(name, folder) {

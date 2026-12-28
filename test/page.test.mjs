@@ -93,13 +93,13 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     }
     const boxes = async names => { for (const box of names) { await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('#inspector summary')].find(s => s.textContent === '${box}').getBoundingClientRect(); return { x: r.x + 10, y: r.y + 10 }; })()`)); await page.until(`[...document.querySelectorAll('#inspector details')].some(d => d.open && d.firstChild.textContent === '${box}')`); await inside(`the box ${box}`); } };
     await page.width(1280, 787); await page.click('[data-part=board] .board-name'); await takeBoard('XIAO ESP32S3 Sense'); await inside('settings of the board with the longest name');
-    await boxes(['About', 'Faults']);
+    await boxes(['About', 'Faults']); await takeBoard('Arduino Nano ESP32'); await inside('settings of a board with numbers of its own'); await boxes(['About', 'Tools', 'Faults']);
     // Real hardware mode has one box more. Only the switch is on here: this computer may not have the files for this mode.
     for (const width of [1280, 1512, 1920]) {
       await page.width(width, 787); await page.click(await corner()); await page.until(`!document.querySelector('#router').hidden`); await page.js(`document.querySelector('#real').checked = true`);
-      const before = await high(); await page.click('[data-part=board] .board-name'); await page.until(`!!document.querySelector('#inspector .flash [data-prop=scheme]')`); await inside(`settings of the board in real hardware mode, ${width}`);
+      const before = await high(); await page.click('[data-part=board] .board-name'); await page.until(`!!document.querySelector('#inspector .tools [data-prop=scheme]')`); await inside(`settings of the board in real hardware mode, ${width}`);
       if (!font.startsWith('wide') && process.platform !== 'linux') assert.equal(await high(), before, `the circuit does not jump when the board is clicked, ${width}`);
-      await boxes(['Flash memory', 'Faults']);
+      await boxes(['Tools', 'Faults']);
     }
   });
 
@@ -115,11 +115,22 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.open('54-xiao-esp32s3-sense'); await page.click('#tab-files'); await page.until(`document.querySelector('[data-place="sd-board-card"] h3')?.textContent.includes('on the board')`); await page.click('#tab-serial');
   });
 
+  await t.test('Arduino Nano ESP32: the menu Tools says what a number in the sketch means, and stays open', async () => {
+    await page.width(1512, 787); await page.open('59-arduino-nano-esp32'); await page.click('[data-part=board] .board-name');
+    await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('#inspector summary')].find(s => s.textContent === 'Tools').getBoundingClientRect(); return { x: r.x + 10, y: r.y + 10 }; })()`));
+    const says = text => page.until(`(() => { const p = document.querySelector('#inspector .tools p'); return !!p?.getClientRects().length && p.textContent.includes('${text}'); })()`);
+    await says('5 is D5');
+    await page.js(`(() => { const s = document.querySelector('[data-prop=numbering]'); s.focus(); s.value = 'By GPIO number (legacy)'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await says('5 is D2, and D5 is 8.'); assert.equal(await page.js('document.activeElement.dataset.prop'), 'numbering', 'the keyboard stays at the setting');
+    await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Mix a color')`, 90000); await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`);
+    await page.click('[data-part=board] .board-name'); await takeBoard('ESP32 DevKit V1'); await page.until(`document.querySelector('[data-part=board] .board-name').textContent === 'ESP32' && !document.querySelector('[data-prop=numbering]')`);
+  });
+
   await t.test('the list of parts and the facts of every board fit into the smallest window', async () => {
     await page.width(1280, 720); await page.open('02-button');
     const fits = async (box, what) => { const r = await page.js(`(() => { const r = document.querySelector('${box}').getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, high: r.height }; })()`); assert.ok(r.left >= 0 && r.right >= 0 && r.bottom >= 0 && r.high > 50, `${what}: ${JSON.stringify(r)}`); };
     await page.click('#add'); await fits('#parts', 'the list of parts');
-    assert.deepEqual(await page.js(`[...document.querySelectorAll('#part-list h3')].map(h => h.textContent).filter(t => t.startsWith('Board'))`), ['Board: many makers', 'Board: Espressif', 'Board: Seeed Studio']);
+    assert.deepEqual(await page.js(`[...document.querySelectorAll('#part-list h3')].map(h => h.textContent).filter(t => t.startsWith('Board'))`), ['Board: many makers', 'Board: Arduino', 'Board: Espressif', 'Board: Seeed Studio']);
     // The last part of the list can be reached with the wheel of the mouse.
     await page.wheel('#part-box', 3000); await page.until(`(() => { const b = [...document.querySelectorAll('#part-list button')].map(e => [e, e.getBoundingClientRect()]).sort((x, y) => y[1].bottom - x[1].bottom)[0], r = b[1]; return document.elementFromPoint(r.x + 10, r.y + r.height / 2) === b[0]; })()`);
     await page.type('s3-devkit'); await page.key('Enter'); await page.until(`document.querySelector('[data-part=board]').textContent.includes('S3 DevKitC-1')`);

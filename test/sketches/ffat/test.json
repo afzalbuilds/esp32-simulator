@@ -15,7 +15,7 @@
     { "run": true },
     { "wait": "FFat: start number 1, 1388544 bytes.", "within": 20000 },
     { "wait": "LittleFS: start number 1", "real": { "wait": "LittleFS does not start." } },
-    { "hint": "LittleFS needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with SPIFFS, or use FFat.", "real": { "hint": "LittleFS needs a partition for it. Click the board, open \"Flash memory\" and choose a Partition Scheme with SPIFFS." } },
+    { "hint": "LittleFS needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with SPIFFS, or use FFat.", "real": { "hint": "LittleFS needs a partition for it. Click the board, open \"Tools\" and choose a Partition Scheme with SPIFFS." } },
     { "restart": true },
     { "wait": "FFat: start number 2, 1388544 bytes.", "within": 20000 },
     { "file": "ffat/count.txt", "has": "2", "real": false }
@@ -25,7 +25,7 @@
     { "run": true },
     { "wait": "FFat: start number 1, 9711616 bytes.", "within": 20000 },
     { "wait": "LittleFS: start number 1", "real": { "wait": "LittleFS does not start." } },
-    { "hint": "LittleFS needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with SPIFFS, or use FFat.", "real": { "hint": "LittleFS needs a partition for it. Click the board, open \"Flash memory\" and choose a Partition Scheme with SPIFFS." } },
+    { "hint": "LittleFS needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with SPIFFS, or use FFat.", "real": { "hint": "LittleFS needs a partition for it. Click the board, open \"Tools\" and choose a Partition Scheme with SPIFFS." } },
     { "restart": true },
     { "wait": "FFat: start number 2, 9711616 bytes.", "within": 20000 },
     { "file": "ffat/count.txt", "has": "2", "real": false }

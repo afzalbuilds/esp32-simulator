@@ -198,7 +198,7 @@ test('files in the flash: the texts of the system in simple words', () => {
     const empty = 'E (55) esp_littlefs: mount failed,  (-84)', nowhere = 'E (677) esp_littlefs: partition "spiffs" could not be found';
     assert.match(say('LittleFS.begin();', empty), /^LittleFS\.begin\(\) found no file system\. A new board needs LittleFS\.begin\(true\) once/); assert.equal(say('if (!LittleFS.begin( true ))', empty), '', 'the sketch formats it now');
     assert.match(say('LittleFS.begin(true);', 'E (55) SPIFFS: mount failed, -10025'), /^SPIFFS\.begin/);
-    assert.match(say('LittleFS.begin(true);', nowhere), /^LittleFS needs a partition for it\. Click the board, open "Flash memory"/); assert.match(say('', 'E (677) SPIFFS: spiffs partition could not be found'), /^SPIFFS needs a partition/);
+    assert.match(say('LittleFS.begin(true);', nowhere), /^LittleFS needs a partition for it\. Click the board, open "Tools" and choose a Partition Scheme with SPIFFS\./); assert.match(say('', 'E (677) SPIFFS: spiffs partition could not be found'), /^SPIFFS needs a partition/);
   } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 /** A firmware file with a few functions: [name, address, halfwords of code] */

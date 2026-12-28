@@ -72,7 +72,7 @@ export function tooBig(text, said, scheme, board = boardOf()) {
   if (area === 'dram') return `The variables of the sketch need ${more} bytes more memory than the ${board.chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
   if (area) return `The functions with IRAM_ATTR need ${more} bytes more than the ${board.chip.name} has for them. Use IRAM_ATTR only for short functions.`;
   if (!used || +used <= +most) return '';
-  const [huge, [, , flash]] = Object.entries(schemesOf(board)).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, open "Flash memory", and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools${board === boardOf() ? ', with the board "ESP32 Dev Module"' : ''}.${flash ? ` There, choose ${flash}MB as Flash Size first.` : ''}`;
+  const [huge, [, , flash]] = Object.entries(schemesOf(board)).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, open "Tools", and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools${board === boardOf() ? ', with the board "ESP32 Dev Module"' : ''}.${flash ? ` There, choose ${flash}MB as Flash Size first.` : ''}`;
   return `The sketch is too big for its place in the flash memory: it has ${mb(used)}, and there is room for ${mb(most)}. ${choose}`;
 }
 

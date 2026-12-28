@@ -1,6 +1,6 @@
 import { changeBoard, changeInWords } from '/parts/boards/change.mjs';
 import { boardOf, factsOf, makers, notReal, numberingOf, numberings } from '/parts/boards/index.mjs';
-import { filesOf, schemesOf } from '/parts/boards/schemes.mjs';
+import { schemesOf } from '/parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { curve } from '/parts/wires.mjs';
@@ -170,9 +170,11 @@ function inspect() {
   for (const e of svg.querySelectorAll('.part')) e.classList.toggle('selected', e.dataset.part === selected?.part);
   if (it?.part.type === 'board') {
     const board = boardOf(it.part), list = (names, now) => names.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join(''), choice = (key, inside) => `<label>${esc(parts.board.props[key].label)}<select data-prop="${key}">${inside}</select></label>`;
-    const erase = '<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>';
+    const erase = '<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>', numbers = numberingOf(board);
+    // The settings of the menu "Tools" in the Arduino IDE.
+    const tools = `${numbers ? `${choice('numbering', list(numberings, it.part.props.numbering))}<p>${esc(numbers)}</p>` : ''}${choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme))}${erase}`;
     const box_ = (name, inside, kind = '') => `<details class="menu" name="board"><summary>${name}</summary><div class="drop ${kind}">${inside}</div></details>`;
-    box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() || it.part.props.scheme || filesOf(board).fat ? box_('Flash memory', choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme)) + erase, 'flash') : erase}${numberingOf(board) ? box_('Pin Numbering', `<p>${esc(numberingOf(board))}</p>${choice('numbering', list(numberings, it.part.props.numbering))}`, 'numbering') : ''}`
+    box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() || numbers || it.part.props.scheme ? box_('Tools', tools, 'tools') : erase}`
       + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}`, 'faults');
   } else if (it) {
     const kind = parts[it.part.type];
@@ -189,7 +191,14 @@ $('#inspector').addEventListener('change', e => {
   if ('fault' in e.target.dataset) return quiet('fault', { what: e.target.dataset.fault, how: e.target.value });
   if (e.target.dataset.prop === 'model') return takeBoard(e.target.value);
   if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
-  if (e.target.dataset.prop && it) { it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value; drawAll(false); }
+  if (e.target.dataset.prop && it) {
+    it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value;
+    const name = e.target.dataset.prop, menu = e.target.closest('details')?.querySelector('summary').textContent;
+    drawAll(false);
+    // All settings are new now. The menu stays open, because its words can be others, and the keyboard stays at the same setting.
+    for (const d of $('#inspector').querySelectorAll('details')) d.open = d.querySelector('summary').textContent === menu;
+    $('#inspector').querySelector(`[data-prop=${name}]`)?.focus();
+  }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
   if (/^(scheme|numbering)$/.test(e.target.dataset.prop) && isOn()) hint(`The next Start uses the new ${parts.board.props[e.target.dataset.prop].label}.`);
   circuitChanged();
