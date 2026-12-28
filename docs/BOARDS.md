@@ -2,12 +2,13 @@
 
 You can choose a board for each project. A project that says nothing about its board gets the ESP32 DevKit V1, as before.
 
-![The eleven boards of the simulator, from the big ESP32-S3-DevKitC-1 with 44 pins to the small XIAO boards with 14 pins](boards.png)
+![The twelve boards of the simulator, from the big ESP32-S3-DevKitC-1 with 44 pins to the small XIAO boards with 14 pins](boards.png)
 
 | Board | Chip | Speed | Flash | Light for the sketch | [Real hardware mode](REAL-HARDWARE.md) |
 |---|---|---|---|---|---|
 | **ESP32 DevKit V1**, 30 pins | ESP32, 2 cores | 240 MHz | 4 MB | GPIO 2, on at HIGH | Yes |
 | **ESP32-C3 SuperMini**, 16 pins | ESP32-C3, 1 core | 160 MHz | 4 MB | GPIO 8, on at LOW | Yes |
+| **Arduino Nano ESP32**, 30 pins | ESP32-S3, 2 cores | 240 MHz | 16 MB | D13, on at HIGH. Three more for red, green and blue, on at LOW | Yes |
 | **ESP32-DevKitC V4**, 38 pins | ESP32, 2 cores | 240 MHz | 4 MB | None | Yes |
 | **ESP32-S3-DevKitC-1**, 44 pins | ESP32-S3, 2 cores | 240 MHz | 16 MB | GPIO 48, every color | Yes |
 | **ESP32-S3-DevKitC-1 v1.1**, 44 pins | ESP32-S3, 2 cores | 240 MHz | 16 MB | GPIO 38, every color | Yes |
@@ -18,13 +19,14 @@ You can choose a board for each project. A project that says nothing about its b
 | **XIAO ESP32S3 Sense**, 14 pins | ESP32-S3, 2 cores | 240 MHz | 8 MB | GPIO 21, on at LOW | Yes |
 | **XIAO ESP32C6**, 14 pins | ESP32-C6, 1 core | 160 MHz | 4 MB | GPIO 15, on at LOW | Yes |
 
-The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio. Many makers sell the DevKit V1 and the SuperMini.
+The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, and the Nano by Arduino. Many makers sell the DevKit V1 and the SuperMini.
 
 - [Which one do I have?](#which-one-do-i-have)
 - [Choose a board](#choose-a-board)
 - [A sketch for a newer chip](#a-sketch-for-a-newer-chip)
 - [Libraries on the newer chips](#libraries-on-the-newer-chips)
 - [The pins of the XIAO boards](#the-pins-of-the-xiao-boards)
+- [The pins of the Arduino Nano ESP32](#the-pins-of-the-arduino-nano-esp32)
 - [The pins of the other boards](#the-pins-of-the-other-boards)
 - [How exact is it?](#how-exact-is-it)
 
@@ -35,6 +37,7 @@ Count the pins, and read the metal cover on your board.
 | Your board | Choose |
 |---|---|
 | 30 pins, `ESP-WROOM-32` on the cover | ESP32 DevKit V1 |
+| 30 pins in two rows close together, with names like `D2` and `A0`, made by Arduino | Arduino Nano ESP32 |
 | 38 pins, `ESP32-WROOM-32` or a similar name on the cover | ESP32-DevKitC V4. Many cheap boards with 38 pins are copies of it. Some of them have a light at GPIO 2 |
 | 44 pins, two USB sockets, `ESP32-S3-WROOM-1` on the cover | ESP32-S3-DevKitC-1. Does your board say `RGB@IO38`? Then it is version 1.1 |
 | 30 pins, `ESP32-C3-MINI-1` on the cover | ESP32-C3-DevKitM-1 |
@@ -50,11 +53,11 @@ Count the pins, and read the metal cover on your board.
 
 The wires go with it. An analog sensor gets an analog pin again, a display with I2C gets the pins SDA and SCL, and so on. They take new ways around the parts, so they do not hide the names of the pins.
 
-- The page does not change your sketch. It tells you what to write, for example: *In the sketch, write D3 instead of 18.* The other way round, from a XIAO to a board with numbers, it names the numbers.
+- The page does not change your sketch. It tells you what to write, for example: *In the sketch, write D3 instead of 18.* From a XIAO to a board with numbers, it names the numbers.
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Seven examples show the new boards, for example a doorbell, a kitchen timer and traffic lights. They are at the end of the list of examples.
+The board is saved with your project. Eight examples show the new boards, for example a doorbell, a kitchen timer and a color mixer. They are at the end of the list of examples.
 
 **In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board.
 
@@ -62,6 +65,7 @@ The board is saved with your project. Seven examples show the new boards, for ex
 |---|---|
 | ESP32 DevKit V1 | DOIT ESP32 DEVKIT V1 |
 | ESP32-C3 SuperMini | Nologo ESP32C3 Super Mini |
+| Arduino Nano ESP32 | Arduino Nano ESP32 |
 | ESP32-DevKitC V4 | ESP32 Dev Module |
 | ESP32-S3-DevKitC-1, both versions | ESP32S3 Dev Module |
 | ESP32-C3-DevKitM-1 | ESP32C3 Dev Module |
@@ -71,6 +75,7 @@ The board is saved with your project. Seven examples show the new boards, for ex
 | XIAO ESP32C6 | XIAO_ESP32C6 |
 
 - **SuperMini:** many instructions say *ESP32C3 Dev Module*. That works too, but then set **Tools > USB CDC On Boot** to **Enabled**. Without it, the Serial Monitor stays empty.
+- **Arduino Nano ESP32:** two packages have this board. *esp32* is by Espressif, and *Arduino ESP32 Boards* is by Arduino. The simulator does what the one by Espressif does.
 - **The two boards with two USB sockets:** with the usual settings, `Serial` is the socket **UART**. So put the cable there.
 - **Flash Size:** the menu says 4 MB, but the ESP32-S3-DevKitC-1 has 16 MB and the ESP32-C6-DevKitC-1 has 8 MB. Choose the right size there before you choose a bigger **Partition Scheme**.
 
@@ -94,7 +99,9 @@ Most sketches on the internet are for the first ESP32. These are the usual surpr
 - **The C3 and the C6 have one core.** A task for core 1 stops the board. `xTaskCreate()` works on every board.
 - **I2C:** use `Wire`. The C3 has no `Wire1`. On the C6, `Wire1` works only with GPIO 6 and 7, and a XIAO does not have these pins. The S3 has both.
 - **Do not use `Serial2`.** The C3 does not have it. On the C6 it works only with GPIO 4 and 5, and a XIAO does not have these pins. For another device, use `Serial1` with two free pins: `Serial1.begin(9600, SERIAL_8N1, 4, 5)`. The first pin is RX, the second one TX.
-- **Write `pinMode(pin, INPUT)` before `digitalRead(pin)`.** Without it, some pins of a real board are always LOW: GPIO 4 to 8, 15, 16 and 19 to 21 on the S3, GPIO 0, 1, 18 and 19 on the C3, GPIO 0 and 1 on the C6. On a XIAO, these are D3, D4, D5, D8 and D9 of the S3, and D0 and D1 of the C6. In the usual way, the simulator shows you the level of the pin anyway.
+- **Write `pinMode(pin, INPUT)` before `digitalRead(pin)`.** Without it, some pins of a real board are always LOW: GPIO 4 to 8, 15, 16 and 19 to 21 on the S3, GPIO 0, 1, 18 and 19 on the C3, GPIO 0 and 1 on the C6. On a XIAO, these are D3, D4, D5, D8 and D9 of the S3, and D0 and D1 of the C6. On the Arduino Nano ESP32, these are A3, D2, D3, D4, D5 and D10. The simulator does the same, and a hint tells you.
+- **Write `pinMode(pin, OUTPUT)` again after `analogWrite()`, `ledcAttach()` or `tone()`,** when you want to use `digitalWrite()` at the same pin. Without it, `digitalWrite()` has no effect there. A hint tells you.
+- **Write `pinMode(pin, INPUT_PULLUP)` again after `analogRead()`,** when the same pin also reads a button. `analogRead()` switches the resistor of the pin off.
 - **Dividing by 0:** the ESP32 and the ESP32-S3 crash. The C3 and the C6 go on with a wrong number, and nobody tells you.
 
 ### On the XIAO boards and the SuperMini
@@ -104,6 +111,26 @@ Most sketches on the internet are for the first ESP32. These are the usual surpr
 - **On a XIAO, D4 is not GPIO 4.** The names D0 to D10 are printed on the board. Behind each name is a GPIO number, and it is another one on each board. So write the name: `digitalRead(D4)`. With `digitalRead(4)` you get another pin. On the SuperMini it is easier: the pin 4 is GPIO 4.
 - **The pin TX says something at every start.** The chip sends its start text there, with 115200 baud. A device at this pin hears it, too. On a XIAO it is D6, on the SuperMini it is 21.
 - **On the C3 and the C6, text can get stuck.** After interrupts were off for a few milliseconds, the official ESP32 package thinks for a moment that the USB cable is gone. A text that you print right then waits for the next one. The DHT library switches interrupts off while it reads its sensor. So a line can come late, and your message "Sensor does not answer" perhaps never. Write `delay(2);` before `Serial.print()`. In the usual way, the simulator always shows the text. In [real hardware mode](REAL-HARDWARE.md) it gets stuck, because the firmware is the real one, and a hint tells you. Nobody has compared this with a real board yet.
+
+### On the Arduino Nano ESP32
+
+- **Write the names of the pins, for example `D4` and `A0`.** A number means the pin on the board, and not the GPIO: `digitalWrite(5, HIGH)` is D5, and that is GPIO 8. A0 to A7 are the numbers 17 to 24. With names, a sketch is always right.
+- **Some libraries want the GPIO:** OneWire, ESP32Servo, Adafruit NeoPixel and TFT_eSPI, and also the functions `shiftOut()` and `shiftIn()`. For them, choose **Pin Numbering > By GPIO number (legacy)**, and still write names in the sketch. The Arduino IDE has this menu under **Tools**. In the page, click the board and then **Tools**. The page tells you when a library needs it.
+- **FastLED always wants the GPIO.** Write `FastLED.addLeds<WS2812B, 8>(leds, 10)` for a strip at D5. The table [below](#the-pins-of-the-arduino-nano-esp32) has the numbers.
+- **The light with three colors is on at LOW,** and it needs `pinMode()` first:
+
+  ```cpp
+  pinMode(LED_RED, OUTPUT);       // also LED_GREEN and LED_BLUE
+  digitalWrite(LED_RED, LOW);     // on
+  analogWrite(LED_RED, 200);      // a weak light: 0 is full, 255 is dark
+  ```
+
+  On some of the first boards, green and blue are the other way round.
+- **`LED_BUILTIN` is the yellow light at D13,** on at HIGH. D13 is also the pin SCK for SPI.
+- **There is no pin with the name 5V.** `VBUS` gives the 5 V of the USB cable. `VIN` is for a power supply of 6 to 21 V.
+- **There is no BOOT button.** On a real board, a wire from B1 to GND does the same. B0 and B1 belong to the red and the green light, so connect nothing else there.
+- **Files:** in the usual setting, only `FFat` has room for files. For `LittleFS` and `SPIFFS`, choose **Tools > Partition Scheme > With SPIFFS partition (advanced)**, here and in the Arduino IDE.
+- **`Serial` is the USB socket.** The pins RX0 and TX1 are `Serial0`. The chip sends its start text to TX1, as on a XIAO.
 
 ### On the boards of Espressif
 
@@ -165,6 +192,8 @@ On another board, write the number of its pin MISO instead of D9: 13 on the ESP3
 
 The other library for this display, Adafruit ILI9341, works on all of them without a change.
 
+On the Arduino Nano ESP32, some libraries need another setting, too, see [above](#on-the-arduino-nano-esp32).
+
 ## The pins of the XIAO boards
 
 All XIAO boards have the same names at the same places. The numbers behind them are different.
@@ -189,6 +218,42 @@ All XIAO boards have the same names at the same places. The numbers behind them 
 - **The button R** restarts the board. The button **B** is the BOOT button. In a sketch, `BOOT_PIN` is its pin on every board. On the C3 it is the same pin as D9: if D9 is LOW while a real board starts, the board waits for a new program and your sketch does not run.
 - **D3 of the C3:** many pictures call it an analog pin. Espressif says that this input does not work reliably. In the simulator, `analogRead(D3)` gives 0 and a hint.
 - **The Sense** needs `SD.begin(21)` for its memory card. The card uses D8, D9 and D10. Its CS pin is also the light `LED_BUILTIN`, so do not use the light together with the card.
+
+## The pins of the Arduino Nano ESP32
+
+Write the printed names in the sketch. Only RX0 and TX1 have other names there: `D0` and `D1`.
+
+| Printed | GPIO | Also used for | Can also do |
+|---|---|---|---|
+| D13 | GPIO 48 | SCK, `LED_BUILTIN` | |
+| D12 | GPIO 47 | MISO | |
+| D11 | GPIO 38 | MOSI | |
+| D10 | GPIO 21 | SS | |
+| D9 | GPIO 18 | | analog without Wi-Fi |
+| D8 | GPIO 17 | | analog without Wi-Fi |
+| D7 | GPIO 10 | | analog, touch |
+| D6 | GPIO 9 | | analog, touch |
+| D5 | GPIO 8 | | analog, touch |
+| D4 | GPIO 7 | | analog, touch |
+| D3 | GPIO 6 | | analog, touch |
+| D2 | GPIO 5 | | analog, touch |
+| TX1 | GPIO 43 | TX of `Serial0` | |
+| RX0 | GPIO 44 | RX of `Serial0` | |
+| A0 | GPIO 1 | | analog, touch |
+| A1 | GPIO 2 | | analog, touch |
+| A2 | GPIO 3 | | analog, touch |
+| A3 | GPIO 4 | | analog, touch |
+| A4 | GPIO 11 | SDA | analog without Wi-Fi, touch |
+| A5 | GPIO 12 | SCL | analog without Wi-Fi, touch |
+| A6 | GPIO 13 | | analog without Wi-Fi, touch |
+| A7 | GPIO 14 | | analog without Wi-Fi, touch |
+| B0 | GPIO 46 | `LED_RED` | |
+| B1 | GPIO 0 | `LED_GREEN` | |
+| 3V3, GND, VBUS, VIN, RST | | 3.3 V, minus, 5 V from USB, a power supply, restart | |
+
+- **`LED_BLUE`** is GPIO 45. It is not at a pin.
+- **Another device:** `Serial1.begin(9600, SERIAL_8N1, D2, D3)`. The first pin is RX, the second one TX.
+- **Wake up from deep sleep:** A0 to A7, D2 to D10 and B1. The functions for it want the GPIO: `esp_sleep_enable_ext0_wakeup((gpio_num_t)digitalPinToGPIONumber(D2), 0)`.
 
 ## The pins of the other boards
 
@@ -224,13 +289,15 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 |---|---|---|
 | Analog inputs | Clean: 3.3 V gives 4095. In real hardware mode, they are [bent like the real ones](REAL-HARDWARE.md#analog-inputs) | The C3 is at 4095 from about 2.9 V on, the S3 from about 3.1 V on. The C6 gives only about 3285 at 3.3 V. Every chip is a little different. `analogReadMilliVolts()` is right on all of them |
 | Touch on the S3 | About 30,000 without a finger, about 130,000 with a finger. We invented these numbers | It depends on your wires. Print the numbers first, then choose your limit |
-| `Serial` over USB (XIAO, SuperMini) | The Serial Monitor sees everything | Text [can get stuck](#on-the-xiao-boards-and-the-supermini) on the C3 and the C6. After a restart, the computer needs a moment to find the board again. The first lines can be lost. In deep sleep, the USB port is gone |
+| `Serial` over USB (XIAO, SuperMini, Arduino Nano ESP32) | The Serial Monitor sees everything | Text [can get stuck](#on-the-xiao-boards-and-the-supermini) on the C3 and the C6. After a restart, the computer needs a moment to find the board again. The first lines can be lost. In deep sleep, the USB port is gone |
 | The second USB socket (ESP32-S3-DevKitC-1, ESP32-C6-DevKitC-1) | Only drawn. `Serial` is the socket **UART** | The chip itself is behind this socket. With **USB CDC On Boot**, `Serial` goes there |
 | Pins that the chip reads when it starts, also BOOT | The simulator does not look at them. A sketch always starts | With the wrong level, the board does not start the sketch |
 | One core (C3, C6) | Tasks still run at the same time. In real hardware mode, they take turns | They take turns |
-| Pins that `pinMode()` has not touched yet, resistors in deep sleep, dividing by 0 | See [above](#a-sketch-for-a-newer-chip). In real hardware mode, as on the board | |
+| Resistors in deep sleep, dividing by 0 | See [above](#a-sketch-for-a-newer-chip). In real hardware mode, as on the board | |
+| The start of the Arduino Nano ESP32 | The sketch begins at once. In real hardware mode, as on the board | The three colors light up one after the other. `setup()` begins after about a second |
+| The USB socket of the Arduino Nano ESP32 | Real hardware mode uses the setting **USB Mode > Debug mode (Hardware CDC)**, because the simulated chip has only this way | The usual setting is **Normal mode (TinyUSB)** |
 | Free memory, number of the chip version | Typical numbers, but invented. In real hardware mode, the free memory is the real one | |
-| The extra memory of the S3 (PSRAM) | Off, as in the usual settings of the Arduino IDE. You cannot switch it on | **Tools > PSRAM** |
+| The extra memory of the S3 (PSRAM) | Off, as in the usual settings of the Arduino IDE. You cannot switch it on. On the Arduino Nano ESP32 it is always on, as on the real board | **Tools > PSRAM** |
 | Camera and microphone of the Sense | Not there. D11 and D12 belong to the microphone, so they are not there either | |
 | Contacts for a battery, choice of the antenna on the XIAO ESP32C6 | Not there. `WIFI_ENABLE` and `WIFI_ANT_CONFIG` change nothing | |
 | Zigbee, Thread and Matter on the C6, USB keyboard on the S3 | Not there | |

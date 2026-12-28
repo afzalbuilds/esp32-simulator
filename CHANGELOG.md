@@ -4,7 +4,7 @@
 
 - **New name: Tuts ESP32 Simulator.** The project was called "ESP32 Simulator" before. The old address on GitHub still leads here.
 
-**Ten more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
+**Eleven more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. By Arduino: the Arduino Nano ESP32. Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
 
 - Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, on new ways around the parts, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).
 - Each board has the limits of its chip: the analog and touch pins, the number of cores and buses, the ways out of deep sleep, `Serial` over USB, and the light that is on at LOW. A sketch for another chip gets a message that says what to write.
@@ -12,11 +12,13 @@
 - The XIAO ESP32S3 Sense has its slot for a memory card. Its camera and its microphone are not simulated.
 - The light on the boards of Espressif with a newer chip shows every color, with `rgbLedWrite()`, `digitalWrite()` and the usual libraries for such lights. A hint says what to write when the light of your board is at another pin.
 - `docs/BOARDS.md` helps you to find out which board you have, and which name it has in the Arduino IDE.
-- Seven new examples for these boards.
+- On the Arduino Nano ESP32, a number in the sketch is a pin of the board and not a GPIO, as in the Arduino IDE. The new menu **Tools** of the board has the setting **Pin Numbering** for libraries that want the GPIO, and the page tells you when a library needs it. Its three lights for red, green and blue work, too.
+- The pins of the newer chips do what the real ones do, also when it is a surprise: `digitalRead()` without `pinMode()` gives LOW at some pins, and `digitalWrite()` has no effect after `analogWrite()` or `tone()` at the same pin until you write `pinMode()` again. A hint tells you. On the ESP32 DevKit V1, nothing has changed.
+- Eight new examples for these boards.
 - The new boards work in both ways: the usual one, and real hardware mode with the emulated chips ESP32-C3, ESP32-S3 and ESP32-C6. The page downloads only what your board needs, and shows how big it is. Nobody has compared these boards with a real one yet.
 - The page tells you when a library does not work on a real board with the chip that you chose. We found two: OneWire on the ESP32-C6, and TFT_eSPI without some extra lines. See [docs/BOARDS.md](docs/BOARDS.md#libraries-on-the-newer-chips).
 - On the XIAO ESP32C3, the XIAO ESP32C6 and the ESP32-C3 SuperMini, a text for the Serial Monitor can get stuck at the USB port, for example your message that a DHT sensor does not answer. Real hardware mode shows this, and a hint says what to write.
-- `BOOT_PIN` is the pin of the button BOOT, as in the official package. The number is right on every board.
+- `BOOT_PIN` is the pin of the button BOOT, as in the official package. The number is right on every board that has this button.
 - The settings of the board have a new box **About** with the most important facts. The faults for the voltage and the Wi-Fi moved into the box **Faults** next to it.
 - **Repaired:** a sketch that read only the temperature or only the humidity of a BME280 saw the first value forever. The same with a sketch that read only the turning of an MPU-6050.
 - **Repaired:** the scale (HX711) gave twice the weight as its first value after `power_up()`, and 0 when the sketch asked in the first moment. On a very busy computer, now and then a value was much too high.
@@ -28,7 +30,7 @@
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).
 - The examples and all parts work in both modes. A board in one mode can talk to a board in the other one.
 - A crash shows the real text of the chip, and below it an explanation with the line of the sketch.
-- The board has a new setting for this mode: **Partition Scheme**, as in the Arduino IDE. A sketch that is too big gets a message that says what to choose.
+- The board has a new menu for this mode, **Tools**, with the **Partition Scheme** as in the Arduino IDE. A sketch that is too big gets a message that says what to choose.
 - A board can get a new firmware over its own web page (`Update`), restart, and run it.
 - Several `.ino` files are put together, as in the Arduino IDE.
 - The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. Each kind of chip has one file, the same for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows, Intel computers, and the same sketch on a real board side by side.

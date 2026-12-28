@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 58 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 59 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 ## Your own circuit
 
@@ -39,7 +39,7 @@ On a Mac, use Command instead of Ctrl.
 
 ## Another board
 
-The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, a SuperMini or a XIAO? Press **Add part** and choose it at the top of the list. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
+The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, an Arduino Nano ESP32, a SuperMini or a XIAO? Press **Add part** and choose it at the top of the list. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
 
 [BOARDS.md](BOARDS.md) has the pins of all boards, helps you to [find out which one you have](BOARDS.md#which-one-do-i-have), and names the surprises that a sketch for another ESP32 can bring.
 
@@ -103,7 +103,7 @@ Move the signal to make the phone go away. The box **Visible for boards** is for
 
 The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. You can also add and delete files there. In [real hardware mode](REAL-HARDWARE.md), a board that runs gets such a change when it starts the next time: press **EN**.
 
-The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**. In real hardware mode, this button is in the menu **Flash memory**.
+The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**. In real hardware mode and on the Arduino Nano ESP32, this button is in the menu **Tools**.
 
 Should a project bring its own files? Put them into two folders of the project: `data` for the flash memory, `sd` for the memory card. For a real board, a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) copies the folder `data`.
 
@@ -200,10 +200,10 @@ The first time, it needs a big download. The page shows how big it is, and asks 
 |---|---|
 | Start and stop | Ctrl+Enter |
 | Restart the board | Press **EN** on the board (**RST** or **R** on others), or **Restart** |
-| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN` |
+| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN`. The Arduino Nano ESP32 has no such button |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
-| Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash**. In real hardware mode: **Flash memory**, then **Erase flash** |
-| Get more room for a big sketch, only in real hardware mode | Click the board, then **Flash memory**, and choose a **Partition Scheme** |
+| Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash**. In real hardware mode and on the Arduino Nano ESP32: **Tools**, then **Erase flash** |
+| Get more room for a big sketch, only in real hardware mode | Click the board, then **Tools**, and choose a **Partition Scheme** |
 | Switch off the buzzer | Switch off **Sound** |
 
 A sketch runs as a normal program on your computer. **Run only sketches that you trust.** And try your project on a real board at the end: [the differences](LIMITS.md#different-from-a-real-board).

@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
-import { changeBoard, changeInWords } from '../parts/boards/change.mjs';
+import { changeBoard, changeInWords, numbersInstead } from '../parts/boards/change.mjs';
 import { chips, range } from '../parts/boards/chips.mjs';
 import { behind, boardOf, boards, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usual } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
@@ -66,6 +66,10 @@ test('Arduino Nano ESP32: the numbers of the sketch are not the numbers of the G
   assert.deepEqual([nano, byGpio].map(b => fqbnOf(b).split(':').slice(2).join(' ')), ['nano_nora USBMode=hwcdc', 'nano_nora USBMode=hwcdc,PinNumbers=byGPIONumber']);
   const bad = props => tidy({ parts: [{ id: 'board', type: 'board', props }], wires: [] }).bad.join(' ');
   assert.equal(bad({ model: nano.name, numbering: numberings[1] }), ''); assert.match(bad({ numbering: numberings[1] }), /"numbering" is only for these boards: Arduino Nano ESP32\./); assert.match(bad({ model: nano.name, numbering: 'GPIO' }), /"numbering" cannot be "GPIO"\. It can be: By Arduino pin \(default\), By GPIO number \(legacy\)/);
+  // The wires stay, but a number in the sketch means another pin. Names, comments, texts and other numbers do not count.
+  const lamp = { parts: [{ id: 'board', type: 'board' }], wires: [{ from: 'led1.anode', to: 'board.D5' }, { from: 'pot1.sig', to: 'board.A0' }, { from: 'led1.cathode', to: 'board.GND.1' }] }, instead = (code, from = nano, to = byGpio) => numbersInstead(lamp, from, to, code).split('write its name: ')[1] ?? '';
+  assert.deepEqual(['const int LED = 5;', 'int x = analogRead(17);', '#define LED 5\nDHT dht(17, DHT22);', 'pinMode(D5, OUTPUT); analogRead(A0);', '// pin 5\nSerial.println("5");', 'delay(5);'].map(code => instead(code)), ['D5 instead of 5.', 'A0 instead of 17.', 'D5 instead of 5 and A0 instead of 17.', '', '', '']);
+  assert.equal(instead('servo.attach(8);', byGpio, nano), 'D5 instead of 8.');
   // With another board, a setting that it does not have goes away.
   const old = { parts: [{ id: 'board', type: 'board', x: 0, y: 0, props: { model: nano.name, numbering: numberings[1], scheme: 'With SPIFFS partition (advanced)' } }], wires: [] };
   assert.deepEqual(changeBoard(old, s3.name).circuit.parts[0].props, { model: s3.name }); assert.equal(changeBoard(old, usual).circuit.parts[0].props, undefined);
@@ -264,12 +268,12 @@ test('a board has only its own Partition Schemes', () => {
 });
 
 /** The names in the menu of the Arduino IDE, where they are not the same as the short name for arduino-cli. */
-const inIde = { 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module' };
+const inIde = { 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module' };
 test('docs/BOARDS.md says the same as the data', () => {
   const text = readFileSync(join(root, 'docs', 'BOARDS.md'), 'utf8'), rows = text.split('\n').filter(l => l.startsWith('| ')).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
   for (const b of boards.values()) {
     const row = rows.find(r => r[0] === `**${b.name}**, ${Object.values(b.pins).filter(p => !p.hidden).length} pins`); assert.ok(row, b.name);
-    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, `${b.flash} MB`, b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.real ? 'Yes' : 'Not yet'], b.name);
+    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, `${b.flash} MB`, b.trio ? 'D13, on at HIGH. Three more for red, green and blue, on at LOW' : b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.real ? 'Yes' : 'Not yet'], b.name);
     assert.ok(rows.some(r => r[1] === (inIde[b.arduino] || b.arduino)), `${b.name} in the Arduino IDE`);
   }
   // The boards with numbers: one column for boards with the same pins.
@@ -282,6 +286,10 @@ test('docs/BOARDS.md says the same as the data', () => {
   const does = (b, n) => [`GPIO ${n}`, range(b.chip.adc1).includes(n) && 'analog', range(b.chip.touch).includes(n) && 'touch'].filter(Boolean).join(', '), columns = [c3, s3, c6];
   for (let i = 0; i <= 10; i++) assert.deepEqual(rows.find(r => r[0] === `D${i}`)?.slice(2), columns.map(b => does(b, b.names[`D${i}`])), `D${i}`);
   for (const [pin, name] of [['D4', 'SDA'], ['D5', 'SCL'], ['D6', 'TX'], ['D7', 'RX'], ['D8', 'SCK'], ['D9', 'MISO'], ['D10', 'MOSI']]) { assert.equal(rows.find(r => r[0] === pin)[1], name); for (const b of columns) assert.equal(b.names[name], b.names[pin], `${b.name}: ${name}`); }
+  // The Nano has a table of its own: every pin with its GPIO, its second work, and what it can do.
+  const gpioOf = name => nano.gpio[name], can = n => [range(nano.chip.adc1).includes(n) && 'analog', range(nano.chip.adc2.pins).includes(n) && 'analog without Wi-Fi', range(nano.chip.touch).includes(n) && 'touch'].filter(Boolean).join(', '), table = rows.filter(r => r.length === 4 && /^GPIO \d+$/.test(r[1]) && !/^\*/.test(r[0]) && nano.pins[r[0].replace('RX0', 'D0').replace('TX1', 'D1')]);
+  assert.deepEqual(table.map(r => [r[0], r[1], r[3]]).sort(), Object.entries(nano.pins).filter(([name, p]) => !p.hidden && gpioOf(name) !== null).map(([name]) => [{ D0: 'RX0', D1: 'TX1' }[name] || name, `GPIO ${gpioOf(name)}`, can(gpioOf(name))]).sort());
+  for (const [pin, name] of [['D13', 'SCK'], ['D12', 'MISO'], ['D11', 'MOSI'], ['D10', 'SS'], ['A4', 'SDA'], ['A5', 'SCL']]) { assert.ok(table.find(r => r[0] === pin)[2].startsWith(name), pin); assert.equal(numberOf(nano.names[name], nano), numberOf(nano.names[pin], nano), name); }
   const yes = how => ['esp32', 'esp32c3', 'esp32s3', 'esp32c6'].map(id => chips[id].wake[how] ? 'Yes' : 'No');
   for (const [how, name] of [['ext0', '`esp_sleep_enable_ext0_wakeup`'], ['ext1', '`esp_sleep_enable_ext1_wakeup`'], ['gpio', '`esp_deep_sleep_enable_gpio_wakeup`'], ['touch', 'By touch']]) assert.deepEqual(rows.find(r => r[0] === name)?.slice(1), yes(how), name);
   const wake = b => { const all = range(b.chip.wake.gpio || b.chip.wake.ext1), ok = Object.keys(b.names).filter(n => /^D\d+$/.test(n) && all.includes(b.names[n])).map(n => +n.slice(1)); return ok; };

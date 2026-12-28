@@ -124,6 +124,10 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await says('5 is D2, and D5 is 8.'); assert.equal(await page.js('document.activeElement.dataset.prop'), 'numbering', 'the keyboard stays at the setting');
     await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Mix a color')`, 90000); await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`);
     await page.click('[data-part=board] .board-name'); await takeBoard('ESP32 DevKit V1'); await page.until(`document.querySelector('[data-part=board] .board-name').textContent === 'ESP32' && !document.querySelector('[data-prop=numbering]')`);
+    await page.open('02-button'); await page.click('[data-part=board] .board-name'); await takeBoard('Arduino Nano ESP32'); await page.until(`document.querySelector('[data-part=board] .board-name').textContent === 'Nano'`);
+    const choose = words => page.js(`(() => { const s = document.querySelector('[data-prop=numbering]'); s.value = '${words}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await choose('By GPIO number (legacy)'); await page.until(`document.querySelector('#hints').textContent.includes('Where a number is a pin, write its name: A1 instead of 18 and D4 instead of 4.')`);
+    await choose('By Arduino pin (default)'); await page.until(`!document.querySelector('#hints').textContent.includes('instead of 4')`);
   });
 
   await t.test('the list of parts and the facts of every board fit into the smallest window', async () => {

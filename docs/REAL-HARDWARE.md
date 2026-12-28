@@ -51,7 +51,7 @@ It depends on the chip of your board, and a little on your system. These are the
 | Chip | Boards | Download | Must be free on the disk | Stays on the disk |
 |---|---|---|---|---|
 | ESP32 | ESP32 DevKit V1, ESP32-DevKitC V4 | 475 to 555 MB | 2 GB | 1.4 GB |
-| ESP32-S3 | ESP32-S3-DevKitC-1, XIAO ESP32S3, also the Sense | 495 to 575 MB | 2.1 GB | 1.4 GB |
+| ESP32-S3 | ESP32-S3-DevKitC-1, Arduino Nano ESP32, XIAO ESP32S3, also the Sense | 495 to 575 MB | 2.1 GB | 1.4 GB |
 | ESP32-C3 | ESP32-C3-DevKitM-1, SuperMini, XIAO ESP32C3 | 750 to 870 MB | 3.5 GB | 2.5 GB |
 | ESP32-C6 | ESP32-C6-DevKitC-1, XIAO ESP32C6 | 760 to 880 MB | 3.5 GB | 2.5 GB |
 
@@ -76,7 +76,7 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | The compiler and its messages | The one of your computer | The one of the ESP32, as in the Arduino IDE |
 | Libraries that write directly into the chip | Need our stand-ins, or do not work | Work without changes, as long as the emulated chip has that part |
 | Memory | As much as your computer has | Like the board. A block of 200,000 bytes is refused |
-| Size of the sketch | No limit | 1.25 MB with the usual setting, or 3.2 MB on the XIAO ESP32S3. See [Too big?](#too-big) |
+| Size of the sketch | No limit | 1.25 MB with the usual setting, 3 MB on the Arduino Nano ESP32, or 3.2 MB on the XIAO ESP32S3. See [Too big?](#too-big) |
 | `long`, pointers | 64 bits on a Mac and on Linux | 32 bits |
 | Tasks | All at the same time | Two cores, or one on the C3 and the C6. The task with the higher priority goes first |
 | A crash | A short hint | The real text (`Guru Meditation Error`), and below it our explanation, mostly with the line of your sketch |
@@ -86,7 +86,7 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
 | A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
 | Analog inputs | Clean and linear. 3.3 V gives 4095 on every board | Bent like the real ones, and different for each chip. See [Analog inputs](#analog-inputs) |
-| A pin that you read without `pinMode()` | You see its level | On the newer chips, [some pins](BOARDS.md#a-sketch-for-a-newer-chip) are always LOW then, as on a real board. On the ESP32 you still see its level, but a real one also has such pins |
+| `digitalWrite()` after `analogWrite()` or `tone()` at the same pin | On the ESP32, it works. On the newer chips, it has no effect until the next `pinMode()` | It has no effect until the next `pinMode()`, on every chip |
 | The resistors of `INPUT_PULLUP` in deep sleep | They stay on | They go off, as on the board. [What to write](BOARDS.md#deep-sleep) |
 | Several `.ino` files | Each one is compiled for itself | Put together, as in the Arduino IDE: first `sketch.ino`, or the one with `setup()`, then the others |
 | A file that you add or delete in the tab **Files** | The sketch sees it at once | The sketch sees it after the next start of the board. Press **EN** |
@@ -115,7 +115,7 @@ When the compiler is ready, the Serial Monitor says how much of the flash memory
 
 The flash memory of most boards has 4 MB. A **Partition Scheme** says which part of it is for the sketch and which part is for files. With the usual one, a sketch can have 1.25 MB. That is too small for some projects, for example for Wi-Fi with encryption and Bluetooth together.
 
-Click the board in the circuit, open **Flash memory** and choose another one. It is saved with your project:
+Click the board in the circuit, open **Tools** and choose another one. It is saved with your project:
 
 | Partition Scheme | Sketch | Files |
 |---|---|---|
@@ -129,8 +129,10 @@ The XIAO ESP32C6 and the ESP32-C3 SuperMini do not have **Minimal SPIFFS**. Some
 
 | Board | Partition Scheme | Sketch | Files |
 |---|---|---|---|
-| XIAO ESP32S3, also the Sense, 8 MB. They have only these two | Default with spiffs | 3.2 MB | 1.5 MB, LittleFS or SPIFFS |
+| XIAO ESP32S3, also the Sense, 8 MB. It has only these two | Default with spiffs | 3.2 MB | 1.5 MB, LittleFS or SPIFFS |
 | | Maximum APP | 7.9 MB | Nothing |
+| Arduino Nano ESP32, 16 MB. It has only these two | With FAT partition (default) | 3 MB | 9.4 MB, FFat |
+| | With SPIFFS partition (advanced) | 3 MB | 9.4 MB, LittleFS or SPIFFS |
 | ESP32-S3-DevKitC-1, 16 MB | 16M Flash | 3 MB | 9.9 MB, FFat |
 | ESP32-C6-DevKitC-1, 8 MB | 8M with spiffs | 3.2 MB | 1.5 MB, LittleFS or SPIFFS |
 
@@ -148,6 +150,8 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 
 **XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6:** Their own four examples pass on the same Mac, and also our test sketches for pins, buses, Wi-Fi, Bluetooth LE, ESP-NOW between two of these boards, Arduino Cloud up to the login, deep sleep, light sleep and crashes. Then we took the 51 examples of the ESP32 DevKit V1, chose a XIAO, and wrote the pins into the sketch that the page names. Without another change, 45 of them pass on the XIAO ESP32S3, 41 on the XIAO ESP32C3 and 39 on the XIAO ESP32C6. Two of these wait for the message that a DHT22 does not answer. On the C3 and the C6, they pass only now and then, because [text can get stuck there](BOARDS.md#on-the-xiao-boards-and-the-supermini). With one more `delay(2);` they passed every time. We looked at each of the others. They use something that the chip does not have, for example Bluetooth Serial, voltage outputs or a second core, or a library that does not know the chip, or their test waits for an exact number of the ESP32.
 
+**Arduino Nano ESP32:** On the same Mac, its own example passes, and also our test sketches for its pins, both kinds of pin numbers, its lights, its files, its extra memory, deep sleep and light sleep. Of the 51 examples, 43 pass when you choose the **Pin Numbering** *By GPIO number (legacy)* and write the pins that the page names. Arduino Cloud was tested up to the login. The others use something that this board does not have, or another **Partition Scheme**, or their test waits for an exact number of the ESP32.
+
 **The other boards** have the same chips. On the same Mac, their own three examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
 **Not tested yet:**
@@ -162,7 +166,8 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 - **Other boards and chips** than the ones in [BOARDS.md](BOARDS.md)
 - **Sound with I2S.** A sketch that sends sound stops there
 - Camera, Ethernet, CAN bus: not tested
-- On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), and USB as a keyboard or a mouse
+- On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), except on the Arduino Nano ESP32, and USB as a keyboard or a mouse
+- On the ESP32, `digitalRead()` without `pinMode()` shows the level of every pin. On a real one, many pins are always LOW then. The newer chips are right here
 - The camera and the microphone of the XIAO ESP32S3 Sense
 - Two libraries on some of the newer chips, [as on the real board](BOARDS.md#libraries-on-the-newer-chips)
 - `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board

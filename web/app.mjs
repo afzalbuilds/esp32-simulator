@@ -1,4 +1,4 @@
-import { changeBoard, changeInWords } from '/parts/boards/change.mjs';
+import { changeBoard, changeInWords, numbersInstead } from '/parts/boards/change.mjs';
 import { boardOf, factsOf, makers, notReal, numberingOf, numberings } from '/parts/boards/index.mjs';
 import { schemesOf } from '/parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
@@ -192,12 +192,14 @@ $('#inspector').addEventListener('change', e => {
   if (e.target.dataset.prop === 'model') return takeBoard(e.target.value);
   if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
   if (e.target.dataset.prop && it) {
+    const before = it.part.type === 'board' && boardOf(it.part);
     it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value;
     const name = e.target.dataset.prop, menu = e.target.closest('details')?.querySelector('summary').textContent;
     drawAll(false);
     // All settings are new now. The menu stays open, because its words can be others, and the keyboard stays at the same setting.
     for (const d of $('#inspector').querySelectorAll('details')) d.open = d.querySelector('summary').textContent === menu;
     $('#inspector').querySelector(`[data-prop=${name}]`)?.focus();
+    if (name === 'numbering') { hintAt(told)?.remove(); told = numbersInstead(circuit(), before, boardOf(it.part), Object.values(project.files).join('\n')); if (told) hint(told); }
   }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
   if (/^(scheme|numbering)$/.test(e.target.dataset.prop) && isOn()) hint(`The next Start uses the new ${parts.board.props[e.target.dataset.prop].label}.`);
@@ -314,7 +316,7 @@ svg.addEventListener('pointerdown', e => {
 });
 svg.addEventListener('pointermove', e => { if (loose) loose.el.setAttribute('d', wirePath(pinAt(loose.from), point(e))); });
 svg.addEventListener('pointerup', e => { const pin = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-pin]'); if (loose && pin && pin.dataset.pin !== loose.from) finish(pin.dataset.pin); });
-function wireColor(a, b) { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|5V|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][wires.length % 5]; }
+function wireColor(a, b) { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|VBUS|5V|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][wires.length % 5]; }
 function finish(to) {
   const from = loose.from; dropLoose();
   if (from === to || wires.some(w => [w.from, w.to].includes(from) && [w.from, w.to].includes(to))) return;

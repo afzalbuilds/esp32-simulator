@@ -2,7 +2,7 @@
 import { parts, pinsOf, sizeOf } from '../index.mjs';
 import { hides, layWires } from '../wires.mjs';
 import { range } from './chips.mjs';
-import { behind, boardOf, boards, pinOf, usual } from './index.mjs';
+import { behind, boardOf, boards, numberOf, pinOf, usual } from './index.mjs';
 import { schemesOf } from './schemes.mjs';
 
 /** The work of a pin that belongs to a bus or to a serial port. The libraries take the usual pins of the board for it. */
@@ -71,12 +71,24 @@ export function changeBoard(circuit, model, draw = false) {
 }
 /** Lines of a sketch that can give a bus other pins, for example Wire.begin(21, 22) or #define TFT_MOSI 23. */
 const pinLine = /\b(Wire1?|SPI)\s*\.\s*(begin|setPins)\b|^\s*#\s*define\b|^\s*((static|const|constexpr|volatile)\s+)*(int|byte|uint8_t|gpio_num_t)\s+\w+\s*=|^\s*\w*(I2C|SPI)\w*\s+\w+\s*\(/;
+/** Lines that give a pin to a function or to a library. */
+const useLine = /\b(pinMode|digital(Read|Write)|analog(Read\w*|Write)|touchRead|attachInterrupt|ledcAttach\w*|tone|noTone|pulseIn\w*|attach|begin|setPins)\s*\(|\w\s*\[[^\]]*\]\s*=|^\s*[A-Z]\w*(<[^>]*>)?\s+\w+\s*\(/;
+/** The lines of a sketch that fit one of these patterns, without comments and texts. */
+const linesOf = (code, ...patterns) => code.replace(/\/\*[^]*?\*\/|\/\/.*|"(\\.|[^"\\\n])*"/g, '').split('\n').filter(l => patterns.some(p => p.test(l))).join('\n');
+const has = (lines, word) => new RegExp(`(?<![\\w.])(GPIO_NUM_)?${word}(?![\\w.])`).test(lines), join = all => all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0];
+const instead = pairs => join(pairs.map(([old, now]) => `${now} instead of ${old}`));
+/** Another Pin Numbering for the same board: the wires stay, but a number in the sketch means another pin now. was: the board before, now: after it. A name stays right, so this is only about numbers. */
+export function numbersInstead(circuit, was, now, code) {
+  const board = circuit.parts.find(p => p.type === 'board'), lines = linesOf(code, pinLine, useLine), used = new Set((circuit.wires || []).flatMap(w => [w.from, w.to]).filter(e => e.startsWith(`${board.id}.`)).map(e => e.slice(board.id.length + 1)));
+  const write = [...used].filter(name => typeof was.gpio[name] === 'number').map(name => [numberOf(was.gpio[name], was), name, numberOf(was.gpio[name], now)]).filter(([old, , next]) => old >= 0 && old !== next && has(lines, old));
+  return write.length ? `Numbers in the sketch mean other pins now. Where a number is a pin, write its name: ${instead(write)}.` : '';
+}
 /** What somebody must know after it, in one or two sentences, or ''. code: the text of the sketch. */
 export function changeInWords({ circuit, write, bus = [], lost }, code = '') {
-  const lines = code.replace(/\/\*[^]*?\*\/|\/\/.*|"(\\.|[^"\\\n])*"/g, '').split('\n').filter(l => pinLine.test(l)).join('\n');
-  write = [...write, ...bus.filter(([old]) => new RegExp(`(?<![\\w.])(GPIO_NUM_)?${old}(?![\\w.])`).test(lines))];
-  const label = end => { const [id, ...pin] = end.split('.'), p = circuit.parts.find(q => q.id === id); return p ? `${parts[p.type].label} ${pinsOf({ props: {}, ...p })[pin.join('.')]?.label || pin.join('.')}` : end; }, join = all => all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0];
+  const lines = linesOf(code, pinLine);
+  write = [...write, ...bus.filter(([old]) => has(lines, old))];
+  const label = end => { const [id, ...pin] = end.split('.'), p = circuit.parts.find(q => q.id === id); return p ? `${parts[p.type].label} ${pinsOf({ props: {}, ...p })[pin.join('.')]?.label || pin.join('.')}` : end; };
   const board = circuit.parts.find(p => p.type === 'board'), name = boardOf(board).name;
-  return [write.length ? `The ${name} has other pins. In the sketch, write ${join(write.map(([a, b]) => `${b} instead of ${a}`))}.` : '',
+  return [write.length ? `The ${name} has other pins. In the sketch, write ${instead(write)}.` : '',
     lost.length ? `These wires found no free pin and are gone: ${join([...new Set(lost.map(w => label(w.from.startsWith(`${board.id}.`) ? w.to : w.from)))])}.` : ''].filter(Boolean).join(' ');
 }

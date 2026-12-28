@@ -71,7 +71,7 @@ The files in `server/real` are our own. The simulated phone was written from the
 
 ## Data and names
 
-- The boards in `parts/boards`: the names and numbers of the pins are facts from the pin maps of [Seeed Studio](https://wiki.seeedstudio.com/SeeedStudio_XIAO_Series_Introduction/) and from the documents of [Espressif](https://docs.espressif.com). The drawings are our own, without logos. The names of the boards only say which board is meant.
+- The boards in `parts/boards`: the names and numbers of the pins are facts from the pin maps of [Seeed Studio](https://wiki.seeedstudio.com/SeeedStudio_XIAO_Series_Introduction/) and from the documents of [Arduino](https://docs.arduino.cc/hardware/nano-esp32/) and [Espressif](https://docs.espressif.com). The drawings are our own, without logos. The names of the boards only say which board is meant.
 - `examples/11-secure-login/root_ca.h` holds the public certificate "Amazon Root CA 1". It is no secret and no program.
 - The example **Weather from the internet** asks [Open-Meteo](https://open-meteo.com). It is free without a key for non-commercial use. The data have the license [CC BY 4.0](https://open-meteo.com/en/licence).
 - The simulated card reader answers the self test of its library with 64 bytes from the data sheet of the chip MFRC522.

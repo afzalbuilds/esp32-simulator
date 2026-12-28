@@ -9,7 +9,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Topic | What you can use |
 |---|---|
 | The language | Everything of Arduino C++: `String`, `Serial.printf`, your own files, `Ticker`, timers, interrupts |
-| Boards | Eleven boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
+| Boards | Twelve boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Parts | 53 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
@@ -25,12 +25,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 58 examples for these things.
+There are 59 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 58 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 59 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -108,7 +108,10 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | A pin that switches very fast | The page draws about 30 pictures a second and shows the average, so an LED is weaker. In a `loop()` without any delay the brightness is only an estimate | The eye sees the average too |
 | Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V. The newer chips have [other limits](REAL-HARDWARE.md#analog-inputs) |
 | `temperatureRead()`, the temperature of the chip | Always the same invented number | Much warmer than the room, and not exact |
-| `digitalRead()` without `pinMode()` | Shows the level of the pin | On many pins it is always LOW. Write `pinMode(pin, INPUT)` first |
+| `digitalRead()` without `pinMode()` | On the ESP32, it shows the level of the pin. On the newer chips, as on the real board | On many pins it is always LOW. Write `pinMode(pin, INPUT)` first |
+| `digitalWrite()` after `analogWrite()`, `ledcAttach()` or `tone()` at the same pin | On the ESP32, it works. On the newer chips, as on the real board | It has no effect until you write `pinMode(pin, OUTPUT)` again |
+| `analogRead()` at a pin with `INPUT_PULLUP` | On the ESP32, the resistor stays on. On the newer chips, as on the real board | It switches the resistor off. Write `pinMode(pin, INPUT_PULLUP)` again before the next `digitalRead()` |
+| `tone()` | Every pin can play. A new tone begins at once | Only one pin can play. A tone waits for the end of the one before, when that one has a length |
 | Touch pins | ESP32: about 78 without a finger, about 12 with a finger. S3: about 30,000, and about 130,000 with a finger | The numbers depend on your wires and on the version of the ESP32 core. Newer versions give much bigger numbers. Print them first, then choose your limit |
 | Electricity | The page calculates voltage and current and tells you about usual mistakes. Nothing breaks, and nothing gets hot | A wrong wire can destroy a part. Check the voltages, for example of a 5 V sensor at a pin for 3.3 V |
 | Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |
@@ -118,7 +121,7 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Router without internet | Each connection fails after seven seconds. `loop()` waits so long | The same, but it can also take much longer. It depends on your router |
 | ADC2 pins of the ESP32 (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
 | `HTTPClient` | Keeps no cookies | Can keep cookies |
-| Files | The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
+| Files | LittleFS, SPIFFS and FFat all work, and a hint tells you when the chosen **Partition Scheme** has no room for them on a real board. The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
 | Deep sleep | Outputs switch off. `gpio_hold_en` does not hold them | Can hold them |
 | Resistors of `INPUT_PULLUP` and `INPUT_PULLDOWN` in deep sleep | They stay on | They go off, and then an open pin can wake the board at once. [BOARDS.md](BOARDS.md#deep-sleep) shows what to write |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |

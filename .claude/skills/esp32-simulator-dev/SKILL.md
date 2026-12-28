@@ -1,6 +1,6 @@
 ---
 name: esp32-simulator-dev
-description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual board (ESP32 DevKit V1 or one of ten others) with parts in the browser. Use it before writing or changing anything in this repository, such as adding a board, adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
+description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual board (ESP32 DevKit V1 or one of eleven others) with parts in the browser. Use it before writing or changing anything in this repository, such as adding a board, adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
 license: MIT
 ---
 
@@ -131,7 +131,7 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | `restart`, `erase`, `run`, `pause` | Restarts the board, deletes its flash, starts the sketch again, waits |
 | `visit`, `socket`, `file` | Opens the web page of the board (`browser`: like a real browser), opens a WebSocket, looks into a file in the flash or on the card |
 | `arrives`, `dashboard` | A value that came to the stand-in for Arduino Cloud, or that somebody changes there |
-| `fails`, `warns`, `scheme` | The sketch must not compile, and the reason. A warning of the compiler. Another partition scheme for real hardware mode |
+| `fails`, `warns`, `scheme`, `numbering` | The sketch must not compile, and the reason. A warning of the compiler. Another Partition Scheme. Another Pin Numbering, for the Arduino Nano ESP32 |
 
 | Command | For |
 |---|---|
@@ -150,7 +150,8 @@ Rules:
 
 ## Traps we already fell into
 
-- **`digitalWrite` before `pinMode` does nothing** in core 3.x. The simulator shows a hint. Do not "repair" the hint, repair the sketch.
+- **`digitalWrite` before `pinMode` does nothing** in core 3.x. The simulator shows a hint. Do not "repair" the hint, repair the sketch. The same after `analogWrite()` or `tone()` at that pin, but only on the newer chips: the first ESP32 is more friendly here than a real one, so that old projects stay as they are.
+- **A number is not always a GPIO.** On the Arduino Nano ESP32, a sketch and its libraries write the number of the pin on the board. The runtime knows only GPIOs inside: translate with `gpioOf()` where a number comes from the sketch, and with `numberOf()` where one goes back.
 - **Libraries pass arrays whose length is known only at run time** to `print` and `println`. Templates cannot take them, so `Print.h` lists every type.
 - **On a computer, `strstr` and its relatives return `const char *`**, on the board `char *`. `runtime/include/board_strings.h` is put in front of every C++ file for this.
 - **System calls only in `runtime/src/port.cpp`.** Windows has no `poll.h`, `unistd.h` or Unix sockets. Any other file that uses them breaks Windows, and nobody sees it on a Mac.
