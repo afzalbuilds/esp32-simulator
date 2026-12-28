@@ -129,6 +129,7 @@ Good to know:
 
 | | Mac with an Apple chip | Windows, Linux, Mac with an Intel chip |
 |---|---|---|
+| Our automatic tests: the port, an upload, the Serial Monitor, and the small programs that the Arduino IDE starts for them | Pass | Pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) |
 | Arduino IDE 2.3.8: find the board, upload, Serial Monitor | Works | **Not tested yet** |
 | arduino-cli 1.4.1: the same | Works | **Not tested yet** |
 | esptool 3.0 for Python | Works | **Not tested yet** |

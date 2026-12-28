@@ -83,7 +83,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 - **Other boards**, for example ESP32-S3, ESP32-C3 or Arduino Uno. The board here is an ESP32 DevKit V1 with 30 pins
 - Camera, I2S sound, Ethernet, USB, Matter, Zigbee
 - Updates over Wi-Fi (`ArduinoOTA`, `Update`, updates from Arduino Cloud). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` and [updates from Arduino Cloud](UPLOAD.md#with-arduino-cloud) work too
-- Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It was tested only on a Mac with an Apple chip. With Docker it is not possible
+- Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). So far, these programs were tried with it only on a Mac with an Apple chip. With Docker it is not possible
 - Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Use updates over the air for that
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
 - Interrupts from the PWM that the board makes itself. The pulse counter does count these pulses, and `pulseIn()` measures them
