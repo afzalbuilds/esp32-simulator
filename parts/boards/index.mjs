@@ -3,7 +3,7 @@
 //   name               in the page, and in circuit.json as the setting "model" of the board
 //   maker, from        who makes it, and the page with its pins
 //   chip               see chips.mjs. arduino: its name for the Arduino IDE (esp32:esp32:...). macro: ARDUINO_... for the sketch, if that is another word
-//   flash, psram       megabytes
+//   flash, psram       megabytes. schemes: how the flash memory can be shared, see schemes.mjs. Without it: what all boards with 4 MB can do
 //   left, right        the pins as printed on the board, from the top to the bottom: "D4=6" is the pin D4 with GPIO 6. Two pins with the same name get .1 and .2
 //   hidden             pins that lead only to something on the board: { name: { gpio, x, y } }. inside: GPIOs for things on the board that the simulator does not need
 //   names              the names of pins that a sketch can use
@@ -37,13 +37,15 @@ function complete(b) {
   });
   for (const [name, { gpio: n, x, y }] of Object.entries(b.hidden || {})) { pins[name] = { x, y, side: 'right', label: name, hidden: true, kind: 'gpio' }; gpio[name] = n; if (!printed.has(n)) printed.set(n, name); }
   const all = kind => Object.keys(pins).filter(name => pins[name].kind === kind);
-  return { macro: b.arduino, usb: false, ...b, chip, chipId: b.chip, numbered, names, pins, gpio, printed, grounds: all('ground'), plus3: all('3.3 V'), plus5: all('5 V'), size: [b.width, b.height] };
+  return { macro: b.arduino, usb: false, schemes: 'default default_ffat min_spiffs no_ota huge_app', ...b, chip, chipId: b.chip, numbered, names, pins, gpio, printed, grounds: all('ground'), plus3: all('3.3 V'), plus5: all('5 V'), size: [b.width, b.height] };
 }
 
 export const boards = new Map([devkit, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, complete(b)]));
 export const usual = devkit.name;
 /** The board of a circuit: the data for its setting "model". */
 export const boardOf = part => boards.get(part?.props?.model) || boards.get(usual);
+/** The same for a whole circuit. */
+export const boardIn = circuit => boardOf(circuit?.parts?.find?.(p => p?.type === 'board'));
 /** The number of the GPIO behind a printed name, or null: "D4" → 6 */
 export const gpioOf = (name, board) => board.gpio[name] ?? null;
 /** The other way: 6 → "D4", or undefined when no pin of the board has this GPIO. */

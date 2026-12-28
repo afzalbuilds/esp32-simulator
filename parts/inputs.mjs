@@ -12,7 +12,7 @@ export const slideSwitch = {
 
 const joy = row({ gnd: 'GND', vcc: '+5V', vrx: 'VRx', vry: 'VRy', sw: 'SW' }, 'left', 8, 34, 28);
 export const joystick = {
-  type: 'joystick', label: 'Joystick', group: 'Inputs', size: [220, 180], pins: joy, props: {}, input: { x: 0, y: 0, pressed: false },
+  type: 'joystick', label: 'Joystick', group: 'Inputs', size: [220, 180], pins: joy, analog: ['vrx', 'vry'], props: {}, input: { x: 0, y: 0, pressed: false },
   solve(c, p) { for (const [pin, v] of [['vrx', p.input.x], ['vry', p.input.y]]) { const share = 0.5 + v / 200; c.resistor('vcc', pin, 10000 * (1 - share) + 1); c.resistor(pin, 'gnd', 10000 * share + 1); } if (p.input.pressed) c.resistor('sw', 'gnd', 0.1); },
   measure: () => ({}), view: (m, p) => ({ x: p.input.x, y: p.input.y, pressed: !!p.input.pressed }),
   draw: () => `${pcb(220, 180, '#22282b')}${pads(joy)}<circle cx="142" cy="78" r="56" fill="#0d1113" stroke="#4d585d" stroke-width="4"/>

@@ -3,6 +3,7 @@ import { boardOf, factsOf, notReal } from '/parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { makeEditor } from '/web/editor.mjs';
+import { curve } from '/parts/wires.mjs';
 import { makePanels } from '/web/panels.mjs';
 import { makeReal } from '/web/real.mjs';
 
@@ -76,7 +77,6 @@ const marks = list => editor.mark(list.filter(p => p.file === current).map(p => 
 // ---------- drawing ----------
 const titleOf = p => parts[p.type].title?.(p) ?? parts[p.type].label, boardPart = () => [...items.values()].find(i => i.part.type === 'board')?.part;
 const pinAt = end => { const [id, ...rest] = end.split('.'), p = items.get(id)?.part, q = p && pinsOf(p)[rest.join('.')]; return q && { x: p.x + q.x, y: p.y + q.y, side: q.side }; };
-const out = { left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
 /** A wire with corner points ("via" in circuit.json) has straight lines and round corners. Other wires are curves. */
 function wirePath(a, b, via) {
   if (via?.length) {
@@ -87,8 +87,8 @@ function wirePath(a, b, via) {
     }
     return `${d}L${b.x} ${b.y}`;
   }
-  const far = Math.hypot(a.x - b.x, a.y - b.y), k = Math.min(150, 26 + far * 0.38), [ax, ay] = out[a.side], [bx, by] = b.side ? out[b.side] : [0, 0];
-  return `M${a.x} ${a.y}C${a.x + ax * k} ${a.y + ay * k} ${b.x + bx * k} ${b.y + by * k} ${b.x} ${b.y}`;
+  const [p, q, r, s] = curve(a, b).map(c => c.join(' '));
+  return `M${p}C${q} ${r} ${s}`;
 }
 function drawAll(fit = true) {
   $('#layer-parts').innerHTML = [...items.values()].map(({ part: p }) => {
@@ -199,10 +199,10 @@ const state = () => JSON.stringify([circuit(), project.files]);
 function takeBoard(model) {
   if (boardPart() && boardOf(boardPart()).name === model) return;
   const from = first?.then === state() ? first.circuit : circuit(), old = from.parts.find(p => p.type === 'board');
-  const r = old && boardOf(old).name === model ? { circuit: from, write: [], lost: [] } : changeBoard(from, model);
+  const r = old && boardOf(old).name === model ? { circuit: from, write: [], lost: [] } : changeBoard(from, model, true);
   for (const p of r.circuit.parts) { const was = items.get(p.id)?.part; items.set(p.id, { part: Object.assign(create(p), was && p.type !== 'board' ? { view: was.view, input: was.input } : {}) }); }
   wires = r.circuit.wires; selected = { part: boardPart().id }; first = { circuit: from, then: state() };
-  drawAll(); $('#hints').replaceChildren(); told = changeInWords(r); if (told) hint(told);   // the older hints were about another board
+  drawAll(); $('#hints').replaceChildren(); told = changeInWords(r, Object.values(project.files).join('\n')); if (told) hint(told);   // the older hints were about another board
   real.fit();
   circuitChanged();
 }

@@ -3,6 +3,7 @@
 //   type, label, group   name in circuit.json, name in the page, menu group
 //   size                 width and height of the drawing
 //   pins                 x and y in the drawing, `side` is where a wire leaves, `label` is what the real part shows
+//   analog               names of the pins that need an analog pin of the board. The page uses it when the user chooses another board.
 //   props                settings of the part, changed in the panel "Part"
 //   input                values that the user changes while the sketch runs, such as "pressed"
 //   solve(c, p)          adds the electrical behaviour. Pins are used by name:

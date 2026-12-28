@@ -1,6 +1,6 @@
 import { moveSlider, set, slider, text } from './shared.mjs';
 export default {
-  type: 'potentiometer', label: 'Slider (potentiometer)', group: 'Inputs', size: [190, 92],
+  type: 'potentiometer', label: 'Slider (potentiometer)', group: 'Inputs', size: [190, 92], analog: ['sig'],
   pins: { gnd: { x: 60, y: 86, side: 'bottom', label: 'GND' }, sig: { x: 95, y: 86, side: 'bottom', label: 'SIG' }, vcc: { x: 130, y: 86, side: 'bottom', label: 'VCC' } },
   props: { name: { label: 'Name', value: 'Slider' } },
   input: { value: 50 },
