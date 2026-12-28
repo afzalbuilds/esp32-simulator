@@ -25,6 +25,7 @@
     { "part": "servo1.angle", "above": 87, "within": 1500 },
     { "wait": "Door closed", "within": 5000 },
     { "part": "servo1.angle", "below": 3, "within": 1500 },
+    { "pause": 600 },
     { "set": "keypad1.key", "to": "9" },
     { "wait": "*" },
     { "set": "keypad1.key", "to": "" },
