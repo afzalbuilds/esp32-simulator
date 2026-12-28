@@ -145,7 +145,7 @@ With **No OTA**, **Huge APP** and **Maximum APP**, a board cannot get a new firm
 
 ## What was tested
 
-**ESP32 DevKit V1:** All its 58 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the seven newest (60 to 66) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows and with Ubuntu (Intel) run the first 51 of them after every change. So these things work:
+**ESP32 DevKit V1:** All its 58 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the seven newest (60 to 66) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run the first 51 of them, too, and repeat that after every change. So these things work:
 
 Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · all 63 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over a web page of the board (`Update`).
 
@@ -184,9 +184,8 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 **Not tested yet:**
 
 - Parts on a real board, side by side. Nothing was connected to the board in our comparison
-- A Mac with an Intel chip. The chip program is the same file for all computers, and the other programs come from Arduino and Espressif, but nobody has tried it there
-- A Windows or Linux computer at home, with a virus scanner. Only GitHub's computers have run it
-- The newer chips on Windows and Linux, and on a slow computer
+- A Windows or Linux computer at home, with a virus scanner, and a Mac with an Intel chip at home. Only GitHub's computers have run it there
+- The newer chips on Windows, on Linux, on a Mac with an Intel chip, and on a slow computer
 - Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one
 - Updates over Wi-Fi from the real Arduino Cloud. With a stand-in for it they work, see [And Arduino Cloud?](UPLOAD.md#and-arduino-cloud)
 

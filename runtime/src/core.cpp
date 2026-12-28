@@ -525,8 +525,8 @@ static std::atomic<uint64_t> tooEarly[kPins];
 static std::atomic<bool> wasOutput[kPins];   // a library changes the direction all the time, for example for a sensor with one data wire
 static void writeTick() {
   for (int pin = 0; pin < kPins; pin++) {
-    uint64_t since = tooEarly[pin];
-    if (!since || realMicros() - since < 500000 || !tooEarly[pin].compare_exchange_strong(since, 0)) continue;
+    uint64_t since = tooEarly[pin];   // it can be a microsecond in the future, so never calculate "now - since"
+    if (!since || realMicros() < since + 500000 || !tooEarly[pin].compare_exchange_strong(since, 0)) continue;
     if (strict() && taken[pin]) { hint("digitalWrite on GPIO %d has no effect, because analogWrite(), ledcAttach() or tone() took the pin. Call pinMode(%d, OUTPUT) again.", pin, numberOf(pin)); continue; }
     if (isOutput(static_cast<uint8_t>(pin))) continue;
     if (pins[pin].mode == INPUT && pins[pin].output) hint("digitalWrite on GPIO %d has no effect, because the pin is an input. For the pull-up resistor use pinMode(%d, INPUT_PULLUP).", pin, numberOf(pin));

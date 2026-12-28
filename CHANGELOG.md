@@ -49,7 +49,7 @@
 - A board can get a new firmware over its own web page (`Update`), restart, and run it.
 - The board can also update itself over Wi-Fi with the library of Arduino Cloud. This was tested only with a stand-in for Arduino Cloud.
 - Several `.ino` files are put together, as in the Arduino IDE.
-- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. Each kind of chip has one file, the same for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip. The first ESP32 also on Linux on ARM in a container, and on Windows and Linux on GitHub's computers. Not tested yet: a Mac with an Intel chip.
+- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. Each kind of chip has one file, the same for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip. The first ESP32 also on Linux on ARM in a container, and on Windows, Linux and a Mac with an Intel chip on GitHub's computers.
 - **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.
 - For developers: `node test/run.mjs --real` runs all examples in this mode.
 
@@ -81,6 +81,7 @@ In the usual way:
 - `LittleFS.usedBytes()`, `Serial.baudRate()`, the reasons for a lost Wi-Fi connection and the limits of timers and ESP-NOW are the ones of the board.
 - The pulse counter counts pulses that the sketch makes itself, and `pulseIn()` measures them.
 - `ledcFade` gives a hint: it stops a real board with version 3.3.7 of the ESP32 core.
+- The hint "Call pinMode(18, OUTPUT) first" does not come by mistake any more when `pinMode()` follows at once. That was very rare.
 
 Also new, in both modes:
 
