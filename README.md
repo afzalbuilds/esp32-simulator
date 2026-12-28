@@ -1,4 +1,4 @@
-# ESP32 Simulator
+# Tuts ESP32 Simulator
 
 Runs Arduino sketches for the ESP32 on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
 
@@ -35,7 +35,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal.
 | System | State |
 |---|---|
 | Mac with an Apple chip | Tested. The simulator is made and used on such a Mac |
-| Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
+| Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 
 ## The examples

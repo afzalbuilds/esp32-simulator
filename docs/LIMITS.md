@@ -15,7 +15,7 @@ The simulator does not copy the chip. It compiles your sketch for your computer 
 - PubSubClient 2.8 with `WiFiClientSecure`, the right and a wrong certificate
 - Interrupts from a pin, and UDP as a client
 - Two boards in two browser windows
-- All of this on Windows, Ubuntu and both kinds of Mac, on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml) after every change
+- All of this on Windows, Ubuntu and both kinds of Mac, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml) after every change
 
 ## Not tested yet
 

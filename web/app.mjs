@@ -287,7 +287,7 @@ async function openProject(folder, name) {
   if (status === 'running' || status === 'building') await quiet('stop');
   project = await r.json(); selected = null; saved = true;
   items = new Map(project.circuit.parts.map(p => [p.id, { part: create(p) }])); wires = project.circuit.wires;
-  $('#project').value = `${folder}/${name}`; document.title = `${project.circuit.title || name} – ESP32 Simulator`;
+  $('#project').value = `${folder}/${name}`; document.title = `${project.circuit.title || name} – Tuts ESP32 Simulator`;
   history.replaceState(null, '', `?${folder === 'projects' ? 'project' : 'example'}=${name}`);
   log.replaceChildren(); $('#hints').replaceChildren(); problems([], '');
   showFile(Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();

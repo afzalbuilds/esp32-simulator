@@ -2,6 +2,7 @@
 
 ## Next version (not released yet)
 
+- **New name: Tuts ESP32 Simulator.** The project was called "ESP32 Simulator" before. The old address on GitHub still leads here.
 - **Arduino Cloud:** the complete library `ArduinoIoTCloud` 2.10.0 builds and runs. In 0.1.0 it did not compile. With placeholder keys, the Arduino server refuses the login, as it should. A login with a real key is not tested yet.
 - **Windows, Linux, Mac with an Intel chip:** all tests pass there now. They run on GitHub's computers after every change.
 - **Mac:** `delay()` is exact now. macOS saves energy and made short pauses longer: `delay(20)` took 28 milliseconds, and in energy saving mode up to 170.
