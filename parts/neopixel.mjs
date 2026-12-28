@@ -11,6 +11,13 @@ const place = (p, i) => {
 };
 /** The eye sees weak light much brighter than its number says. */
 const seen = v => Math.round(255 * (v / 255) ** 0.45);
+/** Shows light number i of the colors "rrggbbrrggbb…" in the drawing. Some boards have such a light, too: see board.mjs. */
+export function shine(led, glow, colors, i = 0) {
+  const [r, g, b] = [0, 2, 4].map(k => parseInt(colors.slice(i * 6 + k, i * 6 + k + 2) || '0', 16)), most = Math.max(r, g, b);
+  const full = v => most ? Math.round(255 * v / most) : 0, share = seen(most) / 255, mix = v => Math.round(full(v) * share + 201 * (1 - share));
+  led.setAttribute('fill', most ? `rgb(${mix(r)},${mix(g)},${mix(b)})` : '#c9cfcc');
+  glow.setAttribute('fill', `rgb(${full(r)},${full(g)},${full(b)})`); glow.style.opacity = most ? 0.75 * share : 0;
+}
 export default {
   type: 'neopixel', label: 'NeoPixel LEDs (WS2812)', group: 'Lights and sound', size,
   pins: p => { const [w, h] = p ? size(p) : [396, 116]; return Object.fromEntries(Object.entries(pins).map(([k, q], i) => [k, { ...q, x: w / 2 - 66 + i * 44, y: h - 8 }])); },
@@ -34,11 +41,6 @@ export default {
     const c = p.view.colors || '';
     if (root.last === c) return;
     root.last = c;
-    for (const led of root.querySelectorAll('[data-led]')) {
-      const i = +led.dataset.led * 6, [r, g, b] = [0, 2, 4].map(k => parseInt(c.slice(i + k, i + k + 2) || '0', 16)), most = Math.max(r, g, b), glow = root.querySelector(`[data-glow="${led.dataset.led}"]`);
-      const full = v => most ? Math.round(255 * v / most) : 0, share = seen(most) / 255, mix = v => Math.round(full(v) * share + 201 * (1 - share));
-      led.setAttribute('fill', most ? `rgb(${mix(r)},${mix(g)},${mix(b)})` : '#c9cfcc');
-      glow.setAttribute('fill', `rgb(${full(r)},${full(g)},${full(b)})`); glow.style.opacity = most ? 0.75 * share : 0;
-    }
+    for (const led of root.querySelectorAll('[data-led]')) shine(led, root.querySelector(`[data-glow="${led.dataset.led}"]`), c, +led.dataset.led);
   }
 };

@@ -209,9 +209,12 @@ export class Logic {
       for (let i = 0; i < text.length; i += 1000) this.board.send(`V ${port.number} ${text.slice(i, i + 1000)}`);
     }
   }
+  /** Returns false when no light hears these colors. */
   colors(k, data) {
     k = this.line(k);
-    for (const c of this.chips) if (c.kind.colors && c.net.din.k === k && c.p.mem.on) { const rest = c.kind.colors(c.p, data, c.api); if (rest?.length && c.net.dout) this.colors(c.net.dout.k, rest); }
+    const all = this.chips.filter(c => c.kind.colors && c.net.din.k === k);
+    for (const c of all) if (c.p.mem.on) { const rest = c.kind.colors(c.p, data, c.api); if (rest?.length && c.net.dout) this.colors(c.net.dout.k, rest); }
+    return all.length > 0;
   }
   tick() { for (const c of this.chips) c.kind.tick?.(c.p, c.api); }
 }

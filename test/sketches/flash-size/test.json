@@ -1,0 +1,28 @@
+{ "onlyReal": "only the real firmware has a size", "tests": [
+  { "name": "16 MB", "model": "ESP32-S3-DevKitC-1", "steps": [
+    { "erase": true },
+    { "scheme": "16M Flash (3MB APP/9.9MB FATFS)" },
+    { "run": true },
+    { "wait": "Flash memory: 16 MB.", "within": 30000 },
+    { "wait": "The sketch has 3072 KB." },
+    { "wait": "FFat has " },
+    { "wait": "KB: there is room.", "within": 30000 }
+  ] },
+  { "name": "8 MB", "model": "ESP32-C6-DevKitC-1", "steps": [
+    { "erase": true },
+    { "scheme": "8M with spiffs (3MB APP/1.5MB SPIFFS)" },
+    { "run": true },
+    { "wait": "Flash memory: 8 MB.", "within": 30000 },
+    { "wait": "The sketch has 3264 KB." },
+    { "wait": "LittleFS has 1536 KB: there is room.", "within": 30000 },
+    { "file": "littlefs/note.txt", "has": "there is room" }
+  ] },
+  { "name": "8 MB, as usual", "model": "ESP32-C6-DevKitC-1", "steps": [
+    { "wait": "Flash memory: 8 MB.", "within": 30000 },
+    { "wait": "The sketch has 1280 KB." }
+  ] },
+  { "name": "8 MB of a XIAO", "model": "XIAO ESP32S3", "steps": [
+    { "wait": "Flash memory: 8 MB.", "within": 30000 },
+    { "wait": "The sketch has 3264 KB." }
+  ] }
+] }

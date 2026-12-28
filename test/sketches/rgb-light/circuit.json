@@ -1,0 +1,1 @@
+{ "title": "The light with a chip inside", "parts": [{ "id": "board", "type": "board", "x": 330, "y": 60, "props": { "model": "ESP32-S3-DevKitC-1" } }], "wires": [] }

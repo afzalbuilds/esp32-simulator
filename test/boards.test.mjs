@@ -18,16 +18,19 @@ import { Circuit } from '../server/circuit.mjs';
 import { tidy } from '../server/projects.mjs';
 import { Session } from '../server/session.mjs';
 
-const folder = mkdtempSync(join(tmpdir(), 'simulator-boards-')), c3 = boards.get('XIAO ESP32C3'), s3 = boards.get('XIAO ESP32S3'), c6 = boards.get('XIAO ESP32C6');
+const folder = mkdtempSync(join(tmpdir(), 'simulator-boards-')), c3 = boards.get('XIAO ESP32C3'), s3 = boards.get('XIAO ESP32S3'), c6 = boards.get('XIAO ESP32C6'), devkitC = boards.get('ESP32-DevKitC V4'), devkitS3 = boards.get('ESP32-S3-DevKitC-1'), devkitC3 = boards.get('ESP32-C3-DevKitM-1'), devkitC6 = boards.get('ESP32-C6-DevKitC-1'), mini = boards.get('ESP32-C3 SuperMini');
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 for (const b of boards.values()) test(`${b.name}: its pins fit its chip and its picture`, () => {
   const { chip } = b, all = range(chip.gpio), flash = range(chip.flash), shown = Object.entries(b.pins).filter(([, p]) => !p.hidden), numbers = shown.map(([name]) => b.gpio[name]).filter(n => n !== null);
-  for (const [name, n] of [...Object.entries(b.gpio), ...Object.entries(b.names)]) if (n !== null) assert.ok(all.includes(n) && !flash.includes(n), `${name} is GPIO ${n}`);
+  for (const [name, n] of [...Object.entries(b.gpio), ...Object.entries(b.names)]) if (n !== null) assert.ok(all.includes(n), `${name} is GPIO ${n}`);
+  for (const n of Object.values(b.names)) assert.ok(!flash.includes(n), `a sketch has a name for GPIO ${n}, but that belongs to the flash memory`);
+  for (const [name, p] of shown) assert.equal(p.kind === 'memory', [...flash, ...range(b.memory)].includes(b.gpio[name]), `${name} is for the memory`);
+  for (const [name] of shown) if (/^\d+$/.test(name)) assert.equal(b.gpio[name], +name); else if (b.gpio[name] === null && !name.startsWith('NC')) assert.notEqual(b.pins[name].kind, 'nothing', `${name} is not known`);
   assert.equal(new Set(numbers).size, numbers.length, 'two pins have the same GPIO');
   for (const [name, p] of shown) assert.ok(p.x > 0 && p.x < b.size[0] && p.y > 0 && p.y < b.size[1], `${name} is outside of the picture`);
   for (const [name] of shown) if (name in b.names) assert.equal(b.names[name], b.gpio[name], `${name} in a sketch is another pin than ${name} on the board`);
-  assert.ok(b.grounds.length && b.plus3.length && b.plus5.length && b.printed.has(b.boot) && (!b.led || b.printed.has(b.led.gpio)));
+  assert.ok(b.grounds.length && b.plus3.length && b.plus5.length && b.printed.has(b.boot) && (!b.led || b.printed.has(b.led.gpio)) && (!b.rgb || b.printed.has(b.rgb.gpio)));
   for (const part of b.carries || []) for (const pin of Object.values(part.pins)) assert.ok(pin in b.pins, pin);
   assert.ok(factsOf(b).every(f => /^[A-Za-z].*\.$/.test(f) && !/undefined|null|NaN/.test(f)), factsOf(b).join('\n'));
   assert.ok(!/undefined|NaN/.test(b.draw()));
@@ -87,7 +90,12 @@ test('another board: the buses go to the usual pins, and an analog input stays o
     assert.ok(range(b.chip.adc1).includes(gpioOf(at(r, 'pot1.sig'), b)), `${b.name}: the slider needs an analog pin`);
     assert.match(changeInWords(r), /^The XIAO ESP32\w+ has other pins\. In the sketch, write D\d+ instead of /);
   }
-  assert.throws(() => changeBoard(old, 'XIAO'), /There is no board "XIAO". The boards are: ESP32 DevKit V1, XIAO ESP32C3/);
+  assert.throws(() => changeBoard(old, 'XIAO'), /There is no board "XIAO". The boards are: ESP32 DevKit V1, .*, XIAO ESP32C6\.$/);
+  // Without a USB serial port, the first serial port belongs to the Serial Monitor. Another device gets the pins of the second one, as Serial1.begin(9600) takes them.
+  for (const b of [devkitC, devkitS3, devkitC3, devkitC6]) {
+    const r = changeBoard(old, b.name);
+    assert.deepEqual(['oled1.sda', 'oled1.scl', 'sd1.sck', 'sd1.miso', 'sd1.mosi', 'gps1.tx'].map(e => gpioOf(at(r, e), b)), [...['SDA', 'SCL', 'SCK', 'MISO', 'MOSI'].map(n => b.names[n]), b === devkitC ? 16 : b.chip.uart[1][0]], b.name);
+  }
 });
 test('another board: the pins of a bus are only named when the sketch has their numbers', () => {
   const tft = { parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'tft1', type: 'tft' }, { id: 'oled1', type: 'oled' }], wires: [['tft1.cs', 'D5'], ['tft1.reset', 'D4'], ['tft1.dc', 'D2'], ['tft1.mosi', 'D23'], ['tft1.sck', 'D18'], ['oled1.sda', 'D21'], ['oled1.scl', 'D22']].map(([from, to]) => ({ from, to: `board.${to}` })) };
@@ -152,7 +160,10 @@ const wrong = [
   [c3, 'Serial2.begin(9600);', /has no Serial2\. For another device use Serial1\.begin\(9600, SERIAL_8N1, D7, D6\)/], [s3, 'Serial.begin(9600, SERIAL_8N1, 16, 17);', /Serial is the USB socket\. It has no pins/],
   [c3, 'esp_sleep_enable_ext0_wakeup(GPIO_NUM_3, 0);', /The ESP32-C3 cannot do that\. Write esp_deep_sleep_enable_gpio_wakeup\(1ULL << D1/], [c6, 'esp_sleep_enable_ext0_wakeup(GPIO_NUM_3, 0);', /The ESP32-C6 cannot do that\. Write esp_sleep_enable_ext1_wakeup\(1ULL << D1/],
   [c3, 'esp_sleep_enable_ext1_wakeup(1ULL << 3, ESP_EXT1_WAKEUP_ANY_HIGH);', /The ESP32-C3 cannot do that/], [c3, 'Wire1.begin();', /has only one I2C bus: Wire/, '#include <Wire.h>\n'],
-  [s3, 'SPIClass other(VSPI);', /Write FSPI, or use SPI/, '#include <SPI.h>\n'], [c6, 'pinMode(D12, OUTPUT);', /The XIAO ESP32C6 has these pins: D0 to D10\. Analog: A0, A1, A2/], [boards.get(usual), 'pinMode(D4, OUTPUT);', /names of pins are from another board/]
+  [s3, 'SPIClass other(VSPI);', /Write FSPI, or use SPI/, '#include <SPI.h>\n'], [c6, 'pinMode(D12, OUTPUT);', /The XIAO ESP32C6 has these pins: D0 to D10\. Analog: A0, A1, A2/], [boards.get(usual), 'pinMode(D4, OUTPUT);', /names of pins are from another board/],
+  [devkitC, 'digitalWrite(LED_BUILTIN, HIGH);', /has no LED for the sketch\. Connect one with a pin and use its number, for example 4/], [devkitC3, 'Serial2.begin(9600);', /has no Serial2\. For another device use Serial1\.begin\(9600, SERIAL_8N1, 18, 19\)/],
+  [mini, 'Serial.begin(9600, SERIAL_8N1, 4, 5);', /Serial is the USB socket\. .*Serial1\.begin\(9600, SERIAL_8N1, 20, 21\)/], [mini, 'pinMode(D4, OUTPUT);', /names of pins are from another board\. For the ESP32 write the number of the GPIO/],
+  [devkitC6, 'esp_sleep_enable_ext0_wakeup(GPIO_NUM_3, 0);', /The ESP32-C6 cannot do that\. Write esp_sleep_enable_ext1_wakeup\(1ULL << 2,/]
 ];
 test('wrong for this board: the message says what to write instead', { skip: !compiler && 'no compiler' }, async () => {
   await Promise.all(wrong.map(async ([b, line, says, top = ''], i) => {
@@ -168,6 +179,7 @@ test('a library that does not work on a real board with this chip: the page says
   for (const next of ['2.3.9', '2.4', '3.0.0']) assert.equal(say('OneWire', next, c6), '', `nobody has tried version ${next}`);
   assert.match(say('TFT_eSPI', '2.5.43', s3), /two more lines.*#define USE_FSPI_PORT and #define TFT_MISO D9$/); assert.match(say('TFT_eSPI', '2.5.43', s3, '#define USE_FSPI_PORT\n'), /two more lines/);
   assert.equal(say('TFT_eSPI', '2.5.43', s3, '#define USE_FSPI_PORT\n#define TFT_MISO D9\n'), ''); assert.match(say('TFT_eSPI', '2.5.43', s3, '// #define USE_FSPI_PORT\n#define TFT_MISO D9\n'), /two more lines/);
+  assert.match(say('TFT_eSPI', '2.5.43', devkitS3), /#define TFT_MISO 13$/);
   assert.match(say('TFT_eSPI', '2.5.43', c3), /four more lines.*docs\/BOARDS\.md/); assert.equal(say('TFT_eSPI', '2.5.43', c3, '#include <soc/soc.h>\n#undef REG_SPI_BASE\n#define REG_SPI_BASE(i) DR_REG_SPI2_BASE\n#define TFT_MISO D9'), ''); assert.match(say('TFT_eSPI', '2.5.43', c6), /does not know the ESP32-C6.*Adafruit ILI9341/);
   // The words of the compiler of the Arduino IDE get the same explanations, each one only once.
   const errors = explainAll([4, 5].map(line => ({ file: 'sketch.ino', line, text: "'BluetoothSerial' does not name a type" })), { 'sketch.ino': '' }, c3);
@@ -208,13 +220,22 @@ test('a board has only its own Partition Schemes', () => {
   assert.match(said('XIAO ESP32C3', 'Big'), /"scheme" cannot be "Big"/); assert.match(said('XIAO', everyScheme[0]), /"model" cannot be "XIAO"/);
 });
 
+/** The names in the menu of the Arduino IDE, where they are not the same as the short name for arduino-cli. */
+const inIde = { 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module' };
 test('docs/BOARDS.md says the same as the data', () => {
   const text = readFileSync(join(root, 'docs', 'BOARDS.md'), 'utf8'), rows = text.split('\n').filter(l => l.startsWith('| ')).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
   for (const b of boards.values()) {
-    const row = rows.find(r => r[0].startsWith(`**${b.name}**`)); assert.ok(row, b.name);
-    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, `${b.flash} MB`, b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.real ? 'Yes' : 'Not yet'], b.name);
-    assert.ok(rows.some(r => r[1] === b.arduino || (b.name === usual && r[1] === 'DOIT ESP32 DEVKIT V1')), `${b.name} in the Arduino IDE`);
+    const row = rows.find(r => r[0] === `**${b.name}**, ${Object.values(b.pins).filter(p => !p.hidden).length} pins`); assert.ok(row, b.name);
+    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, `${b.flash} MB`, b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.real ? 'Yes' : 'Not yet'], b.name);
+    assert.ok(rows.some(r => r[1] === (inIde[b.arduino] || b.arduino)), `${b.name} in the Arduino IDE`);
   }
+  // The boards with numbers: one column for boards with the same pins.
+  const inWords = pins => { const all = [...new Set(range(pins))].filter(n => n >= 0).sort((a, z) => a - z), out = []; for (let i = 0, j; i < all.length; i = j + 1) { for (j = i; all[j + 1] === all[j] + 1;) j++; out.push(...(j - i > 1 ? [`${all[i]} to ${all[j]}`] : all.slice(i, j + 1))); } return out.join(', ') || 'None'; };
+  const numbered = [[boards.get(usual), devkitC], [devkitS3, boards.get('ESP32-S3-DevKitC-1 v1.1')], [devkitC3, mini], [devkitC6]], cells = name => rows.find(r => r[0] === name)?.slice(1), of = names => b => names.split(' ').map(n => b.names[n]).join(', ');
+  for (const [name, say] of [['I2C: SDA, SCL', of('SDA SCL')], ['SPI: SCK, MISO, MOSI, SS', of('SCK MISO MOSI SS')], ['TX, RX', of('TX RX')], ['`Serial1` without a choice: RX, TX', b => b.chip.uart[1].join(', ')], ['Analog', b => inWords(b.chip.adc1)],
+    ['Analog, but not while Wi-Fi is on', b => inWords(b.chip.adc2?.why === 'wifi' ? b.chip.adc2.pins : '')], ['Touch', b => inWords(b.chip.touch)], ['Wakes up from deep sleep', b => inWords(b.chip.wake.ext0 || b.chip.wake.gpio)], ['Button BOOT', b => `${b.boot}`], ['The chip reads them when it starts', b => inWords(`${b.boot} ${b.chip.start}`)]])
+    for (const [i, list] of numbered.entries()) for (const b of list) assert.equal(cells(name)?.[i], say(b), `${name}: ${b.name}`);
+  assert.deepEqual(cells('Belong to the memory'), numbered.map(list => inWords(Object.entries(list.at(-1).pins).filter(([, p]) => p.kind === 'memory').map(([n]) => list.at(-1).gpio[n]).join(' '))));
   const does = (b, n) => [`GPIO ${n}`, range(b.chip.adc1).includes(n) && 'analog', range(b.chip.touch).includes(n) && 'touch'].filter(Boolean).join(', '), columns = [c3, s3, c6];
   for (let i = 0; i <= 10; i++) assert.deepEqual(rows.find(r => r[0] === `D${i}`)?.slice(2), columns.map(b => does(b, b.names[`D${i}`])), `D${i}`);
   for (const [pin, name] of [['D4', 'SDA'], ['D5', 'SCL'], ['D6', 'TX'], ['D7', 'RX'], ['D8', 'SCK'], ['D9', 'MISO'], ['D10', 'MOSI']]) { assert.equal(rows.find(r => r[0] === pin)[1], name); for (const b of columns) assert.equal(b.names[name], b.names[pin], `${b.name}: ${name}`); }

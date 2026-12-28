@@ -2,7 +2,7 @@ import { text } from '../shared.mjs';
 // DOIT ESP32 DEVKIT V1 with 30 pins, antenna at the top. Names as printed on the board. A project that chooses no board has this one.
 const width = 250;
 export default {
-  name: 'ESP32 DevKit V1', maker: 'DOIT', chip: 'esp32', arduino: 'esp32doit-devkit-v1', macro: 'ESP32_DEV', flash: 4, psram: 0,
+  name: 'ESP32 DevKit V1', maker: 'many makers', chip: 'esp32', arduino: 'esp32doit-devkit-v1', macro: 'ESP32_DEV', flash: 4, psram: 0,
   left: 'EN VP=36 VN=39 D34=34 D35=35 D32=32 D33=33 D25=25 D26=26 D27=27 D14=14 D12=12 D13=13 GND.1 VIN',
   right: 'D23=23 D22=22 TX0=1 RX0=3 D21=21 D19=19 D18=18 D5=5 TX2=17 RX2=16 D4=4 D2=2 D15=15 GND.2 3V3',
   hidden: { D0: { gpio: 0, x: 162, y: 402 } },   // only the BOOT button is on this pin

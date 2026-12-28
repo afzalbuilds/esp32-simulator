@@ -300,13 +300,13 @@ export class Session extends EventEmitter {
     }
     const [, a, b, c, d, e] = line.split(' '), n = +a;
     if (kind === 'k') { if (this.dirty) this.solve(); this.toSketch(`K ${a}`); }
-    else if (kind === 'M') { this.lonely(n); board.setPin(n, { mode: +b, duty: undefined, share: undefined, volts: undefined }); this.logic.pin(n, board.board.gpio[n].drive, +c); this.changed(); }
+    else if (kind === 'M') { if (!this.real || b !== '1') this.lonely(n); board.setPin(n, { mode: +b, duty: undefined, share: undefined, volts: undefined }); this.logic.pin(n, board.board.gpio[n].drive, +c); this.changed(); }
     else if (kind === 'W') { board.setPin(n, { output: +b, duty: undefined }); this.logic.pin(n, board.board.gpio[n].drive); this.changed(); }
     else if (kind === 'P') { board.setPin(n, { mode: 3, duty: +b, frequency: +c, share: undefined, volts: undefined }); this.changed(); }
     else if (kind === 'F') { if (b !== undefined) { board.setShare(n, +b, +c); this.show(); } else if (board.endShare(n)) this.changed(); }
     else if (kind === 'V') { board.setPin(n, { volts: b === undefined ? undefined : +b / 1000, duty: undefined, share: undefined }); this.changed(); }
     else if (kind === 'S') { this.logic.spi(n, +b, +c, Buffer.from(e || '', 'hex')); this.show(); }
-    else if (kind === 'Z') { this.logic.colors(board.nodeOf(n), Buffer.from(b || '', 'hex')); this.show(); }
+    else if (kind === 'Z') { if (!this.logic.colors(board.nodeOf(n), Buffer.from(b || '', 'hex'))) this.otherLight(n); this.show(); }
     else if (kind === 'U') { if (+d) this.uarts.set(n, { number: n, rx: +b, tx: +c, baud: +d }); else this.uarts.delete(n); }
     else if (kind === 'u') { const port = this.uarts.get(n); if (port) { this.logic.toUart(port, Buffer.from(b || '', 'hex')); this.show(); } }
     else if (kind === 'Q') this.toSketch(`J ${a} ${this.answer(b, line.split(' ').slice(3))}`);
@@ -326,11 +326,18 @@ export class Session extends EventEmitter {
     }
     else if (kind === 'R') { this.sendRouter(); this.tellExact(true); this.solve(true); this.toSketch('G'); }
   }
-  /** Small boards do not lead every GPIO of the chip to a pin. A sketch for another board then does nothing at all, and nobody sees why. */
+  /** Small boards do not lead every GPIO of the chip to a pin. A sketch for another board then does nothing at all, and nobody sees why.
+   *  The emulated chip says "input" for every pin when it starts. That is not the sketch, so nobody asks here then. */
   lonely(n) {
     const { model, nodeOfGpio } = this.circuit;
+    if (range(model.memory).includes(n)) this.hint(`GPIO ${n} belongs to the extra memory (PSRAM) of the ${model.name}. Do not use it. On a real board, this pin is not free.`);
     if (nodeOfGpio.has(n) || [model.inside, model.chip.flash, model.chip.usb].some(pins => range(pins).includes(n))) return;   // for those of the flash memory and of the USB socket the sketch itself has a message
     this.hint(`GPIO ${n} does not lead to a pin of the ${model.name}. Use one of its pins: ${pinsInWords([...model.printed.keys()].join(' '), model)}.`);
+  }
+  /** RGB_BUILTIN is a number of the ESP32 package. On some boards the light is at another pin. */
+  otherLight(n) {
+    const { rgb, name } = this.circuit.model;
+    if (rgb && n === rgb.builtin) this.hint(`RGB_BUILTIN is GPIO ${n}, but the light of the ${name} is at GPIO ${rgb.gpio}. Write rgbLedWrite(${rgb.gpio}, red, green, blue).`);
   }
   /** Questions of the sketch that need an answer from a part. */
   answer(kind, words) {

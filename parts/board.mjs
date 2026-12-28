@@ -1,5 +1,6 @@
 import { boardOf, boards, usual } from './boards/index.mjs';
 import { everyScheme } from './boards/schemes.mjs';
+import neopixel, { shine } from './neopixel.mjs';
 import { text } from './shared.mjs';
 // The ESP32 board. Its setting "model" says which one it is: see parts/boards. This file has what all of them share.
 
@@ -12,7 +13,7 @@ export default {
     for (const pin of more) c.resistor(ground, pin, 0.01);
     for (const pin of b.plus3) c.source(pin, ground, plus, 0.2);
     for (const pin of b.plus5) c.source(pin, ground, p.volts ? plus + 0.5 : 5, 0.3);
-    if (b.pins.EN) c.source('EN', ground, plus, 10000);
+    if (b.reset) c.source(b.reset, ground, plus, 10000);
     c.source(button, ground, plus, 10000);
     if (p.input.boot) c.resistor(button, ground, 0.1);
     for (const name of Object.keys(b.pins)) {
@@ -27,17 +28,21 @@ export default {
     if (light && p.gpio[b.led.gpio]) c.diode('led', b.led.on ? light : b.plus3[0], b.led.on ? ground : light, b.led.volts, b.led.ohms);   // the light on the board
   },
   measure(c, p) { const { led } = boardOf(p), io = led && p.gpio[led.gpio]; return { led: io && io.drive !== null ? c.current('led') * 1000 : 0 }; },
-  view(m, p) { const { led } = boardOf(p); return led ? { led: Math.min(1, Math.sqrt(Math.max(0, m.led) / (led.full ?? 920 * (3.3 - led.volts) / led.ohms))) } : {}; },
+  view(m, p) {
+    const { led } = boardOf(p);
+    return { ...(led ? { led: Math.min(1, Math.sqrt(Math.max(0, m.led) / (led.full ?? 920 * (3.3 - led.volts) / led.ohms))) } : {}), ...(p.rgb ? { colors: neopixel.view(null, p.rgb).colors } : {}) };   // p.rgb: the light with a chip inside, see server/circuit.mjs
+  },
   draw(p) {
     const b = boardOf(p);
     return `${b.draw()}${Object.entries(b.pins).filter(([, q]) => !q.hidden).map(([n, q]) => `<circle cx="${q.x}" cy="${q.y}" r="6.5" class="pad" data-level="${n}"/>${text(q.side === 'left' ? 25 : b.width - 25, q.y + 5, q.label, { anchor: q.side === 'left' ? 'start' : 'end', class: 'part-text light pin-name' })}`).join('')}`;
   },
   update(root, p) {
-    const { led } = boardOf(p), light = p.view.led || 0;
+    const { led, rgb } = boardOf(p), light = p.view.led || 0;
     if (led) {
       root.querySelector('[data-id=led]').setAttribute('fill', led.colors[+(light > 0.05)]);
       root.querySelector('[data-id=glow]').style.opacity = light * 0.75;
     }
+    if (rgb) shine(root.querySelector('[data-id=rgb]'), root.querySelector('[data-id=rgb-glow]'), p.view.colors || '');
     for (const pad of root.querySelectorAll('[data-level]')) pad.dataset.state = p.levels?.[pad.dataset.level] ?? '';
   }
 };

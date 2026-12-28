@@ -1,12 +1,20 @@
 // The ways out of deep sleep. Not every chip has all of them.
 #include <driver/rtc_io.h>
 
-#if CONFIG_IDF_TARGET_ESP32        // the pins that parts/boards/change.mjs gives to the wires of circuit.json
+#if ARDUINO_ESP32_DEV              // the pins that parts/boards/change.mjs gives to the wires of circuit.json
 const int LOW_PIN = 33, HIGH_PIN = 32;
-#elif CONFIG_IDF_TARGET_ESP32C3
+#elif ARDUINO_ESP32S3_DEV
+const int LOW_PIN = 4, HIGH_PIN = 7;
+#elif ARDUINO_ESP32C6_DEV
+const int LOW_PIN = 6, HIGH_PIN = 0;
+#elif ARDUINO_ESP32C3_DEV
+const int LOW_PIN = 3, HIGH_PIN = 0;
+#elif ARDUINO_XIAO_ESP32C3
 const int LOW_PIN = D1, HIGH_PIN = D2;
-#else
+#elif ARDUINO_XIAO_ESP32S3
 const int LOW_PIN = D0, HIGH_PIN = D1;
+#else
+const int LOW_PIN = D0, HIGH_PIN = D2;
 #endif
 RTC_DATA_ATTR int starts = 0;
 

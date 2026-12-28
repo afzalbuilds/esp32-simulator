@@ -72,7 +72,7 @@ export function tooBig(text, said, scheme, board = boardOf()) {
   if (area === 'dram') return `The variables of the sketch need ${more} bytes more memory than the ${board.chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
   if (area) return `The functions with IRAM_ATTR need ${more} bytes more than the ${board.chip.name} has for them. Use IRAM_ATTR only for short functions.`;
   if (!used || +used <= +most) return '';
-  const huge = Object.keys(schemesOf(board)).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, open "Flash memory", and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools${board === boardOf() ? ', with the board "ESP32 Dev Module"' : ''}.`;
+  const [huge, [, , flash]] = Object.entries(schemesOf(board)).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, open "Flash memory", and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools${board === boardOf() ? ', with the board "ESP32 Dev Module"' : ''}.${flash ? ` There, choose ${flash}MB as Flash Size first.` : ''}`;
   return `The sketch is too big for its place in the flash memory: it has ${mb(used)}, and there is room for ${mb(most)}. ${choose}`;
 }
 
@@ -121,7 +121,7 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   await keep(place, [folder, '.written', '.last.json']);
   await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
-  const schemes = schemesOf(board), [table, room] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`];
+  const schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
   const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, board.arduino).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary).then(() => true, () => false)) return { ...good(before.answer), same: true };

@@ -1,0 +1,13 @@
+{
+  "title": "A big sketch",
+  "about": "Too big for the usual place in the flash memory.",
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "board",
+      "x": 400,
+      "y": 60
+    }
+  ],
+  "wires": []
+}

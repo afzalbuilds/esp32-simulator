@@ -327,7 +327,16 @@ bool Ticker::active() const {
 }
 
 // ---------- pins ----------
+// Some boards have a light with a chip inside. RGB_BUILTIN is not the number of a pin. Only pinMode(), digitalWrite(), digitalRead() and rgbLedWrite() know it.
+static std::atomic<uint8_t> rgbValue;
+static bool isRgb(uint8_t pin) { return board.rgb >= 0 && pin == board.rgbName; }
+
 static bool badPin(uint8_t pin, const char *what) {
+  if (isRgb(pin)) {
+    const std::string name = board.rgb == board.rgbAt ? "RGB_BUILTIN" : std::to_string(board.rgbAt);
+    hint("%s does not work with RGB_BUILTIN. This light understands only colors: rgbLedWrite(%s, red, green, blue), each from 0 to 255. Libraries for such lights need its GPIO: %d.", what, name.c_str(), board.rgbAt);
+    return true;
+  }
   if (!among(board.gpio, pin)) {
     hint("%s: this board has no GPIO %d.", what, pin);
     return true;
@@ -497,6 +506,7 @@ void sim::portsChanged() {
 }
 
 void pinMode(uint8_t pin, uint8_t mode) {
+  if (isRgb(pin)) pin = static_cast<uint8_t>(board.rgb);
   if (badPin(pin, "pinMode")) return;
   checkpoint();
   if (among(board.readOnly, pin) && (mode & OUTPUT) == OUTPUT) { hint("GPIO %d can only read. It cannot be an OUTPUT.", pin); return; }
@@ -505,6 +515,7 @@ void pinMode(uint8_t pin, uint8_t mode) {
 }
 
 void digitalWrite(uint8_t pin, uint8_t value) {
+  if (isRgb(pin)) { rgbValue = value; const uint8_t v = value ? RGB_BRIGHTNESS : 0; rgbLedWrite(pin, v, v, v); return; }
   if (badPin(pin, "digitalWrite")) return;
   checkpoint();
   setLevel(pin, value ? HIGH : LOW);
@@ -524,6 +535,7 @@ static int levelAt(uint8_t pin) {
   return pins[pin].input;
 }
 int digitalRead(uint8_t pin) {
+  if (isRgb(pin)) return rgbValue;   // what digitalWrite() said last
   if (badPin(pin, "digitalRead")) return LOW;
   checkpoint();
   int level = levelAt(pin);
@@ -676,6 +688,7 @@ static uint8_t analogBits[kPins];
 void analogWriteResolution(uint8_t pin, uint8_t bits) { if (pin < kPins) { analogBits[pin] = bits; pwm[pin].on = false; } }
 void analogWriteFrequency(uint8_t pin, uint32_t frequency) { if (pin < kPins) { analogHz[pin] = frequency; pwm[pin].on = false; } }
 void analogWrite(uint8_t pin, int value) {
+  if (isRgb(pin)) { badPin(pin, "analogWrite"); return; }
   if (pin >= kPins) return;
   if (!pwm[pin].on && !ledcAttach(pin, analogHz[pin] ? analogHz[pin] : 1000, analogBits[pin] ? analogBits[pin] : 8)) return;
   ledcWrite(pin, value);
@@ -928,7 +941,13 @@ void simStrip(int pin, const uint8_t *data, size_t size) {
   queue("Z " + std::to_string(pin) + " " + hex(data, size));
   outputsChanged(); switched = true;
 }
-void rgbLedWrite(uint8_t pin, uint8_t red, uint8_t green, uint8_t blue) { const uint8_t data[3] = {green, red, blue}; simStrip(pin, data, 3); }
+void rgbLedWriteOrdered(uint8_t pin, rgb_led_color_order_t order, uint8_t red, uint8_t green, uint8_t blue) {
+  static const char *orders[] = {"RGB", "BGR", "BRG", "RBG", "GBR", "GRB"};
+  uint8_t data[3];
+  for (int i = 0; i < 3; i++) { char c = orders[order <= LED_COLOR_ORDER_GRB ? order : LED_COLOR_ORDER_GRB][i]; data[i] = c == 'R' ? red : c == 'G' ? green : blue; }
+  simStrip(isRgb(pin) ? board.rgb : pin, data, 3);
+}
+void rgbLedWrite(uint8_t pin, uint8_t red, uint8_t green, uint8_t blue) { rgbLedWriteOrdered(pin, LED_COLOR_ORDER_GRB, red, green, blue); }
 
 // ---------- the pins as registers, and the functions of the ESP-IDF ----------
 volatile SimGpioRegisters GPIO;

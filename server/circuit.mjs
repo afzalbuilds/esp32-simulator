@@ -21,6 +21,7 @@ export class Circuit {
     this.fixed = [];   // the wires of the parts on the board itself, for example its slot for a memory card. The page does not draw them
     for (const { id, type, props, pins } of this.model.carries || []) {
       const p = Object.assign(create({ id: `${this.board.id}-${id}`, type, props }), { carried: true });
+      if (id === 'rgb') this.board.rgb = p;   // the light belongs to the picture of the board
       this.parts.push(p); this.byId.set(p.id, p); this.fixed.push(...Object.entries(pins).map(([a, b]) => ({ from: `${p.id}.${a}`, to: `${this.board.id}.${b}` })));
     }
     this.lit = new Set();   // LEDs that conduct

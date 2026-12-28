@@ -13,13 +13,22 @@ void setup() {
 #else
   Serial.println("No LED_BUILTIN");
 #endif
-#if ARDUINO_USB_CDC_ON_BOOT   // these boards have names for their pins
+#ifdef RGB_BUILTIN
+  Serial.printf("RGB_BUILTIN %d\n", RGB_BUILTIN);
+#endif
+#if ARDUINO_XIAO_ESP32C3 || ARDUINO_XIAO_ESP32S3 || ARDUINO_XIAO_ESP32C6   // these boards have names for their pins
   Serial.printf("D0 %d D3 %d D6 %d D7 %d D10 %d\n", D0, D3, D6, D7, D10);
 #endif
-#if CONFIG_IDF_TARGET_ESP32        // the pins that parts/boards/change.mjs gives to the wires of circuit.json
+#if ARDUINO_ESP32_DEV              // FIRST: the pin that parts/boards/change.mjs gives to the wire of circuit.json. SECOND: a free one
   const int FIRST = 34, SECOND = 32;
-#elif CONFIG_IDF_TARGET_ESP32C3
+#elif ARDUINO_ESP32S3_DEV
+  const int FIRST = 5, SECOND = 4;
+#elif ARDUINO_ESP32C6_DEV
+  const int FIRST = 6, SECOND = 4;
+#elif ARDUINO_XIAO_ESP32C3
   const int FIRST = D1, SECOND = D2;
+#elif CONFIG_IDF_TARGET_ESP32C3
+  const int FIRST = 3, SECOND = 4;
 #else
   const int FIRST = D0, SECOND = D1;
 #endif

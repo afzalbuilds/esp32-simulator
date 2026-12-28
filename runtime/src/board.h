@@ -19,6 +19,7 @@ struct Board {
   int8_t slowUart, slowI2c, slowSda, slowScl;       // ports that work only at some pins
   int pwmChannels, pwmBits; uint32_t pwmClock;
   int rmt, counters, timers;                        // how many there are
+  int16_t rgb, rgbName, rgbAt;                      // a light with a chip inside: the GPIO and the number that belong to RGB_BUILTIN, and the GPIO where the light really is. -1: there is none
   const char *analogPins, *touchPins, *ext1Pins, *gpioWakePins;   // for hints: "GPIO 32 to 39" or "D0, D1 or D2"
 };
 extern const Board board;

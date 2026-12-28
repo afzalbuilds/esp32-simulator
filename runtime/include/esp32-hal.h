@@ -185,7 +185,10 @@ bool rmtSetCarrier(int pin, bool on, bool level, uint32_t hertz, float duty);
 bool rmtWrite(int pin, rmt_data_t *data, size_t count, uint32_t ms);
 bool rmtWriteAsync(int pin, rmt_data_t *data, size_t count);
 bool rmtTransmitCompleted(int pin);
+#define RGB_BRIGHTNESS 64   // digitalWrite(RGB_BUILTIN, HIGH) gives this much of each color
+typedef enum { LED_COLOR_ORDER_RGB, LED_COLOR_ORDER_BGR, LED_COLOR_ORDER_BRG, LED_COLOR_ORDER_RBG, LED_COLOR_ORDER_GBR, LED_COLOR_ORDER_GRB } rgb_led_color_order_t;
 void rgbLedWrite(uint8_t pin, uint8_t red, uint8_t green, uint8_t blue);
+void rgbLedWriteOrdered(uint8_t pin, rgb_led_color_order_t order, uint8_t red, uint8_t green, uint8_t blue);   // for lights that want their colors in another order
 #define neopixelWrite(p, r, g, b) rgbLedWrite(p, r, g, b)
 void simStrip(int pin, const uint8_t *data, size_t size);   // all colors of an LED strip at once, for runtime/compat
 #ifdef __cplusplus

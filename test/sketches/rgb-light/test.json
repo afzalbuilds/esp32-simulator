@@ -1,0 +1,41 @@
+{
+  "tests": [
+    { "name": "ESP32-S3-DevKitC-1", "steps": [
+      { "wait": "Which GPIO?" }, { "type": "48\n" },
+      { "wait": "LED_BUILTIN HIGH" }, { "wait": "White" }, { "colors": "board", "led": 0, "is": "#404040" }, { "type": "\n" },
+      { "wait": "LED_BUILTIN LOW" }, { "wait": "Off" }, { "colors": "board", "led": 0, "is": "#000000" }, { "type": "\n" },
+      { "wait": "Green" }, { "colors": "board", "led": 0, "is": "#003c00" }, { "type": "\n" },
+      { "wait": "Red" }, { "colors": "board", "led": 0, "is": "#3c0000" }, { "type": "\n" },
+      { "wait": "Blue with a library" }, { "colors": "board", "led": 0, "is": "#000050" }, { "type": "\n" },
+      { "hint": "analogWrite does not work with RGB_BUILTIN. This light understands only colors: rgbLedWrite(RGB_BUILTIN, red, green, blue), each from 0 to 255. Libraries for such lights need its GPIO: 48.", "real": false }, { "wait": "Done" }
+    ] },
+    { "name": "ESP32-S3-DevKitC-1 v1.1", "model": "ESP32-S3-DevKitC-1 v1.1", "steps": [
+      { "wait": "Which GPIO?" }, { "type": "38\n" },
+      { "wait": "LED_BUILTIN HIGH" }, { "wait": "White" }, { "colors": "board", "led": 0, "is": "#" }, { "type": "\n" },
+      { "wait": "LED_BUILTIN LOW" }, { "wait": "Off" }, { "colors": "board", "led": 0, "is": "#" }, { "type": "\n" },
+      { "wait": "Green" }, { "colors": "board", "led": 0, "is": "#003c00" }, { "type": "\n" },
+      { "wait": "Red" }, { "colors": "board", "led": 0, "is": "#3c0000" }, { "type": "\n" },
+      { "wait": "Blue with a library" }, { "colors": "board", "led": 0, "is": "#000050" }, { "type": "\n" },
+      { "hint": "analogWrite does not work with RGB_BUILTIN. This light understands only colors: rgbLedWrite(38, red, green, blue), each from 0 to 255. Libraries for such lights need its GPIO: 38.", "real": false }, { "wait": "Done" },
+      { "hint": "RGB_BUILTIN is GPIO 48, but the light of the ESP32-S3-DevKitC-1 v1.1 is at GPIO 38. Write rgbLedWrite(38, red, green, blue)." }
+    ] },
+    { "name": "ESP32-C3-DevKitM-1", "model": "ESP32-C3-DevKitM-1", "steps": [
+      { "wait": "Which GPIO?" }, { "type": "8\n" },
+      { "wait": "LED_BUILTIN HIGH" }, { "wait": "White" }, { "colors": "board", "led": 0, "is": "#404040" }, { "type": "\n" },
+      { "wait": "LED_BUILTIN LOW" }, { "wait": "Off" }, { "colors": "board", "led": 0, "is": "#000000" }, { "type": "\n" },
+      { "wait": "Green" }, { "colors": "board", "led": 0, "is": "#003c00" }, { "type": "\n" },
+      { "wait": "Red" }, { "colors": "board", "led": 0, "is": "#3c0000" }, { "type": "\n" },
+      { "wait": "Blue with a library" }, { "colors": "board", "led": 0, "is": "#000050" }, { "type": "\n" },
+      { "hint": "analogWrite does not work with RGB_BUILTIN. This light understands only colors: rgbLedWrite(RGB_BUILTIN, red, green, blue), each from 0 to 255. Libraries for such lights need its GPIO: 8.", "real": false }, { "wait": "Done" }
+    ] },
+    { "name": "ESP32-C6-DevKitC-1", "model": "ESP32-C6-DevKitC-1", "steps": [
+      { "wait": "Which GPIO?" }, { "type": "8\n" },
+      { "wait": "LED_BUILTIN HIGH" }, { "wait": "White" }, { "colors": "board", "led": 0, "is": "#404040" }, { "type": "\n" },
+      { "wait": "LED_BUILTIN LOW" }, { "wait": "Off" }, { "colors": "board", "led": 0, "is": "#000000" }, { "type": "\n" },
+      { "wait": "Green" }, { "colors": "board", "led": 0, "is": "#003c00" }, { "type": "\n" },
+      { "wait": "Red" }, { "colors": "board", "led": 0, "is": "#3c0000" }, { "type": "\n" },
+      { "wait": "Blue with a library" }, { "colors": "board", "led": 0, "is": "#000050" }, { "type": "\n" },
+      { "hint": "analogWrite does not work with RGB_BUILTIN. This light understands only colors: rgbLedWrite(RGB_BUILTIN, red, green, blue), each from 0 to 255. Libraries for such lights need its GPIO: 8.", "real": false }, { "wait": "Done" }
+    ] }
+  ]
+}
