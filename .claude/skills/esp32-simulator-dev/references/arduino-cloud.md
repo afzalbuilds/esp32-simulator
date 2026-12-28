@@ -63,12 +63,13 @@ What the real Arduino Cloud did, on a Mac with an Apple chip:
 
 | The board | Arduino Cloud | Result |
 |---|---|---|
-| Real hardware mode, sketch from the simulator | A changed sketch | Works: 35 to 45 seconds from the finished sketch until the board is online again (3 times) |
+| Real hardware mode, sketch from the simulator | A changed sketch | Works: 33 to 45 seconds from the finished sketch until the board is online again (4 times) |
 | Real hardware mode, sketch that came from Arduino Cloud | A changed sketch | Works (52 seconds). So an updated board can update itself again |
 | The same, then **EN** | | The board keeps the sketch from Arduino Cloud |
 | Usual mode | The same sketch, or a changed one | `Over-The-Air upload pending...`. The library finds no second place for a sketch (`esp_partition_find_first`), so it never sends `OtaBeginUp` |
 | Usual mode, then real hardware mode | The update waits | It does not arrive, not in 4 minutes and not after a restart. After cancelling, the next upload works |
 
+- The chip program was `chip-2`, and once `chip-3`. Both work.
 - Arduino Cloud compiled with the ESP32 package **2.0.17** (ESP-IDF 4.4.7). The bootloader and the partition table on our board are from 3.3.7. They fit together.
 - The page of the Thing has a list **OTA Updates** with the result of each one. In the simulator, the page says that the board runs another firmware now.
 - Network name, password and key are compiled into the sketch by Arduino Cloud. They come from **Change Network** of the device, so it must be `Simulator-WiFi` there.
