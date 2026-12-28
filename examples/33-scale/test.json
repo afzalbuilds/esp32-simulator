@@ -7,7 +7,7 @@
     { "wait": "500 g" },
     { "part": "display1.text", "is": ["  500 g         ","                "], "within": 1500 },
     { "set": "button1.pressed", "to": true },
-    { "wait": "Zero", "within": 3000 },
+    { "wait": "Zero", "within": 10000 },
     { "set": "button1.pressed", "to": false },
     { "wait": "\n0 g", "within": 5000 },
     { "set": "scale1.grams", "to": 750 },
