@@ -40,8 +40,8 @@ jobs:
 
       - name: Get the Arduino libraries
         run: node simulator.mjs --install examples tests
-      - name: Get the parts of real hardware mode
-        run: node simulator.mjs --install real
+      - name: Get the parts of real hardware mode, for each kind of chip
+        run: node simulator.mjs --install real "ESP32 DevKit V1" "XIAO ESP32S3" "XIAO ESP32C3" "XIAO ESP32C6"
 
       - name: Run all examples as real firmware
         run: node test/run.mjs --real | tee result.txt
