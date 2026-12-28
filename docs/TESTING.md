@@ -204,7 +204,7 @@ node simulator.mjs --install libraries.txt
 node simulator.mjs --test my-lamp --real
 ```
 
-This is [real hardware mode](REAL-HARDWARE.md): the same firmware that goes onto a real board runs on an emulated chip. It finds more: a sketch that needs too much memory, a crash with the text of the board, a task that forgets the watchdog. Get this mode once with the switch **Real hardware** in the page, or with `node simulator.mjs --install real`.
+This is [real hardware mode](REAL-HARDWARE.md): the same firmware that goes onto a real board runs on an emulated chip. It finds more: a sketch that needs too much memory, a crash with the text of the board, a task that forgets the watchdog. Get this mode once with the switch **Real hardware** in the page, or with `node simulator.mjs --install real`. Another board than the ESP32 DevKit V1 [needs its name there](REAL-HARDWARE.md#switch-it-on).
 
 It is slower. The first build of a project needs 10 to 40 seconds. So a test may take 600 seconds here, and all steps may wait 3 times longer.
 

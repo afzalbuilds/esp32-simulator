@@ -6,25 +6,30 @@
 
 **More boards: XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.**
 
-- Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).
+- Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, on new ways around the parts, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).
 - Each board has the limits of its chip: the analog and touch pins, the number of cores and buses, the ways out of deep sleep, `Serial` over USB, and the light that is on at LOW. A sketch for another chip gets a message that says what to write.
 - Tests and AI agents can choose the board, too: `"model"` in `circuit.json` and in `test.json`.
 - The XIAO ESP32S3 Sense has its slot for a memory card. Its camera and its microphone are not simulated.
 - Four new examples, one for each new board.
-- The new boards work only in the usual way so far, not in real hardware mode. Nobody has compared them with a real board yet.
+- The new boards work in both ways: the usual one, and real hardware mode with the emulated chips ESP32-C3, ESP32-S3 and ESP32-C6. The page downloads only what your board needs, and shows how big it is. Nobody has compared these boards with a real one yet.
+- The page tells you when a library does not work on a real board with the chip that you chose. We found two: OneWire on the ESP32-C6, and TFT_eSPI without some extra lines. See [docs/BOARDS.md](docs/BOARDS.md#libraries-on-a-xiao).
+- On the XIAO ESP32C3 and ESP32C6, a text for the Serial Monitor can get stuck at the USB port, for example your message that a DHT sensor does not answer. Real hardware mode shows this, and a hint says what to write.
+- `BOOT_PIN` is the pin of the button BOOT, as in the official package. The number is right on every board.
 - The settings of the board have a new box **About** with the most important facts. The faults for the voltage and the Wi-Fi moved into the box **Faults** next to it.
 - **Repaired:** a sketch that read only the temperature or only the humidity of a BME280 saw the first value forever. The same with a sketch that read only the turning of an MPU-6050.
+- **Repaired:** the scale (HX711) gave twice the weight as its first value after `power_up()`, and 0 when the sketch asked in the first moment. On a very busy computer, now and then a value was much too high.
+- **Repaired:** a change in `tft_setup.h` had no effect when the library TFT_eSPI was already compiled. So a corrected pin of the display stayed wrong. This file can now also ask for the chip, as on a real board: `#if CONFIG_IDF_TARGET_ESP32S3`.
 - The ESP32 has four hardware timers, 16 PWM channels and eight RMT channels. One more is now an error, as on the real board. Before, the simulator had as many as you wanted. A task for a core that the chip does not have stops the board, as on the real one.
 
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).
-- All 51 examples and all parts work in both modes. A board in one mode can talk to a board in the other one.
+- The examples and all parts work in both modes. A board in one mode can talk to a board in the other one.
 - A crash shows the real text of the chip, and below it an explanation with the line of the sketch.
 - The board has a new setting for this mode: **Partition Scheme**, as in the Arduino IDE. A sketch that is too big gets a message that says what to choose.
 - A board can get a new firmware over its own web page (`Update`), restart, and run it.
 - Several `.ino` files are put together, as in the Arduino IDE.
-- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows, Intel computers, and the same sketch on a real board side by side.
+- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. Each kind of chip has one file, the same for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows, Intel computers, and the same sketch on a real board side by side.
 - **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.
 - For developers: `node test/run.mjs --real` runs all examples in this mode.
 

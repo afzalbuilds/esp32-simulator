@@ -235,6 +235,12 @@ node simulator.mjs --install real
 | Mac or Linux without them | 475 to 500 MB | 1.3 GB |
 | Windows without them | 555 MB | not measured yet |
 
+These numbers are for the ESP32 DevKit V1. Another board [needs more](REAL-HARDWARE.md#how-big-is-the-download), and its name in the command:
+
+```bash
+node simulator.mjs --install real "XIAO ESP32C3"
+```
+
 ## Update
 
 1. Stop the simulator.

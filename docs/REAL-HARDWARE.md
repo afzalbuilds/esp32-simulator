@@ -5,7 +5,7 @@ The simulator can run a sketch in two ways:
 - **The usual way:** your sketch becomes a program for your computer. It starts in a second. This is the best way to learn and to try things.
 - **Real hardware mode:** your sketch becomes the **same firmware that the Arduino IDE sends to a real board**. It runs on an emulated ESP32 chip, inside of your computer. The start needs some seconds, and a big download is necessary once.
 
-The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both.
+The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards of the simulator](BOARDS.md) work in both ways: the ESP32 DevKit V1, and the XIAO boards with the newer chips ESP32-C3, ESP32-S3 and ESP32-C6.
 
 ![The example Blink in real hardware mode: the Serial Monitor shows the start text of the chip](real-hardware.png)
 
@@ -19,7 +19,7 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 ## Switch it on
 
 1. Press the switch **Real hardware** at the top of the page.
-2. The first time, a window says what is missing. Press **Download**. It needs 475 to 555 MB from the internet. On the disk, 1.9 GB must be free while it installs, and 1.3 GB stay. You can go on working while it loads.
+2. The first time, a window says what is missing for your board, and how big it is. Press **Download**. You can go on working while it loads. The sizes are in the table below.
 3. Press **Start**. The compiler works longer than in the usual way. These are the times on a Mac with an M1 Pro chip:
 
 | | A small sketch | A big one, with Wi-Fi, Bluetooth or Arduino Cloud |
@@ -30,24 +30,41 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 
 Then the chip starts, which needs half a second, as on a real board.
 
-Do you have the Arduino IDE 2 with the package **esp32 by Espressif Systems**, version 3? Then the simulator uses it, and only 6 MB are missing. It changes nothing in the folder of the Arduino IDE.
+Do you have the Arduino IDE 2 with the package **esp32 by Espressif Systems**, version 3? Then the simulator uses it, and only 6 MB are missing, for every board. It changes nothing in the folder of the Arduino IDE.
 
-You can also do the download in the terminal:
+You can also do the download in the terminal. For another board, write its name:
 
 ```bash
 node simulator.mjs --install real
 ```
 
+```bash
+node simulator.mjs --install real "XIAO ESP32C3"
+```
+
 With Docker it works too. The download goes into your storage `tuts-esp32-simulator`, so it stays there when you update.
+
+### How big is the download?
+
+It depends on the chip of your board, and a little on your system. These are the sizes without the Arduino IDE:
+
+| Board | Download | Must be free on the disk | Stays on the disk |
+|---|---|---|---|
+| ESP32 DevKit V1 | 475 to 555 MB | 2 GB | 1.4 GB |
+| XIAO ESP32S3 and XIAO ESP32S3 Sense | 495 to 575 MB | 2.1 GB | 1.4 GB |
+| XIAO ESP32C3 | 750 to 870 MB | 3.5 GB | 2.5 GB |
+| XIAO ESP32C6 | 760 to 880 MB | 3.5 GB | 2.5 GB |
+
+The next board needs less, because most of it is there already. There are two compilers: one for the ESP32 and the ESP32-S3, another one for the ESP32-C3 and the ESP32-C6. With the same compiler, the next board needs only 45 to 65 MB. With the other compiler, it needs 365 to 465 MB for the ESP32 or the ESP32-S3, and 640 to 765 MB for the ESP32-C3 or the ESP32-C6.
 
 ### What it downloads
 
 | What | For | Size | License |
 |---|---|---|---|
-| [ESP32 package](https://github.com/espressif/arduino-esp32) 3.3.7 | The official package for the Arduino IDE, with the compiler. Only the parts for this chip | 450 to 530 MB | LGPL-2.1, its tools GPL and others |
+| [ESP32 package](https://github.com/espressif/arduino-esp32) 3.3.7 | The official package for the Arduino IDE, with the compiler. Only the parts for the chip of your board | 450 to 850 MB | LGPL-2.1, its tools GPL and others |
 | [arduino-cli](https://github.com/arduino/arduino-cli) 1.6.1 | It makes the firmware. The Arduino IDE has the same program inside | 20 MB | GPL-3.0 |
-| [ROM of the ESP32](https://github.com/espressif/esp-rom-elfs) | The program that is built into every chip | 5 MB | Apache-2.0 |
-| Emulated ESP32 | A program that works like the chip. It is [`esp32sim`](https://github.com/mikroverk/esp32sim) with some additions of ours | 1 MB | MIT |
+| [ROM of the chips](https://github.com/espressif/esp-rom-elfs) | The program that is built into every chip | 5 MB | Apache-2.0 |
+| Emulated chip | A program that works like the chip. It is [`esp32sim`](https://github.com/mikroverk/esp32sim) with some additions of ours. There is one for each chip | 1 MB | MIT |
 
 Every file is checked: a file that is not exactly the one that its makers published is deleted. Everything is in the folder `engine` of the simulator. Delete this folder to get rid of it. On Windows, it can also be `tuts-esp32-simulator` in the folder `AppData\Local`, when the simulator is in a folder with a long name.
 
@@ -59,28 +76,46 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | The compiler and its messages | The one of your computer | The one of the ESP32, as in the Arduino IDE |
 | Libraries that write directly into the chip | Need our stand-ins, or do not work | Work without changes, as long as the emulated chip has that part |
 | Memory | As much as your computer has | Like the board. A block of 200,000 bytes is refused |
-| Size of the sketch | No limit | 1.25 MB with the usual setting. See [Too big?](#too-big) |
+| Size of the sketch | No limit | 1.25 MB with the usual setting, or 3.2 MB on the XIAO ESP32S3. See [Too big?](#too-big) |
 | `long`, pointers | 64 bits on a Mac and on Linux | 32 bits |
-| Tasks | All at the same time | Two cores, and the task with the higher priority goes first |
-| A crash | A short hint | The real text (`Guru Meditation Error`, `Backtrace`), and below it our explanation with the line of your sketch |
+| Tasks | All at the same time | Two cores, or one on the C3 and the C6. The task with the higher priority goes first |
+| A crash | A short hint | The real text (`Guru Meditation Error`), and below it our explanation, mostly with the line of your sketch |
+| Dividing by 0 | It depends on your computer | A crash on the ESP32 and the ESP32-S3. On the C3 and the C6 the answer is -1, and the sketch goes on |
 | Watchdog, restart, deep sleep | Imitated | The real code of Espressif |
 | The router goes away | The sketch hears it at once | The firmware notices it after about 8 seconds, as on a board |
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
 | A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
-| Analog inputs | Clean and linear | Bent like the real ones: nothing under 0.14 V, and less exact near 3.3 V |
+| Analog inputs | Clean and linear. 3.3 V gives 4095 on every board | Bent like the real ones, and different for each chip. See [Analog inputs](#analog-inputs) |
+| A pin that you read without `pinMode()` | You see its level | On the newer chips, some pins are always LOW then, as on a real board: D3, D4, D5, D8 and D9 of the XIAO ESP32S3, D0 and D1 of the XIAO ESP32C6. On the ESP32 you still see its level, but a real one also has such pins |
+| The resistors of `INPUT_PULLUP` in deep sleep | They stay on | They go off, as on the board. [What to write](BOARDS.md#a-sketch-for-a-xiao) |
 | Several `.ino` files | Each one is compiled for itself | Put together, as in the Arduino IDE: first `sketch.ino`, or the one with `setup()`, then the others |
 | A file that you add or delete in the tab **Files** | The sketch sees it at once | The sketch sees it after the next start of the board. Press **EN** |
 | The same project in two windows | Both boards share their files | Every board has a flash memory and files of its own |
 | The first lines in the Serial Monitor | Your text | The start text of the chip, for example `rst:0x1 (POWERON_RESET)`, then your text |
 | Arduino Cloud and other encrypted servers | Work | Work. The encryption is inside of the firmware |
 
+## Analog inputs
+
+A real chip does not measure a voltage exactly, and each kind of chip has other limits. This mode shows them:
+
+| Chip | `analogRead()` at 3.3 V | From this voltage on, the number does not grow any more |
+|---|---|---|
+| ESP32 | 4095 | About 3.1 V. Under 0.14 V you always get 0 |
+| ESP32-S3 | 4095 | About 3.1 V |
+| ESP32-C3 | 4095 | About 2.9 V |
+| ESP32-C6 | About 3285 | It never comes to 4095, because a pin allows only 3.3 V |
+
+So a sketch that thinks "4095 is 3.3 V" is a little wrong on every board, and very wrong on the C6. **Use `analogReadMilliVolts()`**: it knows these differences and gives thousandths of a volt.
+
+Every real chip is a little different, and its maker writes the correction into it. The numbers here are the usual ones from real chips that other people have published: eleven chips ESP32-S3, four ESP32-C3 and only one ESP32-C6. A real chip also has some noise. The simulated one has none.
+
 ## Too big?
 
 When the compiler is ready, the Serial Monitor says how much of the flash memory and of the memory the sketch uses, as in the Arduino IDE.
 
-The flash memory of the board has 4 MB. A **Partition Scheme** says which part of it is for the sketch and which part is for files. With the usual one, a sketch can have 1.25 MB. That is too small for some projects, for example for Wi-Fi with encryption and Bluetooth together.
+The flash memory of most boards has 4 MB. A **Partition Scheme** says which part of it is for the sketch and which part is for files. With the usual one, a sketch can have 1.25 MB. That is too small for some projects, for example for Wi-Fi with encryption and Bluetooth together.
 
-Click the board in the circuit and choose another one. It is saved with your project:
+Click the board in the circuit, open **Flash memory** and choose another one. It is saved with your project:
 
 | Partition Scheme | Sketch | Files |
 |---|---|---|
@@ -90,29 +125,41 @@ Click the board in the circuit and choose another one. It is saved with your pro
 | No OTA | 2 MB | 1.9 MB |
 | Huge APP | 3 MB | 896 KB |
 
-The names are the same as in the Arduino IDE: **Tools > Partition Scheme**. There, choose the board **ESP32 Dev Module** to see this menu. A file `partitions.csv` in your sketch is not used here.
+The XIAO ESP32C6 has all of them but **Minimal SPIFFS**. The XIAO ESP32S3 and the Sense have 8 MB, and other schemes:
 
-With **No OTA** and **Huge APP**, a board cannot get a new firmware over Wi-Fi.
+| Partition Scheme | Sketch | Files |
+|---|---|---|
+| Default with spiffs | 3.2 MB | 1.5 MB, LittleFS or SPIFFS |
+| Maximum APP | 7.9 MB | Nothing |
+
+The names are the same as in the Arduino IDE: **Tools > Partition Scheme**. For the ESP32 DevKit V1, choose the board **ESP32 Dev Module** there to see this menu. A file `partitions.csv` in your sketch is not used here.
+
+With **No OTA**, **Huge APP** and **Maximum APP**, a board cannot get a new firmware over Wi-Fi.
 
 ## What was tested
 
-All 51 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass, and the one with files was not tested there. So these things work:
+**ESP32 DevKit V1:** All its 51 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass, and the one with files was not tested there. So these things work:
 
 Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · all 53 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over a web page of the board (`Update`).
 
 A board in real hardware mode can talk with a board in the usual way, for example with ESP-NOW or Bluetooth.
 
+**XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6:** Their own four examples pass on the same Mac, and also our test sketches for pins, buses, Wi-Fi, Bluetooth LE, ESP-NOW between two of these boards, Arduino Cloud up to the login, deep sleep, light sleep and crashes. Then we took the 51 examples of the ESP32 DevKit V1, chose a XIAO, and wrote the pins into the sketch that the page names. Without another change, 45 of them pass on the XIAO ESP32S3, 41 on the XIAO ESP32C3 and 39 on the XIAO ESP32C6. Two of these wait for the message that a DHT22 does not answer. On the C3 and the C6, they pass only now and then, because [text can get stuck there](BOARDS.md#a-sketch-for-a-xiao). With one more `delay(2);` they passed every time. We looked at each of the others. They use something that the chip does not have, for example Bluetooth Serial, voltage outputs or a second core, or a library that does not know the chip, or their test waits for an exact number of the ESP32.
+
 **Not tested yet:**
 
 - **The same sketch on a real board, side by side.** We compared with the documents of the chip, not with a board
 - Windows, a Mac with an Intel chip, and Linux on Intel or AMD. The chip program is the same file for all of them, and the other programs come from Arduino and Espressif, but nobody has tried it
+- The XIAO boards on Linux, and on a slow computer
 - Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one
 
 ## What does not work
 
-- **Other chips**, for example ESP32-S3 or ESP32-C3. The board is the ESP32 DevKit V1
+- **Other boards and chips** than the ones in [BOARDS.md](BOARDS.md)
 - **Sound with I2S.** A sketch that sends sound stops there
 - Camera, Ethernet, CAN bus: not tested
+- On the XIAO boards: the camera and the microphone of the Sense, the radio of the C6 for Zigbee and Thread, and USB as a keyboard or a mouse
+- Two libraries on some of the XIAO boards, [as on the real board](BOARDS.md#libraries-on-a-xiao)
 - `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board
 - Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
 - On Windows, the tab **Files** cannot show a file with a name that Windows does not allow, for example `12:30.txt`. The sketch itself can use it
@@ -126,7 +173,7 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 
 ## It is still not a real board
 
-- **Speed.** The chip has 240 MHz. Your computer has to imitate every step of it. A sketch that waits with `delay()` runs in real time. A `loop()` without any `delay()`, or a long calculation, is slower than on the board. On a Mac with an M1 Pro chip, it gets about a quarter of the speed. The clock of the chip stays right, but it does less in that time. There are two exceptions. While a sketch reads a sensor with exact times (DHT22, DS18B20, HC-SR04), or switches the interrupts off, the chip does not slow down: its clock can be late for a moment, but the values are right. And on a very slow computer the clock is late as long as the chip has much to do, for example while it connects to the Wi-Fi.
+- **Speed.** The chip has 240 MHz, or 160 MHz in the C3 and the C6. Your computer has to imitate every step of it. A sketch that waits with `delay()` runs in real time. A `loop()` without any `delay()`, or a long calculation, is slower than on the board. On a Mac with an M1 Pro chip, the ESP32 and the ESP32-S3 get about a quarter of their speed, the C3 and the C6 about half. The clock of the chip stays right, but it does less in that time. There are two exceptions. While a sketch reads a sensor with exact times (DHT22, DS18B20, HC-SR04), or switches the interrupts off, the chip does not slow down: its clock can be late for a moment, but the values are right. And on a very slow computer the clock is late as long as the chip has much to do, for example while it connects to the Wi-Fi.
 - **Exact timing.** Pulses for the parts are exact. But the emulated chip does not count every single step like the real one, so do not measure how fast your code is.
 - **The radio** has one router, no distance and no disturbance.
 - **Electricity** is the same calculation as in the usual way: nothing breaks and nothing gets hot.

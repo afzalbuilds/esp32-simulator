@@ -103,7 +103,7 @@ Move the signal to make the phone go away. The box **Visible for boards** is for
 
 The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. You can also add and delete files there. In [real hardware mode](REAL-HARDWARE.md), a board that runs gets such a change when it starts the next time: press **EN**.
 
-The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**.
+The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**. In real hardware mode, this button is in the menu **Flash memory**.
 
 Should a project bring its own files? Put them into two folders of the project: `data` for the flash memory, `sd` for the memory card. For a real board, a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) copies the folder `data`.
 
@@ -139,6 +139,8 @@ A library works here if it uses the usual functions of Arduino and the ESP32. A 
 #define LOAD_GFXFF
 #define SPI_FREQUENCY 40000000
 ```
+
+A XIAO board has other pins, and on a real board this library needs two or four more lines there: [Libraries on a XIAO](BOARDS.md#libraries-on-a-xiao).
 
 ## Your keys
 
@@ -198,10 +200,10 @@ The first time, it needs a big download. The page shows how big it is, and asks 
 |---|---|
 | Start and stop | Ctrl+Enter |
 | Restart the board | Press **EN** on the board (**R** on a XIAO), or **Restart** |
-| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW |
+| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN` |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
-| Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash** |
-| Get more room for a big sketch, only in real hardware mode | Click the board, then choose a **Partition Scheme** |
+| Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash**. In real hardware mode: **Flash memory**, then **Erase flash** |
+| Get more room for a big sketch, only in real hardware mode | Click the board, then **Flash memory**, and choose a **Partition Scheme** |
 | Switch off the buzzer | Switch off **Sound** |
 
 A sketch runs as a normal program on your computer. **Run only sketches that you trust.** And try your project on a real board at the end: [the differences](LIMITS.md#different-from-a-real-board).

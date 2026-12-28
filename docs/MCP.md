@@ -212,7 +212,7 @@ What the simulator itself can and cannot do is in [LIMITS.md](LIMITS.md) and, fo
 | The client cannot connect to `http://localhost:8032/mcp` | Open <http://localhost:8032>. Does the page not open? Then start the simulator first |
 | "The C++ compiler is missing" | The agent can read and write, but not build. See [INSTALL.md](INSTALL.md) |
 | The first start is slow | The first build of a sketch with big libraries can take a minute. After that it takes one or two seconds |
-| "Real hardware mode is not complete on this computer" | Press the switch **Real hardware** in the page, or run `node simulator.mjs --install real` |
+| "Real hardware mode is not complete on this computer" | Press the switch **Real hardware** in the page, or run `node simulator.mjs --install real`. For another board, write its name after it: `"XIAO ESP32C3"` |
 | The agent does not use the simulator | Say it: *"Use the tuts-esp32-simulator tools."* |
 
 Do you want to see if the simulator answers at all? Run this command in its folder. It must print one long line with `"name":"tuts-esp32-simulator"` in it:

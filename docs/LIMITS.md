@@ -106,7 +106,9 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Tasks | All tasks run at the same time, on the cores of your computer. The priority changes nothing. A deleted or suspended task stops when it waits, reads or writes the next time | Two cores, or one on the C3 and the C6. The task with the higher priority goes first |
 | Stack of a task | Always big enough | Too small a number is a crash |
 | A pin that switches very fast | The page draws about 30 pictures a second and shows the average, so an LED is weaker. In a `loop()` without any delay the brightness is only an estimate | The eye sees the average too |
-| Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V |
+| Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V. The newer chips have [other limits](REAL-HARDWARE.md#analog-inputs) |
+| `temperatureRead()`, the temperature of the chip | Always the same invented number | Much warmer than the room, and not exact |
+| `digitalRead()` without `pinMode()` | Shows the level of the pin | On many pins it is always LOW. Write `pinMode(pin, INPUT)` first |
 | Touch pins | ESP32: about 78 without a finger, about 12 with a finger. S3: about 30,000, and about 130,000 with a finger | The numbers depend on your wires and on the version of the ESP32 core. Newer versions give much bigger numbers. Print them first, then choose your limit |
 | Electricity | The page calculates voltage and current and tells you about usual mistakes. Nothing breaks, and nothing gets hot | A wrong wire can destroy a part. Check the voltages, for example of a 5 V sensor at a pin for 3.3 V |
 | Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |
@@ -118,6 +120,7 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | `HTTPClient` | Keeps no cookies | Can keep cookies |
 | Files | The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
 | Deep sleep | Outputs switch off. `gpio_hold_en` does not hold them | Can hold them |
+| Resistors of `INPUT_PULLUP` and `INPUT_PULLDOWN` in deep sleep | They stay on | They go off, and then an open pin can wake the board at once. [BOARDS.md](BOARDS.md#a-sketch-for-a-xiao) shows what to write |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
 | Time from the internet | It comes from the clock of your computer and is right at once, also where the network blocks time servers | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
 | UDP | Can send, and gets answers. Nobody can call the board | Both directions |

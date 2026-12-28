@@ -8,7 +8,7 @@ Press **Add part** to choose one. Click a part to change its settings, for examp
 
 The usual one is the **ESP32 DevKit V1** with 30 pins, as printed on the board. You can also choose the small boards **XIAO ESP32C3**, **XIAO ESP32S3**, **XIAO ESP32S3 Sense** and **XIAO ESP32C6**. [BOARDS.md](BOARDS.md) shows how, and what is different.
 
-Click **EN** to restart the board. Hold **BOOT** to pull its pin to LOW: GPIO 0 on the ESP32 and the S3, GPIO 9 on the C3 and the C6. On a XIAO, these buttons have the names **R** and **B**.
+Click **EN** to restart the board. Hold **BOOT** to pull its pin to LOW: GPIO 0 on the ESP32 and the S3, GPIO 9 on the C3 and the C6. In a sketch, `BOOT_PIN` is the right number on every board. On a XIAO, these buttons have the names **R** and **B**.
 
 ## Lights and sound
 

@@ -65,7 +65,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Docker image, for Intel or AMD and for ARM | All tests pass in both kinds of the image |
 | Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
-| [Real hardware mode](docs/REAL-HARDWARE.md) | Tested on a Mac with an Apple chip, and in the Docker image for ARM. **Not tested yet** on Windows, on Intel computers, and side by side with a real board |
+| [Real hardware mode](docs/REAL-HARDWARE.md) | Tested on a Mac with an Apple chip, and the ESP32 DevKit V1 also in the Docker image for ARM. **Not tested yet** on Windows, on Intel computers, and side by side with a real board |
 
 ## The examples
 

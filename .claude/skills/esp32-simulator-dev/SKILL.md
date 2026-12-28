@@ -29,7 +29,7 @@ This usual way is **not** an emulator: the machine code is not ESP32 code. Say s
 | `server/mcp.mjs`, `agent.mjs`, `projects.mjs`, `steps.mjs` | For AI agents: the protocol, the tools, the safe way to the files, and the steps of a test, which `test/run.mjs` uses as well. See `docs/MCP.md` |
 | `runtime/` | C++ headers and sources that replace the ESP32 core. `runtime/compat/<library>.h` is read before the files of that library, for the few that need help |
 | `server/real/` | Real hardware mode: installation, firmware, the emulated chip, and its own models of sensors, memory card and phone. `docs/REAL-HARDWARE.md` lists the files |
-| `parts/` | One file per part: electrical model and drawing together |
+| `parts/` | One file per part: electrical model and drawing together. `wires.mjs` looks for the ways of wires around the parts |
 | `parts/boards/` | One file of data per board. `chips.mjs` has what the chips can do, `index.mjs` explains each field, `change.mjs` moves the wires to another board |
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
 | `server/faults.mjs`, `inputs.mjs` | Faults on purpose: what can break and how, and what a hand can set. The steps, the page and AI agents use them |
@@ -110,7 +110,7 @@ Read [references/arduino-cloud.md](references/arduino-cloud.md) first. Test with
 1. A part that only needs levels, voltages, I2C, SPI or a serial port works there without a change. A sensor with exact times needs a second model in `server/real/sensors.mjs`, in the clock of the chip.
 2. The line protocol in `runtime/src/sim.h` is for both ways. A new line there also needs an answer in `server/real/core.mjs`.
 3. Test both ways: `node test/run.mjs NAME` and `node test/run.mjs --real NAME`. When a value is really different on the chip, write it into the step: `"real": { "above": 2.4 }`. Do not make the test softer for both.
-4. The chip program is one file, and its checksum is in `server/real/downloads.json`. Change it only together with a new release that has the program, its license and all our changes to `esp32sim`.
+4. There is one chip program for each kind of chip, and their checksums are in `server/real/downloads.json`. Change them only together with a new release that has the programs, their license and all our changes to `esp32sim`.
 5. Every download is named in the page with its size, its source and its license before it starts. Nothing is loaded without a click.
 
 ### Work on the page
