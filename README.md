@@ -25,7 +25,7 @@ This is an early version. Please read [what it cannot do](docs/LIMITS.md).
 Everything is already in the box: the compiler, the libraries and all examples. You only need [Docker](https://www.docker.com/products/docker-desktop/). This is one line:
 
 ```bash
-docker run -d --name tuts-esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v tuts-esp32-simulator:/data afzalbuilds/tuts-esp32-simulator
+docker run -d --name tuts-esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v tuts-esp32-simulator:/data mafzal9/tuts-esp32-simulator
 ```
 
 Then open <http://localhost:8032>. Stop it with `docker stop tuts-esp32-simulator`, start it again with `docker start tuts-esp32-simulator`.
