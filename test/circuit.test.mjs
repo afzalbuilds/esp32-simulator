@@ -1,6 +1,7 @@
 // Checks the circuit solver with numbers that can be calculated by hand.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { create, parts } from '../parts/index.mjs';
 import { Circuit } from '../server/circuit.mjs';
 
 const near = (a, b, d, what) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a} is not about ${b}`);
@@ -71,4 +72,19 @@ test('Dangerous wires are reported', () => {
   assert.match(high([{ id: 'b', type: 'button' }], w('board.D4', 'b.1a'), w('b.2a', 'board.GND.1')), /^GPIO 4 has a short circuit/);
   for (const [type, plus, minus] of [['fan', 'plus', 'minus'], ['pump', 'plus', 'minus'], ['dc-motor', 'a', 'b']]) assert.match(high([{ id: 'm', type }], w('board.D4', `m.${plus}`), w(`m.${minus}`, 'board.GND.1')), /^GPIO 4 has to carry too much current[^,]*, and/, type);
   assert.equal(high([{ id: 'l', type: 'led' }, { id: 'r', type: 'resistor' }], w('board.D4', 'r.a'), w('r.b', 'l.anode'), w('l.cathode', 'board.GND.1')), '');
+});
+
+test('BME280 and MPU-6050: every reading has fresh values, also when it begins in the middle', () => {
+  const read = (p, from, count) => { parts[p.type].i2c.write(p, [from], {}); return parts[p.type].i2c.read(p, count); }, number = b => b.reduce((sum, v) => sum << 8 | v, 0), short = b => number(b) << 16 >> 16;
+  const b = create({ id: 'b', type: 'bme280' }), wet = () => number(read(b, 0xFD, 2)), warm = () => number(read(b, 0xFA, 3));
+  assert.equal(wet(), 0x8000, 'nothing is measured before the sketch says so');
+  parts.bme280.i2c.write(b, [0xF4, 0x27], {});                       // the mode "normal": it measures all the time
+  const dry = wet(), cold = warm(); b.input.humidity = 80; b.input.celsius = 30;
+  assert.ok(wet() > dry * 1.5 && warm() > cold, 'only the humidity, or only the temperature'); assert.equal(number(read(b, 0xF3, 12).slice(10)), wet(), 'a long reading that begins earlier');
+  parts.bme280.i2c.write(b, [0xF4, 0x25], {}); const once = wet();   // the mode "forced": it measures one time
+  b.input.humidity = 20; assert.equal(wet(), once, 'forced: the old value stays'); parts.bme280.i2c.write(b, [0xF4, 0x25], {}); assert.ok(wet() < once / 3, 'forced: measured again');
+  const m = create({ id: 'm', type: 'mpu6050' }); assert.deepEqual(read(m, 0x43, 6), [0, 0, 0, 0, 0, 0], 'it sleeps at first');
+  parts.mpu6050.i2c.write(m, [0x6B, 0], {}); assert.ok(Math.abs(short(read(m, 0x43, 2))) < 20, 'it lies still');
+  m.mem.turn = [0, 90]; assert.ok(Math.abs(short(read(m, 0x43, 2)) - 90 * 131) < 20, 'only the gyroscope');
+  const long = read(m, 0x3A, 15); assert.equal(long.length, 15); assert.ok(Math.abs(short(long.slice(5, 7)) - 16384) < 40, 'a long reading that begins earlier: 1 g to the ground');
 });

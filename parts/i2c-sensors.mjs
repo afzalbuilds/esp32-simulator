@@ -5,32 +5,33 @@ const pins = row({ vcc: 'VCC', gnd: 'GND', scl: 'SCL', sda: 'SDA' }, 'left', 8, 
 const address = (...options) => ({ label: 'Address', options, value: options[0] });
 const bus = (c, ohms) => { c.resistor('vcc', 'gnd', ohms); c.resistor('sda', 'vcc', 10000); c.resistor('scl', 'vcc', 10000); };
 const common = { group: 'Sensors', pins, measure: () => ({}), after: (c, p) => power(c, p, 2.7), view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 2.7, 'The sensor needs 3.3 V.') }) };
-/** A chip with registers. get(p, n) reads one, set(p, n, value) writes one. */
+/** A chip with registers. get(p, n, i) reads one, i counts from 0 in one reading. put(p, n, value) writes one. */
 const registers = (get, put) => ({
   address: p => Number(p.props.address),
   write(p, bytes, api) { if (bytes.length) p.mem.at = bytes[0]; for (const b of bytes.slice(1)) { put(p, p.mem.at, b, api); p.mem.at = (p.mem.at + 1) & 255; } },
-  read: (p, count) => Array.from({ length: count }, () => { const v = get(p, p.mem.at || 0); p.mem.at = ((p.mem.at || 0) + 1) & 255; return v & 255; })
+  read: (p, count) => Array.from({ length: count }, (_, i) => { const v = get(p, p.mem.at || 0, i); p.mem.at = ((p.mem.at || 0) + 1) & 255; return v & 255; })
 });
 const chip = (x, y, name) => `<rect x="${x}" y="${y}" width="26" height="26" rx="3" fill="#c9d0d2"/><circle cx="${x + 13}" cy="${y + 13}" r="3" fill="#22282b"/>${text(x + 34, y + 18, name, { anchor: 'start', class: 'part-text light strong' })}`;
 
 /** The BME280 gives raw numbers, and the library calculates with constants from the chip. These constants are chosen so that the way back is short. */
 const t1 = 27504, t2 = 26435, p1 = 36477, h2 = 370;
 const calibration = { 0x88: t1 & 255, 0x89: t1 >> 8, 0x8A: t2 & 255, 0x8B: t2 >> 8, 0x8E: p1 & 255, 0x8F: p1 >> 8, 0xE1: h2 & 255, 0xE2: h2 >> 8 };
+const measure = p => {
+  const t = Math.round((p.input.celsius * 5120 / t2 + t1 / 1024) * 16384), pa = Math.round(1048576 - p.input.pressure * 100 * p1 / 6250), h = Math.round(p.input.humidity * 65536 / h2);
+  p.mem.raw = [pa >> 12, pa >> 4, pa << 4, t >> 12, t >> 4, t << 4, h >> 8, h];
+};
 export const bme280 = {
   ...common, type: 'bme280', label: 'BME280 weather sensor (I2C)', size: [310, 180],
   props: { address: address('0x76', '0x77'), chip: { label: 'Chip', options: ['BME280', 'BMP280'], value: 'BME280' } }, input: { celsius: 22, humidity: 48, pressure: 1013 },
   solve: c => bus(c, 5000),
-  i2c: registers((p, n) => {
+  i2c: registers((p, n, i) => {
     const m = p.mem.reg ||= { 0xF4: 0 };
     if (n === 0xD0) return p.props.chip === 'BMP280' ? 0x58 : 0x60;
     if (n in calibration) return calibration[n];
     if (n < 0xF7 || n > 0xFE) return m[n] || 0;
-    if (n === 0xF7 || !p.mem.raw) {   // all values of one reading belong together
-      const on = m[0xF4] & 3 || p.mem.once, t = Math.round((p.input.celsius * 5120 / t2 + t1 / 1024) * 16384), pa = Math.round(1048576 - p.input.pressure * 100 * p1 / 6250), h = Math.round(p.input.humidity * 65536 / h2);
-      p.mem.raw = on ? [pa >> 12, pa >> 4, pa << 4, t >> 12, t >> 4, t << 4, h >> 8, h] : [0x80, 0, 0, 0x80, 0, 0, 0x80, 0];
-    }
-    return p.mem.raw[n - 0xF7];
-  }, (p, n, v) => { const m = p.mem.reg ||= {}; if (n === 0xE0 && v === 0xB6) p.mem.reg = { 0xF4: 0 }; else m[n] = v; if (n === 0xF4 && (v & 3) % 3) { p.mem.once = true; m[n] = v & 0xFC; } }),
+    if ((i === 0 || n === 0xF7) && (m[0xF4] & 3) === 3) measure(p);   // in the mode "normal" it measures all the time, and all values of one reading belong together
+    return (p.mem.raw || [0x80, 0, 0, 0x80, 0, 0, 0x80, 0])[n - 0xF7];
+  }, (p, n, v) => { const m = p.mem.reg ||= {}; if (n === 0xE0 && v === 0xB6) { p.mem.reg = { 0xF4: 0 }; p.mem.raw = null; } else m[n] = v; if (n === 0xF4 && (v & 3) % 3) { measure(p); m[n] = v & 0xFC; } }),   // the mode "forced": one time
   draw: () => `${pcb(310, 180, '#5b2a86')}${chip(66, 14, 'BME280')}${text(66, 66, 'Temperature', { anchor: 'start', class: 'part-text light small' })}${text(292, 66, '', { anchor: 'end', class: 'part-text light strong', id: 't' })}${slider('celsius', { min: -40, max: 85, step: 0.5, x: 78, y: 80, w: 202, label: 'Temperature in degrees Celsius' })}
     ${text(66, 106, 'Humidity', { anchor: 'start', class: 'part-text light small' })}${text(292, 106, '', { anchor: 'end', class: 'part-text light strong', id: 'h' })}${slider('humidity', { min: 0, max: 100, x: 78, y: 120, w: 202, label: 'Humidity in percent' })}
     ${text(66, 146, 'Air pressure', { anchor: 'start', class: 'part-text light small' })}${text(292, 146, '', { anchor: 'end', class: 'part-text light strong', id: 'p' })}${slider('pressure', { min: 300, max: 1100, x: 78, y: 160, w: 202, label: 'Air pressure in hectopascal' })}${pads(pins)}`,
@@ -54,12 +55,12 @@ const rad = Math.PI / 180;
 export const mpu6050 = {
   ...common, type: 'mpu6050', label: 'MPU-6050 motion sensor (I2C)', size: [310, 180], props: { address: address('0x68', '0x69') }, input: { pitch: 0, roll: 0 },
   solve: c => bus(c, 900),
-  i2c: registers((p, n) => {
+  i2c: registers((p, n, i) => {
     const m = p.mem.reg ||= { 0x6B: 0x40 };
     if (n === 0x75) return 0x68;
     if (n < 0x3B || n > 0x48) return m[n] || 0;
     if (m[0x6B] & 0x40) return 0;   // asleep, until the sketch writes 0 to register 0x6B
-    if (n === 0x3B || !p.mem.raw) {
+    if (i === 0 || n === 0x3B) {   // the values of one reading belong together, also when it begins with the gyroscope
       const a = 16384 >> ((m[0x1C] || 0) >> 3 & 3), g = 131 / (1 << ((m[0x1B] || 0) >> 3 & 3)), pitch = p.input.pitch * rad, roll = p.input.roll * rad, turn = p.mem.turn || [0, 0], shake = () => Math.random() * 40 - 20;
       const values = [-Math.sin(pitch) * a + shake(), Math.sin(roll) * Math.cos(pitch) * a + shake(), Math.cos(roll) * Math.cos(pitch) * a + shake(), (25 - 36.53) * 340, turn[1] * g + shake() / 4, turn[0] * g + shake() / 4, shake() / 4];
       p.mem.raw = values.flatMap(v => { const i = Math.max(-32768, Math.min(32767, Math.round(v))) & 65535; return [i >> 8, i & 255]; });
