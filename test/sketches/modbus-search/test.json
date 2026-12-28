@@ -1,0 +1,5 @@
+{"steps":[
+  {"baud":9600},
+  {"wait":"Address 1: here I am","within":9000},
+  {"wait":"Address 2: nobody","within":4000},
+  {"wait":"Done","within":45000}]}

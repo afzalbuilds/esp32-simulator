@@ -19,6 +19,7 @@ import relay from './relay.mjs';
 import resistor from './resistor.mjs';
 import rgb from './rgb-led.mjs';
 import { ds18b20, gas, hcsr04, hx711, ldr, lightSensor, ntc } from './sensors.mjs';
+import { rs485, soilProbe } from './rs485.mjs';
 import soil from './soil.mjs';
 import supply from './supply.mjs';
 import tft from './tft.mjs';
@@ -27,12 +28,12 @@ export const parts = Object.fromEntries([board,
   led, rgb, neopixel, buzzer,
   resistor, supply, transistor, diode,
   button, slideSwitch, potentiometer, joystick, keypad, encoder, touch,
-  dht22, dht11, ds18b20, bme280, hcsr04, pir, soil, lightSensor, ldr, ntc, gas, bh1750, mpu6050, ds3231, hx711,
+  dht22, dht11, ds18b20, bme280, hcsr04, pir, soil, soilProbe, lightSensor, ldr, ntc, gas, bh1750, mpu6050, ds3231, hx711,
   relay, fan, pump,
   servo, dcMotor, l298n, stepper, stepDriver,
   oled, lcd, lcdWires, tft, sevenSegment, tm1637, max7219,
   hc595, hc165,
-  sdCard, rfid, gps, infrared, terminal].map(p => [p.type, p]));
+  sdCard, rfid, gps, infrared, terminal, rs485].map(p => [p.type, p]));
 
 /** Some parts change their size and their pins with their settings. */
 export const pinsOf = p => { const { pins } = parts[p.type]; return typeof pins === 'function' ? pins.call(parts[p.type], p) : pins; };

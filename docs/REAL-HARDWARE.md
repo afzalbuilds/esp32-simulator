@@ -99,9 +99,9 @@ With **No OTA** and **Huge APP**, a board cannot get a new firmware over Wi-Fi.
 
 ## What was tested
 
-All 51 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass, and the one with files was not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run all of them, too, and repeat that after every change. So these things work:
+All 52 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the newest one, the soil probe with RS485, were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run all of them, too, and repeat that after every change. So these things work:
 
-Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · all 53 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over a web page of the board (`Update`).
+Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · all 55 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over a web page of the board (`Update`).
 
 Arduino Cloud was tested by hand, with the real one: the login, and [new sketches over the air](UPLOAD.md#with-arduino-cloud).
 

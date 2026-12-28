@@ -22,6 +22,7 @@ Keypad@3.1.1
 LiquidCrystal@1.0.7
 LiquidCrystal_PCF8574@2.3.0
 MFRC522@1.4.12
+ModbusMaster@2.0.1
 OneWire@2.3.8
 RTClib@2.1.4
 TinyGPSPlus@1.0.3

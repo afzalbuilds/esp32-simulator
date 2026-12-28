@@ -8,13 +8,14 @@
 //   i2c: { address(p), write(p, bytes, api), read(p, count, api) }      pins sda and scl
 //   spi: { select(p, on, api), byte(p, value, api), bytes(p, data, api), answers }   pins sck, mosi, miso and cs. byte() returns what the chip sends
 //                                     while the next byte arrives. bytes() is a faster way for chips that only listen.
-//   uart: { baud(p), receive(p, bytes, api) }                            pins rx and tx
+//   uart: { baud(p), receive(p, bytes, api, baud, time) }                pins rx and tx. baud(p) is 0 when every speed is right
+//   bus(p, bytes, api, baud, ago)     a message came over the two wires of RS485, at the pins a and b. Its last bit is so many milliseconds old
 //   colors(p, data, api)              a chain of NeoPixels at the pin din. Returns the colors for the next one, at dout
 //   tick(p, api)                      about 20 times a second
 //   onInput(p, key, api)              the user changed p.input[key]
 //   joins: ['r1', 'c1']               it can connect one pin of the board with another, like a keypad, or a button in a home-made one. The sketch writes to one and reads the other at once,
 //                                     so every change counts, also when there are many
-// The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), hint(text), changed(), uart(bytes),
+// The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), hint(text), changed(), uart(bytes, baud), bus(bytes, baud, ago),
 // pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before
 import { performance } from 'node:perf_hooks';
 import { gpioOf } from '../parts/board.mjs';
@@ -26,7 +27,7 @@ export class Logic {
     this.circuit = circuit; this.board = board; this.time = 0;
     this.nets = new Map();
     this.gpio = new Map();   // GPIO number → its net
-    this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.colors || kind.tick || kind.onInput);
+    this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.bus || kind.colors || kind.tick || kind.onInput);
     // Pins that only carry a signal. A change of it cannot change any voltage elsewhere.
     const quiet = new Set(this.chips.flatMap(({ p, kind }) => [...(kind.listens || []), ...(kind.spi ? ['sck', 'mosi', 'miso', 'cs'] : []), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...(kind.quiet || [])].map(pin => `${p.id}.${pin}`)));
     const isGpio = end => end.startsWith(`${circuit.board.id}.`) && gpioOf(end.slice(circuit.board.id.length + 1)) !== null;
@@ -43,7 +44,7 @@ export class Logic {
       for (const pin of Object.keys(c.pins)) net[pin] ||= circuit.node.has(`${p.id}.${pin}`) ? at(p, pin) : null;
       c.api = p.api = {
         level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), show: () => board.show(),
-        uart: bytes => this.fromUart(c, bytes), pulses: rows => { const all = Object.entries(rows).flatMap(([pin, times]) => (net[pin]?.gpios || []).map(n => [n, ...times].join(' '))); if (all.length) board.send(`I ${all.join(';')}`); }
+        uart: (bytes, baud) => this.fromUart(c, bytes, baud), bus: (bytes, baud, ago = 0) => this.onBus(c, bytes, baud, ago), pulses: rows => { const all = Object.entries(rows).flatMap(([pin, times]) => (net[pin]?.gpios || []).map(n => [n, ...times].join(' '))); if (all.length) board.send(`I ${all.join(';')}`); }
       };
       Object.defineProperty(c.api, 'time', { get: () => this.time });
       p.mem.out ||= {};
@@ -197,18 +198,28 @@ export class Logic {
   }
 
   // ---------- serial ports 1 and 2, NeoPixel ----------
-  toUart(port, data) {
+  toUart(port, data, time) {
     const k = this.line(this.circuit.nodeOf(port.tx));
     if (k === undefined) return;
     for (const c of this.chips) if (c.kind.uart && c.net.rx.k === k && c.p.mem.on !== false) {
       const baud = c.kind.uart.baud(c.p);
       if (baud && baud !== port.baud) this.board.hint(`The ${c.kind.label} works with ${baud} baud, but the sketch uses ${port.baud}.`);
-      c.kind.uart.receive(c.p, baud && baud !== port.baud ? garble(data) : data, c.api);
+      c.kind.uart.receive(c.p, baud && baud !== port.baud ? garble(data) : data, c.api, port.baud, time);
     }
     for (const other of this.board.ports()) if (this.line(this.circuit.nodeOf(other.rx)) === k) this.board.send(`V ${other.number} ${(other.baud === port.baud ? data : garble(data)).toString('hex')}`);
   }
-  fromUart(c, bytes) {
-    const data = Buffer.from(bytes), baud = c.kind.uart.baud(c.p);
+  /** RS485: everybody whose A and B are on the same two wires hears it. */
+  onBus(from, bytes, baud, ago) {
+    const { a, b } = from.net;
+    if (!a || !b || a.k === b.k) return;
+    for (const c of this.chips) {
+      if (c === from || !c.kind.bus) continue;
+      if (c.net.a?.k === a.k && c.net.b?.k === b.k) c.kind.bus(c.p, bytes, c.api, baud, ago);
+      else if (c.net.a?.k === b.k && c.net.b?.k === a.k) this.board.hint(`A and B are swapped between the ${from.kind.label} and the ${c.kind.label}, so they do not understand each other. Connect A with A and B with B.`);
+    }
+  }
+  fromUart(c, bytes, baud = c.kind.uart.baud(c.p)) {
+    const data = Buffer.from(bytes);
     for (const port of this.board.ports()) if (this.line(this.circuit.nodeOf(port.rx)) === c.net.tx.k) {
       if (baud && baud !== port.baud) this.board.hint(`The ${c.kind.label} works with ${baud} baud, but the sketch uses ${port.baud}.`);
       const text = (baud && baud !== port.baud ? garble(data) : data).toString('hex');
@@ -225,12 +236,14 @@ export class Logic {
 function resistorsInLines(circuit, carries) {
   const ends = new Map(), same = new Map(), find = k => { while (same.has(k)) k = same.get(k); return k; };
   const resistor = end => circuit.byId.get(end.split('.')[0])?.type === 'resistor';
+  // A resistor between the two wires of RS485 is at the end of a long cable. It does not make one line of them.
+  const pairs = new Set(circuit.parts.filter(p => parts[p.type].bus).flatMap(p => { const a = circuit.node.get(`${p.id}.a`), b = circuit.node.get(`${p.id}.b`); return [`${a} ${b}`, `${b} ${a}`]; }));
   for (const [end, k] of circuit.node) ends.set(k, [...(ends.get(k) || []), end]);
   const plain = k => ends.get(k).every(e => carries(e) || resistor(e)) && ends.get(k).some(carries);
   for (const p of circuit.parts) {
     if (p.type !== 'resistor') continue;
     const a = circuit.node.get(`${p.id}.a`), b = circuit.node.get(`${p.id}.b`);
-    if (a === undefined || b === undefined || a === b || (Number(p.props.ohms) || 220) > 4700 || !plain(a) || !plain(b)) continue;
+    if (a === undefined || b === undefined || a === b || pairs.has(`${a} ${b}`) || (Number(p.props.ohms) || 220) > 4700 || !plain(a) || !plain(b)) continue;
     const [x, y] = circuit.gpioAt.has(find(b)) ? [find(a), find(b)] : [find(b), find(a)];
     if (x !== y) same.set(x, y);
   }

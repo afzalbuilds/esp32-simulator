@@ -5,7 +5,7 @@
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).
-- All 51 examples and all parts work in both modes. A board in one mode can talk to a board in the other one.
+- All 52 examples and all parts work in both modes. A board in one mode can talk to a board in the other one.
 - A crash shows the real text of the chip, and below it an explanation with the line of the sketch.
 - The board has a new setting for this mode: **Partition Scheme**, as in the Arduino IDE. A sketch that is too big gets a message that says what to choose.
 - **Upload from the Arduino IDE:** the button **Port** gives the simulated board a port, like a board on a USB cable. The Arduino IDE and arduino-cli find it, upload a sketch and show what it prints. For that, the page writes a small board package into your Arduino folder, and removes it again when you want. It is not a driver. esptool for Python can use the port, too. It is off until you switch it on. **Tested so far:** a Mac with an Apple chip. On Windows, Linux and a Mac with an Intel chip, the automatic tests of the port pass on GitHub's computers, but nobody has tried the Arduino IDE there yet. It does not work with Docker. See [docs/UPLOAD.md](docs/UPLOAD.md).
@@ -50,6 +50,7 @@ In the usual way:
 
 Also new, in both modes:
 
+- **RS485:** a module (MAX3485 or MAX485) and a soil probe that speaks Modbus, with the registers of the Seeed Studio S-Soil MT-02. The page says what goes wrong most often: `flush()` is missing, A and B are swapped, the speed is not the same. The new example **Soil probe with RS485** uses the library ModbusMaster. See [RS485](docs/PARTS.md#rs485). Not yet compared with a real probe.
 - Other boards see a board under the Bluetooth address that it prints itself. Before, the two were different.
 - Tests: on a busy computer, `pause` could be over before the sketch had worked. Then a key press got lost. Now that time does not count.
 - Your keys are covered better: also a key that has another key in it, and keys in the errors of the compiler.

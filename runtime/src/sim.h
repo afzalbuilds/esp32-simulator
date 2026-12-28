@@ -7,7 +7,7 @@
 //                     w pin level time: one change of a pin that a chip listens to (microseconds since the start)
 //                     k id: answer when everything before it is done     V pin millivolts: analog output, V pin: not any more
 //                     S sck miso mosi mode data: bytes on an SPI bus     Z pin data: colors for a chain of NeoPixels
-//                     U number rx tx baud | u number data: serial ports 1 and 2
+//                     U number rx tx baud | u number data time: serial ports 1 and 2
 //                     O port, o port: the sketch opened or closed a server
 //                     Q id question: the server answers with J. Q id i2c ..., Q id spi ..., Q id sd ...
 //                     A ssid password: own network, A: not any more      b ...: Bluetooth, see bluetooth.cpp

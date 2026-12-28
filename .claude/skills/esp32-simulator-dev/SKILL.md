@@ -98,7 +98,7 @@ Read [references/arduino-cloud.md](references/arduino-cloud.md) first. Test with
 
 ### Work on real hardware mode
 
-1. A part that only needs levels, voltages, I2C, SPI or a serial port works there without a change. A sensor with exact times needs a second model in `server/real/sensors.mjs`, in the clock of the chip.
+1. A part that only needs levels, voltages, I2C, SPI or a serial port works there without a change. If it matters when something comes, use the time of the board (`api.time`, and the `time` of `uart.receive`), not the clock of the computer: the emulated chip can be much slower. `parts/rs485.mjs` shows how. A sensor with exact times needs a second model in `server/real/sensors.mjs`, in the clock of the chip.
 2. The line protocol in `runtime/src/sim.h` is for both ways. A new line there also needs an answer in `server/real/core.mjs`.
 3. Test both ways: `node test/run.mjs NAME` and `node test/run.mjs --real NAME`. When a value is really different on the chip, write it into the step: `"real": { "above": 2.4 }`. Do not make the test softer for both.
 4. The chip program is one file, and its checksum is in `server/real/downloads.json`. Change it only together with a new release that has the program, its license and all our changes to `esp32sim`.
@@ -124,6 +124,8 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | `visit`, `socket`, `file` | Opens the web page of the board (`browser`: like a real browser), opens a WebSocket, looks into a file in the flash or on the card |
 | `arrives`, `dashboard` | A value that came to the stand-in for Arduino Cloud, or that somebody changes there |
 | `fails`, `warns`, `scheme` | The sketch must not compile, and the reason. A warning of the compiler. Another partition scheme for real hardware mode |
+
+At the top of `test.json`: `"sketch": "smart-garden"` uses the sketch and the circuit of another test, so a long test can be several short ones. `"onlyReal"` and `"onlyUsual"` say why a test runs in one mode only.
 
 | Command | For |
 |---|---|

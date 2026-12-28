@@ -32,6 +32,7 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 | [LiquidCrystal](https://github.com/arduino-libraries/LiquidCrystal) | LGPL-2.1 or later, in the README |
 | [LiquidCrystal_PCF8574](https://github.com/mathertel/LiquidCrystal_PCF8574) | BSD-3-Clause |
 | [MFRC522](https://github.com/miguelbalboa/rfid) | Unlicense |
+| [ModbusMaster](https://github.com/4-20ma/ModbusMaster) | Apache-2.0 |
 | [OneWire](https://github.com/PaulStoffregen/OneWire) | MIT, in the source |
 | [RTClib](https://github.com/adafruit/RTClib) | MIT |
 | [TM1637](https://github.com/avishorp/TM1637) | LGPL-3.0 |

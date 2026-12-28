@@ -184,7 +184,7 @@ size_t HardwareSerial::write(const uint8_t *data, size_t size) {
   uint64_t wait = 0;
   {
     Guard lock(s_->m);
-    if (number_) for (size_t at = 0; at < size; at += 200) sim::queue("u " + std::to_string(number_) + " " + sim::hex(data + at, min<size_t>(200, size - at)));
+    if (number_) for (size_t at = 0; at < size; at += 200) sim::queue("u " + std::to_string(number_) + " " + sim::hex(data + at, min<size_t>(200, size - at)) + " " + std::to_string(sim::realMicros()));
     else port::serialWrite(reinterpret_cast<const char *>(data), size);
     uint64_t now = sim::realMicros(), byteTime = 10000000ULL / baud_ + 1, buffer = 128 * byteTime;
     s_->sendingUntil = (s_->sendingUntil > now ? s_->sendingUntil : now) + size * byteTime;

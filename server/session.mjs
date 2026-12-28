@@ -347,7 +347,7 @@ export class Session extends EventEmitter {
     else if (kind === 'S') { this.logic.spi(n, +b, +c, Buffer.from(e || '', 'hex')); this.show(); }
     else if (kind === 'Z') { this.logic.colors(board.nodeOf(n), Buffer.from(b || '', 'hex')); this.show(); }
     else if (kind === 'U') { if (+d) this.uarts.set(n, { number: n, rx: +b, tx: +c, baud: +d }); else this.uarts.delete(n); }
-    else if (kind === 'u') { const port = this.uarts.get(n); if (port) { this.logic.toUart(port, Buffer.from(b || '', 'hex')); this.show(); } }
+    else if (kind === 'u') { const port = this.uarts.get(n); if (port) { this.logic.toUart(port, Buffer.from(b || '', 'hex'), +c); this.show(); } }
     else if (kind === 'Q') this.toSketch(`J ${a} ${this.answer(b, line.split(' ').slice(3))}`);
     else if (kind === 'B') { if (!this.port?.upload) { this.sketchBaud = n; this.checkBaud(); } }
     else if (kind === 'H') this.hint(line.slice(2));

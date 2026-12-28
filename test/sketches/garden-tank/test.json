@@ -1,0 +1,38 @@
+{
+  "network": true,
+  "cloud": {},
+  "onlyUsual": "it needs the stand-in for Arduino Cloud, and real firmware accepts only the real server",
+  "sketch": "smart-garden",
+  "tests": [
+    { "name": "empty tank", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"wait": "waiting", "within": 30000},
+      {"set": "probe1.moisture", "to": 12},
+      {"wait": "watering", "within": 30000},
+      {"wait": "watering", "within": 30000},
+      {"wait": "watering", "within": 30000},
+      {"wait": "FAULT", "within": 30000},
+      {"arrives": "auto_mode", "is": false, "within": 4000},
+      {"never": "watering", "for": 12000},
+      {"dashboard": {"auto_mode": true}},
+      {"wait": "resting", "within": 3000},
+      {"wait": "watering", "within": 30000}
+    ] },
+    { "name": "fault stays after a restart", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"dashboard": {"auto_mode": true}},
+      {"wait": "waiting", "within": 20000},
+      {"set": "probe1.moisture", "to": 12},
+      {"wait": "watering", "within": 15000},
+      {"wait": "watering", "within": 20000},
+      {"wait": "watering", "within": 20000},
+      {"wait": "FAULT", "within": 20000},
+      {"arrives": "auto_mode", "is": false, "within": 5000},
+      {"restart": true},
+      {"wait": "waiting", "within": 40000},
+      {"never": "watering", "for": 9000}
+    ] }
+  ]
+}
