@@ -135,4 +135,5 @@ dialog h2 { font-size: 24px; margin-bottom: 8px; } dialog p { margin: 0 0 12px; 
 @media (max-width: 1660px) { #views .wide { display: none; } }
 @media (max-width: 1340px) { .picker select { width: 200px; } #views button { padding: 8px 9px; } #about { display: none; } #tools { padding: 6px 8px; } #tools, #router, #inspector { gap: 6px 8px; } #rssi { width: 40px; } #inspector [data-prop=scheme] { width: 230px; } }
 @media (max-width: 1279px) { #router, #inspector { flex-wrap: wrap; } .picker select { width: 180px; } header button { white-space: nowrap; } }
+@media (max-width: 1279px) { h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }   /* in a small window, the title gives its place to the buttons */
 @media (prefers-reduced-motion: reduce) { .turning { animation-duration: 4s; } }

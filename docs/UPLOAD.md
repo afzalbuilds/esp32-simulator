@@ -106,14 +106,14 @@ You need:
 **For every change:**
 
 1. Change your sketch in Arduino Cloud.
-2. Next to the two round buttons is a small switch with a USB plug and a cloud. Choose the **cloud**. You see this switch only while the board is online. After every upload, it goes back to the USB plug.
+2. Next to the two round buttons is a small switch with a USB plug and a cloud. Choose the **cloud**. You see this switch only while the board is online. Look at it before every upload, because it can be back at the USB plug.
 3. Press the button with the arrow. Arduino Cloud compiles the sketch and sends it, and the board restarts with it. In our tests, the board was online again after one to one and a half minutes.
 
 Good to know:
 
 - **Your sketch in the page** does not change. After **EN** and **Restart**, the board still has the sketch from Arduino Cloud. Press **Start**, and it gets the one from the page back.
 - **`Over-The-Air upload pending...`** in Arduino Cloud means: the board runs in the usual way, and not in real hardware mode. There it cannot get an update. In our tests, a waiting update also did not come later. Press the **×** next to **Pending...**, switch on **Real hardware**, press **Start**, wait until the board is online, and upload again.
-- **Arduino Cloud compiles with an older ESP32 package** than the simulator: 2.0.17 in our tests, and 3.3.7 here. Some functions have another name in it. For example, `ledcSetup` and `ledcAttachPin` became `ledcAttach`. `analogWrite` works with both.
+- **Arduino Cloud compiles with an older ESP32 package** than the simulator: 2.0.17 in our tests, and 3.3.7 here. A few functions have other names there. For example, Arduino Cloud has `ledcSetup` and `ledcAttachPin`, where the simulator has `ledcAttach`. `analogWrite` works with both.
 - The board needs a **Partition Scheme** with two places for a sketch. **No OTA** and **Huge APP** have only one.
 
 **Over the USB cable, with the Arduino Cloud Agent, it does not work.** The agent is a small program on your computer, and it only shows devices that are really on USB. The simulated board is not one. To look like one, it would need a driver deep inside of your system. On a Mac, Apple has to allow such a driver. We tried agent 1.7.0 on a Mac, with different kinds of ports.
