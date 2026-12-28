@@ -6,7 +6,7 @@ import { connect } from 'node:net';
 const IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 240;   // 255 begins a command. Between SB and SE is an order with a text
 export const BINARY = 0, ECHO = 1, NO_GO_AHEAD = 3, COM_PORT = 44;                    // the options. 44 is the serial port
 /** The orders for the serial port. The answer has the same number plus 100. */
-export const SIGNATURE = 0, BAUD = 1, BITS = 2, PARITY = 3, STOP_BITS = 4, CONTROL = 5, MODEM = 7, HOLD = 8, GO_ON = 9, PURGE = 12, ANSWER = 100;
+export const SIGNATURE = 0, BAUD = 1, BITS = 2, PARITY = 3, STOP_BITS = 4, CONTROL = 5, PURGE = 12, ANSWER = 100;
 export const DTR_ON = 8, DTR_OFF = 9, RTS_ON = 11, RTS_OFF = 12;                      // for CONTROL
 
 /** 255 has a meaning on the line. As data, it comes two times. */

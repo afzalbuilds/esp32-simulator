@@ -20,7 +20,7 @@ export class Port {
    * start(): it starts again, and with "upload" it waits for a new program. write(): bytes for its serial port. speed(): how fast the sketch
    * sends, or 0. cover(): a stream that puts stars in place of the keys. changed(): the page has to show something else.
    */
-  constructor(board) { Object.assign(this, { board, number: 0, socket: null, line: null, baud: 115200, dtr: false, rts: false, off: false, upload: '', heard: '', todo: [], working: false, changes: 0 }); }
+  constructor(board) { Object.assign(this, { board, number: 0, socket: null, line: null, baud: 115200, dtr: false, rts: false, off: false, upload: '', by: null, heard: '', todo: [], working: false, changes: 0 }); }
   get address() { return `rfc2217://127.0.0.1:${this.number}`; }
 
   async open() {
@@ -46,7 +46,7 @@ export class Port {
       clearTimeout(late);
       if (start[0] !== 255 || this.socket || this.closed) return socket.destroy();   // a real port is only for one program at a time, too
       Object.assign(this, { socket, baud: 115200, todo: [] });
-      this.line = new Line(b => this.send(b), { data: d => { d = Buffer.from(d); this.plan(() => this.board.write(this.wrong ? nonsense(d) : d)); }, order: (number, text) => this.plan(() => this.order(number, text)) });
+      this.line = new Line(b => this.send(b), { data: d => { d = Buffer.from(d); if (this.upload && d[0] === 0xc0) this.by = socket; this.plan(() => this.board.write(this.wrong ? nonsense(d) : d)); }, order: (number, text) => this.plan(() => this.order(number, text)) });
       socket.on('data', d => this.line.hear(d));
       this.line.hear(start);
       this.board.changed();
@@ -102,7 +102,7 @@ export class Port {
   async begin(upload) {
     this.off = false;
     if (upload && this.upload === 'starts') return this.ready;   // the program was impatient: the chip is on its way
-    this.upload = upload ? 'starts' : ''; this.heard = '';
+    this.upload = upload ? 'starts' : ''; this.by = this.socket; this.heard = '';
     const ready = this.ready = new Promise(ok => { this.listens = ok; });
     await this.board.start(upload);
     if (upload) await Promise.race([ready, sleep(2500)]);   // the programs wait three seconds for an answer
@@ -127,5 +127,6 @@ export class Port {
   }
   /** Somebody pressed Start, Stop or EN in the page. A program that is in the middle of an upload has to know that it is over. */
   interrupt() { if (!this.upload) return; this.upload = ''; this.off = false; this.drop(); }
-  get state() { return { address: this.address, used: !!this.socket, upload: !!this.upload }; }
+  /** upload: "runs", or "waits": the program that began it has gone. A serial monitor that comes then does not change that. An upload program that takes over begins with 0xC0, the sign for a new message to the chip. */
+  get state() { return { address: this.address, used: !!this.socket, upload: !this.upload ? '' : this.socket && this.by === this.socket ? 'runs' : 'waits' }; }
 }

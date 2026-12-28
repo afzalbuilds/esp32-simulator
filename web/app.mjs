@@ -2,6 +2,7 @@ import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
+import { makePort } from '/web/port.mjs';
 import { makeReal } from '/web/real.mjs';
 
 const $ = s => document.querySelector(s), svg = $('#circuit');
@@ -19,7 +20,8 @@ async function api(action, data = {}) {
 const quiet = (action, data) => api(action, data).catch(e => hint(e.message));
 const isOn = () => status === 'running' || status === 'sleeping', isBusy = () => isOn() || status === 'building';
 const panels = makePanels({ api, quiet, hint, session, project: () => project, running: isOn, cards: () => [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id) }), { print } = panels;
-const real = makeReal({ api, hint, changed: () => { address(); inspect(); } });
+const real = makeReal({ api, hint, changed: () => { address(); inspect(); port.mode(real.on() && !watching); } });
+const port = makePort({ api, hint, over: text => hintAt(text)?.remove(), folder: () => project.folder, changed: () => { $('#status span').textContent = words(); } });
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
 
@@ -386,10 +388,10 @@ function hint(text) {
 }
 let began = 0;
 setInterval(() => { if (status === 'building' && real.on()) $('#status span').textContent = `Building… ${Math.round((Date.now() - began) / 1000)} s`; }, 500);   // the real compiler does not say how far it is
-const statusText = { stopped: 'Stopped', building: 'Building…', running: 'Running', sleeping: 'Deep sleep', error: 'Not started' };
+const statusText = { stopped: 'Stopped', building: 'Building…', running: 'Running', sleeping: 'Deep sleep', error: 'Not started' }, words = () => status === 'running' && { runs: 'Upload…', waits: 'Waiting' }[port.upload] || statusText[status];
 function setStatus(s) {
   status = s;
-  $('#status').className = s; $('#status span').textContent = statusText[s];
+  $('#status').className = s; $('#status span').textContent = words();
   $('#run').className = isBusy() ? 'stop' : ''; $('#run span').textContent = isBusy() ? 'Stop' : 'Start'; $('#restart').disabled = !isOn(); real.lock(isBusy());
   if (s === 'building') began = Date.now();
   if (!isOn()) beep(0);
@@ -414,7 +416,7 @@ const handle = {
     const board = [...items.values()].find(i => i.part.type === 'board');
     if (board) { board.part.levels = isOn() ? e.levels : {}; refresh(board); }
     beep(isOn() ? Math.max(0, ...[...items.values()].map(i => i.part.view.hz || 0)) : 0);
-    showNetwork(e); showFaults(e.faults); if (watching) real.follow(e.real);
+    showNetwork(e); showFaults(e.faults); if (watching) real.follow(e.real); else port.show(e.port);
     if (document.activeElement !== $('#rssi')) $('#rssi').value = e.router.rssi;
     $('#wifi-on').checked = e.router.on; $('#internet-on').checked = e.router.internet; $('#rssi-text').textContent = `−${Math.abs(e.router.rssi)} dBm`;
     if (e.phone) panels.phone(e.phone);
@@ -491,7 +493,7 @@ async function openProject(folder, name) {
   $('#about').textContent = $('#about').title = project.circuit.about || ''; if (project.circuit.about) print(`${project.circuit.about}\n`, 'said');
   showFile(Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();
   past = []; undone = []; last = JSON.stringify(circuit());
-  if (watching) { print('You watch the board of an AI agent. You can use its buttons and sensors, too.\n', 'said'); listen(); } else quiet('circuit', { circuit: circuit() });
+  if (watching) { print('You watch the board of an AI agent. You can use its buttons and sensors, too.\n', 'said'); listen(); } else { quiet('circuit', { circuit: circuit() }); port.project(); }
   panels.project();
 }
 $('#project').addEventListener('change', e => { const [folder, name] = e.target.value.split('/'); if (watching && leave()) { location.search = `?${folder === 'projects' ? 'project' : 'example'}=${name}`; return; } if (!leave()) { $('#project').value = `${project.folder}/${project.name}`; return; } openProject(folder, name); });

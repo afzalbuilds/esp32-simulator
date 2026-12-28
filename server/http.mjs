@@ -7,6 +7,7 @@ import { cache, home, root } from './build.mjs';
 import { deleteFile, getFile, listFiles, putFile, walk } from './files.mjs';
 import { install, installed, remove, search } from './libraries.mjs';
 import * as real from './real/install.mjs';
+import * as platform from './real/platform.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
 import { readZip, writeZip } from './zip.mjs';
@@ -107,10 +108,14 @@ const actions = {
   /** Real hardware mode: the port of the board, for upload programs. */
   port: async (s, m) => {
     if (!m.on) return s.closePort();
+    if (host !== '127.0.0.1') throw new Error('The simulator runs in a container, and there the board has no port: other programs on your computer could not reach it.');
     s.real = true;
+    await platform.refresh();
     if (!s.child && s.status !== 'building') { const name = cleanName(m.project) || s.project; s.open(name, join(base(m.folder), name)); }
     return (await s.openPort()).state;
   },
+  /** The small board package for the Arduino IDE. It gets into the folder of the user only here, after a click. */
+  ide: (s, m) => m.do === 'add' ? platform.add() : m.do === 'remove' ? platform.remove() : platform.state(),
   /** Real hardware mode: what is there, and what is missing. The download starts only here, after a click. */
   real: async (s, m) => { if (m.do === 'install') real.install().catch(() => {}); if (m.do === 'stop') real.stop(); return real.state(); }
 };
