@@ -2,8 +2,9 @@
 // "node test/run.mjs --real".
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -332,15 +333,16 @@ test('a memory card: files of the person stay, and an old log file only goes whe
   rewrite(card, { 'LOG.OLD': 'this week', 'day2/x.txt': 'and a folder again' }); assert.equal(card.save(), true);
   assert.deepEqual(Object.values(list(place)).sort(), ['and a folder again', 'from the person', 'this week']);   // some computers see no difference between log.old and LOG.OLD
 });
-test('a memory card: a file that this computer cannot read is never replaced', t => {
-  const place = join(folder, 'closed'), hints = [], file = join(place, 'log.csv'); mkdirSync(place); writeFileSync(file, 'a year of data');
-  // Windows does not know chmod. There, another program has the file for itself, like a spreadsheet program (0x10000000 is UV_FS_O_EXLOCK).
-  let other; const close = shut => { if (process.platform !== 'win32') chmodSync(file, shut ? 0 : 0o644); else if (shut) other = openSync(file, 0x10000000); else closeSync(other); };
+// Windows has no chmod, and what stops a program there depends on the terminal it was started from. So the error is played, and with chmod it is real, too.
+for (const way of ['played', ...(process.platform === 'win32' || process.getuid() === 0 ? [] : ['real'])]) test(`a memory card: a file that this computer cannot read is never replaced (${way})`, () => {
+  const place = join(folder, `closed-${way}`), hints = [], file = join(place, 'log.csv'), read = fs.readFileSync; mkdirSync(place); writeFileSync(file, 'a year of data');
+  const close = shut => { if (way === 'real') return chmodSync(file, shut ? 0 : 0o644); fs.readFileSync = shut ? (path, ...how) => { if (path === file) throw Object.assign(new Error('another program uses it'), { code: 'EBUSY' }); return read(path, ...how); } : read; syncBuiltinESMExports(); };
   close(true);
-  try { readFileSync(file); close(false); return t.skip('this user can read everything'); } catch { /* as it should be */ }
-  const card = new Disk(place, 4, h => hints.push(h));
-  rewrite(card, { 'LOG.csv': 'first line' }); assert.equal(card.save(), true);
-  close(false);
+  try {
+    assert.throws(() => readFileSync(file));
+    const card = new Disk(place, 4, h => hints.push(h));
+    rewrite(card, { 'LOG.csv': 'first line' }); assert.equal(card.save(), true);
+  } finally { close(false); }
   assert.deepEqual(list(place), { 'log.csv': 'a year of data', 'log.csv.card': 'first line' }); assert.match(hints[0], /cannot read "\/log\.csv"/); assert.match(hints[1], /is in "\/log\.csv\.card"/);
 });
 test('a memory card: a folder becomes a disk, and a disk becomes a folder', () => {
