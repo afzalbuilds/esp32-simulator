@@ -2,12 +2,12 @@
   "title": "XIAO ESP32S3 Sense: logger",
   "about": "Move the slider. The board writes the value every second onto the memory card in its own slot. Look at the file in the tab Files.",
   "parts": [
-    { "id": "board", "type": "board", "x": 420, "y": 140, "props": { "model": "XIAO ESP32S3 Sense" } },
-    { "id": "slider1", "type": "potentiometer", "x": 110, "y": 110, "input": { "value": 30 } }
+    { "id": "board", "type": "board", "x": 420, "y": 20, "props": { "model": "XIAO ESP32S3 Sense" } },
+    { "id": "slider1", "type": "potentiometer", "x": 110, "y": 160, "input": { "value": 30 } }
   ],
   "wires": [
-    { "from": "slider1.sig", "to": "board.D0", "color": "yellow", "via": [[205,216]] },
-    { "from": "slider1.vcc", "to": "board.3V3", "color": "red", "via": [[240,434],[642,434],[642,270]] },
-    { "from": "slider1.gnd", "to": "board.GND", "color": "black", "via": [[170,454],[662,454],[662,243]] }
+    { "from": "slider1.sig", "to": "board.D0", "color": "yellow", "via": [[205,270],[402,270],[402,268]] },
+    { "from": "slider1.vcc", "to": "board.3V3", "color": "red", "via": [[240,484],[638,484],[638,322]] },
+    { "from": "slider1.gnd", "to": "board.GND", "color": "black", "via": [[170,508],[658,508],[658,295]] }
   ]
 }

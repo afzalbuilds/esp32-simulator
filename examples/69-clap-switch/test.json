@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "wait": "41 dB" },
+    { "set": "mic1.db", "to": 60 },
+    { "wait": "60 dB" },
+    { "pulse": "mic1.clap" },
+    { "wait": "Clap! The lamp is on" },
+    { "part": "led1.light", "above": 0.3, "within": 1000 },
+    { "pause": 1200 },
+    { "pulse": "mic1.clap" },
+    { "wait": "Clap! The lamp is off" },
+    { "part": "led1.light", "below": 0.05, "within": 1000 },
+    { "never": "Clap" }
+  ]
+}

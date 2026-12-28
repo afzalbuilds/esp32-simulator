@@ -1,0 +1,10 @@
+{
+  "title": "Voice recorder",
+  "about": "Press B, then \"Clap\". Hear it in the tab Files.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 380, "y": 40, "props": { "model": "XIAO ESP32S3 Sense" } }
+  ],
+  "wires": [
+
+  ]
+}

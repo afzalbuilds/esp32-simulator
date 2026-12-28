@@ -1,0 +1,14 @@
+{
+  "steps": [
+    { "wait": "Press the button" },
+    { "part": "amp1.on", "is": false },
+    { "press": "button1.pressed" },
+    { "wait": "262 Hz" },
+    { "part": "amp1.tone", "above": 258, "below": 266, "within": 1500 },
+    { "part": "amp1.loud", "above": 2, "below": 60 },
+    { "set": "pot1.value", "to": 0 },
+    { "part": "amp1.on", "is": false, "within": 1000 },
+    { "wait": "The end" },
+    { "never": "Hz" }
+  ]
+}

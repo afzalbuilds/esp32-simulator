@@ -1,0 +1,21 @@
+{
+  "title": "Clap switch: microphone",
+  "about": "Press \"Clap\", and the lamp changes. Make the sound louder.",
+  "parts": [
+    { "id": "mic1", "type": "inmp441", "x": 40, "y": 80 },
+    { "id": "board", "type": "board", "x": 500, "y": 60 },
+    { "id": "r1", "type": "resistor", "x": 860, "y": 250, "props": { "ohms": "220" } },
+    { "id": "led1", "type": "led", "x": 900, "y": 330, "props": { "color": "yellow" } }
+  ],
+  "wires": [
+    { "from": "mic1.sck", "to": "board.D32", "color": "yellow", "via": [[90,44],[482,44],[482,257]] },
+    { "from": "mic1.ws", "to": "board.D25", "color": "green", "via": [[124,62],[456,62],[456,311]] },
+    { "from": "mic1.sd", "to": "board.D33", "color": "blue", "via": [[90,284]] },
+    { "from": "mic1.lr", "to": "board.GND.1", "color": "black", "via": [[158,20],[432,20],[432,452],[482,452],[482,473]] },
+    { "from": "mic1.gnd", "to": "board.GND.1", "color": "black", "via": [[158,473]] },
+    { "from": "mic1.vdd", "to": "board.3V3", "color": "red", "via": [[124,560],[768,560],[768,500]] },
+    { "from": "r1.a", "to": "board.D4", "color": "green", "via": [[768,266],[768,392]] },
+    { "from": "r1.b", "to": "led1.anode", "color": "green", "via": [[988,266],[988,458],[926,458]] },
+    { "from": "led1.cathode", "to": "board.GND.2", "color": "black", "via": [[946,473]] }
+  ]
+}

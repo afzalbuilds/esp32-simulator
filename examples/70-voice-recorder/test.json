@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "Press the button B" },
+    { "set": "board.boot", "to": true },
+    { "wait": "I listen for 3 seconds" },
+    { "set": "board.boot", "to": false },
+    { "pulse": "board-mic.clap" },
+    { "wait": "/record1.wav has 96044 bytes", "within": 6000 },
+    { "file": "sd-board-card/record1.wav", "has": "WAVEfmt" },
+    { "never": "I listen" }
+  ]
+}

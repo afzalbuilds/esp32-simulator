@@ -1,5 +1,5 @@
 // The XIAO ESP32S3 Sense has a slot for a memory card on the board. So a logger needs no wires for the card.
-// The simulator has no camera and no microphone. Everything else is like the XIAO ESP32S3.
+// It also has a microphone (see the example Voice recorder) and a camera. The simulator has no camera.
 #include <SD.h>
 
 const int SLIDER = D0;   // analog pins: D0 to D5, and D8 to D10 when no card is in use
