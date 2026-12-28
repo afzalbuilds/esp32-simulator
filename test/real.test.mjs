@@ -101,7 +101,7 @@ test('one file out of an archive', () => {
 });
 test('the list of downloads has everything for every computer', () => {
   const list = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url)));
-  for (const piece of [list.chip, ...Object.values(list.chips), list.rom, list.cli, list.package, ...list.package.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
+  for (const piece of [list.chip, list['chip-3'], ...Object.values(list.chips), list.rom, list.cli, list.package, ...list.package.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
     const f = piece.files[system] || piece.files.all;
     assert.match(f.url, /^https:\/\/github\.com\//); assert.match(f.sha256, /^[\da-f]{64}$/); assert.ok(f.size > 0 && f.url.endsWith(f.name), f.name);
   }
@@ -116,7 +116,7 @@ test('the parts for more chips come to a package that is there already', async t
   const small = (piece, data) => { for (const f of Object.values(piece.files)) { files.set(f.name, data); Object.assign(f, { size: data.length, sha256: sum(data) }); } };
   small(list.package, writeZip({ 'esp32/platform.txt': 'name=ESP32 Arduino\nversion=3.3.7\n', 'esp32/boards.txt': 'one.name=One\n' }));
   for (const p of list.package.tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name }));
-  for (const p of [list.chip, ...Object.values(list.chips)]) small(p, gzipSync('a chip'));
+  for (const p of [list['chip-3'], ...Object.values(list.chips)]) small(p, gzipSync('a chip'));
   writeFileSync(join(at, 'server/real/downloads.json'), JSON.stringify(list));
   mkdirSync(engine); for (const rom of [list.rom.inside, ...Object.values(list.chips).map(c => c.rom)]) writeFileSync(join(engine, rom), 'a ROM');
   let loaded = [];
@@ -132,7 +132,7 @@ test('the parts for more chips come to a package that is there already', async t
   assert.equal(await put('esp32s3'), 'true');
   assert.deepEqual(readdirSync(tools).sort(), ['esp-rv32', 'esp-x32', 'esp32-libs', 'esp32c3-libs', 'esp32s3-libs', 'esptool_py', 'mklittlefs', 'mkspiffs']);
   assert.deepEqual(readdirSync(join(engine, 'arduino/packages/esp32/hardware')), ['esp32']);
-  assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')).sort(), ['chip-1.wasm', 'chip-2-esp32c3.wasm', 'chip-2-esp32s3.wasm']);
+  assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')).sort(), [`chip-${list['chip-3'].version}.wasm`, ...['esp32c3', 'esp32s3'].map(c => `chip-${list.chips[c].version}-${c}.wasm`)]);
 });
 // The checksums are those of the files that the program of Espressif makes from the same lines.
 test('the partition table is the one that a real board gets', () => {

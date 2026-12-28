@@ -287,8 +287,8 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 
 | Topic | Here | Real board |
 |---|---|---|
-| Analog inputs | Clean: 3.3 V gives 4095. In real hardware mode, they are [bent like the real ones](REAL-HARDWARE.md#analog-inputs) | The C3 is at 4095 from about 2.9 V on, the S3 from about 3.1 V on. The C6 gives only about 3285 at 3.3 V. Every chip is a little different. `analogReadMilliVolts()` is right on all of them |
-| Touch on the S3 | About 30,000 without a finger, about 130,000 with a finger. We invented these numbers | It depends on your wires. Print the numbers first, then choose your limit |
+| Analog inputs | [The curve of each chip](REAL-HARDWARE.md#analog-inputs), but without noise: 3.3 V gives 4095 on the C3 and the S3, and about 3285 on the C6 | The C3 is at 4095 from about 2.9 V on, the S3 from about 3.1 V on. The C6 gives only about 3285 at 3.3 V. Every chip is a little different, and the value jumps a little. `analogReadMilliVolts()` is right on all of them |
+| Touch on the S3 | About 30,000 without a finger, about 117,000 with a finger. We invented these numbers | It depends on your wires. Print the numbers first, then choose your limit |
 | `Serial` over USB (XIAO, SuperMini, Arduino Nano ESP32) | The Serial Monitor sees everything | Text [can get stuck](#on-the-xiao-boards-and-the-supermini) on the C3 and the C6. After a restart, the computer needs a moment to find the board again. The first lines can be lost. In deep sleep, the USB port is gone |
 | The second USB socket (ESP32-S3-DevKitC-1, ESP32-C6-DevKitC-1) | Only drawn. `Serial` is the socket **UART** | The chip itself is behind this socket. With **USB CDC On Boot**, `Serial` goes there |
 | Pins that the chip reads when it starts, also BOOT | The simulator does not look at them. A sketch always starts | With the wrong level, the board does not start the sketch |
@@ -296,7 +296,8 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 | Resistors in deep sleep, dividing by 0 | See [above](#a-sketch-for-a-newer-chip). In real hardware mode, as on the board | |
 | The start of the Arduino Nano ESP32 | The sketch begins at once. In real hardware mode, as on the board | The three colors light up one after the other. `setup()` begins after about a second |
 | The USB socket of the Arduino Nano ESP32 | Real hardware mode uses the setting **USB Mode > Debug mode (Hardware CDC)**, because the simulated chip has only this way | The usual setting is **Normal mode (TinyUSB)** |
-| Free memory, number of the chip version | Typical numbers, but invented. In real hardware mode, the free memory is the real one | |
+| Free memory (`ESP.getFreeHeap()`) | It begins with the number of a small sketch in real hardware mode, and counts what your sketch takes. In real hardware mode, it is the one of the real firmware | |
+| [Upload from the Arduino IDE](UPLOAD.md) | Only with the ESP32 DevKit V1. With another board, the button **Port** is not there | |
 | The extra memory of the S3 (PSRAM) | Off, as in the usual settings of the Arduino IDE. You cannot switch it on. On the Arduino Nano ESP32 it is always on, as on the real board | **Tools > PSRAM** |
 | Camera and microphone of the Sense | Not there. D11 and D12 belong to the microphone, so they are not there either | |
 | Contacts for a battery, choice of the antenna on the XIAO ESP32C6 | Not there. `WIFI_ENABLE` and `WIFI_ANT_CONFIG` change nothing | |

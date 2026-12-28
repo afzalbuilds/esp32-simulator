@@ -39,7 +39,7 @@ void analogWrite(uint8_t pin, int value);
 
 - `uint16_t analogRead(uint8_t pin)` gives 0 to 4095 with 12 bits. `analogReadMilliVolts` gives calibrated millivolts.
 - ADC1 is GPIO 32 to 39. ADC2 is GPIO 0, 2, 4, 12 to 15 and 25 to 27, and cannot be read while Wi-Fi is on.
-- The real converter is noisy and not linear near 0 V and 3.3 V. The simulator is ideal. That belongs in `docs/LIMITS.md`.
+- The real converter is noisy and not linear near 0 V and 3.3 V. The simulator has the curve of each chip (`curve` in `parts/boards/chips.mjs`, for the first ESP32 in `runtime/src/core.cpp`), but no noise. That belongs in `docs/LIMITS.md`.
 
 ## Types
 

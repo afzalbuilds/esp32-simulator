@@ -34,6 +34,11 @@
 #include <cstdlib>
 #include <ctime>
 #include <random>
+#ifdef __APPLE__
+#include <malloc/malloc.h>
+#elif defined(__linux__)
+#include <malloc.h>
+#endif
 
 #include "port.h"
 
@@ -41,6 +46,30 @@
 uint64_t port::micros() {
   using namespace std::chrono;
   return static_cast<uint64_t>(duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count());
+}
+uint64_t port::worked() {
+#ifdef _WIN32
+  FILETIME a, b, kernel, user;
+  if (!GetProcessTimes(GetCurrentProcess(), &a, &b, &kernel, &user)) return micros();
+  auto us = [](const FILETIME &t) { return ((static_cast<uint64_t>(t.dwHighDateTime) << 32) + t.dwLowDateTime) / 10; };
+  return us(kernel) + us(user);
+#else
+  timespec t = {};
+  clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t);
+  return static_cast<uint64_t>(t.tv_sec) * 1000000 + static_cast<uint64_t>(t.tv_nsec) / 1000;
+#endif
+}
+size_t port::memoryInUse() {
+#if defined(__APPLE__)
+  malloc_statistics_t s = {};
+  malloc_zone_statistics(nullptr, &s);
+  return s.size_in_use;
+#elif defined(__GLIBC__) && (__GLIBC__ > 2 || __GLIBC_MINOR__ >= 33)
+  struct mallinfo2 i = mallinfo2();
+  return i.uordblks + i.hblkhd;
+#else
+  return 0;
+#endif
 }
 uint32_t port::random() { static thread_local std::random_device device; return device(); }
 
@@ -74,6 +103,13 @@ void port::begin() {
   setvbuf(stdout, nullptr, _IONBF, 0);                           // printf() shows its text at once
 }
 void port::quit(int code) { TerminateProcess(GetCurrentProcess(), static_cast<UINT>(code)); for (;;) Sleep(1000); }
+static void (*lastWish)() = nullptr;
+static void wish() { if (auto f = lastWish) { lastWish = nullptr; f(); } }
+void port::onCrash(void (*last)()) {
+  lastWish = last;
+  SetUnhandledExceptionFilter([](EXCEPTION_POINTERS *) -> LONG { wish(); return EXCEPTION_CONTINUE_SEARCH; });
+  signal(SIGABRT, [](int) { wish(); });   // abort() then ends the program with its usual number
+}
 void port::sleep(uint64_t us) {
   // Sleep() can only wait for steps of 1 to 16 ms. This timer exists since Windows 10, version 1803.
   static thread_local HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
@@ -134,6 +170,31 @@ void port::begin() {
   setvbuf(stdout, nullptr, _IONBF, 0);  // printf() shows its text at once
 }
 void port::quit(int code) { _exit(code); }
+static void (*lastWish)() = nullptr;
+void port::onCrash(void (*last)()) {
+  lastWish = last;
+#if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__)   // the memory check wants to see the crash itself
+  struct sigaction a = {};
+  a.sa_sigaction = [](int number, siginfo_t *info, void *) {
+#ifdef __aarch64__
+    // A division by zero stops at a "brk" that the compiler put there: number 0x5503 from Clang, 1000 from GCC. See server/build.mjs.
+    if (number == SIGTRAP && info->si_addr) {
+      uint32_t code = *static_cast<const uint32_t *>(info->si_addr), which = code >> 5 & 0xFFFF;
+      if ((code & 0xFFE0001F) == 0xD4200000 && (which == 0x5503 || which == 1000)) number = SIGFPE;
+    }
+#endif
+    signal(number, SIG_DFL);
+    if (auto f = lastWish) { lastWish = nullptr; f(); }
+    raise(number);
+  };
+  a.sa_flags = SA_ONSTACK | SA_SIGINFO;
+  for (int number : {SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT, SIGTRAP}) sigaction(number, &a, nullptr);
+  static char stack[65536];   // a function that calls itself forever has used up the normal one
+  stack_t s = {};
+  s.ss_sp = stack; s.ss_size = sizeof stack;
+  sigaltstack(&s, nullptr);
+#endif
+}
 void port::sleep(uint64_t us) {
 #ifdef __APPLE__
   // To save energy, macOS lets nanosleep(20 ms) take 28 ms, and in a program without a window sometimes 170 ms. A "critical" timer is exact.

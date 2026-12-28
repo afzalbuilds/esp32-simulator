@@ -1,0 +1,10 @@
+{
+  "title": "Touch as an interrupt and as an alarm clock",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "pad1", "type": "touch", "x": 60, "y": 60 }
+  ],
+  "wires": [
+    { "from": "pad1.pad", "to": "board.D4" }
+  ]
+}

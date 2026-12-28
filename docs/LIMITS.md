@@ -84,8 +84,10 @@ You then see an error of the compiler, not a sketch that does strange things.
 - **Boards that are not in [the list](BOARDS.md)**, for example Arduino Uno or ESP32-S2
 - Camera, I2S sound, Ethernet, a USB keyboard or mouse, Matter, Zigbee
 - Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` works too
+- Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It was tested only on a Mac with an Apple chip. With Docker it is not possible
+- Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Updates from Arduino Cloud over Wi-Fi are [not tested yet](UPLOAD.md#and-arduino-cloud)
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
-- Counting the board's own pulses: the pulse counter only counts pulses that come from a part
+- Interrupts from the PWM that the board makes itself. The pulse counter does count these pulses, and `pulseIn()` measures them
 - The check of a server by a fingerprint (`verify()` of `WiFiClientSecure`). It always says no. Use a certificate with `setCACert()`
 - Several `.ino` files that use functions of each other. Here, each file is compiled for itself. Put these functions into a file `.h` or `.cpp`, or use [real hardware mode](REAL-HARDWARE.md)
 - A breadboard and a capacitor. Wires go directly from pin to pin, so you do not need them here. On a real circuit you do
@@ -100,19 +102,21 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Topic | Here | Real board |
 |---|---|---|
 | Speed | The sketch runs as fast as your computer, but a `loop()` that switches no pin runs at most about 8000 times per second | 160 or 240 MHz, a short `loop()` runs much more often |
-| Memory | As much as your computer has. `ESP.getFreeHeap()` gives an invented number | 300 to 400 KB. Big sketches can fail there |
+| Memory | As much as your computer has. `ESP.getFreeHeap()` begins with the number of a small sketch on the board, and counts what your sketch takes. It falls a little faster than on the board | 300 to 400 KB. Big sketches can fail there |
 | Size of the sketch | No limit | About 1.3 MB with the usual setting. Wi-Fi together with Bluetooth needs **Huge APP** in the menu **Tools > Partition Scheme** |
 | Exact timing | Not exact below about one millisecond. Pulses for the parts of this simulator are exact | Exact to microseconds |
 | Tasks | All tasks run at the same time, on the cores of your computer. The priority changes nothing. A deleted or suspended task stops when it waits, reads or writes the next time | Two cores, or one on the C3 and the C6. The task with the higher priority goes first |
 | Stack of a task | Always big enough | Too small a number is a crash |
 | A pin that switches very fast | The page draws about 30 pictures a second and shows the average, so an LED is weaker. In a `loop()` without any delay the brightness is only an estimate | The eye sees the average too |
-| Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V. The newer chips have [other limits](REAL-HARDWARE.md#analog-inputs) |
-| `temperatureRead()`, the temperature of the chip | Always the same invented number | Much warmer than the room, and not exact |
+| Analog values | With the bends of a real converter, and different for each chip. On the ESP32: 0 below about 0.14 V, 4095 from about 3.1 V, and not straight above 2.45 V. But without noise | The same bends, a little different on every board, and the value jumps by 5 to 30. See [the numbers of the other chips](REAL-HARDWARE.md#analog-inputs) |
+| A pin with nothing connected | Reads LOW, and a hint appears. `analogRead` gives 0 to 9 | The same on the board that we measured. With a long wire or a finger near it, the value jumps |
+| `temperatureRead()`, the temperature of the chip | Always 41 degrees, as on a real ESP32 on our table | Much warmer than the room, and not exact |
 | `digitalRead()` without `pinMode()` | On the ESP32, it shows the level of the pin. On the newer chips, as on the real board | On many pins it is always LOW. Write `pinMode(pin, INPUT)` first |
 | `digitalWrite()` after `analogWrite()`, `ledcAttach()` or `tone()` at the same pin | On the ESP32, it works. On the newer chips, as on the real board | It has no effect until you write `pinMode(pin, OUTPUT)` again |
 | `analogRead()` at a pin with `INPUT_PULLUP` | On the ESP32, the resistor stays on. On the newer chips, as on the real board | It switches the resistor off. Write `pinMode(pin, INPUT_PULLUP)` again before the next `digitalRead()` |
 | `tone()` | Every pin can play. A new tone begins at once | Only one pin can play. A tone waits for the end of the one before, when that one has a length |
-| Touch pins | ESP32: about 78 without a finger, about 12 with a finger. S3: about 30,000, and about 130,000 with a finger | The numbers depend on your wires and on the version of the ESP32 core. Newer versions give much bigger numbers. Print them first, then choose your limit |
+| Touch pins | ESP32: about 1900 without a finger, about 320 with a finger. S3: about 30,000, and about 117,000 with a finger. The numbers with a finger are estimates | On a real ESP32 we measured 1300 to 2200 without a finger. The numbers depend on the pin, on your wires and on the version of the ESP32 core. Print them first, then choose your limit |
+| Fading with `ledcFade` | Works. On the ESP32, a hint appears | With version 3.3.7 of the ESP32 core, a real ESP32 stops there and the sketch does not go on. In real hardware mode it is the same. Use `ledcWrite` in small steps. On the newer chips it works in real hardware mode |
 | Electricity | The page calculates voltage and current and tells you about usual mistakes. Nothing breaks, and nothing gets hot | A wrong wire can destroy a part. Check the voltages, for example of a 5 V sensor at a pin for 3.3 V |
 | Flame, rain and water level sensor | Their numbers are typical ones, calculated from the circuit of the board | Every board is a little different, and so is every kind of water. Print the numbers first, then choose your limit |
 | Vibration sensor | It always sends the same pulses, 1 to 11 milliseconds long. Nobody measured them at a real one | Every knock looks different |
@@ -121,14 +125,14 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
 | Wi-Fi | One simulated router, 2.4 GHz | Your router |
 | The web page of the board | The address is `localhost` with a number, for example `http://localhost:8080`. The sketch does not notice it. For that, the simulator adds one line of JavaScript to the page, which leads the addresses of the board to this door | The address that the board prints, for example `http://192.168.1.50` |
-| Router without internet | Each connection fails after seven seconds. `loop()` waits so long | The same, but it can also take much longer. It depends on your router |
+| Router without internet | A connection to a name fails after seven seconds, one to an address with numbers after three. `loop()` waits so long | The same, but longer: on our board, a sketch for Arduino Cloud waited 15 seconds for each try, and 30 seconds for the first one. It depends on your router |
 | ADC2 pins of the ESP32 (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
 | `HTTPClient` | Keeps no cookies | Can keep cookies |
 | Files | LittleFS, SPIFFS and FFat all work, and a hint tells you when the chosen **Partition Scheme** has no room for them on a real board. The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
 | Deep sleep | Outputs switch off. `gpio_hold_en` does not hold them | Can hold them |
 | Resistors of `INPUT_PULLUP` and `INPUT_PULLDOWN` in deep sleep | They stay on | They go off, and then an open pin can wake the board at once. [BOARDS.md](BOARDS.md#deep-sleep) shows what to write |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
-| Time from the internet | It comes from the clock of your computer and is right at once, also where the network blocks time servers | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
+| Time from the internet | As on the board, the clock starts in 1970 and is right a moment after `configTime`, when Wi-Fi is on. The time comes from your computer, also where the network blocks time servers. On Windows it is right at once | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
 | UDP | Can send, and gets answers. Nobody can call the board | Both directions |
 | Summer time (`configTzTime`) | On Windows it can be wrong, because Windows does not know rules like `M3.5.0` | Right, also with such rules |
 
@@ -136,4 +140,4 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 
 - One browser can have about five simulator windows open at the same time.
 - A sketch that switches a pin in every `loop()` without any delay keeps one processor core of your computer busy.
-- Keys are hidden in the Serial Monitor when they appear as they are. A sketch that changes a key first, for example prints it backwards, can still show it. So do not print keys.
+- Keys are hidden in the Serial Monitor when they appear as they are. A sketch that changes a key first, for example prints it backwards, can still show it. So do not print keys. The same is true for a key in a sketch that you uploaded from another program: the simulator does not know it.

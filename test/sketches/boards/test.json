@@ -1,57 +1,57 @@
 {
   "tests": [
     { "name": "ESP32 DevKit V1", "steps": [
-      { "wait": "Chip ESP32 (simulated), 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV", "real": { "wait": "Chip ESP32-D0WDQ6-V3, 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV" } },
+      { "wait": "Chip ESP32-D0WD-V3, 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV" },
       { "wait": "Pins SDA 21 SCL 22, SCK 18 MISO 19 MOSI 23 SS 5, TX 1 RX 3, A0 36, loop on core 1" },
-      { "wait": "LED_BUILTIN 2" }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 7" }, { "wait": "small numbers" }, { "wait": "I2C works" },
+      { "wait": "LED_BUILTIN 2" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 7" }, { "wait": "small numbers" }, { "wait": "I2C works" },
       { "part": "board.led", "is": 0 },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 0 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 0 is HIGH" }
     ] },
     { "name": "ESP32-C3 SuperMini", "model": "ESP32-C3 SuperMini", "steps": [
       { "wait": "Chip ESP32-C3, 1 core(s), 160 MHz, 4 MB flash, target esp32c3, board NOLOGO_ESP32C3_SUPER_MINI" },
       { "wait": "Pins SDA 8 SCL 9, SCK 4 MISO 5 MOSI 6 SS 7, TX 21 RX 20, A0 0, loop on core 0" },
-      { "wait": "LED_BUILTIN 8" }, { "wait": "14 bits works, with 16 bits does not work" }, { "hint": "PWM needs a frequency above 0 and a resolution of 1 to 14 bits.", "real": false }, { "wait": "Slider 7", "real": { "wait": "Slider 8" } }, { "wait": "No touch" }, { "wait": "I2C works" },
+      { "wait": "LED_BUILTIN 8" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits does not work" }, { "hint": "PWM needs a frequency above 0 and a resolution of 1 to 14 bits.", "real": false }, { "wait": "Slider 8" }, { "wait": "No touch" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 9 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 9 is HIGH" }
     ] },
     { "name": "Arduino Nano ESP32", "model": "Arduino Nano ESP32", "steps": [
       { "wait": "Chip ESP32-S3, 2 core(s), 240 MHz, 16 MB flash, target esp32s3, board NANO_ESP32" },
       { "wait": "Pins SDA 21 SCL 22, SCK 13 MISO 12 MOSI 11 SS 10, TX 1 RX 0, A0 17, loop on core 1" },
-      { "wait": "LED_BUILTIN 13, and it is no macro" }, { "wait": "D0 0 D3 3 D6 6 D7 7 D10 10" }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7" }, { "wait": "big numbers" }, { "wait": "I2C works" }, { "part": "board.led", "is": 0 }
+      { "wait": "LED_BUILTIN 13, and it is no macro" }, { "wait": "D0 0 D3 3 D6 6 D7 7 D10 10" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7" }, { "wait": "big numbers" }, { "wait": "I2C works" }, { "part": "board.led", "is": 0 }
     ] },
     { "name": "ESP32-DevKitC V4", "model": "ESP32-DevKitC V4", "steps": [
-      { "wait": "Chip ESP32 (simulated), 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV", "real": { "wait": "Chip ESP32-D0WDQ6-V3, 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV" } },
+      { "wait": "Chip ESP32-D0WD-V3, 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV" },
       { "wait": "Pins SDA 21 SCL 22, SCK 18 MISO 19 MOSI 23 SS 5, TX 1 RX 3, A0 36, loop on core 1" },
-      { "wait": "No LED_BUILTIN" }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 7" }, { "wait": "small numbers" }, { "wait": "I2C works" },
+      { "wait": "No LED_BUILTIN" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 7" }, { "wait": "small numbers" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 0 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 0 is HIGH" }
     ] },
     { "name": "ESP32-S3-DevKitC-1", "model": "ESP32-S3-DevKitC-1", "steps": [
       { "wait": "Chip ESP32-S3, 2 core(s), 240 MHz, 16 MB flash, target esp32s3, board ESP32S3_DEV" },
       { "wait": "Pins SDA 8 SCL 9, SCK 12 MISO 13 MOSI 11 SS 10, TX 43 RX 44, A0 1, loop on core 1" },
-      { "wait": "LED_BUILTIN 97" }, { "wait": "RGB_BUILTIN 97" }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7" }, { "wait": "big numbers" }, { "wait": "I2C works" },
+      { "wait": "LED_BUILTIN 97" }, { "wait": "RGB_BUILTIN 97" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7" }, { "wait": "big numbers" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 0 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 0 is HIGH" }
     ] },
     { "name": "ESP32-C3-DevKitM-1", "model": "ESP32-C3-DevKitM-1", "steps": [
       { "wait": "Chip ESP32-C3, 1 core(s), 160 MHz, 4 MB flash, target esp32c3, board ESP32C3_DEV" },
       { "wait": "Pins SDA 8 SCL 9, SCK 4 MISO 5 MOSI 6 SS 7, TX 21 RX 20, A0 0, loop on core 0" },
-      { "wait": "LED_BUILTIN 30" }, { "wait": "RGB_BUILTIN 30" }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7", "real": { "wait": "Slider 8" } }, { "wait": "No touch" }, { "wait": "I2C works" },
+      { "wait": "LED_BUILTIN 30" }, { "wait": "RGB_BUILTIN 30" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 8" }, { "wait": "No touch" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 9 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 9 is HIGH" }
     ] },
     { "name": "ESP32-C6-DevKitC-1", "model": "ESP32-C6-DevKitC-1", "steps": [
       { "wait": "Chip ESP32-C6, 1 core(s), 160 MHz, 8 MB flash, target esp32c6, board ESP32C6_DEV" },
       { "wait": "Pins SDA 23 SCL 22, SCK 21 MISO 20 MOSI 19 SS 18, TX 16 RX 17, A0 0, loop on core 0" },
-      { "wait": "LED_BUILTIN 39" }, { "wait": "RGB_BUILTIN 39" }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 7", "real": { "wait": "Slider 6" } }, { "wait": "No touch" }, { "wait": "I2C works" },
+      { "wait": "LED_BUILTIN 39" }, { "wait": "RGB_BUILTIN 39" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 6" }, { "wait": "No touch" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 9 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 9 is HIGH" }
     ] },
     { "name": "XIAO ESP32C3", "model": "XIAO ESP32C3", "steps": [
       { "wait": "Chip ESP32-C3, 1 core(s), 160 MHz, 4 MB flash, target esp32c3, board XIAO_ESP32C3" },
       { "wait": "Pins SDA 6 SCL 7, SCK 8 MISO 9 MOSI 10 SS 20, TX 21 RX 20, A0 2, loop on core 0" },
-      { "wait": "No LED_BUILTIN" }, { "wait": "D0 2 D3 5 D6 21 D7 20 D10 10" }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7", "real": { "wait": "Slider 8" } }, { "wait": "No touch" }, { "wait": "I2C works" },
+      { "wait": "No LED_BUILTIN" }, { "wait": "D0 2 D3 5 D6 21 D7 20 D10 10" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 8" }, { "wait": "No touch" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 9 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 9 is HIGH" }
     ] },
     { "name": "XIAO ESP32S3", "model": "XIAO ESP32S3", "steps": [
       { "wait": "Chip ESP32-S3, 2 core(s), 240 MHz, 8 MB flash, target esp32s3, board XIAO_ESP32S3" },
       { "wait": "Pins SDA 5 SCL 6, SCK 7 MISO 8 MOSI 9 SS 44, TX 43 RX 44, A0 1, loop on core 1" },
-      { "wait": "LED_BUILTIN 21" }, { "wait": "D0 1 D3 4 D6 43 D7 44 D10 9" }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7" }, { "wait": "big numbers" }, { "wait": "I2C works" },
+      { "wait": "LED_BUILTIN 21" }, { "wait": "D0 1 D3 4 D6 43 D7 44 D10 9" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7" }, { "wait": "big numbers" }, { "wait": "I2C works" },
       { "part": "board.led", "above": 0.9 },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 0 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 0 is HIGH" }
     ] },
@@ -63,7 +63,7 @@
     { "name": "XIAO ESP32C6", "model": "XIAO ESP32C6", "steps": [
       { "wait": "Chip ESP32-C6, 1 core(s), 160 MHz, 4 MB flash, target esp32c6, board XIAO_ESP32C6" },
       { "wait": "Pins SDA 22 SCL 23, SCK 19 MISO 20 MOSI 18 SS 21, TX 16 RX 17, A0 0, loop on core 0" },
-      { "wait": "LED_BUILTIN 15" }, { "wait": "D0 0 D3 21 D6 16 D7 17 D10 18" }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 7", "real": { "wait": "Slider 6" } }, { "wait": "No touch" }, { "wait": "I2C works" },
+      { "wait": "LED_BUILTIN 15" }, { "wait": "D0 0 D3 21 D6 16 D7 17 D10 18" }, { "wait": "A free pin is 0, with INPUT_PULLUP 1, and then 0" }, { "hint": "is not connected to HIGH or LOW", "real": false }, { "wait": "14 bits works, with 16 bits works" }, { "wait": "Slider 6" }, { "wait": "No touch" }, { "wait": "I2C works" },
       { "part": "board.led", "above": 0.9 },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 9 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 9 is HIGH" }
     ] }

@@ -38,6 +38,12 @@ void setup() {
 #else
   const int FIRST = D0, SECOND = D1;
 #endif
+  pinMode(SECOND, INPUT);            // nothing is connected there
+  int nothing = digitalRead(SECOND);
+  pinMode(SECOND, INPUT_PULLUP);
+  int up = digitalRead(SECOND);
+  pinMode(SECOND, INPUT);
+  Serial.printf("A free pin is %d, with INPUT_PULLUP %d, and then %d\n", nothing, up, digitalRead(SECOND));
   Serial.printf("PWM with 14 bits %s, with 16 bits %s\n", ledcAttach(SECOND, 500, 14) ? "works" : "does not work", (ledcDetach(SECOND), ledcAttach(SECOND, 500, 16)) ? "works" : "does not work");
   Serial.printf("Slider %d\n", (int)round(analogRead(FIRST) / 409.5));
 #if SOC_TOUCH_SENSOR_NUM
@@ -45,7 +51,7 @@ void setup() {
   const int T4 = A1;
 #endif
   uint32_t rest = touchRead(T4);
-  Serial.printf("Touch %s\n", rest > 1000 ? "has big numbers" : "has small numbers");
+  Serial.printf("Touch %s\n", rest > 10000 ? "has big numbers" : "has small numbers");
 #else
   Serial.println("No touch");
 #endif

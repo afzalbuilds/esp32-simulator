@@ -12,6 +12,8 @@
 //   colors(p, data, api)              a chain of NeoPixels at the pin din. Returns the colors for the next one, at dout
 //   tick(p, api)                      about 20 times a second
 //   onInput(p, key, api)              the user changed p.input[key]
+//   joins: ['r1', 'c1']               it can connect one pin of the board with another, like a keypad, or a button in a home-made one. The sketch writes to one and reads the other at once,
+//                                     so every change counts, also when there are many
 // The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), exact (true: it is the time of a chip, false: of a busy computer), hint(text), changed(), uart(bytes),
 // pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before. pulses({ ... }, 1): HIGH first, for a line that is LOW at rest
 import { performance } from 'node:perf_hooks';
@@ -66,6 +68,10 @@ export class Logic {
     }
     this.exact = new Set([...this.nets.values()].filter(net => net.ears.length).flatMap(net => net.gpios));
     if (this.moments) for (const b of this.bits) if (b.gpio !== undefined) this.exact.add(b.gpio);
+    for (const p of circuit.parts) {
+      const sides = [...new Set((parts[p.type].joins || []).map(pin => circuit.node.get(`${p.id}.${pin}`)))].map(k => circuit.gpioAt.get(k) || []).filter(list => list.length);
+      if (sides.length > 1) for (const n of sides.flat()) this.exact.add(n);
+    }
     this.answers = this.chips.some(({ kind }) => kind.spi?.answers || kind.shiftsOut);
     for (const [n, io] of Object.entries(circuit.board.gpio)) { const net = this.gpio.get(+n); if (net && io.drive != null) { net.g = io.drive; net.level = io.drive; } }
     for (const c of this.chips) for (const [pin, level] of Object.entries(c.p.mem.out)) if (c.net[pin] && level !== null) { c.net[pin].c = level; c.net[pin].level ??= level; }

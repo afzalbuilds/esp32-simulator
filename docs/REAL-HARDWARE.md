@@ -14,6 +14,7 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 - Before you put your project on a real board. The memory is as small as on the board, and the compiler is the one of the board.
 - When a library does not work in the usual way, because it needs the real ESP32 code.
 - To learn what a crash, a watchdog or a full memory looks like on a real board.
+- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md). This works only with the ESP32 DevKit V1.
 - As the last check of a [test](TESTING.md#with-the-real-firmware), or of a project that an [AI agent](MCP.md#what-the-agent-can-do) wrote.
 
 ## Switch it on
@@ -42,7 +43,7 @@ node simulator.mjs --install real
 node simulator.mjs --install real "XIAO ESP32C3"
 ```
 
-With Docker it works too. The download goes into your storage `tuts-esp32-simulator`, so it stays there when you update.
+With Docker it works too, but without [the port of the board](UPLOAD.md). The download goes into your storage `tuts-esp32-simulator`, so it stays there when you update.
 
 ### How big is the download?
 
@@ -80,13 +81,15 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | `long`, pointers | 64 bits on a Mac and on Linux | 32 bits |
 | Tasks | All at the same time | Two cores, or one on the C3 and the C6. The task with the higher priority goes first |
 | A crash | A short hint | The real text (`Guru Meditation Error`), and below it our explanation, mostly with the line of your sketch |
-| Dividing by 0 | It depends on your computer | A crash on the ESP32 and the ESP32-S3. On the C3 and the C6 the answer is -1, and the sketch goes on |
+| Dividing by 0 | The sketch stops, and a hint tells you | A crash on the ESP32 and the ESP32-S3. On the C3 and the C6 the answer is -1, and the sketch goes on |
 | Watchdog, restart, deep sleep | Imitated | The real code of Espressif |
 | The router goes away | The sketch hears it at once | The firmware notices it after about 8 seconds, as on a board |
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
 | A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
-| Analog inputs | Clean and linear. 3.3 V gives 4095 on every board | Bent like the real ones, and different for each chip. See [Analog inputs](#analog-inputs) |
+| Upload from the Arduino IDE | Not possible | Works with the ESP32 DevKit V1, see [the port of the board](UPLOAD.md) |
+| Analog inputs | The curve of the real converter, calculated | The real functions of Espressif, with the same curve. It is different for each chip, see [Analog inputs](#analog-inputs) |
 | `digitalWrite()` after `analogWrite()` or `tone()` at the same pin | On the ESP32, it works. On the newer chips, it has no effect until the next `pinMode()` | It has no effect until the next `pinMode()`, on every chip |
+| `digitalRead()` without `pinMode()` | On the ESP32, it shows the level of every pin | Some pins are always LOW then, on every chip. On the ESP32 these are GPIO 25, 26 and 32 to 39 |
 | The resistors of `INPUT_PULLUP` in deep sleep | They stay on | They go off, as on the board. [What to write](BOARDS.md#deep-sleep) |
 | Several `.ino` files | Each one is compiled for itself | Put together, as in the Arduino IDE: first `sketch.ino`, or the one with `setup()`, then the others |
 | A file that you add or delete in the tab **Files** | The sketch sees it at once | The sketch sees it after the next start of the board. Press **EN** |
@@ -154,12 +157,35 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 
 **The other boards** have the same chips. On the same Mac, their own three examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
+### Compared with a real board
+
+This was done only with the ESP32 DevKit V1. Nobody has compared the other boards with real ones yet. On 28 December 2026, the same firmware ran on a real ESP32 DevKit V1 (chip ESP32-D0WD-V3) and on the emulated chip. 25 small programs asked both more than 800 questions: pins, PWM, timers, interrupts, the pulse counter, tasks, analog inputs, three serial ports, I2C, SPI, settings, files, Wi-Fi, Bluetooth, sleep, restarts and 14 kinds of crashes. Where the answers were different, we changed the emulated chip, and in many places the usual way, too. After that, 50 examples of the simulator also ran on both, with nothing connected, and their texts in the Serial Monitor were compared. Only the example for Arduino Cloud was left out.
+
+These differences are left, and we know them:
+
+- The speed of the code, see [below](#it-is-still-not-a-real-board).
+- A pin with nothing connected keeps its last voltage for some milliseconds on a real board. Here it is LOW at once.
+- The first `touchRead()` of a pin takes 20 to 130 ms on the board. Here it is fast. What a finger does was not measured.
+- The analog value jumps a little on the board. Here it is steady.
+- When a task uses too much stack, the board notices it at another place than the emulated chip. Both restart.
+- A search for Wi-Fi networks and the start of Bluetooth take less time here.
+- The Wi-Fi was compared with one real router: a wrong password, a wrong name, joining, leaving, joining again, web pages, encrypted connections. The numbers of `WiFi.status()`, the events and their reasons are the same. The times are not exactly the same, because they depend on the router, its channel and the internet.
+- After `WiFi.disconnect(true)`, `WiFi.status()` is 254, on the board and here. But in real hardware mode it stays 6 when your function for Wi-Fi events needs more than about 7 ms, for example because it prints a lot. That comes from the real firmware. We did not measure it on the board.
+- What happens when the router itself is switched off was not measured with a real router. In real hardware mode it is the real firmware that notices it.
+- The time from the internet could not be compared: the network of our test blocks time servers.
+- With nothing connected to its RX pin, the board gets one empty byte when `Serial2` starts. Here nothing comes.
+
+Two surprises are the same on both, so they are no mistakes of the simulator. With version 3.3.7 of the ESP32 core, `ledcFade()` never comes back. And on our board, a pin with nothing connected reads LOW, not a random value.
+
+You can repeat it with your board, see [test/board](../test/board/README.md). **This replaces the program on the board.**
+
 **Not tested yet:**
 
-- **The same sketch on a real board, side by side.** We compared with the documents of the chip, not with a board
+- Parts on a real board, side by side. Nothing was connected to the board in our comparison
 - Windows, a Mac with an Intel chip, and Linux on Intel or AMD. The chip program is the same file for all of them, and the other programs come from Arduino and Espressif, but nobody has tried it
 - The newer chips on Linux, and on a slow computer
 - Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one
+- Updates over Wi-Fi from the real Arduino Cloud. With a stand-in for it they work, see [And Arduino Cloud?](UPLOAD.md#and-arduino-cloud)
 
 ## What does not work
 
@@ -167,11 +193,10 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 - **Sound with I2S.** A sketch that sends sound stops there
 - Camera, Ethernet, CAN bus: not tested
 - On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), except on the Arduino Nano ESP32, and USB as a keyboard or a mouse
-- On the ESP32, `digitalRead()` without `pinMode()` shows the level of every pin. On a real one, many pins are always LOW then. The newer chips are right here
 - The camera and the microphone of the XIAO ESP32S3 Sense
 - Two libraries on some of the newer chips, [as on the real board](BOARDS.md#libraries-on-the-newer-chips)
-- `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board
-- Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
+- `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board in the Wi-Fi. Use [the port of the board](UPLOAD.md) for that
+- Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi or through its port that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
 - On Windows, the tab **Files** cannot show a file with a name that Windows does not allow, for example `12:30.txt`. The sketch itself can use it
 - SPIFFS allows only 31 letters for a name, together with its folders. The tab **Files** cannot bring a file with a longer name onto the board, and tells you so. LittleFS has room for longer names
 - A file in the folder of the memory card that your computer does not let the simulator read: the sketch does not see it. When the sketch writes a file with the same name, it gets the ending `.card` on your computer
@@ -184,7 +209,7 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 ## It is still not a real board
 
 - **Speed.** The chip has 240 MHz, or 160 MHz in the C3 and the C6. Your computer has to imitate every step of it. A sketch that waits with `delay()` runs in real time. A `loop()` without any `delay()`, or a long calculation, is slower than on the board. On a Mac with an M1 Pro chip, the ESP32 and the ESP32-S3 get about a quarter of their speed, the C3 and the C6 about half. The clock of the chip stays right, but it does less in that time. There are two exceptions. While a sketch reads a sensor with exact times (DHT22, DS18B20, HC-SR04), or switches the interrupts off, the chip does not slow down: its clock can be late for a moment, but the values are right. And on a very slow computer the clock is late as long as the chip has much to do, for example while it connects to the Wi-Fi.
-- **Exact timing.** Pulses for the parts are exact. But the emulated chip does not count every single step like the real one, so do not measure how fast your code is.
+- **Exact timing.** Pulses for the parts are exact. But the emulated chip does not count every single step like the real one, so do not measure how fast your code is. On the newer chips, a serial port sends its text in no time. On a real board, one letter at 9600 baud needs one millisecond.
 - **The radio** has one router, no distance and no disturbance.
 - **Electricity** is the same calculation as in the usual way: nothing breaks and nothing gets hot.
 
@@ -216,6 +241,7 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 | `radio.mjs`, `sockets.mjs` | Wi-Fi, internet, web pages of the board, ESP-NOW |
 | `bluetooth.mjs`, `btwords.mjs`, `gatt.mjs`, `pairing.mjs`, `serialbt.mjs` | The phone, as the radio of the chip sees it |
 | `crash.mjs` | Explains a crash and finds the line |
+| `port.mjs`, `platform.mjs` | The port of the board, and the small board package for the Arduino IDE. Its programs are in `server/ide`. See [UPLOAD.md](UPLOAD.md) |
 
 ## For developers
 
@@ -223,11 +249,12 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 node test/run.mjs --real
 ```
 
-This runs all examples and test sketches in real hardware mode, and the tests that need the chip: Start, Stop and EN at bad moments, faults, AI agents. You can also name some examples or test sketches: `node test/run.mjs --real 01-blink crash`. A step in `test.json` can have other values for this mode: `"real": { "wait": "…" }`, or `"real": false` to leave it out. With `"real": true`, only this mode does the step. With `--slower=4`, the chip runs as on a computer that is four times slower.
+This runs all examples and test sketches in real hardware mode, and the tests that need the chip: Start, Stop and EN at bad moments, uploads through the port, faults, AI agents. You can also name some examples or test sketches: `node test/run.mjs --real 01-blink crash`. A step in `test.json` can have other values for this mode: `"real": { "wait": "…" }`, or `"real": false` to leave it out. With `--slower=4`, the chip runs as on a computer that is four times slower.
 
 | Variable | For |
 |---|---|
 | `SIMULATOR_ENGINE` | Another place for the folder `engine`, for example one that several copies of the simulator share |
 | `SIMULATOR_DOWNLOADS` | The address of a server with the same files, for example in a school |
 | `ARDUINO_CLI`, `ARDUINO_DIRECTORIES_DATA` | Another place for `arduino-cli` and for the folder of the Arduino IDE |
+| `SIMULATOR_PORTS` | Other numbers for the ports of the boards, for example `8200-8209`. Usually they are 8090 to 8099 |
 | `SIM_CHIP_LOG` | Writes messages of the emulated chip to the terminal |

@@ -1,4 +1,4 @@
-// The simulated board has no partitions, so programs that look for a second one learn that updates over Wi-Fi are not possible.
+// The two places for a sketch, as with the usual partition scheme of the board. Nothing can be read or written there.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>

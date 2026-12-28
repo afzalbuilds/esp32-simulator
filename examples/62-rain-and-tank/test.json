@@ -1,6 +1,6 @@
 {
   "steps": [
-    { "wait": "mV: dry. Tank 0 mV: empty.", "real": { "wait": "mV: dry. Tank " } },
+    { "wait": "mV: dry. Tank " },
     { "part": "tank1.off", "is": true, "within": 1000 },
     { "set": "rain1.value", "to": 30 },
     { "set": "tank1.level", "to": 40 },

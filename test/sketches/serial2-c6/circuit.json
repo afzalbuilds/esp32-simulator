@@ -1,0 +1,11 @@
+{
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60, "props": { "model": "ESP32-C6-DevKitC-1" } },
+    { "id": "device1", "type": "terminal", "x": 520, "y": 140 }
+  ],
+  "wires": [
+    { "from": "device1.tx", "to": "board.4", "color": "green" },
+    { "from": "device1.rx", "to": "board.5", "color": "blue" },
+    { "from": "device1.gnd", "to": "board.GND.1", "color": "black" }
+  ]
+}

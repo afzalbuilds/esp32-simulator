@@ -64,11 +64,14 @@ std::string ask(const std::string &question);                              // wa
 void outputsChanged();                                                     // the next reading of a pin must wait for the server
 void sync();                                                               // now the server knows everything, and its news are here
 void hint(const char *format, ...) __attribute__((format(printf, 1, 2)));  // shown in the page once, not in Serial
+void clockTick(bool internet);
 void wifiTick();                                                           // called every few milliseconds
 void inputChanged(int pin, int level);
 void countPulse(int pin, int level);      // for the pulse counter: this pin has a new level
 bool isCounted(int pin);
 Print &monitor();                         // the Serial Monitor: Serial of the sketch
+void countOwnPwm(int pin);                 // the PWM of this pin is about to change: count its pulses until now
+bool ownPulses(int pin, uint64_t from, uint64_t to, int64_t *rises, int64_t *falls);   // of the PWM that the sketch makes on this pin
 [[noreturn]] void reboot(const char *reason);
 [[noreturn]] void leaveProgram(const std::string &reason);                  // the last line for the server, and the end
 int openServer(const std::string &request);                                // a new connection to the server, or -1
@@ -109,6 +112,7 @@ bool pulsesMeasure(int pin, int state, uint64_t timeout, unsigned long *width);
 // Other parts of the runtime.
 void bluetoothLine(const char *line);
 void bluetoothTick();
+void radioTakes(uint32_t bytes);   // free memory that the radio needs for itself
 void radio(int which);             // 1 = Wi-Fi, 2 = Bluetooth
 void boardLine(const char *line);
 void boardTick();

@@ -3,7 +3,7 @@
 //   name               in the page, and in circuit.json as the setting "model" of the board
 //   maker, from        who makes it, and the page with its pins. The page shows the boards of a maker together
 //   chip               see chips.mjs. arduino: its name for the Arduino IDE (esp32:esp32:...). macro: ARDUINO_... for the sketch, if that is another word
-//   flash, psram       megabytes. psramOn: the Arduino IDE always switches the PSRAM of this board on. schemes: how the flash memory can be shared, see schemes.mjs. Without it: what all boards with 4 MB can do
+//   flash, psram       megabytes. slowFlash: ESP.getFlashChipMode() says DIO, not QIO. psramOn: the Arduino IDE always switches the PSRAM of this board on. schemes: how the flash memory can be shared, see schemes.mjs. Without it: what all boards with 4 MB can do
 //   left, right        the pins as printed on the board, from the top to the bottom: "D4=6" is the pin D4 with GPIO 6, and "4" is GPIO 4. Two pins with the same name get .1 and .2
 //   prints             for pins with another text on the board than their name here: { GND: 'G' }
 //   hidden             pins that lead only to something on the board: { name: { gpio, x, y } }. inside: GPIOs for things on the board that the simulator does not need
@@ -61,7 +61,8 @@ function complete(b) {
   const all = kind => Object.keys(pins).filter(name => pins[name].kind === kind), grounds = all('ground'), plus3 = all('3.3 V'), plus5 = all('5 V'), [reset] = all('reset');
   const light = b.rgb && { id: 'rgb', type: 'neopixel', props: { shape: 'one LED' }, pins: { din: printed.get(b.rgb.gpio), vcc: plus3[0], gnd: grounds[0] } };
   return { macro: b.arduino, options: '', usb: false, schemes: 'default default_ffat min_spiffs no_ota huge_app', ...b, ...(light ? { carries: [...(b.carries || []), light], rgb: { builtin: b.rgb.gpio, ...b.rgb } } : {}),
-    chip, chipId: b.chip, numbered, numbers, names, pins, gpio, printed, grounds, plus3, plus5, reset, size: [b.width, b.height] };
+    chip, chipId: b.chip, numbered, numbers, names, pins, gpio, printed, grounds, plus3, plus5, reset, size: [b.width, b.height],
+    own: new Set([b.boot, ...(b.led && !b.led.on ? [b.led.gpio] : []), ...(b.trio ? [b.trio.red, b.trio.green, b.trio.blue] : [])]) };   // GPIOs with a level from the board itself: the button BOOT, and lights at 3.3 V
 }
 
 /** The menu "Pin Numbering" of the Arduino IDE. Only boards with "numbers" have it. The first one is what it takes without a choice. */
@@ -130,4 +131,6 @@ export function factsOf(board) {
 export const fqbnOf = board => `esp32:esp32:${board.arduino}${board.options ? `:${board.options}` : ''}`;
 /** Why real hardware mode cannot run this board, or ''. */
 export const notReal = board => board.chip.real ? '' : `Real hardware mode does not have the chip of the ${board.name} yet: the ${board.chip.name}.`;
+/** Why this board has no port for upload programs, or ''. They talk to the program that is built into the chip, and that was made to work only for the first ESP32. */
+export const noPort = board => board.name === usual ? '' : `The port works only with the ${usual}, not with the ${board.name}.`;
 const place = (gpio, board) => { const name = pinOf(gpio, board); return !name || board.numbered && +name === gpio ? `GPIO ${gpio}` : board.numbered ? name : `${name} (GPIO ${gpio})`; };

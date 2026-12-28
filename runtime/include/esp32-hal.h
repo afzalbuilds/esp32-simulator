@@ -18,6 +18,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "freertos/queue.h"
+#include "freertos/timers.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 
@@ -89,6 +90,8 @@ void pinMode(uint8_t pin, uint8_t mode);
 void digitalWrite(uint8_t pin, uint8_t value);
 int digitalRead(uint8_t pin);
 void detachInterrupt(uint8_t pin);
+void enableInterrupt(uint8_t pin);
+void disableInterrupt(uint8_t pin);
 void attachInterruptArg(uint8_t pin, voidFuncPtrArg handler, void *arg, int mode);
 
 uint32_t millis(void);
@@ -107,9 +110,16 @@ bool psramInit(void);
 void *ps_malloc(size_t size);   // NULL without PSRAM
 void *ps_calloc(size_t count, size_t size);
 void *ps_realloc(void *old, size_t size);
+bool btStart(void);
+bool btStop(void);
+bool btStarted(void);
 void enableLoopWDT(void);
 void disableLoopWDT(void);
 void feedLoopWDT(void);
+bool enableCore0WDT(void);
+bool disableCore0WDT(void);
+bool enableCore1WDT(void);
+bool disableCore1WDT(void);
 
 // ----- analog -----
 typedef enum { ADC_0db, ADC_2_5db, ADC_6db, ADC_11db, ADC_ATTENDB_MAX } adc_attenuation_t;
@@ -122,6 +132,7 @@ void analogReadResolution(uint8_t bits);
 void analogSetAttenuation(adc_attenuation_t attenuation);
 void analogSetPinAttenuation(uint8_t pin, adc_attenuation_t attenuation);
 bool adcAttachPin(uint8_t pin);
+void analogSetWidth(uint8_t bits);
 int hallRead(void) __attribute__((error("hallRead() does not exist any more since version 3 of the ESP32 core.")));
 void analogWrite(uint8_t pin, int value);
 void analogWriteResolution(uint8_t pin, uint8_t bits);
@@ -147,6 +158,11 @@ bool ledcDetach(uint8_t pin);
 bool ledcFade(uint8_t pin, uint32_t from, uint32_t to, int ms);
 bool ledcFadeWithInterrupt(uint8_t pin, uint32_t from, uint32_t to, int ms, voidFuncPtr done);
 bool ledcFadeWithInterruptArg(uint8_t pin, uint32_t from, uint32_t to, int ms, voidFuncPtrArg done, void *arg);
+
+// ----- another way to a voltage between 0 and 3.3 V: very fast pulses -----
+bool sigmaDeltaAttach(uint8_t pin, uint32_t frequency);
+bool sigmaDeltaWrite(uint8_t pin, uint8_t duty);
+bool sigmaDeltaDetach(uint8_t pin);
 
 // ----- touch -----
 typedef uint32_t touch_value_t;
@@ -193,6 +209,8 @@ typedef union {
 bool rmtInit(int pin, rmt_ch_dir_t direction, rmt_reserve_memsize_t memory, uint32_t hertz);
 bool rmtDeinit(int pin);
 bool rmtSetEOT(int pin, uint8_t level);
+bool rmtSetRxMinThreshold(int pin, uint8_t ticks);
+bool rmtSetRxMaxThreshold(int pin, uint16_t ticks);
 bool rmtSetCarrier(int pin, bool on, bool level, uint32_t hertz, float duty);
 bool rmtWrite(int pin, rmt_data_t *data, size_t count, uint32_t ms);
 bool rmtWriteAsync(int pin, rmt_data_t *data, size_t count);

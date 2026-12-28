@@ -29,7 +29,7 @@ class HardwareSerial : public Stream {
   void begin(unsigned long baud, uint32_t config = SERIAL_8N1, int8_t rx = -1, int8_t tx = -1, bool invert = false, unsigned long timeoutMs = 20000UL, uint8_t rxFifo = 112);
   void end(bool = true);
   void updateBaudRate(unsigned long baud);
-  uint32_t baudRate() { return baud_; }
+  uint32_t baudRate();
   bool setPins(int8_t rx, int8_t tx, int8_t cts = -1, int8_t rts = -1);
   size_t setRxBufferSize(size_t size);
   size_t setTxBufferSize(size_t size) { return size; }
@@ -46,7 +46,7 @@ class HardwareSerial : public Stream {
   using Stream::readBytes;
   void flush() override;
   void flush(bool) { flush(); }
-  int availableForWrite() override { return 128; }
+  int availableForWrite() override;
   size_t write(uint8_t c) override { return write(&c, 1); }
   size_t write(const uint8_t *data, size_t size) override;
   using Print::write;

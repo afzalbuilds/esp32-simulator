@@ -17,7 +17,7 @@ export class Phone {
     this.stopScan();
     boards.delete(this.address);
     const n = this.session.number, two = v => v.toString(16).padStart(2, '0');
-    this.address = `02:5a:5e:00:${this.session.real?.() ? `00:${two(n + 2)}` : `02:${two(n)}`}`;   // the same that BLEDevice::getAddress() says on the board
+    this.address = `02:5a:5e:00:00:${two(n + 2)}`;   // the same that BLEDevice::getAddress() says on the board
     if (this.peer) this.leave();
     for (const [id, client] of this.guests || []) client.send(`o ${id}`);
     this.guests = new Map();   // boards that are connected to this board: connection → their phone object

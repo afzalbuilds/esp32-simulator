@@ -15,7 +15,7 @@ import { boardOf, boards, notReal } from '../../parts/boards/index.mjs';
 import { cache, home } from '../build.mjs';
 import { readZip, writeZip } from '../zip.mjs';
 
-const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '';
+const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '', emulator = list['chip-3'];   // chip-1 cannot wait for an upload, see port.mjs. chip-3 was compared with a real board, see test/board
 export const engine = process.env.SIMULATOR_ENGINE || join(home, 'engine');   // the downloads. The folder can be moved to a newer copy of the simulator
 /** The usual place of this system for files that a program can make again. */
 const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: process.env.LOCALAPPDATA }[process.platform] || join(homedir(), '.cache'), 'tuts-esp32-simulator');
@@ -34,7 +34,7 @@ const file = piece => piece.files[system] || piece.files.all;
 
 // ---------- the chips ----------
 /** What belongs to a chip: the emulated one and its ROM. The first one is older than the others, so its files have shorter names. */
-const first = 'esp32', ofChip = id => id === first ? { ...list.chip, rom: list.rom.inside } : list.chips[id];
+const first = 'esp32', ofChip = id => id === first ? { ...emulator, rom: list.rom.inside } : list.chips[id];
 const program = id => join(engine, `chip-${ofChip(id).version}${id === first ? '' : `-${id}`}.wasm`), rom = id => join(engine, ofChip(id).rom);
 export const known = [first, ...Object.keys(list.chips)];
 /** The tools in the ESP32 package that this chip needs. There are two compilers, and every chip has libraries of its own. */
@@ -58,6 +58,8 @@ async function packageIn(data) {
   const place = join(packageOf(data), 'hardware', 'esp32'), all = await readdir(place).catch(() => []);
   return all.filter(v => /^3\.\d+\.\d+$/.test(v) && existsSync(join(place, v, 'platform.txt'))).sort(older).pop() || '';
 }
+/** The Arduino folder of the Arduino IDE, and the version of the ESP32 package in it, or ''. */
+export const ide = { folder: ideFolder, version: () => packageIn(ideFolder) };
 
 /** The parts of the ESP32 package that an own Arduino folder does not have yet, for this chip. The Arduino IDE always loads the parts for all chips. */
 async function missing(id) {

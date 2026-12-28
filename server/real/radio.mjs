@@ -15,7 +15,7 @@ export class Radio {
   /** chip: x (its functions), give, say, hint, post (to the other thread), peek, buffer, flash, flush, until, later */
   constructor(chip) { Object.assign(this, chip, { symbols: {}, flows: new Map(), looked: 0, addresses: [], number: 0, network: null, before: new Set([80]) }); this.forget(); }
   /** What does not live longer than one start of the chip. */
-  forget() { Object.assign(this, { ports: new Set(), joined: false, channel: 1, own: null, guest: '', visits: [], ap: null, wanted: null, last: null }); }
+  forget() { Object.assign(this, { ports: new Set(), joined: false, channel: 1, own: null, guest: '', visits: [], ap: null, wanted: null, last: null, key: true, hurry: 0 }); }
   start(router) {
     if (this.give(Buffer.from('ssid=router,psk=12345678'), (at, n) => this.x.chip_wifi(at, n))) this.say('H The emulated Wi-Fi did not start.');
     this.router(router);
@@ -97,17 +97,21 @@ export class Radio {
   // ---------- what the chip reports while it runs: here nobody may call one of its functions ----------
   /** 0: not in the network of the router, 1: joined, 2: wrong password */
   station(state) {
-    this.joined = state === 1;
+    this.joined = state === 1; if (state) this.hurry = 0;
     this.say(`L ${[5, 3, 4][state]}`);
     if (state === 2) this.hint('The Wi-Fi password in the sketch is not the password of the router.');
   }
   saved(name) { const value = saved(this.flash(), 'nvs.net80211', name) || Buffer.alloc(4); return Buffer.from(name.endsWith('ssid') ? value.subarray(0, 4 + value.readUInt32LE(0)) : text(value)); }
-  called(id, a, data) {
+  /**
+   * hurry: until this time the chip may not be slow. The first time with a new name or password, the driver makes a key of them. That are 24
+   * million instructions between two messages of the router. A slow chip needs so long for it that the driver gives up its first try.
+   */
+  called(t, id, a, data) {
     if (id === CHANNEL) this.channel = a & 255;
     else if (id === FREQUENCY) this.channel = a === 2484 ? 14 : Math.round((a - 2407) / 5);
-    else if (id === CONNECT) { this.wanted ||= this.saved('sta.ssid').subarray(4); this.say(this.wanted.length && !this.network?.equals(this.wanted) ? 'L 1' : 'L 6'); }
+    else if (id === CONNECT) { this.wanted ||= this.saved('sta.ssid').subarray(4); if (this.key && this.network?.equals(this.wanted)) { this.key = false; this.hurry = t + 1500 * MS; } this.say(this.wanted.length && !this.network?.equals(this.wanted) ? 'L 1' : 'L 6'); }
     else if (a === 1) this.ap = { ssid: data[96] ? data.subarray(0, data[96]) : text(data.subarray(0, 32)), psk: text(data.subarray(32, 96)) };   // wifi_ap_config_t: ssid[32], password[64], ssid_len
-    else this.wanted = text(data.subarray(0, 32));
+    else { this.wanted = text(data.subarray(0, 32)); this.key = true; }
   }
   /** A frame of the radio. Returns 1 when another board has confirmed it, 2 when nobody did, and 0 when nobody has to. */
   air(t, frame) {

@@ -10,12 +10,50 @@
 #include "sim.h"
 #include "tasks.h"
 
-std::string String::decimal(double value, unsigned int decimals) {
+// Numbers with a point, exactly as a real board writes them (compared in test/board). It adds half a unit of the last digit and then cuts off one digit
+// after the other. That is not the best way to round, and the small mistakes are visible: 0.125 gives 0.13, but 0.375 gives 0.37.
+static double halfUp(double value, unsigned int decimals) { double half = 0.5; while (decimals--) half /= 10; return value + half; }
+/** For print(): knows only numbers that fit into 32 bits. */
+static std::string printed(double value, unsigned int decimals) {
   if (std::isnan(value)) return "nan";
-  if (std::isinf(value)) return value < 0 ? "-inf" : "inf";
-  char out[400];
-  snprintf(out, sizeof out, "%.*f", static_cast<int>(decimals > 20 ? 20 : decimals), value);
+  if (std::isinf(value)) return "inf";
+  if (std::fabs(value) > 4294967040.0) return "ovf";
+  std::string out = value < 0 ? "-" : "";
+  value = halfUp(std::fabs(value), decimals);
+  uint32_t whole = static_cast<uint32_t>(value);
+  out += std::to_string(whole);
+  if (!decimals) return out;
+  out += '.';
+  for (double rest = value - whole; decimals--;) { rest *= 10; uint32_t digit = static_cast<uint32_t>(rest); out += std::to_string(digit); rest -= digit; }
   return out;
+}
+/** For String() and dtostrf(): numbers of any size. */
+static std::string converted(double value, int width, unsigned int decimals) {
+  std::string out;
+  if (std::isnan(value)) return "nan";
+  if (std::isinf(value)) return "inf";
+  if (value < 0) out = "-";
+  value = halfUp(std::fabs(value), decimals);
+  int places = 1;
+  double ten = 1;
+  for (; value >= 10 * ten; places++) ten *= 10;
+  value /= ten;
+  for (int left = places + static_cast<int>(decimals); left > 0; left--) {
+    int digit = min(9, static_cast<int>(value));
+    if (left == static_cast<int>(decimals)) out += '.';
+    out += static_cast<char>('0' + digit);
+    value = (value - digit) * 10;
+  }
+  return static_cast<int>(out.size()) < width ? std::string(static_cast<size_t>(width) - out.size(), ' ') + out : out;
+}
+std::string String::decimal(double value, unsigned int decimals) { return converted(value, static_cast<int>(decimals) + 2, decimals); }   // so String(2.5, 0) begins with a space, there too
+size_t Print::print(double value, int decimals) { return print(printed(value, decimals < 0 ? 2 : static_cast<unsigned int>(decimals)).c_str()); }
+size_t Print::whole(unsigned long long value, bool minus, int base) {
+  char digits[70];
+  if (base < 2 || base > 36) base = 10;
+  *std::to_chars(digits, digits + 66, minus ? 0ULL - value : value, base).ptr = 0;
+  for (char *c = digits; *c; c++) *c = static_cast<char>(toupper(*c));
+  return (minus ? print('-') : 0) + print(digits);
 }
 
 static char *text(unsigned long long value, bool minus, char *out, int base) {
@@ -36,7 +74,7 @@ char *ultoa(unsigned long value, char *out, int base) { return text(value, false
 char *ulltoa(unsigned long long value, char *out, int base) { return text(value, false, out, base); }
 #endif
 char *utoa(unsigned int value, char *out, int base) { return text(value, false, out, base); }
-char *dtostrf(double value, signed char width, unsigned char decimals, char *out) { sprintf(out, "%*.*f", width, decimals, value); return out; }
+char *dtostrf(double value, signed char width, unsigned char decimals, char *out) { return strcpy(out, converted(value, width, decimals).c_str()); }
 
 size_t Print::vprintf(const char *format, va_list args) {
   va_list copy;
@@ -75,7 +113,7 @@ std::string Stream::number(LookaheadMode skip, char ignore, bool point) {
     if (skip == SKIP_NONE || (skip == SKIP_WHITESPACE && !isspace(c))) return "";
     read(); c = timedPeek();
   }
-  while (c >= 0 && (isdigit(c) || c == ignore || (point && c == '.') || (c == '-' && text.empty()))) { if (c != ignore) text += static_cast<char>(c); read(); c = timedPeek(); }
+  while (c >= 0 && (isdigit(c) || c == ignore || (point && c == '.' && text.find('.') == std::string::npos) || (c == '-' && text.empty()))) { if (c != ignore) text += static_cast<char>(c); read(); c = timedPeek(); }
   return text;
 }
 long Stream::parseInt(LookaheadMode skip, char ignore) { return static_cast<int32_t>(atoll(number(skip, ignore, false).c_str())); }
@@ -130,6 +168,17 @@ void HardwareSerial::begin(unsigned long baud, uint32_t, int8_t rx, int8_t tx, b
   sim::send("U %d %d %d %u", number_, s_->rx, s_->tx, baud_);
 }
 bool HardwareSerial::setPins(int8_t rx, int8_t tx, int8_t, int8_t) { if (rx >= 0) s_->rx = static_cast<int8_t>(sim::gpioOf(rx)); if (tx >= 0) s_->tx = static_cast<int8_t>(sim::gpioOf(tx)); if (baud_ && !monitor()) begin(baud_); return true; }
+/** The chip divides its clock by a whole number (in sixteenths), so the real speed is a little different: 115942 for 115200 on the first ESP32, as on a real board. A USB socket has no speed. */
+uint32_t HardwareSerial::baudRate() {
+  if (!baud_ || (monitor() && sim::board.usb)) return baud_ ? 115200 : 0;
+  uint64_t clock = sim::board.uartClock[baud_ > 250000] * 16ULL;
+  return static_cast<uint32_t>(clock / max<uint64_t>(1, clock / baud_));
+}
+int HardwareSerial::availableForWrite() {
+  if (!baud_) return 0;
+  uint64_t now = sim::realMicros(), byteTime = 10000000ULL / baud_ + 1;
+  return s_->sendingUntil <= now ? 128 : max(0, 128 - static_cast<int>((s_->sendingUntil - now + byteTime - 1) / byteTime));
+}
 void HardwareSerial::updateBaudRate(unsigned long baud) { begin(baud); }
 void HardwareSerial::end(bool) { flush(); Guard lock(s_->m); baud_ = 0; if (!monitor()) sim::send("U %d -1 -1 0", number_); else sim::send("B 0"); }
 size_t HardwareSerial::setRxBufferSize(size_t size) { s_->bufferSize = size > 128 ? size : 128; return s_->bufferSize; }

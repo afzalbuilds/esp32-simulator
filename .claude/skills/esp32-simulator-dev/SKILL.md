@@ -29,6 +29,7 @@ This usual way is **not** an emulator: the machine code is not ESP32 code. Say s
 | `server/mcp.mjs`, `agent.mjs`, `projects.mjs`, `steps.mjs` | For AI agents: the protocol, the tools, the safe way to the files, and the steps of a test, which `test/run.mjs` uses as well. See `docs/MCP.md` |
 | `runtime/` | C++ headers and sources that replace the ESP32 core. `runtime/compat/<library>.h` is read before the files of that library, for the few that need help |
 | `server/real/` | Real hardware mode: installation, firmware, the emulated chip, and its own models of sensors, memory card and phone. `docs/REAL-HARDWARE.md` lists the files |
+| `server/ide/` | Small programs for the board package with which the Arduino IDE finds the simulated board: port search, monitor, upload. The port itself is `server/real/port.mjs`, the package `server/real/platform.mjs`. See `docs/UPLOAD.md` |
 | `parts/` | One file per part: electrical model and drawing together. `wires.mjs` looks for the ways of wires around the parts |
 | `parts/boards/` | One file of data per board. `chips.mjs` has what the chips can do, `index.mjs` explains each field, `change.mjs` moves the wires to another board |
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
@@ -114,6 +115,7 @@ Read [references/arduino-cloud.md](references/arduino-cloud.md) first. Test with
 3. Test both ways: `node test/run.mjs NAME` and `node test/run.mjs --real NAME`. When a value is really different on the chip, write it into the step: `"real": { "above": 2.4 }`. Do not make the test softer for both.
 4. There is one chip program for each kind of chip, and their checksums are in `server/real/downloads.json`. Change them only together with a new release that has the programs, their license and all our changes to `esp32sim`.
 5. Every download is named in the page with its size, its source and its license before it starts. Nothing is loaded without a click.
+6. The port of the board takes a program and runs it. So it stays on `127.0.0.1`, it is off until somebody switches it on, and it answers only when the first byte is 255 (a web page cannot send that). The files in `server/ide` are copied into the Arduino folder of the user: they may only use Node built-ins and each other. After an upload the simulator does not know the program, so `look()` in `core.mjs` must not trust the `.elf` file any more.
 
 ### Work on the page
 
@@ -138,7 +140,8 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | Command | For |
 |---|---|
 | `node test/run.mjs <names>` | Only these examples and sketches. Without names, everything |
-| `node test/run.mjs --real` | The same in real hardware mode, and the tests with the chip (`test/chip.mjs`, `test/chip-tools.mjs`, `test/faults.test.mjs`). It needs that mode to be installed, and about ten minutes |
+| `node test/run.mjs --real` | The same in real hardware mode, and the tests with the chip (`test/chip.mjs`, `test/chip-port.mjs`, `test/chip-tools.mjs`, `test/faults.test.mjs`). It needs that mode to be installed, and about ten minutes |
+| `node test/board/compare.mjs --board --port <port>` | Asks a real board. It replaces the program on it. See `test/board/README.md` |
 | `… --memory`, `… --threads` | Looks for wrong use of memory, and for tasks that disturb each other. Run `--threads` in the Linux container: a Mac does not see two locks that wait for each other. Two small tests always fail then, because they make a mistake on purpose: a missing `loop()` and a crash |
 | `docker build -t tuts-esp32-simulator .`, then `docker run --rm tuts-esp32-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
 | `SIMULATOR_ADDRESS=http://localhost:8032 node --test test/page.test.mjs` | Tests the page of a simulator that is already running, for example in a container |

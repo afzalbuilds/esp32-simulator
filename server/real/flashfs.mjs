@@ -30,12 +30,17 @@ export function partitions(table) {
 export const written = (note, folder, flash) => [...new Set([...note.keys(), ...flash.keys()])].filter(path => flash.get(path) !== folder.get(path) && flash.get(path) !== note.get(path));
 
 export class FlashFiles {
-  /** flash: the file with the flash memory. place: the folder of the board. use: { kind: 'littlefs' or 'spiffs', tool }. hint: says something to the person at the page */
-  constructor({ flash, firmware, place, use, hint, windows = process.platform === 'win32' }) { Object.assign(this, { flash, firmware, place, use, hint, windows, folder: join(place, use.kind), list: join(place, `real-${use.kind}.txt`), work: join(place, 'real'), waiting: null, busy: false }); }
+  /** flash: the file with the flash memory. fresh: our firmware goes into it now. place: the folder of the board. use: { kind: 'littlefs' or 'spiffs', tool }. hint: says something to the person at the page */
+  constructor({ flash, firmware, fresh = false, place, use, hint, windows = process.platform === 'win32' }) { Object.assign(this, { flash, firmware, fresh, place, use, hint, windows, folder: join(place, use.kind), list: join(place, `real-${use.kind}.txt`), work: join(place, 'real'), waiting: null, busy: false }); }
   /** From here on, the flash and the folder stay as they are. */
   give(text) { this.part = null; this.hint(text); return []; }
-  /** The part of the flash memory that has the files. */
-  async find() { this.part = partitions(await readFile(`${this.firmware}.partitions.bin`)).find(p => p.type === 1 && (p.name === 'spiffs' || p.kind === 0x83)); return !!this.part; }
+  /** The part of the flash memory that has the files. An upload through the port can bring another table. Then the files are at another place, and nobody here touches them. */
+  async find() {
+    const table = await readFile(`${this.firmware}.partitions.bin`), there = this.fresh ? null : await this.piece(0x8000, table.length);
+    this.part = (!there || there.equals(table)) && partitions(table).find(p => p.type === 1 && (p.name === 'spiffs' || p.kind === 0x83)) || null;
+    return !!this.part;
+  }
+  async piece(offset, size) { const file = await open(this.flash).catch(() => null); if (!file) return null; try { const b = Buffer.alloc(size); return (await file.read(b, 0, size, offset)).bytesRead < size ? null : b; } finally { await file.close(); } }
   at(path) { return join(this.folder, ...parts(path).map(toDisk)); }
 
   /** What is in the folder: path → checksum. A file that nobody can read now is an error. It is not the same as a file that somebody has deleted. */

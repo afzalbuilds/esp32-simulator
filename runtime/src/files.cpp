@@ -79,11 +79,20 @@ class fs::FSImpl {
     *out = at;
     return all;
   }
-  /** Files need whole blocks of 4096 bytes. */
+  /** The flash has blocks of 4096 bytes. LittleFS keeps a small file together with its name, a folder needs two blocks,
+   *  and each block of a big file but the first one also has some numbers of 4 bytes. */
+  uint64_t blocks(uint64_t bytes, bool folderEntry) {
+    if (name != "littlefs") return folderEntry ? 1 : (bytes + 4095) / 4096;
+    if (folderEntry) return 2;
+    if (bytes <= 512) return 0;
+    uint64_t n = 1;
+    for (uint64_t room = 4096; room < bytes; n++) room += 4096 - 4 * static_cast<uint64_t>(__builtin_ctzll(n) + 1);
+    return n;
+  }
   uint64_t count() {
     uint64_t sum = 8192;
     std::error_code e;
-    for (auto &entry : disk::recursive_directory_iterator(folder, e)) sum += entry.is_regular_file(e) ? (static_cast<uint64_t>(entry.file_size(e)) + 4095) / 4096 * 4096 : 4096;
+    for (auto &entry : disk::recursive_directory_iterator(folder, e)) { bool file = entry.is_regular_file(e); sum += 4096 * blocks(file ? static_cast<uint64_t>(entry.file_size(e)) : 0, !file); }
     return used = min<uint64_t>(sum, size);
   }
 };
@@ -93,6 +102,7 @@ class fs::FileImpl {
   fs::FSImplPtr system;
   FILE *f = nullptr;
   bool folder = false, writes = false, wrote = false;
+  size_t fresh = 0;   // bytes that are not in the flash yet
   std::string path, real;
   std::vector<std::string> names;   // of a folder
   size_t next = 0;
@@ -184,6 +194,7 @@ size_t fs::File::write(const uint8_t *data, size_t size) {
   if (p_->system->used + size > p_->system->size) { hint("%s is full.", p_->system->label.c_str()); return 0; }
   p_->turn(true);
   p_->system->used += size;
+  p_->fresh += size;
   return fwrite(data, 1, size, p_->f);
 }
 int fs::File::available() { if (!p_ || !p_->f) return 0; Lock lock(p_->system->m); return static_cast<int>(p_->size() - static_cast<size_t>(ftell(p_->f))); }
@@ -195,14 +206,15 @@ size_t fs::File::read(uint8_t *out, size_t size) {
   return fread(out, 1, size, p_->f);
 }
 int fs::File::peek() { if (!p_ || !p_->f) return -1; Lock lock(p_->system->m); p_->turn(false); int c = fgetc(p_->f); if (c == EOF) { clearerr(p_->f); return -1; } fseek(p_->f, -1, SEEK_CUR); return c; }
-void fs::File::flush() { if (p_ && p_->f) fflush(p_->f); }
+void fs::File::flush() { if (p_ && p_->f) { fflush(p_->f); p_->fresh = 0; } }
 bool fs::File::seek(uint32_t position, SeekMode mode) {
   if (!p_ || !p_->f) return false;
   Lock lock(p_->system->m);
   return fseek(p_->f, mode == SeekSet ? static_cast<long>(position) : static_cast<long>(static_cast<int32_t>(position)), mode == SeekSet ? SEEK_SET : mode == SeekCur ? SEEK_CUR : SEEK_END) == 0;
 }
 size_t fs::File::position() const { return p_ && p_->f ? static_cast<size_t>(ftell(p_->f)) : static_cast<size_t>(-1); }
-size_t fs::File::size() const { if (!p_ || !p_->f) return 0; Lock lock(p_->system->m); return p_->size(); }
+/** As on the board: bytes that were just written count after flush() or close(). */
+size_t fs::File::size() const { if (!p_ || !p_->f) return 0; Lock lock(p_->system->m); size_t all = p_->size(); return all - min(all, p_->fresh); }
 void fs::File::close() { if (p_) { p_->close(); p_.reset(); } }
 fs::File::operator bool() const { return p_ && (p_->f || p_->folder); }
 time_t fs::File::getLastWrite() {

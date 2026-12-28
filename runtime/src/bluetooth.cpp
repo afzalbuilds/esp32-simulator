@@ -11,6 +11,7 @@
 //   O connection address mtu | o connection: somebody is there, or gone    R connection handle | W connection handle data answer | s connection handle 0|1|2
 //   T 1 address pin | T 0 | t data: Bluetooth Serial                       F address rssi name uuids manufacturer connectable data: found
 //   G S ..., G H ..., E connection|-: the other board                      V, N, w, o: as above, from the other board
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -43,7 +44,10 @@ static std::string bytes(const std::string &word) { return word == "-" ? std::st
 /** The two radio libraries together are bigger than the usual place for a sketch. */
 void sim::radio(int which) {
   static std::atomic<int> used{0};
-  if ((used |= which) == 3) hint("Wi-Fi and Bluetooth together are too big for the usual setting of the real board. In the Arduino IDE choose Tools > Partition Scheme > Huge APP.");
+  int before = used.fetch_or(which), fresh = which & ~before;   // measured on a board
+  if (fresh & 1) radioTakes(103900);
+  if (fresh & 2) radioTakes(87200);
+  if ((before | which) == 3 && fresh) hint("Wi-Fi and Bluetooth together are too big for the usual setting of the real board. In the Arduino IDE choose Tools > Partition Scheme > Huge APP.");
 }
 
 // ---------- Bluetooth Serial ----------
@@ -481,3 +485,9 @@ void sim::bluetoothLine(const char *line) {
   else if (k == "w") answer("w " + s(1) + " " + s(2), "");
   else if (k == "N") later([=] { SimBle::message(n(1), static_cast<uint16_t>(n(2)), bytes(s(3)), n(4) == 1); });
 }
+
+// The radio alone, without a library. Here the libraries switch it on themselves.
+static std::atomic<bool> radio{false};
+bool btStart() { radio = true; return true; }
+bool btStop() { radio = false; return true; }
+bool btStarted() { return radio; }

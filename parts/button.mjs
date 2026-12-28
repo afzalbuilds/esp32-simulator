@@ -1,7 +1,7 @@
 import { text } from './shared.mjs';
 const colors = { green: '#23a352', red: '#d8352a', blue: '#2f6fed', black: '#33383b' };
 export default {
-  type: 'button', label: 'Push button', group: 'Inputs', size: [100, 104],
+  type: 'button', label: 'Push button', group: 'Inputs', size: [100, 104], joins: ['1a', '2a'],
   pins: { '1a': { x: 6, y: 24, side: 'left', label: '1' }, '1b': { x: 94, y: 24, side: 'right', label: '1' }, '2a': { x: 6, y: 64, side: 'left', label: '2' }, '2b': { x: 94, y: 64, side: 'right', label: '2' } },
   props: { color: { label: 'Color', options: Object.keys(colors), value: 'green' }, name: { label: 'Name', value: 'Button' } },
   input: { pressed: false },

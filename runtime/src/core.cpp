@@ -11,6 +11,7 @@
 #include "../include/WiFi.h"
 #include "../include/driver/rtc_io.h"
 #include "../include/esp32-hal-periman.h"
+#include "../include/esp_sntp.h"
 #include "../include/esp_task_wdt.h"
 #include "../include/soc/gpio_struct.h"
 #include "port.h"
@@ -172,7 +173,7 @@ static void received(const std::string &text) {
   if (line[0] == 'c') { visitor(pin, rest); return; }
   if (pin < 0 || pin >= kPins) return;
   switch (line[0]) {
-    case 'D': value = atoi(rest); if (pins[pin].input != value) { pins[pin].input = static_cast<uint8_t>(value); setBit(portIn[pin / 32], pin, value == kHigh); countPulse(pin, value); inputChanged(pin, value); } break;
+    case 'D': value = atoi(rest); if (pins[pin].input != value) { pins[pin].input = static_cast<uint8_t>(value); setBit(portIn[pin / 32], pin, value == kHigh); if ((pins[pin].mode & OUTPUT) != OUTPUT || pins[pin].mode & OPEN_DRAIN) countPulse(pin, value); inputChanged(pin, value); } break;
     case 'A': pins[pin].millivolts = atoi(rest); break;
     case 'T': value = 22; if (sscanf(rest, "%f %f %d", &a, &b, &value) >= 2) { dht[pin].celsius = a; dht[pin].humidity = b; dht[pin].old = value == 11; dht[pin].present = true; } break;
     case 'U': dht[pin].present = false; break;
@@ -284,15 +285,55 @@ uint32_t ets_get_cpu_frequency() { return static_cast<uint32_t>(board.mhz[0]); }
 void yield() { checkpoint(); std::this_thread::yield(); }
 uint32_t esp_cpu_get_cycle_count() { return static_cast<uint32_t>(realMicros() * static_cast<uint64_t>(board.mhz[0])); }
 
-int simSetTimeOfDay(const struct timeval *, const void *) { return 0; }
+// ---------- the clock ----------
+// It starts in 1970 when the board gets power, and runs on during sleep and restarts. The number is the time of the computer at which the clock of the board was 0.
+RTC_NOINIT_ATTR static struct { uint32_t valid; int64_t zero; } boardClock;
+static int64_t computerClock() { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count(); }
+static int64_t clockNow() {
+  if (boardClock.valid != 0x71c0c4) { boardClock.zero = computerClock() - static_cast<int64_t>(sim::now()); boardClock.valid = 0x71c0c4; }
+  return computerClock() - boardClock.zero;
+}
+extern "C" time_t simTime(time_t *out) { time_t now = static_cast<time_t>(clockNow() / 1000000); if (out) *out = now; return now; }
+extern "C" int simGetTimeOfDay(struct timeval *tv, void *) { int64_t now = clockNow(); if (tv) { tv->tv_sec = static_cast<decltype(tv->tv_sec)>(now / 1000000); tv->tv_usec = static_cast<decltype(tv->tv_usec)>(now % 1000000); } return 0; }
+int simSetTimeOfDay(const struct timeval *tv, const void *) { clockNow(); if (tv) boardClock.zero = computerClock() - (static_cast<int64_t>(tv->tv_sec) * 1000000 + tv->tv_usec); return 0; }
+
+// The time from the internet: the clock of the computer, as soon as the board is in the internet.
+static struct { std::atomic<bool> on{false}, set{false}; uint64_t at = 0; std::atomic<uint32_t> every{3600000}; std::atomic<sntp_sync_time_cb_t> tell{nullptr}; } sntp;
+static void startSntp() { sntp.at = 0; sntp.on = true; }
+void sim::clockTick(bool internet) {
+  if (!sntp.on) return;
+  if (!internet) { sntp.at = 0; return; }
+  if (!sntp.at) sntp.at = realMicros() + 60000;   // the way to the server and back
+  if (realMicros() < sntp.at) return;
+  sntp.at = realMicros() + sntp.every * 1000ULL;
+  clockNow(); boardClock.zero = 0; sntp.set = true;
+  if (sntp.tell) xTaskCreate([](void *) { struct timeval now; simGetTimeOfDay(&now, nullptr); if (sntp_sync_time_cb_t f = sntp.tell) f(&now); vTaskDelete(nullptr); }, "sntp", 3072, nullptr, 18, nullptr);
+}
+void sntp_set_time_sync_notification_cb(sntp_sync_time_cb_t f) { sntp.tell = f; }
+void sntp_set_sync_interval(uint32_t ms) { sntp.every = max<uint32_t>(ms, 15000); }
+uint32_t sntp_get_sync_interval(void) { return sntp.every; }
+sntp_sync_status_t sntp_get_sync_status(void) { return sntp.set.exchange(false) ? SNTP_SYNC_STATUS_COMPLETED : SNTP_SYNC_STATUS_RESET; }
+bool sntp_restart(void) { if (!sntp.on) return false; startSntp(); return true; }
+void esp_sntp_init(void) { startSntp(); }
+void esp_sntp_stop(void) { sntp.on = false; }
+bool esp_sntp_enabled(void) { return sntp.on; }
 void configTime(long gmtOffset, int daylightOffset, const char *server1, const char *, const char *) {
   long west = -(gmtOffset + daylightOffset);
   char tz[40];
   snprintf(tz, sizeof tz, "SIM%s%ld:%02ld", west < 0 ? "-" : "", labs(west) / 3600, labs(west) / 60 % 60);
   configTzTime(tz, server1);
 }
-void configTzTime(const char *tz, const char *, const char *, const char *) { port::setTimeZone(tz); }
-bool getLocalTime(struct tm *info, uint32_t) { time_t now = time(nullptr); localtime_r(&now, info); return true; }
+void configTzTime(const char *tz, const char *, const char *, const char *) { port::setTimeZone(tz); startSntp(); }
+bool getLocalTime(struct tm *info, uint32_t ms) {
+  for (uint32_t start = millis();; delay(10)) {
+    time_t now = simTime(nullptr);
+    localtime_r(&now, info);
+    if (info->tm_year > 116) return true;   // a clock that shows a year before 2017 was never set
+    if (millis() - start > ms) break;
+  }
+  if (!sntp.on) hint("getLocalTime() found no time: nobody has set the clock. Call configTime() or configTzTime() first, as on the board.");
+  return false;
+}
 
 // ---------- Ticker ----------
 struct Ticker::State { esp_timer_handle_t timer = nullptr; callback_function_t f; ~State() { esp_timer_stop(timer); esp_timer_delete(timer); } };
@@ -320,6 +361,7 @@ void Ticker::detach() {
   }
   esp_timer_stop(s->timer);
 }
+void Ticker::restart_us(uint64_t us) { if (state_) esp_timer_restart(state_->timer, us); }
 bool Ticker::active() const {
   std::shared_ptr<State> s;
   { std::lock_guard<std::mutex> lock(tickerMutex); s = state_; }
@@ -363,11 +405,7 @@ static bool badPin(uint8_t pin, const char *what) {
   return false;
 }
 static bool isOutput(uint8_t pin) { return (pins[pin].mode & OUTPUT) == OUTPUT; }
-static struct Pwm {
-  bool on = false; uint32_t frequency = 0, duty = 0; uint8_t bits = 8; int8_t channel = -1; bool turned = false; uint32_t fade = 0;
-  /** The part of the time that the pin is HIGH, from 0 to 1. */
-  double share() const { double d = duty >= (1u << bits) - 1 ? 1.0 : duty / static_cast<double>(1u << bits); return turned ? 1 - d : d; }
-} pwm[kPins];
+static struct Pwm { bool on = false; uint32_t frequency = 0, duty = 0; uint8_t bits = 8; int8_t channel = -1; bool turned = false, density = false; uint32_t fade = 0; } pwm[kPins];
 
 /** The newer chips do what the official package does, also when that is a surprise: only pinMode() gives a pin to digitalWrite(), and PWM or analogRead() take it away again.
     The first ESP32 is more friendly than a real board here, because old projects count on it. docs/LIMITS.md says it. */
@@ -498,6 +536,7 @@ static void setMode(uint8_t pin, uint8_t mode) {
   char line[60];
   snprintf(line, sizeof line, "M %d %d %llu", pin, mode, static_cast<unsigned long long>(realMicros()));
   queue(line);
+  if (isOutput(pin) && !(mode & OPEN_DRAIN)) countPulse(pin, pins[pin].output ? kHigh : kLow);
   if (isOutput(pin) && (pins[pin].output || late)) queue((pins[pin].exact ? "w " : "W ") + std::to_string(pin) + (pins[pin].output ? " 1 " : " 0 ") + std::to_string(realMicros()));   // the pin remembers its last level
   outputsChanged();
 }
@@ -506,6 +545,7 @@ volatile uint32_t simPortOut[2];
 std::atomic<uint32_t> sim::portKnown[2];
 volatile uint32_t *simPortInput(int group) { return &portIn[group]; }
 
+static void ownEdge(uint8_t pin, uint8_t level);
 static std::mutex portMutex;   // simPortOut and portKnown change together. Otherwise another task thinks that somebody wrote through the pointer
 static void setLevel(uint8_t pin, uint8_t value) {
   {
@@ -522,7 +562,7 @@ static void setLevel(uint8_t pin, uint8_t value) {
   if (oneWireWrite(pin, value)) return;
   dhtWrite(pin, value);
   if (!isOutput(pin)) return;
-  if (changed) { levelChanged(pin, value); sonarWrite(pin, value); }
+  if (changed) { levelChanged(pin, value); sonarWrite(pin, value); if (!(pins[pin].mode & OPEN_DRAIN)) countPulse(pin, value ? kHigh : kLow); ownEdge(pin, value); }
 }
 
 void sim::portsChanged() {
@@ -552,15 +592,18 @@ void digitalWrite(uint8_t pin, uint8_t value) {
   if (refused || (!isOutput(pin) && !wasOutput[pin])) tooEarly[pin].compare_exchange_strong(never, realMicros() + 1);
 }
 
+static double shareOf(const Pwm &p) { return p.duty >= (1u << p.bits) - 1 ? 1.0 : p.duty / static_cast<double>(1u << p.bits); }
 /** The level at the pin, or kFloating. */
 static int levelAt(uint8_t pin) {
   int level;
   if (oneWireRead(pin, &level) || pulsesRead(pin, &level) || dhtRead(pin, &level)) return level;
   uint8_t mode = pins[pin].mode;
-  if (pwm[pin].on) { const Pwm &p = pwm[pin]; return p.frequency && fmod(static_cast<double>(sim::now()) * p.frequency / 1e6, 1.0) < p.share(); }
+  if (pwm[pin].on) { double share = shareOf(pwm[pin]); return pwm[pin].frequency && (fmod(static_cast<double>(sim::now()) * pwm[pin].frequency / 1e6, 1.0) < share) != pwm[pin].turned; }
   if ((mode & OUTPUT) == OUTPUT && !(mode & OPEN_DRAIN && pins[pin].output)) return pins[pin].output;
   if (channel < 0) return (mode & PULLUP) == PULLUP ? kHigh : kLow;   // an object of a library already reads before setup(), and the parts are not there yet
   sync();
+  if (pins[pin].input == kFloating && mode & (PULLUP | PULLDOWN)) return mode & PULLUP ? kHigh : kLow;
+  if (pins[pin].input == kFloating && !mode && among(board.up, pin)) return kHigh;
   return pins[pin].input;
 }
 int digitalRead(uint8_t pin) {
@@ -574,31 +617,66 @@ int digitalRead(uint8_t pin) {
   int level = levelAt(pin);
   if (level != kFloating) return level;
   if (dht[pin].present) return HIGH;
-  hint("GPIO %d is not connected to HIGH or LOW. Its value jumps. Use INPUT_PULLUP or check the wires.", pin);
-  return (realMicros() / 13000 * 2654435761u >> 16) & 1;  // changes about 40 times a second, like mains hum
+  hint("GPIO %d is not connected to HIGH or LOW. Its value has no meaning, and on a real board it can jump. Use INPUT_PULLUP or check the wires.", pin);
+  return LOW;   // measured: free pins of a real board read LOW
 }
 
 void analogReadResolution(uint8_t bits) { adcBits = constrain(bits, 1, 16); }
-void analogSetAttenuation(adc_attenuation_t) {}
-void analogSetPinAttenuation(uint8_t, adc_attenuation_t) {}
+void analogSetWidth(uint8_t bits) { adcBits = constrain(bits, 9, 12); }
+static uint8_t attenuation[kPins];   // 3 minus the setting, so 0 is the usual one: 11 dB
+void analogSetPinAttenuation(uint8_t pin, adc_attenuation_t a) { if (pin < kPins && a < ADC_ATTENDB_MAX) attenuation[pin] = static_cast<uint8_t>(ADC_11db - a); }
+void analogSetAttenuation(adc_attenuation_t a) { for (uint8_t i = 0; i < kPins; i++) analogSetPinAttenuation(i, a); }
 bool adcAttachPin(uint8_t pin) { return pin < kPins; }
-uint32_t analogReadMilliVolts(uint8_t pin) {
+/** The converter of the first ESP32 sees nothing below about 0.14 V. Above 2.45 V it is not straight any more, and from about 3.1 V on it always says 4095.
+ *  The lines are the ones of a middle chip, for the four attenuations and the two converters. A real board was at most 60 mV away from them.
+ *  The newer chips have a table of nine points for each attenuation instead: see "curve" in parts/boards/chips.mjs. */
+static const struct { int offset, slope; } adcLines[2][4] = {{{75, 15423}, {78, 20473}, {107, 28327}, {142, 52798}}, {{63, 15371}, {66, 20457}, {89, 28380}, {128, 52950}}};
+static const int adcBend[3][2] = {{2880, 2453}, {3520, 2868}, {4096, 3134}};   // number and millivolts
+static int adcNumber(int mv, bool second, int a) {
+  if (const int16_t *c = board.curve[a]; c[8]) {
+    int i = 0;
+    while (i < 7 && mv >= c[i + 1]) i++;
+    return constrain(512 * i + ((mv - c[i]) * 1024 / (c[i + 1] - c[i]) + 1) / 2, 0, 4095);
+  }
+  auto line = adcLines[second][a];
+  if (a == ADC_11db && mv > adcBend[0][1]) {
+    int i = mv < adcBend[1][1] ? 0 : 1;
+    return min(4095, adcBend[i][0] + (mv - adcBend[i][1]) * (adcBend[i + 1][0] - adcBend[i][0]) / (adcBend[i + 1][1] - adcBend[i][1]));
+  }
+  return min(4095, (max(0, mv - line.offset) * 65536 + line.slope / 2) / line.slope);
+}
+static uint32_t adcVolts(int number, bool second, int a) {
+  if (const int16_t *c = board.curve[a]; c[8]) { int i = number / 512; return static_cast<uint32_t>(c[i] + ((number - 512 * i) * (c[i + 1] - c[i]) + 256) / 512); }
+  auto line = adcLines[second][a];
+  if (a == ADC_11db && number >= adcBend[0][0]) {
+    int i = number < adcBend[1][0] ? 0 : 1;
+    return static_cast<uint32_t>(adcBend[i][1] + (number - adcBend[i][0]) * (adcBend[i + 1][1] - adcBend[i][1]) / (adcBend[i + 1][0] - adcBend[i][0]));
+  }
+  return static_cast<uint32_t>((number * line.slope + 32768) / 65536 + line.offset);
+}
+static bool secondAdc(uint8_t pin) { return !among(board.adc1, pin); }
+/** The number of the converter, 0 to 4095, or -1. */
+static int convert(uint8_t pin) {
   bool adc1 = among(board.adc1, pin), adc2 = among(board.adc2, pin);
-  if (badPin(pin, "analogRead")) return 0;
+  if (badPin(pin, "analogRead")) return -1;
   checkpoint();
-  if (!adc1 && !adc2) { hint("GPIO %d cannot read analog values. Use %s.", pin, board.analogPins); return 0; }
-  if (adc2 && board.adc2Never) { hint("GPIO %d cannot read analog values. It belongs to the second converter of the %s, and that one does not work right. Use %s.", pin, board.chip, board.analogPins); return 0; }
-  if (adc2 && WiFi.getMode() != WIFI_OFF) { hint("GPIO %d cannot read analog values while Wi-Fi is on. Use %s.", pin, board.analogPins); return 0; }
+  if (!adc1 && !adc2) { hint("GPIO %d cannot read analog values. Use %s.", pin, board.analogPins); return -1; }
+  if (adc2 && board.adc2Never) { hint("GPIO %d cannot read analog values. It belongs to the second converter of the %s, and that one does not work right. Use %s.", pin, board.chip, board.analogPins); return -1; }
+  if (adc2 && WiFi.getMode() != WIFI_OFF) { hint("GPIO %d cannot read analog values while Wi-Fi is on. Use %s.", pin, board.analogPins); return -1; }
   if (strict() && pins[pin].mode != ANALOG) {
     if (!isOutput(pin) && pins[pin].mode & (PULLUP | PULLDOWN)) hint("analogRead() switched the resistor of pinMode() at GPIO %d off. Use a real resistor in your circuit.", pin);
     setMode(pin, ANALOG);
   }
+  uint64_t start = realMicros();
   sync();
   int mv = pins[pin].millivolts;
-  if (mv < 0) { hint("GPIO %d is not connected. Its analog value has no meaning.", pin); return (realMicros() / 9000 * 2654435761u >> 16) % 900; }
-  return min(mv, 3300);
+  uint64_t time = realMicros() - start;
+  if (!strict() && time < 38) delayMicroseconds(static_cast<uint32_t>(38 - time));   // a real board needs 40 microseconds for one value. Nobody measured it at the newer chips
+  if (mv < 0) { hint("GPIO %d is not connected. Its analog value has no meaning.", pin); return static_cast<int>((realMicros() / 9000 * 2654435761u >> 16) % 10); }   // measured: free pins of a real board gave 0 to 9
+  return adcNumber(min(mv, 3300), secondAdc(pin), ADC_11db - attenuation[pin]);
 }
-uint16_t analogRead(uint8_t pin) { return static_cast<uint16_t>(lround(analogReadMilliVolts(pin) / 3300.0 * ((1 << adcBits) - 1))); }
+uint32_t analogReadMilliVolts(uint8_t pin) { int v = convert(pin); return v < 0 ? 0 : adcVolts(v, secondAdc(pin), ADC_11db - attenuation[pin]); }
+uint16_t analogRead(uint8_t pin) { int v = max(0, convert(pin)); return static_cast<uint16_t>(adcBits > 12 ? v << (adcBits - 12) : v >> (12 - adcBits)); }
 
 bool dacWrite(uint8_t pin, uint8_t value) {
   if (dacOf(pin) < 0) { hint("dacWrite works only on GPIO %d and GPIO %d.", board.dac[0], board.dac[1]); return false; }
@@ -622,11 +700,14 @@ bool dacDisable(uint8_t pin) {
 // ---------- PWM ----------
 static void sendPwm(uint8_t pin) {
   Pwm &p = pwm[pin];
+  countOwnPwm(pin);
   endFast(pin);
   if (dacOff(pin)) queue("V " + std::to_string(pin));
   p.on = taken[pin] = true;
   pins[pin].mode = OUTPUT;
-  send("P %d %.6f %u", pin, p.frequency ? p.share() : 0.0, p.frequency);
+  double duty = shareOf(p);
+  if (p.turned) duty = 1 - duty;
+  send("P %d %.6f %u", pin, p.frequency ? duty : 0.0, p.frequency);
   outputsChanged();
 }
 static bool possible(uint32_t frequency, uint8_t bits) {
@@ -644,9 +725,16 @@ static bool attachPwm(uint8_t pin, uint32_t frequency, uint8_t bits, int channel
   if (badPin(pin, "ledcAttach")) return false;
   if (among(board.readOnly, pin)) { hint("GPIO %d can only read. It cannot make PWM.", pin); return false; }
   if (!possible(frequency, bits)) return false;
-  int used = 0;   // each pin needs a channel of its own, if the sketch does not give the same one to several pins
-  for (int i = 0; i < kPins; i++) if (i != pin && pwm[i].on && (pwm[i].channel < 0 || std::none_of(pwm, pwm + i, [i](const Pwm &p) { return p.on && p.channel == pwm[i].channel; }))) used++;
-  if (channel < 0 && used >= board.pwmChannels) { hint("The %s can make PWM on %d pins at the same time, not on more. Use ledcDetach() for a pin that is not needed.", board.chip, board.pwmChannels); return false; }
+  int busy = 0;   // each pin needs a channel of its own, if the sketch does not give the same one to several pins
+  std::set<std::pair<uint32_t, int>> clocks{{frequency, bits}};   // pins with the same frequency and as many bits share a clock
+  for (int i = 0; i < kPins; i++) {
+    const Pwm &p = pwm[i];
+    if (i == pin || !p.on || p.density) continue;
+    clocks.insert({p.frequency, p.bits});
+    if (p.channel < 0 || (p.channel != channel && std::none_of(pwm, pwm + i, [&p](const Pwm &q) { return q.on && q.channel == p.channel; }))) busy++;
+  }
+  if (busy >= board.pwmChannels) { hint("The %s can make PWM on %d pins at the same time, not on more. GPIO %d stays as it is. Use ledcDetach() for a pin that is not needed.", board.chip, board.pwmChannels, pin); return false; }
+  if (static_cast<int>(clocks.size()) > board.pwmFrequencies) { hint("The %s can make %d different PWM frequencies at the same time, not more. GPIO %d stays as it is. Use the same frequency and the same number of bits for several pins.", board.chip, board.pwmFrequencies, pin); return false; }
   pwm[pin] = Pwm();
   pwm[pin].frequency = frequency; pwm[pin].bits = bits; pwm[pin].channel = static_cast<int8_t>(channel);
   sendPwm(pin);
@@ -708,6 +796,7 @@ static void fadeStep(uint8_t pin, uint32_t id, uint32_t from, uint32_t to, uint6
 }
 static bool fade(uint8_t pin, uint32_t from, uint32_t to, int ms, std::function<void()> done) {
   if (pin >= kPins || !pwm[pin].on) { hint("ledcFade on GPIO %d needs ledcAttach first.", pin); return false; }
+  if (board.fadeHangs) hint("ledcFade works here. But with version 3.3.7 of the ESP32 core, a real board stops at it, and the sketch does not go on. There, change the brightness with ledcWrite in small steps.");
   uint32_t id = ++pwm[pin].fade;
   pwm[pin].duty = from;
   sendPwm(pin);
@@ -718,6 +807,18 @@ static bool fade(uint8_t pin, uint32_t from, uint32_t to, int ms, std::function<
 bool ledcFade(uint8_t pin, uint32_t from, uint32_t to, int ms) { return fade(pin, from, to, ms, nullptr); }
 bool ledcFadeWithInterrupt(uint8_t pin, uint32_t from, uint32_t to, int ms, voidFuncPtr f) { return fade(pin, from, to, ms, f); }
 bool ledcFadeWithInterruptArg(uint8_t pin, uint32_t from, uint32_t to, int ms, voidFuncPtrArg f, void *arg) { return fade(pin, from, to, ms, [f, arg] { if (f) f(arg); }); }
+
+bool sigmaDeltaAttach(uint8_t pin, uint32_t frequency) {
+  if (badPin(pin, "sigmaDeltaAttach") || among(board.readOnly, pin)) return false;
+  if (frequency < 312500 || frequency > 80000000) { hint("sigmaDeltaAttach needs a frequency from 312500 to 80000000."); return false; }
+  pwm[pin] = Pwm();
+  pwm[pin].frequency = frequency; pwm[pin].density = true;
+  sendPwm(pin);
+  return true;
+}
+static bool isDensity(uint8_t pin) { return pin < kPins && pwm[pin].on && pwm[pin].density; }
+bool sigmaDeltaWrite(uint8_t pin, uint8_t duty) { return isDensity(pin) && ledcWrite(pin, duty); }
+bool sigmaDeltaDetach(uint8_t pin) { return isDensity(pin) && ledcDetach(pin); }
 
 static uint32_t analogHz[kPins];
 static uint8_t analogBits[kPins];
@@ -744,10 +845,35 @@ void tone(uint8_t pin, unsigned int frequency, unsigned long duration) {
 }
 void noTone(uint8_t pin) { if (pin < kPins && pwm[pin].on) { ++toneId[pin]; pwm[pin].on = false; endPwm(pin); } }
 
+/** Start of the next pulse with this level that the pin makes with its own PWM, in microseconds, or -1. */
+static double nextOwnPulse(uint8_t pin, bool high, double after, double *width) {
+  const Pwm &p = pwm[pin];
+  double share = shareOf(p), period = 1e6 / max<uint32_t>(1, p.frequency);
+  if (!p.frequency || share <= 0 || share >= 1) return -1;
+  bool first = high != p.turned;   // the first part of each period
+  *width = (first ? share : 1 - share) * period;
+  double at = first ? 0 : share * period;
+  return at + ceil((after - at) / period) * period;
+}
+bool sim::ownPulses(int pin, uint64_t from, uint64_t to, int64_t *rises, int64_t *falls) {
+  if (pin < 0 || pin >= kPins || !pwm[pin].on) return false;
+  const Pwm &p = pwm[pin];
+  double share = shareOf(p), a = static_cast<double>(from) * p.frequency / 1e6, b = static_cast<double>(to) * p.frequency / 1e6;
+  *rises = *falls = 0;
+  if (!p.frequency || share <= 0 || share >= 1 || to <= from) return true;
+  *rises = static_cast<int64_t>(floor(b) - floor(a)); *falls = static_cast<int64_t>(floor(b - share) - floor(a - share));
+  if (p.turned) std::swap(*rises, *falls);
+  return true;
+}
 unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout) {
   unsigned long width;
   if (badPin(pin, "pulseIn")) return 0;
   flushQueue();
+  if (pwm[pin].on) {
+    double long_ = 0, now = static_cast<double>(sim::now()), from = nextOwnPulse(pin, state != LOW, now, &long_), wait = from < 0 ? static_cast<double>(timeout) + 1 : from + long_ - now;
+    waitUntil(realMicros() + static_cast<uint64_t>(min(wait, static_cast<double>(timeout))));
+    return wait > static_cast<double>(timeout) ? 0 : static_cast<unsigned long>(lround(long_));
+  }
   if (pulsesMeasure(pin, state ? HIGH : LOW, timeout, &width)) return width;
   uint32_t start = micros();
   while (digitalRead(pin) == state) if (micros() - start > timeout) return 0;
@@ -779,27 +905,50 @@ uint8_t shiftIn(uint8_t dataPin, uint8_t clockPin, uint8_t order) {
 }
 
 // ---------- interrupts ----------
-static struct Irq { std::function<void(void)> handler; int mode = 0; int last = kFloating; bool off = false; } irqs[kPins];
+static struct Irq { std::function<void(void)> handler; int mode = 0; int last = kFloating; bool off = false; uint32_t turn = 0; } irqs[kPins];
+static std::atomic<bool> irqOn[kPins];
+static void whileLevel(uint8_t pin);
 void attachInterrupt(uint8_t pin, std::function<void(void)> handler, int mode) {
   if (badPin(pin, "attachInterrupt")) return;
   sync();
   std::lock_guard<std::mutex> lock(irqMutex);
-  irqs[pin] = {std::move(handler), mode & 7, pins[pin].input};
+  uint32_t turn = irqs[pin].turn + 1;
+  irqs[pin] = {std::move(handler), mode & 7, isOutput(pin) ? pins[pin].output : pins[pin].input, false, turn};
+  irqOn[pin] = true;
+  if (irqs[pin].mode == ONLOW || irqs[pin].mode == ONHIGH) interrupt([pin] { whileLevel(pin); });
 }
 void attachInterruptArg(uint8_t pin, voidFuncPtrArg handler, void *arg, int mode) { attachInterrupt(pin, [handler, arg] { handler(arg); }, mode); }
-void detachInterrupt(uint8_t pin) { if (pin < kPins) { std::lock_guard<std::mutex> lock(irqMutex); irqs[pin].handler = nullptr; } }
+void detachInterrupt(uint8_t pin) { if (pin < kPins) { std::lock_guard<std::mutex> lock(irqMutex); irqOn[pin] = false; irqs[pin].handler = nullptr; irqs[pin].turn++; } }
 static void edge(int pin, int level) {
   std::function<void(void)> run;
   {
     std::lock_guard<std::mutex> lock(irqMutex);
     Irq &i = irqs[pin];
-    bool fits = i.mode == CHANGE || ((i.mode == RISING || i.mode == ONHIGH) && level == kHigh) || ((i.mode == FALLING || i.mode == ONLOW) && level == kLow);
+    bool fits = i.mode == CHANGE || (i.mode == RISING && level == kHigh) || (i.mode == FALLING && level == kLow);
     if (i.handler && !i.off && level != i.last && level != kFloating && fits) run = i.handler;
     i.last = level;
   }
   if (run) run();
 }
-void sim::inputChanged(int pin, int level) { { std::lock_guard<std::mutex> lock(irqMutex); if (!irqs[pin].handler) { irqs[pin].last = level; return; } } interrupt([pin, level] { edge(pin, level); }); }
+/** ONLOW and ONHIGH: again and again, as long as the pin has this level. The board does it without a pause, so that nothing else runs there. */
+static void whileLevel(uint8_t pin) {
+  std::function<void(void)> run;
+  uint32_t turn;
+  {
+    std::lock_guard<std::mutex> lock(irqMutex);
+    Irq &i = irqs[pin];
+    if (!i.handler || (i.mode != ONLOW && i.mode != ONHIGH)) return;
+    turn = i.turn;
+    int level = isOutput(pin) ? pins[pin].output : pins[pin].input;
+    if (!i.off && level == (i.mode == ONHIGH ? kHigh : kLow)) run = i.handler;
+  }
+  if (run) run();
+  std::lock_guard<std::mutex> lock(irqMutex);
+  if (irqs[pin].handler && irqs[pin].turn == turn) interruptAt(realMicros() + 100, [pin] { whileLevel(pin); });
+}
+/** A sketch can switch a pin and have an interrupt on it. That needs no wire, and it happens before the next line of the sketch. */
+static void ownEdge(uint8_t pin, uint8_t level) { if (irqOn[pin] && isOutput(pin) && !(pins[pin].mode & OPEN_DRAIN)) interruptNow([pin, level] { edge(pin, level); }); }
+void sim::inputChanged(int pin, int level) { if (isOutput(static_cast<uint8_t>(pin)) && !(pins[pin].mode & OPEN_DRAIN)) return; { std::lock_guard<std::mutex> lock(irqMutex); if (!irqs[pin].handler) { irqs[pin].last = level; return; } } interrupt([pin, level] { edge(pin, level); }); }
 
 // Pulses with exact times, for example the echo of a distance sensor. Their times stay for two seconds: on a busy computer an
 // interrupt comes late, and it must still find the levels of its own time.
@@ -882,20 +1031,21 @@ bool sim::pulsesMeasure(int pin, int state, uint64_t timeout, unsigned long *wid
 }
 
 // ---------- touch pins ----------
-// The page sends the value of the first ESP32: 78 at rest, and less when a finger touches the pin. On the ESP32-S3 the numbers are much bigger, and
-// they become higher with a finger. There 78 is 30000, and every step down is 1500 more. These two numbers are invented, but typical.
+// The page sends 70 at rest, and less when a finger touches the pin: 12. On the first ESP32, sketches see 27 times as much, as on the board that we
+// measured. On the ESP32-S3 the numbers are much bigger, and they become higher with a finger. There 70 is 30000, and every step down is 1500 more.
+// These two numbers are invented, but typical.
 int8_t simTouchChannel(int pin) { if (pin >= 0) for (int8_t i = 0; i < 16; i++) if (board.touch[i] == pin) return i; return -1; }
 static struct Touch { std::function<void()> f; uint32_t threshold = 0; bool touched = false; } touches[16];
 static float touchShare = 0.015f;
-static constexpr int kRest = 78, kRestUp = 30000, kStepUp = 1500;
+static constexpr int kRest = 70, kStep = 27, kRestUp = 30000, kStepUp = 1500;
 static uint32_t touchValue(uint8_t pin) {
-  int v = pins[pin].touch, noise = static_cast<int>(realMicros() / 7000 % 3) - 1;
+  int v = pins[pin].touch, noise = static_cast<int>(realMicros() / 7000 % 13) - 6;
   if (v < 0) v = kRest;
-  return static_cast<uint32_t>(max(0, board.touchUp ? kRestUp + (kRest - v) * kStepUp + noise * 20 : v + noise));
+  return static_cast<uint32_t>(max(0, board.touchUp ? kRestUp + (kRest - v) * kStepUp + noise * 5 : v * kStep + noise));
 }
 /** The value of the page below which a pin counts as touched. A threshold is a value on the first ESP32, and a difference on the ESP32-S3. */
 uint32_t simTouchLimit(uint32_t threshold) {
-  if (!board.touchUp) return threshold ? threshold : static_cast<uint32_t>(70 * (1 - touchShare));
+  if (!board.touchUp) return threshold ? (threshold + kStep - 1) / kStep : static_cast<uint32_t>(kRest * (1 - touchShare));
   uint32_t steps = threshold ? threshold / kStepUp : 0;
   return steps < kRest ? kRest - steps : 0;
 }
@@ -942,6 +1092,8 @@ peripheral_bus_type_t perimanGetPinBusType(uint8_t pin) {
 }
 bool rmtDeinit(int pin) { if (pin < 0 || pin >= kPins) return false; rmt[pin].on = false; return true; }
 bool rmtSetEOT(int, uint8_t) { return true; }
+bool rmtSetRxMinThreshold(int, uint8_t) { return false; }   // no receiving here, see rmtInit
+bool rmtSetRxMaxThreshold(int, uint16_t) { return false; }
 bool rmtSetCarrier(int, bool, bool, uint32_t, float) { return true; }
 static uint64_t sendPulses(int pin, const rmt_data_t *data, size_t count) {
   double tick = 1e6 / rmt[pin].hertz, total = 0;
@@ -1020,7 +1172,12 @@ void sim::writeRegister(int which, uint32_t value) {
 }
 
 static bool there(int pin) { return among(board.gpio, pin); }
-static esp_err_t changeMode(gpio_num_t pin, int remove, int add) { if (!there(pin)) return ESP_ERR_INVALID_ARG; setMode(static_cast<uint8_t>(pin), static_cast<uint8_t>((pins[pin].mode & ~remove) | add)); return ESP_OK; }
+static esp_err_t changeMode(gpio_num_t pin, int remove, int add) {
+  if (!there(pin)) return ESP_ERR_INVALID_ARG;
+  if ((pwm[pin].on || rmt[pin].on) && !((remove | add) & ~(INPUT | PULLUP | PULLDOWN))) return ESP_OK;   // only the input or a resistor: the PWM goes on
+  setMode(static_cast<uint8_t>(pin), static_cast<uint8_t>((pins[pin].mode & ~remove) | add));
+  return ESP_OK;
+}
 static int edgeOf(gpio_int_type_t type) { static const int modes[] = {0, RISING, FALLING, CHANGE, ONLOW, ONHIGH}; return type < GPIO_INTR_MAX ? modes[type] : 0; }
 static gpio_int_type_t types[kPins];
 static struct Isr { gpio_isr_t f = nullptr; void *arg = nullptr; } isrs[kPins];
@@ -1049,12 +1206,16 @@ esp_err_t gpio_config(const gpio_config_t *c) {
 esp_err_t gpio_set_level(gpio_num_t pin, uint32_t level) { if (!there(pin)) return ESP_ERR_INVALID_ARG; checkpoint(); setLevel(static_cast<uint8_t>(pin), level != 0); return ESP_OK; }
 int gpio_get_level(gpio_num_t pin) { return there(pin) && pins[pin].mode & 1 ? levelAt(static_cast<uint8_t>(pin)) == kHigh : 0; }
 esp_err_t gpio_set_pull_mode(gpio_num_t pin, gpio_pull_mode_t p) { return changeMode(pin, PULLUP | PULLDOWN, p == GPIO_PULLUP_ONLY ? PULLUP : p == GPIO_PULLDOWN_ONLY ? PULLDOWN : p == GPIO_PULLUP_PULLDOWN ? PULLUP | PULLDOWN : 0); }
+esp_err_t gpio_input_enable(gpio_num_t pin) { return changeMode(pin, 0, INPUT); }
+esp_err_t gpio_input_disable(gpio_num_t pin) { return there(pin) ? ESP_OK : ESP_ERR_INVALID_ARG; }
 esp_err_t gpio_pullup_en(gpio_num_t pin) { return changeMode(pin, 0, PULLUP); }
 esp_err_t gpio_pullup_dis(gpio_num_t pin) { return changeMode(pin, PULLUP, 0); }
 esp_err_t gpio_pulldown_en(gpio_num_t pin) { return changeMode(pin, 0, PULLDOWN); }
 esp_err_t gpio_pulldown_dis(gpio_num_t pin) { return changeMode(pin, PULLDOWN, 0); }
 esp_err_t gpio_set_intr_type(gpio_num_t pin, gpio_int_type_t type) { if (!there(pin)) return ESP_ERR_INVALID_ARG; types[pin] = type; updateIsr(pin); return ESP_OK; }
 static esp_err_t pause(gpio_num_t pin, bool off) { if (!there(pin)) return ESP_ERR_INVALID_ARG; std::lock_guard<std::mutex> lock(irqMutex); irqs[pin].off = off; return ESP_OK; }
+void enableInterrupt(uint8_t pin) { pause(static_cast<gpio_num_t>(pin), false); }
+void disableInterrupt(uint8_t pin) { pause(static_cast<gpio_num_t>(pin), true); }
 esp_err_t gpio_intr_enable(gpio_num_t pin) { return pause(pin, false); }
 esp_err_t gpio_intr_disable(gpio_num_t pin) { return pause(pin, true); }
 esp_err_t gpio_install_isr_service(int) { static bool done = false; esp_err_t e = done ? ESP_ERR_INVALID_STATE : ESP_OK; done = true; return e; }
@@ -1077,12 +1238,18 @@ esp_err_t rtc_gpio_hold_en(gpio_num_t) { return noHold(); }
 esp_err_t rtc_gpio_hold_dis(gpio_num_t) { return ESP_OK; }
 
 // ---------- numbers ----------
-static std::mt19937 generator;
+// The same numbers as on the board: the C library of the ESP32 makes them with this formula (compared in test/board).
+static std::atomic<uint64_t> generator{1};
 static bool seeded = false;
+static int32_t nextNumber() { uint64_t now = generator, next; do next = now * 6364136223846793005ULL + 1; while (!generator.compare_exchange_weak(now, next)); return static_cast<int32_t>(next >> 32 & 0x7fffffff); }
+#ifndef _WIN32
+extern "C" int rand() { return nextNumber(); }
+extern "C" void srand(unsigned seed) { generator = seed; }
+#endif
 uint32_t esp_random() { return port::random(); }
 void esp_fill_random(void *out, size_t size) { for (size_t i = 0; i < size; i++) static_cast<uint8_t *>(out)[i] = static_cast<uint8_t>(port::random()); }
-void randomSeed(unsigned long seed) { if (seed) { generator.seed(static_cast<uint32_t>(seed)); seeded = true; } }
-long random(long limit) { return limit > 0 ? static_cast<long>((seeded ? generator() : esp_random()) % static_cast<uint32_t>(limit)) : 0; }
+void randomSeed(unsigned long seed) { if (seed) { generator = static_cast<uint32_t>(seed); seeded = true; } }
+long random(long limit) { return limit ? static_cast<long>((seeded ? static_cast<uint32_t>(nextNumber()) : esp_random()) % static_cast<uint32_t>(limit < 0 ? -limit : limit)) : 0; }
 long random(long from, long limit) { return from >= limit ? from : from + random(limit - from); }
 long map(long v, long a, long b, long c, long d) {
   if (a == b) { hint("map() with the same lower and upper limit cannot work."); return -1; }
@@ -1113,7 +1280,19 @@ esp_err_t esp_task_wdt_status(TaskHandle_t task) { TaskHandle_t t = task ? task 
 void enableLoopWDT() { if (esp_task_wdt_add(getArduinoLoopTaskHandle()) == ESP_OK) watchLoop = true; }
 void disableLoopWDT() { watchLoop = false; esp_task_wdt_delete(getArduinoLoopTaskHandle()); }
 void feedLoopWDT() { esp_task_wdt_reset(); }
+bool enableCore0WDT() { return true; }   // these watch whether a task leaves a moment for the others. Here the computer takes care of that
+bool disableCore0WDT() { return true; }
+bool enableCore1WDT() { return true; }
+bool disableCore1WDT() { return true; }
+static void bite(const char *text, const char *reason) {
+  port::serialWrite(text, strlen(text));
+  simSaveRtcMemory(false);
+  sendLast(reason);
+  port::waitFor(channel, 300);
+  port::quit(75);
+}
 static void watchdogTick() {
+  if (interruptsStuck()) bite("\r\nInterrupt watchdog: no interrupt was possible for a long time, because of noInterrupts() or portENTER_CRITICAL().\r\n", "interrupts");
   if (!watchdogOn) return;
   std::string late;
   {
@@ -1122,16 +1301,16 @@ static void watchdogTick() {
   }
   if (late.empty()) return;
   char text[160];
-  port::serialWrite(text, static_cast<size_t>(snprintf(text, sizeof text, "\r\nWatchdog: %s did not call esp_task_wdt_reset() for %u ms.\r\n", late.c_str(), static_cast<unsigned>(watchdogMs.load()))));
-  if (!watchdogPanic) return;
-  sendLast("watchdog");
-  port::waitFor(channel, 300);
-  port::quit(75);
+  snprintf(text, sizeof text, "\r\nWatchdog: %s did not call esp_task_wdt_reset() for %u ms.\r\n", late.c_str(), static_cast<unsigned>(watchdogMs.load()));
+  if (watchdogPanic) bite(text, "watchdog");
+  port::serialWrite(text, strlen(text));
 }
 
 void simLoadRtcMemory();
+void simStartMemory();
 int main() {
   port::begin();
+  port::onCrash([] { simSaveRtcMemory(false); });   // RTC_NOINIT_ATTR also survives a crash
   bootTime = port::micros();
   channel = openServer("channel");
   if (channel < 0) return 1;
@@ -1142,6 +1321,7 @@ int main() {
   { std::lock_guard<std::mutex> lock(fastMutex); for (Fast &f : fast) { uint8_t level = f.level; f = Fast{}; f.level = level; } }   // the time begins now
   bootTime = port::micros();
   simLoadRtcMemory();
+  simStartMemory();
   for (uint8_t pin = 0; pin < kPins; pin++) if (among(board.high, pin)) { analogWrite(pin, 255); pins[pin].mode = 0; taken[pin] = false; }   // PWM has them, and a sketch must call pinMode() as for any other pin
   try {
     setup();

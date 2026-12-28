@@ -57,6 +57,21 @@ So we chose esp32sim. What we decided about it:
 - **The firmware is made by the official tools,** not by us. Then a problem in the sketch is a problem on the real board too.
 - **It is an extra.** 500 MB and a slower start are too much for the first lesson. The usual way stays the first one.
 
+### The port of the board
+
+**28 December 2026:** the simulated board can look like a board on a USB cable, so that the Arduino IDE uploads to it. We tried these ways on a Mac:
+
+| Way | What happened | Used? |
+|---|---|---|
+| A pseudo terminal, a serial port without a device | The port search of the Arduino IDE does not find it. The upload program can write to it, but the monitor program cannot open it | No |
+| The board says its name in the network, as with `ArduinoOTA` | The port search finds it, but does not know the board. We stopped there: this way only works while the board already runs a sketch with `ArduinoOTA` in it | No |
+| A board package with its own search for ports, its own upload and its own monitor | Works, without a driver | Yes |
+| A driver that makes a virtual USB device | Not tried. On a Mac, it needs [a permission from Apple](https://developer.apple.com/documentation/driverkit/requesting-entitlements-for-driverkit-development). On Windows and Linux there are such drivers ([usbip-win2](https://github.com/vadimgrn/usbip-win2), [USB/IP](https://docs.kernel.org/usb/usbip_protocol.html)) | No |
+
+- **No driver.** It works deep inside of the system, and a mistake there can stop the whole computer. That is too much trust for a program that beginners use. The price is that the Arduino Cloud Agent does not see the board, because it only looks for USB devices.
+- **A standard on the wire.** The port speaks RFC 2217, which Python's esptool knows already. Other programs can use it without our board package.
+- **The programs of the board package run with Node.js,** which the simulator needs anyway. So there is nothing to compile and nothing to sign for each system.
+
 ## The ways compared
 
 | | A: emulate the chip | B: compile for the computer | C: all in the browser |

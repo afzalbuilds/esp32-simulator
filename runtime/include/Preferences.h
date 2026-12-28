@@ -15,6 +15,7 @@ class Preferences {
   bool clear();
   bool remove(const char *key);
   bool isKey(const char *key);
+  size_t freeEntries();
   PreferenceType getType(const char *key);
 
   size_t putChar(const char *k, int8_t v) { return put(k, PT_I8, &v, 1); }
@@ -49,6 +50,7 @@ class Preferences {
   bool getBool(const char *k, bool d = false) { return getUChar(k, d); }
   String getString(const char *k, const String &d = String());
   size_t getString(const char *k, char *out, size_t size);
+  size_t getStringLength(const char *k);   // with the 0 at the end
   size_t getBytesLength(const char *k);
   size_t getBytes(const char *k, void *out, size_t size);
 

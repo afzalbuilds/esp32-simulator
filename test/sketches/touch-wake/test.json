@@ -1,0 +1,16 @@
+{
+  "tests": [
+    { "name": "ESP32 DevKit V1", "steps": [
+      { "wait": "Start 1: no touch" }, { "wait": "Ready" }, { "never": "inger", "for": 300 },
+      { "set": "pad1.touched", "to": true }, { "wait": "\nFinger" }, { "set": "pad1.touched", "to": false }, { "wait": "No finger" },
+      { "type": "l" }, { "wait": "Light sleep" }, { "never": "Awake", "for": 400 }, { "press": "pad1.touched", "for": 300 }, { "wait": "Awake: touch" },
+      { "pause": 300 }, { "type": "d" }, { "wait": "Deep sleep" }, { "never": "Start", "for": 400 }, { "press": "pad1.touched", "for": 300 }, { "wait": "Start 2: touch" }
+    ] },
+    { "name": "XIAO ESP32S3", "model": "XIAO ESP32S3", "steps": [
+      { "wait": "Start 1: no touch" }, { "wait": "Ready" }, { "never": "inger", "for": 300 },
+      { "set": "pad1.touched", "to": true }, { "wait": "\nFinger" }, { "set": "pad1.touched", "to": false }, { "wait": "No finger" },
+      { "type": "l" }, { "wait": "Light sleep" }, { "never": "Awake", "for": 400 }, { "press": "pad1.touched", "for": 300 }, { "wait": "Awake: touch" },
+      { "pause": 300 }, { "type": "d" }, { "wait": "Deep sleep" }, { "never": "Start", "for": 400 }, { "press": "pad1.touched", "for": 300 }, { "wait": "Start 2: touch" }
+    ] }
+  ]
+}

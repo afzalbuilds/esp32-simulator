@@ -36,14 +36,15 @@ class Print {
   size_t print(const __FlashStringHelper *t) { return write(reinterpret_cast<const char *>(t)); }
   size_t print(char c) { return write(static_cast<uint8_t>(c)); }
   size_t print(bool v) { return print(static_cast<int>(v)); }
-  size_t print(unsigned char v, int base = DEC) { return print(String(v, base)); }
-  size_t print(int v, int base = DEC) { return print(String(v, base)); }
-  size_t print(unsigned int v, int base = DEC) { return print(String(v, base)); }
-  size_t print(long v, int base = DEC) { return print(String(v, base)); }
-  size_t print(unsigned long v, int base = DEC) { return print(String(v, base)); }
-  size_t print(long long v, int base = DEC) { return print(String(v, base)); }
-  size_t print(unsigned long long v, int base = DEC) { return print(String(v, base)); }
-  size_t print(double v, int decimals = 2) { return print(String(v, decimals)); }
+  // As on the board: only base 10 knows a minus, the others show the bits. And here, unlike in a String, the digits above 9 are capital letters.
+  size_t print(unsigned char v, int base = DEC) { return whole(v, false, base); }
+  size_t print(int v, int base = DEC) { return base == 10 ? whole(static_cast<unsigned long long>(v), v < 0, base) : whole(static_cast<uint32_t>(v), false, base); }
+  size_t print(unsigned int v, int base = DEC) { return whole(v, false, base); }
+  size_t print(long v, int base = DEC) { return base == 10 || v >= 0 ? whole(static_cast<unsigned long long>(v), v < 0, base) : whole(static_cast<uint32_t>(v), false, base); }
+  size_t print(unsigned long v, int base = DEC) { return whole(v, false, base); }
+  size_t print(long long v, int base = DEC) { return whole(static_cast<unsigned long long>(v), v < 0 && base == 10, base); }
+  size_t print(unsigned long long v, int base = DEC) { return whole(v, false, base); }
+  size_t print(double v, int decimals = 2);
   size_t print(const Printable &p) { return p.printTo(*this); }
   size_t print(struct tm *time, const char *format = nullptr);
   size_t println() { return write("\r\n"); }
@@ -68,5 +69,6 @@ class Print {
   void setWriteError(int e = 1) { error_ = e; }
 
  private:
+  size_t whole(unsigned long long value, bool minus, int base);
   int error_ = 0;
 };

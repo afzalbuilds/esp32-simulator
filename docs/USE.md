@@ -194,6 +194,8 @@ Usually, your sketch becomes a program for your computer. With the switch **Real
 
 The first time, it needs a big download. The page shows how big it is, and asks before it starts. Everything about it is in **[Real hardware mode](REAL-HARDWARE.md)**.
 
+In this mode, the board can also have a port, like a board on a USB cable. Then you can write your sketch in the Arduino IDE and press Upload there: **[Upload from the Arduino IDE](UPLOAD.md)**.
+
 ## Other useful things
 
 | To do this | Do that |

@@ -2,12 +2,14 @@
 #include "WString.h"
 #include "esp_system.h"
 #include "esp_partition.h"
+#include "esp_arduino_version.h"
 
 typedef enum { FM_QIO, FM_QOUT, FM_DIO, FM_DOUT, FM_FAST_READ, FM_SLOW_READ, FM_UNKNOWN = 0xff } FlashMode_t;
 
 class EspClass {
  public:
   void restart() { esp_restart(); }
+  // These answers come from the table of the board, see parts/boards/chips.mjs. The ones of the first ESP32 are those of a real DevKit V1 (compared in test/board).
   const char *getChipModel();
   uint8_t getChipCores();
   uint32_t getCpuFreqMHz();
@@ -15,12 +17,12 @@ class EspClass {
   uint32_t getFlashChipSize();
   uint32_t getFlashChipSpeed() { return 80000000; }
   uint32_t getFlashFrequencyMHz() { return 80; }
-  FlashMode_t getFlashChipMode() { return FM_QIO; }
-  uint8_t getChipRevision();
-  const char *getSdkVersion() { return "simulator"; }
-  const char *getCoreVersion() { return "3.3.0"; }
+  FlashMode_t getFlashChipMode();
+  uint16_t getChipRevision();   // 301 is version 3.1
+  const char *getSdkVersion() { return esp_get_idf_version(); }
+  const char *getCoreVersion() { return ESP_ARDUINO_VERSION_STR; }
   void deepSleep(uint64_t us);
-  // Invented, but typical numbers. The memory of the computer is much bigger, so nothing is measured here.
+  // It begins with the numbers of a small sketch on the board. After that, the memory counts that the sketch really takes and gives back. See chip.cpp.
   uint32_t getHeapSize();
   uint32_t getFreeHeap();
   uint32_t getMinFreeHeap();

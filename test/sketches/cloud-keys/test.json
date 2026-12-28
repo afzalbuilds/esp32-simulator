@@ -2,6 +2,7 @@
   "steps": [
     { "wait": "The network is Simulator-WiFi." },
     { "wait": "8" },
-    { "wait": "17" }
+    { "wait": "17" },
+    { "hint": "WiFi.macAddress() is 00:00:00:00:00:00 before", "real": false }
   ]
 }

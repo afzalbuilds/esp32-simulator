@@ -1,0 +1,18 @@
+{
+  "network": true,
+  "steps": [
+    { "wait": "before: 254\n" },
+    { "wait": "station: 6\n" },
+    { "wait": "wrong password: 6, reason 15\n", "within": 8000 },
+    { "hint": "The Wi-Fi password in the sketch is not the password of the router" },
+    { "wait": "wrong name: 6, reason 201\n", "within": 8000 },
+    { "hint": "There is no Wi-Fi network with the name", "real": false },
+    { "wait": "right: 6 0 3, reason 0\n", "within": 8000 },
+    { "wait": "page: 200, size right\n", "within": 8000 },
+    { "wait": "again: ", "within": 8000 },
+    { "wait": "0 3, reason 8\n", "within": 8000 },
+    { "wait": "left: 6, reason 8\n", "within": 4000 },
+    { "wait": "reconnect: 6 0 3, reason 0\n", "within": 8000 },
+    { "wait": "ready" }
+  ]
+}

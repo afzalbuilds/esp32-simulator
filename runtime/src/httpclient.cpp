@@ -51,7 +51,7 @@ void HTTPClient::end() {
     client_->clear();   // what nobody has read
     if (!(reuse_ && canReuse_)) client_->stop();
   }
-  send_.clear(); size_ = -1; chunked_ = false;
+  send_.clear(); size_ = -1; chunked_ = read_ = false;
 }
 bool HTTPClient::setURL(const String &url) {   // the next page of the same server, or another server
   String host = host_; uint16_t port = port_; bool https = https_;
@@ -132,7 +132,7 @@ bool HTTPClient::line(String &out) {
 int HTTPClient::readHead() {
   got_.clear();
   for (auto &w : wanted_) got_.push_back({w, String()});
-  size_ = -1; chunked_ = false; canReuse_ = reuse_;
+  size_ = -1; chunked_ = read_ = false; canReuse_ = reuse_;
   int code = 0;
   for (String l;;) {
     if (!line(l)) return client_->connected() ? HTTPC_ERROR_READ_TIMEOUT : HTTPC_ERROR_CONNECTION_LOST;
@@ -184,13 +184,14 @@ int HTTPClient::writeToStream(Stream *out) {
     if (length <= 0) break;
   }
   if (problem) return fail(problem);
-  size_ = 0;
+  read_ = true;
+  if (chunked_) size_ = sum;   // nobody knew it before
   if (!canReuse_) client_->stop();
   return sum;
 }
 String HTTPClient::getString() {
   StreamString text;
-  if (size_ == 0) return String();
+  if (read_ || size_ == 0) return String();
   if (writeToStream(&text) < 0 && !text.length()) return String();
   return static_cast<String &>(text);
 }
