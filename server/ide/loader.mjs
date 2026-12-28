@@ -46,7 +46,7 @@ class Loader {
     const a = await this.answer(command, ms);
     if (!a) throw new Error('The board gives no answer.');
     const body = a.subarray(8), state = body.subarray(-4);
-    if (state[0]) throw new Error(`The board stopped the upload: ${wrongs[state[1]] || `error ${state[1]}`}.`);
+    if (state[0]) throw Object.assign(new Error(`The board stopped the upload: ${wrongs[state[1]] || `error ${state[1]}`}.`), { lost: state[1] === 5 || state[1] === 7 });
     return body.subarray(0, -4);
   }
   async begin() {
@@ -70,7 +70,10 @@ class Loader {
     await this.do(FLASH_DEFL_BEGIN, words(Math.ceil(data.length / SECTOR) * SECTOR, count, BLOCK, at), { ms: 60000 });
     for (let n = 0; n < count; n++) {
       const piece = small.subarray(n * BLOCK, (n + 1) * BLOCK);
-      await this.do(FLASH_DEFL_DATA, Buffer.concat([words(piece.length, n, 0, 0), piece]), { check: piece.reduce((sum, b) => sum ^ b, 0xef), ms: 30000 });
+      for (let again = 0; ; again++) {   // when bytes got lost on the way, the chip has not used the block, and it can come again
+        try { await this.do(FLASH_DEFL_DATA, Buffer.concat([words(piece.length, n, 0, 0), piece]), { check: piece.reduce((sum, b) => sum ^ b, 0xef), ms: 30000 }); break; }
+        catch (e) { if (!e.lost || again === 3) throw e; await sleep(50); this.answers = []; }
+      }
       progress(Math.floor((n + 1) / count * 100));
     }
     if (await this.sum(at, data.length) !== md5) throw new Error('The flash memory has something else now than it should have. Please try it again.');

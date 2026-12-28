@@ -328,6 +328,7 @@ x.chip_boot();
 // needs. cpi: what the chip has now. It gets less while a sensor with exact times is asked or while the interrupts are off: a slow chip would
 // read wrong values then, or its watchdog would bite. For this moment, the clock may be late. It also gets late on a computer that needs more than
 // SLOWEST. The calculation for a Wi-Fi with a password has 24 million instructions. With 64 cycles for each, the watchdog restarted the board.
+// While the chip waits for an upload, only the clock may be late: a slow chip would lose bytes of the new program.
 const masked = [0, 0], SLOWEST = 32;
 let began = performance.now(), need = 1, cpi = 1, work = 0, time = 0, code = 0;
 while (!code) {
@@ -341,7 +342,7 @@ while (!code) {
   }
   const some = news();
   if (some) x.chip_news(some);
-  const use = now < exact || Math.max(...masked) >= 4 ? Math.min(need, 4) : need, slice = sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
+  const use = job.port ? 1 : now < exact || Math.max(...masked) >= 4 ? Math.min(need, 4) : need, slice = sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
   if (use !== cpi) x.chip_speed(cpi = use, 64);
   const from = performance.now();
   waited = 0;
