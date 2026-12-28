@@ -12,7 +12,7 @@
 - A board can get a new firmware over its own web page (`Update`), restart, and run it.
 - **Arduino Cloud can send new sketches to the simulated board over the air**, as to a real board. You need no port and no Arduino program for that, but a plan of Arduino Cloud with updates over the air. Tested with the real Arduino Cloud, on a Mac with an Apple chip. See [docs/UPLOAD.md](docs/UPLOAD.md#with-arduino-cloud).
 - Several `.ino` files are put together, as in the Arduino IDE.
-- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows and Intel computers.
+- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, Linux on ARM in a container, and Windows, Linux and a Mac with an Intel chip on GitHub's computers.
 - **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.
 - For developers: `node test/run.mjs --real` runs all examples in this mode.
 
@@ -31,7 +31,7 @@ In real hardware mode:
 In the usual way:
 
 - `analogRead` has the curve of a real converter: 0 below about 0.14 V, 4095 from about 3.1 V.
-- A division by zero, and a call of a function that is not there, stop the sketch as on the board. Before, a Mac with an Apple chip went on.
+- A division by zero, and a call of a function that is not there, stop the sketch as on the board. Before, a Mac with an Apple chip and Windows on ARM went on.
 - When a sketch works too long without interrupts, the interrupt watchdog restarts the board.
 - `Preferences`: a key or a name can be empty or have spaces, and a too long one behaves as on the board.
 - The clock starts in 1970 and gets its time after `configTime`, as on the board.
@@ -42,6 +42,8 @@ In the usual way:
 - `LittleFS.usedBytes()`, `Serial.baudRate()`, the reasons for a lost Wi-Fi connection and the limits of timers and ESP-NOW are the ones of the board.
 - The pulse counter counts pulses that the sketch makes itself, and `pulseIn()` measures them.
 - `ledcFade` gives a hint: it stops a real board with version 3.3.7 of the ESP32 core.
+- Tests and AI agents can press a key or a button several times in a row. Before, there was no moment between two presses, so a sketch saw one long press or missed the next key.
+- The hint "Call pinMode(18, OUTPUT) first" does not come by mistake any more when `pinMode()` follows at once. That was very rare.
 
 Also new, in both modes:
 

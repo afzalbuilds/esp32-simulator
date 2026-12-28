@@ -107,7 +107,15 @@ static void (*lastWish)() = nullptr;
 static void wish() { if (auto f = lastWish) { lastWish = nullptr; f(); } }
 void port::onCrash(void (*last)()) {
   lastWish = last;
-  SetUnhandledExceptionFilter([](EXCEPTION_POINTERS *) -> LONG { wish(); return EXCEPTION_CONTINUE_SEARCH; });
+  SetUnhandledExceptionFilter([]([[maybe_unused]] EXCEPTION_POINTERS *why) -> LONG {
+    wish();
+#ifdef __aarch64__
+    // A division by zero stops at "brk 0x5503", see server/build.mjs. Windows calls that an illegal instruction.
+    const EXCEPTION_RECORD *e = why->ExceptionRecord;
+    if (e->ExceptionCode == EXCEPTION_ILLEGAL_INSTRUCTION && *static_cast<const uint32_t *>(e->ExceptionAddress) == 0xD42AA060) port::quit(static_cast<int>(EXCEPTION_INT_DIVIDE_BY_ZERO));
+#endif
+    return EXCEPTION_CONTINUE_SEARCH;
+  });
   signal(SIGABRT, [](int) { wish(); });   // abort() then ends the program with its usual number
 }
 void port::sleep(uint64_t us) {

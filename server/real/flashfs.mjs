@@ -8,7 +8,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { toDisk, walk } from '../files.mjs';
 
 const noAnswer = kind => `the program mk${kind} of the ESP32 package gave no answer`;
@@ -56,7 +56,8 @@ export class FlashFiles {
     if (!file) return null;
     try { let now = await read(), before = null; for (let n = 0; now && n < 10 && !before?.equals(now); n++) { before = now; now = await read(); } return now; } finally { await file.close(); }
   }
-  /** What is in the flash: path → bytes. null: the sketch has no files yet. "damaged": some of them can be missing. */
+  /** What is in the flash: path → bytes. null: the sketch has no files yet. "damaged": some of them can be missing. "odd": the name of a file
+   *  that this computer cannot copy, and then nothing is copied. The sketch can rename it, so it is worth looking again. */
   async unpack() {
     const bytes = await this.bytes(), image = join(this.work, 'now.bin'), to = join(this.work, 'out'), out = new Map(), stop = () => { throw new Error(noAnswer(this.use.kind)); };
     if (!bytes || (this.use.kind === 'littlefs' && ![0, 4096].some(at => bytes.toString('latin1', at + 8, at + 16) === 'littlefs'))) return null;
@@ -67,9 +68,10 @@ export class FlashFiles {
     if (!list.good && list.broken) return bytes.every(b => b === 0xff) ? null : Object.assign(out, { damaged: true });
     if (!list.good) stop();
     let odd = names.find(n => n.includes('\ufffd') || (this.windows && !usual(n))), damaged = list.broken;   // a sketch can cut a name in the middle of a letter
-    if (!odd) { const all = await run(this.use.tool, '-u', to, ...about); damaged ||= all.broken; if (!all.good) stop(); }
+    if (!odd) { const all = await run(this.use.tool, '-u', to.replaceAll(sep, '/'), ...about); damaged ||= all.broken; if (!all.good) stop(); }   // a folder without any "/" gets "./" in front, also D:\folder
     for (const n of odd ? [] : names) try { out.set(n, await readFile(join(to, ...parts(n)))); } catch { if (!damaged) odd = n; }
-    return odd ? this.give(`The board has a file with the name "${odd}", and this computer cannot copy such a name. So the tab Files does not show what the sketch writes, and the board does not get new files from there. Use only the letters a to z, numbers, - and _ for the names of files.`) : Object.assign(out, { damaged });
+    if (odd) this.hint(`The board has a file with the name "${odd}", and this computer cannot copy such a name. As long as it is there, the tab Files does not show what the sketch writes, and the board does not get new files from there. Use only the letters a to z, numbers, - and _ for the names of files.`);
+    return Object.assign(out, { damaged, odd });
   }
   /** The folder gets what the sketch has written. Returns false when it does not have all of it. */
   async bring(flash) {
@@ -94,8 +96,7 @@ export class FlashFiles {
     await rm(this.work, { recursive: true, force: true });
     await mkdir(from, { recursive: true });
     const known = await this.note(), flash = known && await this.unpack();
-    if (!this.part) return [];
-    if (flash && !await this.bring(flash)) return [];
+    if (flash && (flash.odd || !await this.bring(flash))) return [];
     const folder = await this.look(), there = new Map(), left = [], result = () => [{ offset: this.part.offset, file: image, note: { file: this.list, text: this.asNote(there) } }];
     if (flash && !flash.damaged ? same(folder, await this.note()) : known && !folder.size) return [];
     if (flash?.damaged && folder.size) this.hint('The board could not read its files any more. It gets them again from the tab Files.');
@@ -117,7 +118,7 @@ export class FlashFiles {
     const age = file => stat(file).then(s => s.mtimeMs, () => 0);
     if (await age(this.flash) < await age(this.list) || !await this.find() || !await this.note()) return;
     const flash = await this.unpack();
-    if (this.part && flash && !flash.damaged) await this.bring(flash);
+    if (flash && !flash.damaged && !flash.odd) await this.bring(flash);
   }
   /** The sketch wrote into the flash. A moment later the page can show the files. */
   changed(from, to) { if (this.part && from < this.part.offset + this.part.size && to > this.part.offset) this.soon(); }
@@ -132,7 +133,7 @@ export class FlashFiles {
     if (!this.part) return;
     this.busy = true;
     let good = false;
-    try { const flash = await this.unpack(); good = !this.part || !flash || (!flash.damaged && await this.bring(flash)); } catch { /* the folder was erased in this moment, or another program uses a file */ } finally { this.busy = false; }
+    try { const flash = await this.unpack(); good = !flash || (!flash.damaged && !flash.odd && await this.bring(flash)); } catch { /* the folder was erased in this moment, or another program uses a file */ } finally { this.busy = false; }
     this.pause = good ? 1000 : Math.min(2 * (this.pause || 1000), 60000);
     if (!good) this.soon(this.pause);
   }
