@@ -13,7 +13,7 @@
 //   tick(p, api)                      about 20 times a second
 //   onInput(p, key, api)              the user changed p.input[key]
 // The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), exact (true: it is the time of a chip, false: of a busy computer), hint(text), changed(), uart(bytes),
-// pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before
+// pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before. pulses({ ... }, 1): HIGH first, for a line that is LOW at rest
 import { performance } from 'node:perf_hooks';
 import { gpioOf } from '../parts/boards/index.mjs';
 import { parts, pinsOf } from '../parts/index.mjs';
@@ -41,7 +41,7 @@ export class Logic {
       for (const pin of Object.keys(c.pins)) net[pin] ||= circuit.node.has(`${p.id}.${pin}`) ? at(p, pin) : null;
       c.api = p.api = {
         level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), show: () => board.show(),
-        uart: bytes => this.fromUart(c, bytes), pulses: rows => { const all = Object.entries(rows).flatMap(([pin, times]) => (net[pin]?.gpios || []).map(n => [n, ...times].join(' '))); if (all.length) board.send(`I ${all.join(';')}`); }
+        uart: bytes => this.fromUart(c, bytes), pulses: (rows, first = 0) => { const all = Object.entries(rows).flatMap(([pin, times]) => (net[pin]?.gpios || []).map(n => [n, ...times].join(' '))); if (all.length) board.send(`${first ? 'i' : 'I'} ${all.join(';')}`); }
       };
       Object.defineProperties(c.api, { time: { get: () => this.time }, exact: { get: () => !!board.exact?.() } });
       p.mem.out ||= {};

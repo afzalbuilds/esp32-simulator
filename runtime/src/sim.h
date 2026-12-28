@@ -19,7 +19,7 @@
 //                     K id | J id answer | N router settings | G (go) | b ... | n ...
 //                     E pin 0|1: send every change of this pin          Y 0|1: a chip answers on SPI
 //                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
-//                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first
+//                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first. i: HIGH first
 //                     V number data: serial ports at pins               C port id: somebody wants to talk to a server of the sketch (sent as "c")
 //                     s cs,sck,name,gigabytes ...: memory cards, v: the voltage falls for a moment. Only for real hardware mode, see server/real/core.mjs
 // Data is always written in hex.

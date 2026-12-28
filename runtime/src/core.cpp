@@ -135,14 +135,14 @@ std::string sim::unhex(const char *s, size_t length) {
 static volatile uint32_t portIn[2];
 /** In one step. Two tasks can switch two pins at the same time, and no change may get lost. */
 static void setBit(volatile uint32_t &word, int pin, bool on) { uint32_t bit = 1u << (pin & 31); if (on) __atomic_fetch_or(&word, bit, __ATOMIC_SEQ_CST); else __atomic_fetch_and(&word, ~bit, __ATOMIC_SEQ_CST); }
-static void pulsesLine(const char *s);
+static void pulsesLine(const char *s, uint8_t first);
 static void received(const std::string &text) {
   const char *line = text.c_str();
   int pin = -1, value, used = 0;
   float a, b;
   if (line[0] == 'b') { bluetoothLine(line + 1); return; }
   if (line[0] == 'n') { boardLine(line + 1); return; }
-  if (line[0] == 'I') { pulsesLine(line + 1); return; }
+  if (line[0] == 'I' || line[0] == 'i') { pulsesLine(line + 1, line[0] == 'i'); return; }
   if (line[0] == 'J') {
     unsigned id = 0;
     if (sscanf(line, "J %u %n", &id, &used) < 1) return;
@@ -839,8 +839,8 @@ void sim::playPulses(const std::vector<PulseRow> &rows) {
   interruptsAt(std::move(alarms));   // all at once, so that none of them runs before the other pins are planned
 }
 /** "25 0 10000;33 5000 10000": for every pin the delay, then the times LOW, HIGH, LOW ... All pins of a line start together, so their
- *  order is right on a slow computer, too. And they wait until the pulses before are over, with a pause of 12 ms. */
-static void pulsesLine(const char *s) {
+ *  order is right on a slow computer, too. And they wait until the pulses before are over, with a pause of 12 ms. first: the level of the first time. */
+static void pulsesLine(const char *s, uint8_t first) {
   std::vector<PulseRow> rows;
   int64_t start = static_cast<int64_t>(realMicros()) + 300;
   for (bool more = true; more; s++) {
@@ -848,7 +848,7 @@ static void pulsesLine(const char *s) {
     for (char *end;; s = end) { unsigned long v = strtoul(s, &end, 10); if (end == s) break; n.push_back(static_cast<uint32_t>(v)); }
     if (n.size() > 2 && n[0] < kPins) {
       if (uint64_t end = pulses[n[0]].end) start = max(start, static_cast<int64_t>(end) + 12000 - static_cast<int64_t>(n[1]));
-      rows.push_back({static_cast<int>(n[0]), n[1], {n.begin() + 2, n.end()}, 0});
+      rows.push_back({static_cast<int>(n[0]), n[1], {n.begin() + 2, n.end()}, first});
     }
     more = *s == ';';
   }

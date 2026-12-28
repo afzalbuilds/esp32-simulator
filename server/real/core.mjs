@@ -92,7 +92,7 @@ function heard(line) {
   else if (kind === 'U' && p) { if (p.sensor instanceof Dht) p.sensor = null; }
   else if (kind === 'O' && p) { const list = line.split(' ').slice(2).filter(w => w.includes(':')); if (!list.length) p.sensor = null; else { if (!(p.sensor instanceof OneWire)) p.sensor = new OneWire(p, wave); p.sensor.set(list.map(w => w.split(':'))); } }
   else if (kind === 'Q' && p) { if (+b < 0) sonars.delete(p); else if (sonars.has(p)) Object.assign(sonars.get(p), { echo: pins[b], cm: +c }); else sonars.set(p, new Sonar(wave, pins[b], +c, t => say(t))); }
-  else if (kind === 'I') pulses(line.slice(2).split(';').map(row => row.split(' ').map(Number)).filter(([n]) => pins[n]));
+  else if (kind === 'I' || kind === 'i') pulses(line.slice(2).split(';').map(row => row.split(' ').map(Number)).filter(([n]) => pins[n]), kind === 'i' ? 1 : 0);
   else if (kind === 's') insert(line.split(' ').slice(1).filter(Boolean).map(w => w.split(',')));
   else if (kind === 'V') later.push({ uart: +a, data: unhex(b) });
   else if (kind === 'N') later.push({ router: { on: +a, internet: +b, rssi: +c, ssid: unhex(d.slice(1)), psk: unhex(e.slice(1)) } });
@@ -108,14 +108,14 @@ function insert(list) {
   for (const [cs, sck, id, gb] of list) { if (!models.has(id)) models.set(id, new Card(`${job.files}/sd-${id}`, +gb, hint)); cards.set(+cs, { sck: +sck, model: models.get(id) }); }
   for (const [id, model] of models) if (!list.some(c => c[2] === id)) { model.on = false; if (model.save(now)) models.delete(id); }
 }
-/** Pulses that a part makes, for example an infrared receiver: for every pin a delay, then the times LOW, HIGH, LOW ... in microseconds.
+/** Pulses that a part makes, for example an infrared receiver: for every pin a delay, then the times LOW, HIGH, LOW ... in microseconds. first = 1: HIGH, LOW, HIGH ...
  *  All pins of a line start together. They wait until the pulses before are over, with a pause of 12 ms. */
-function pulses(rows) {
+function pulses(rows, first) {
   const start = Math.max(now + 300 * US, ...rows.map(([n, delay]) => pins[n].played ? pins[n].played + 12 * MS - delay * US : 0));
   for (const [n, delay, ...times] of rows) {
-    let t = start + delay * US, level = 0;
+    let t = start + delay * US, level = first;
     for (const us of times) { wave(pins[n], t, level); level ^= 1; t += us * US; }
-    wave(pins[n], pins[n].played = t, 1);
+    wave(pins[n], pins[n].played = t, 1 - first);
   }
 }
 
