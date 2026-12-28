@@ -1,5 +1,5 @@
-# The ESP32 Simulator with everything that it needs: Node.js, the C++ compiler, and the Arduino libraries of the examples.
-#   docker build -t esp32-simulator .
+# The Tuts ESP32 Simulator with everything that it needs: Node.js, the C++ compiler, and the Arduino libraries of the examples.
+#   docker build -t tuts-esp32-simulator .
 # How to start it: docs/DOCKER.md
 FROM node:24-trixie-slim AS node
 
@@ -32,4 +32,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD ["node", "-e", "fe
 ENTRYPOINT ["/app/server/container.sh"]
 CMD ["node", "simulator.mjs", "--no-open"]
 
-LABEL org.opencontainers.image.title="ESP32 Simulator" org.opencontainers.image.description="Runs Arduino sketches for the ESP32 in your browser, with a board and more than 50 parts. No hardware needed." org.opencontainers.image.licenses="MIT" org.opencontainers.image.source="https://github.com/afzalbuilds/esp32-simulator"
+LABEL org.opencontainers.image.title="Tuts ESP32 Simulator" org.opencontainers.image.description="Runs Arduino sketches for the ESP32 in your browser, with a board and more than 50 parts. No hardware needed." org.opencontainers.image.licenses="MIT" org.opencontainers.image.source="https://github.com/afzalbuilds/tuts-esp32-simulator"

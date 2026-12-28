@@ -30,7 +30,7 @@ WiFiClass WiFi;
 NetworkManager Network;
 static std::recursive_mutex m;
 typedef std::lock_guard<std::recursive_mutex> Lock;
-static std::string wantedSsid, wantedPassword, boardName = "esp32-simulator", tlsError;
+static std::string wantedSsid, wantedPassword, boardName = "tuts-esp32-simulator", tlsError;
 static int tlsCode = 0;
 static wifi_mode_t modeNow = WIFI_MODE_NULL;
 static wl_status_t statusNow = WL_STOPPED;

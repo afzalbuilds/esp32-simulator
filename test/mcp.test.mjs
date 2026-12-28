@@ -241,7 +241,7 @@ test('an agent works only inside of the project folders, and does not overwrite 
 test('old and new versions of the protocol work, and mistakes in it get the right numbers', async () => {
   const c = await client(), code = async (method, params, meta) => (await c.ask(method, params, meta)).error?.code;
   const discovered = (await c.ask('server/discover')).result;
-  assert.deepEqual([discovered.resultType, discovered.supportedVersions, discovered.capabilities, discovered._meta[`${P}serverInfo`].name], ['complete', [now], { tools: {} }, 'esp32-simulator']);
+  assert.deepEqual([discovered.resultType, discovered.supportedVersions, discovered.capabilities, discovered._meta[`${P}serverInfo`].name], ['complete', [now], { tools: {} }, 'tuts-esp32-simulator']);
   const listed = (await c.ask('tools/list')).result;
   assert.ok(listed.ttlMs > 0 && listed.cacheScope === 'public' && listed.resultType === 'complete');
   for (const t of listed.tools) { assert.match(t.name, /^[a-z_]{1,60}$/); assert.ok(t.description.length > 40 && t.inputSchema.type === 'object' && typeof t.annotations.readOnlyHint === 'boolean', t.name); }
@@ -261,7 +261,7 @@ test('old and new versions of the protocol work, and mistakes in it get the righ
 
   for (const version of ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']) {
     const old = await client({ modern: false, version });
-    assert.deepEqual([old.hello.protocolVersion, old.hello.serverInfo.name, old.hello.capabilities], [version, 'esp32-simulator', { tools: {} }]);
+    assert.deepEqual([old.hello.protocolVersion, old.hello.serverInfo.name, old.hello.capabilities], [version, 'tuts-esp32-simulator', { tools: {} }]);
     assert.deepEqual((await old.ask('ping')).result, {});
     const { result } = await old.ask('tools/call', { name: 'list_projects', arguments: {} });
     assert.ok(!('resultType' in result) && result.structuredContent.examples.length >= 50);

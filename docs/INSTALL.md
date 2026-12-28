@@ -7,7 +7,7 @@ This page is for the way without Docker. You need two free programs: **Node.js**
 | Your computer | State |
 |---|---|
 | Mac with an Apple chip | Tested. The simulator is made and used on such a Mac |
-| Windows 11 | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml): Windows 11 on ARM, and Windows Server 2025 with the install steps of this page. Nobody has used it on a normal PC yet |
+| Windows 11 | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml): Windows 11 on ARM, and Windows Server 2025 with the install steps of this page. Nobody has used it on a normal PC yet |
 | Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on GitHub's computers. Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 
