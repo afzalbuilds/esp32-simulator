@@ -79,7 +79,7 @@ test('questions about one character answer as in the Arduino reference', async (
   Serial.begin(115200);
   Serial.printf("digit %d%d letter %d%d both %d%d\\n", isDigit('7'), isDigit('x'), isAlpha('x'), isAlpha('7'), isAlphaNumeric('7'), isAlphaNumeric('-'));
   Serial.printf("space %d%d white %d%d%d hex %d%d ascii %d%d\\n", isSpace('\\n'), isSpace('x'), isWhitespace(' '), isWhitespace('\\t'), isWhitespace('\\n'), isHexadecimalDigit('f'), isHexadecimalDigit('g'), isAscii('x'), isAscii(200));
-  Serial.printf("partition %d\\n", esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, NULL) == nullptr);
+  Serial.printf("partition %d\\n", esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, NULL) != nullptr);
 }
 void loop() {}
 `);
@@ -481,18 +481,18 @@ test('a program that the computer refuses to start is explained, and the board c
   const b = board('t-refused'), broken = join(cache, process.platform === 'win32' ? 't-refused.exe' : 't-refused');
   await b.run('void setup() { Serial.begin(115200); Serial.println("fine"); }\nvoid loop() { delay(10); }');
   await b.until(() => b.all.log.includes('fine'));
-  const good = b.s.binary;
+  const good = b.s.programs[b.s.boot];
   try {
     // The first one throws at once, the second one reports an error later. Linux gives a broken file to its shell instead of refusing it, so there is only the second one.
     for (const mode of process.platform === 'linux' ? [0o644] : [0o755, 0o644]) {
       rmSync(broken, { force: true }); writeFileSync(broken, '\x01\x02 no program', { mode });
-      b.s.binary = broken; b.s.hints = []; b.all.events.length = 0;
+      b.s.programs[b.s.boot] = { binary: broken }; b.s.hints = []; b.all.events.length = 0;
       await b.s.restart();
       await b.until(() => b.s.hints.some(h => h.includes('The computer did not start the sketch')));
       assert.equal(b.all.events.filter(e => e.type === 'status').at(-1).status, 'error');
     }
   } finally { rmSync(broken, { force: true }); }
-  b.s.binary = good; b.all.log = '';
+  b.s.programs[b.s.boot] = good; b.all.log = '';
   await b.s.restart();
   await b.until(() => b.all.log.includes('fine'));
   b.s.close();
