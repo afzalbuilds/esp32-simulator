@@ -17,7 +17,8 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
-| Board to board | ESP-NOW and Bluetooth Low Energy between two browser windows |
+| Board to board | ESP-NOW and Bluetooth Low Energy between two browser windows. Over the Wi-Fi: web pages, TCP, and messages with UDP, also to all boards at once or to a group |
+| A new sketch over Wi-Fi | `ArduinoOTA`, `Update` with a web page of the board, `HTTPUpdate`, `HTTPUpdateServer`. The files `.bin` come from the menu **More** |
 | Bluetooth | Bluetooth Serial and Bluetooth Low Energy (BLE), with a simulated phone in the page |
 | Memory | `Preferences`, `EEPROM`, files in the flash (LittleFS, SPIFFS, FFat), microSD card |
 | Many things at once | FreeRTOS tasks, queues, semaphores, event groups, timers |
@@ -26,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 72 examples for these things.
+There are 75 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 72 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 75 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -86,7 +87,8 @@ You then see an error of the compiler, not a sketch that does strange things.
 - **Boards that are not in [the list](BOARDS.md)**, for example Arduino Uno or ESP32-S2
 - Camera, Ethernet, a USB keyboard or mouse, Matter, Zigbee
 - Some kinds of sound: MP3 files with `playMP3()` (they work in [real hardware mode](REAL-HARDWARE.md)), more than two sides (TDM), another chip that gives the clock (`I2S_ROLE_SLAVE`), raw PDM data, and sound at the two analog outputs of the first ESP32. The simulator tells you so
-- Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` works too
+- `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **More**, **Send the sketch over Wi-Fi**
+- New files for LittleFS or SPIFFS over Wi-Fi (`U_SPIFFS`), signed updates, and `httpUpdate` with `https`: not tested
 - Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It was tested only on a Mac with an Apple chip. With Docker it is not possible
 - Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Updates from Arduino Cloud over Wi-Fi are [not tested yet](UPLOAD.md#and-arduino-cloud)
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
@@ -98,7 +100,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 - Pairing and encryption for BLE, a BLE keyboard or mouse
 - A name such as `esp32.local` in the browser of your computer or on your real phone. The name works in the tab **Phone**, and between the boards in all windows. The simulator does not send it into your real home network
 - A board that joins the own network (access point) of another simulated board. Both can join the router
-- UDP messages from one simulated board to another. `HTTPClient`, `WiFiClient` and ESP-NOW work between them, encrypted connections do not
+- Encrypted connections from one simulated board to another. `HTTPClient`, `WiFiClient`, UDP and ESP-NOW work between them
 
 ## Different from a real board
 
@@ -147,7 +149,8 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Resistors of `INPUT_PULLUP` and `INPUT_PULLDOWN` in deep sleep | They stay on | They go off, and then an open pin can wake the board at once. [BOARDS.md](BOARDS.md#deep-sleep) shows what to write |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
 | Time from the internet | As on the board, the clock starts in 1970 and is right a moment after `configTime`, when Wi-Fi is on. The time comes from your computer, also where the network blocks time servers. On Windows it is right at once | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
-| UDP | Can send, and gets answers. Nobody can call the board | Both directions |
+| UDP | Works between the boards in all windows, and to a server in the internet, also with its answers. A message to everybody (`255.255.255.255`) or to a group stays inside of the simulator. No other device in your home can call the board, and no message gets lost | Every device in your home can send messages to the board. Now and then one gets lost, and nobody tells you |
+| A new sketch over Wi-Fi | The file `.bin` from the menu **More** is not a real firmware. It has a number, and the simulator keeps the program for it, on this computer, for the 30 newest files. It is 512 KB big, whatever your sketch is. A file for a real board, or for another chip, gets a hint and the error of the real library | The file is the firmware itself. In [real hardware mode](REAL-HARDWARE.md), too |
 | Summer time (`configTzTime`) | On Windows it can be wrong, because Windows does not know rules like `M3.5.0` | Right, also with such rules |
 
 ## Good to know

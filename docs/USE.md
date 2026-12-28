@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 72 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 75 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 ## Your own circuit
 
@@ -94,6 +94,22 @@ The address is different from a real board: here it is `localhost` with a number
 ### Two boards in one network
 
 Open the simulator in two windows. Both boards see the same router, so one board can open a page of the other, with its address or with its name: see the example **A name for the board**. The first board has the address 192.168.4.20, the second one 192.168.4.21. In real hardware mode it is 192.168.1.20 and so on. All of this stays inside of the simulator.
+
+A board can also say something to all boards at once, without knowing their addresses: see the example **One switch for all lamps**.
+
+### A new sketch over Wi-Fi
+
+A board on the roof or in a wall has no cable to your computer. It can get its next sketch over Wi-Fi. There are two usual ways, and both work here:
+
+| Way | What you do here | On a real board |
+|---|---|---|
+| **The computer sends it.** The sketch uses `ArduinoOTA`. Example: **A sketch over Wi-Fi** | Change your sketch while the old one runs. Then **More**, **Send the sketch over Wi-Fi…**. Choose the board, and write the password if the sketch on the board has one | The Arduino IDE shows the board in its list of ports, with its name |
+| **The board has a page for it.** The sketch uses `Update`. Example: **A new program over Wi-Fi** | **More**, **Save the program (.bin)**. Then open the web page of the board, choose the file and send it | In the Arduino IDE: **Sketch**, **Export Compiled Binary** |
+
+- The new sketch must also have the lines for `ArduinoOTA` or `Update`. Without them it was the last one over Wi-Fi.
+- **Start** brings back the sketch in the window. As after an upload with a cable, the sketch from the Wi-Fi is gone then.
+- The Partition Scheme must have room for two programs. **Huge APP** has not. See [Too big?](REAL-HARDWARE.md#too-big)
+- In real hardware mode, the file is the real firmware, with your Wi-Fi password and your keys in it. Do not give it to other people.
 
 ## Phone (Bluetooth and Wi-Fi)
 

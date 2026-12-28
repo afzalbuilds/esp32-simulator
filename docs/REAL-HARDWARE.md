@@ -85,7 +85,7 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | Watchdog, restart, deep sleep | Imitated | The real code of Espressif |
 | The router goes away | The sketch hears it at once | The firmware notices it after about 8 seconds, as on a board |
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
-| A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
+| A new sketch over Wi-Fi (OTA) | Works. The file `.bin` is not a real firmware, it only stands for your sketch | The board writes the real firmware into its flash memory and starts it |
 | Upload from the Arduino IDE | Not possible | Works with the ESP32 DevKit V1, see [the port of the board](UPLOAD.md) |
 | Analog inputs | The curve of the real converter, calculated | The real functions of Espressif, with the same curve. It is different for each chip, see [Analog inputs](#analog-inputs) |
 | `digitalWrite()` after `analogWrite()` or `tone()` at the same pin | On the ESP32, it works. On the newer chips, it has no effect until the next `pinMode()` | It has no effect until the next `pinMode()`, on every chip |
@@ -197,7 +197,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 - On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), except on the Arduino Nano ESP32, and USB as a keyboard or a mouse
 - The camera of the XIAO ESP32S3 Sense
 - Two libraries on some of the newer chips, [as on the real board](BOARDS.md#libraries-on-the-newer-chips)
-- `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board in the Wi-Fi. Use [the port of the board](UPLOAD.md) for that
+- `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **More**, **Send the sketch over Wi-Fi**, or [the port of the board](UPLOAD.md)
 - Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi or through its port that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
 - On Windows, the tab **Files** cannot show a file with a name that Windows does not allow, for example `12:30.txt`. The sketch itself can use it
 - SPIFFS allows only 31 letters for a name, together with its folders. The tab **Files** cannot bring a file with a longer name onto the board, and tells you so. LittleFS has room for longer names
@@ -205,7 +205,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 - The tab **Files** does not show the files of FFat in this mode. The sketch itself can use them, with the Partition Scheme for it
 - The settings that you saved with `Preferences` in the usual way are not there in real hardware mode, and the other way round. The files in LittleFS and SPIFFS are the same in both
 - Encrypted ESP-NOW messages
-- UDP messages to a group or to everybody in the network. The simulator does not send them into your real home network. Names such as `esp32.local` are the exception: the simulator brings them to the other boards
+- UDP messages to a group or to everybody do not go into your real home network, only to the boards in the other windows. In this mode, the simulator does not know which group a board has joined with `beginMulticast()`. So a board gets every message for its port
 - The hint that a board got another name, for example `lamp-2.local`. The page shows the name that the board has now
 - Bluetooth: the phone in the page pairs without a code. A sketch that insists on a code refuses it. Bluetooth Serial works only with the phone, not from board to board
 - On Linux with an ARM processor, the tab **Files** cannot show SPIFFS, because Espressif's helper program does not run there. The sketch itself can use its files

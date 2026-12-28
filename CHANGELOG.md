@@ -58,6 +58,15 @@
 - **Repaired:** in real hardware mode, the messages of a sketch about its name went into the real home network of your computer. Now they stay inside of the simulator.
 - Two new examples: a name for the board, and a page that opens by itself.
 
+**A new sketch over Wi-Fi.** Both usual ways work, in the usual way and in real hardware mode.
+
+- `ArduinoOTA`: the menu **More** has **Send the sketch over Wi-Fi…**. It shows the boards that wait for a sketch, asks for the password, and sends the sketch in the window. See [docs/USE.md](docs/USE.md#a-new-sketch-over-wi-fi).
+- `Update` with a web page of the board, `HTTPUpdate` and `HTTPUpdateServer`: **Save the program (.bin)** in the same menu gives you the file. The board writes it into its second place, restarts and runs it. The errors are the ones of the real library, for example for a file for another chip.
+- Two boards can send each other messages with UDP, also to all boards at once and to a group.
+- The hint that Wi-Fi and Bluetooth together are too big comes only when the chosen Partition Scheme is really too small.
+- Tests: a step can send a file to a page of the board (`"upload"`), and a sketch over Wi-Fi (`"ota"`).
+- Three new examples: a new program over Wi-Fi, one switch for all lamps, and a sketch over Wi-Fi.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).
@@ -65,7 +74,6 @@
 - A crash shows the real text of the chip, and below it an explanation with the line of the sketch.
 - The board has a new menu for this mode, **Tools**, with the **Partition Scheme** as in the Arduino IDE. A sketch that is too big gets a message that says what to choose.
 - **Upload from the Arduino IDE:** the button **Port** gives the simulated board a port, like a board on a USB cable. The Arduino IDE and arduino-cli find it, upload a sketch and show what it prints. For that, the page writes a small board package into your Arduino folder, and removes it again when you want. It is not a driver. esptool for Python can use the port, too. It is off until you switch it on. **Tested so far:** only a Mac with an Apple chip. It works only with the ESP32 DevKit V1, and not with Docker. See [docs/UPLOAD.md](docs/UPLOAD.md).
-- A board can get a new firmware over its own web page (`Update`), restart, and run it.
 - The board can also update itself over Wi-Fi with the library of Arduino Cloud. This was tested only with a stand-in for Arduino Cloud.
 - Several `.ino` files are put together, as in the Arduino IDE.
 - The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. Each kind of chip has one file, the same for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip. The first ESP32 also on Linux on ARM in a container, and on Windows, Linux and a Mac with an Intel chip on GitHub's computers.

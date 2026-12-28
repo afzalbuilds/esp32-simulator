@@ -105,7 +105,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "pixel": "tft1", "at": [10, 20], "is": "#ff0000" }` | The color of one point |
 | `{ "colors": "strip1", "led": 0, "is": "#00ff00" }` | The color of one light of a strip |
 | `{ "file": "littlefs/log.txt", "has": "start" }` | A file in the flash memory or on a memory card (`sd-card1/log.csv`) |
-| `{ "visit": "/led?on=1", "has": "The light is on" }` | Opens a web page of the board. Also with `"form": { … }` or `"status": 404` |
+| `{ "visit": "/led?on=1", "has": "The light is on" }` | Opens a web page of the board. Also with `"form": { … }` or `"status": 404`. `"upload": { "name": "a.txt", "field": "file", "text": "hello" }` sends a file. With `"firmware": true` instead of `"text"`, the file is the program of this project, for a sketch that uses `Update` |
 | `{ "socket": "/ws", "send": "on", "has": "ok" }` | Opens a WebSocket of the board |
 | `{ "hint": "INPUT_PULLUP" }` | A hint of the simulator, as in the yellow bar of the page |
 | `{ "pause": 500 }` | Just waits. On a busy computer it takes a little longer, so that the sketch gets its time |
@@ -121,6 +121,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "phone": { "what": "connect", "kind": "ble" } }` | Uses the phone. The examples `43-bluetooth-serial` and `44-bluetooth-le` show more |
 | `{ "phone": { "what": "join" } }` | The phone joins the own Wi-Fi of the board, and looks for a page that opens by itself. The next step can be `{ "phone": "so the phone opened it" }` |
 | `{ "phone": { "what": "open", "value": "http://lamp.local" } }` | Writes an address into the browser of the phone. To read a page, use `visit` |
+| `{ "ota": true, "password": "secret" }` | Sends the program of this project over Wi-Fi to the board, for a sketch with `ArduinoOTA`. Without a password in the sketch, leave it out. With `"has": "The password is wrong"`, this error must come |
 | `{ "restart": true }` | Presses the EN button |
 | `{ "erase": true }` | Stops the board and deletes its flash memory. `{ "run": true }` starts it again |
 | `{ "router": { "on": false } }` | Changes the router. Also `"internet"`, `"ssid"`, `"password"`, `"rssi"` |
