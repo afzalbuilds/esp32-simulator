@@ -5,7 +5,7 @@
     { "wait": "Digital 21.0 C, NTC 25 C" },
     { "set": "temp1.celsius", "to": -10 },
     { "set": "ntc1.celsius", "to": 60 },
-    { "wait": "Digital -10.0 C, NTC 60 C", "within": 6000 },
+    { "wait": "Digital -10.0 C, NTC 60 C", "within": 6000, "real": { "wait": "Digital -10.0 C, NTC 61 C" } },
     { "cut": "r1.a" },
     { "wait": "No digital sensor", "within": 6000 }
   ]

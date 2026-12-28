@@ -34,8 +34,8 @@ Somebody who shares a **compiled sketch** distributes LGPL code and has to follo
 | [wokwi-elements](https://github.com/wokwi/wokwi-elements) | MIT | Allowed, but own drawings avoid the likeness |
 | [Velxio](https://github.com/davidmonterocrespo24/velxio) | AGPL-3.0, or a paid commercial license | Copying code would put this project under the AGPL. Good to recommend as an alternative |
 | [QEMU for ESP32](https://github.com/espressif/qemu), [PICSimLab](https://github.com/lcgamboa/picsimlab) | GPL-2.0 | Could be started as a separate program, not merged |
-| [ESP32 Arduino core](https://github.com/espressif/arduino-esp32) | LGPL-2.1 | Only used as API documentation, and by `check-real` on the user's computer |
-| [esp32sim](https://github.com/mikroverk/esp32sim) | MIT | Possible second engine that runs the real firmware. See `DECISION.md` |
+| [ESP32 Arduino core](https://github.com/espressif/arduino-esp32) | LGPL-2.1 | Used as API documentation, by `check-real`, and by real hardware mode. Always on the user's computer, never in this repository |
+| [esp32sim](https://github.com/mikroverk/esp32sim) | MIT | It is the emulated chip of real hardware mode. Its code and our changes to it are in a release, not in this repository. See `THIRD-PARTY.md` |
 
 ## Names and trademarks
 

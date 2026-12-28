@@ -1,0 +1,11 @@
+{
+  "steps": [
+    { "wait": "Distance: 25" },
+    { "wait": "Moved: 41" },
+    { "wait": "fast {" },
+    { "wait": "Area: 10.0" },
+    { "wait": "Last: three" },
+    { "wait": "Hello Hello" },
+    { "wait": "Counted: 3" }
+  ]
+}

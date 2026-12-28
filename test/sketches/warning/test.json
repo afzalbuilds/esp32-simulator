@@ -1,0 +1,8 @@
+{ "steps": [
+  { "wait": "3 is 4" },
+  { "warns": "helper.cpp:4 " },
+  { "warns": "parentheses" },
+  { "run": true },
+  { "wait": "3 is 4" },
+  { "warns": "helper.cpp:4 " }
+] }

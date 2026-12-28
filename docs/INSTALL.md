@@ -219,16 +219,34 @@ node test/run.mjs
 
 At the end it says `Everything that ran passed.` An example is skipped if you do not have its library, and the test of the page is skipped if you do not have Chrome.
 
+## Real hardware mode, if you want it
+
+This is an extra. The simulator works without it. In [real hardware mode](REAL-HARDWARE.md), the same firmware that goes onto a real board runs on an emulated chip.
+
+Press the switch **Real hardware** at the top of the page. A window shows what is missing, how big the download is, and where it comes from. Nothing starts before you press **Download**. You can also do it in the terminal:
+
+```bash
+node simulator.mjs --install real
+```
+
+| Your computer | Download | On the disk |
+|---|---|---|
+| With the Arduino IDE 2 and its ESP32 package, version 3 | 6 MB | 7 MB |
+| Mac or Linux without them | 475 to 500 MB | 1.3 GB |
+| Windows without them | 555 MB | not measured yet |
+
 ## Update
 
 1. Stop the simulator.
 2. Download the new ZIP file and unpack it.
-3. Copy these folders from the old folder into the new one, if you have them: `projects` (your work), `secrets` (your keys), `libraries` (libraries that you copied there).
+3. Copy these folders from the old folder into the new one, if you have them: `projects` (your work), `secrets` (your keys), `libraries` (libraries that you copied there), `engine` (the download for real hardware mode).
 4. Start the simulator in the new folder. If everything is there, delete the old folder.
 
 ## Remove
 
 Copy the folder `projects` to another place if you want to keep your work. Then delete the folder of the simulator. Your keys are in it too, in `secrets`, so also empty the trash.
+
+Did you use real hardware mode on Windows? Then there can also be a folder `esp32-simulator` in `AppData\Local`. Delete it too.
 
 Remove the two programs only if you do not need them for something else. Windows:
 

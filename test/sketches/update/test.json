@@ -1,0 +1,14 @@
+{
+  "onlyReal": "the usual way has no firmware",
+  "steps": [
+    { "wait": "The firmware runs in app0." },
+    { "wait": "Ready", "within": 10000 },
+    { "visit": "/update", "upload": { "name": "new.bin", "firmware": true }, "has": "OK", "within": 40000 },
+    { "wait": "The new firmware is complete." },
+    { "wait": "The firmware runs in app1." },
+    { "restart": true },
+    { "wait": "The firmware runs in app1." },
+    { "run": true },
+    { "wait": "The firmware runs in app0." }
+  ]
+}

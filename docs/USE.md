@@ -95,7 +95,7 @@ Move the signal to make the phone go away. The box **Visible for boards** is for
 
 ## Files on the board
 
-The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. You can also add and delete files there.
+The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. You can also add and delete files there. In [real hardware mode](REAL-HARDWARE.md), a board that runs gets such a change when it starts the next time: press **EN**.
 
 The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**.
 
@@ -180,6 +180,12 @@ In Arduino Cloud, each board needs its own device ID and key. Make a second file
 
 One browser can have about five windows open.
 
+## Real hardware mode
+
+Usually, your sketch becomes a program for your computer. With the switch **Real hardware** at the top, it becomes the same firmware that the Arduino IDE sends to a board, and it runs on an emulated ESP32 chip. So you also see the limits of a real board: its memory, its tasks, and the text of a crash.
+
+The first time, it needs a big download. The page shows how big it is, and asks before it starts. Everything about it is in **[Real hardware mode](REAL-HARDWARE.md)**.
+
 ## Other useful things
 
 | To do this | Do that |
@@ -189,6 +195,7 @@ One browser can have about five windows open.
 | Use the button on the board | Hold **BOOT**. It pulls GPIO 0 to LOW |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
 | Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash** |
+| Get more room for a big sketch, only in real hardware mode | Click the board, then choose a **Partition Scheme** |
 | Switch off the buzzer | Switch off **Sound** |
 
 A sketch runs as a normal program on your computer. **Run only sketches that you trust.** And try your project on a real board at the end: [the differences](LIMITS.md#different-from-a-real-board).

@@ -1,0 +1,16 @@
+{
+  "title": "FFat",
+  "about": "Files in the flash memory, as on a memory card.",
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "board",
+      "x": 400,
+      "y": 60,
+      "props": {
+        "scheme": "Default 4MB with ffat (1.2MB APP/1.5MB FATFS)"
+      }
+    }
+  ],
+  "wires": []
+}

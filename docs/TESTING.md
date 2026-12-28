@@ -8,6 +8,7 @@ You can also **break things on purpose**: a sensor gives no answer, the Wi-Fi go
 - [All steps](#all-steps)
 - [Break things on purpose](#break-things-on-purpose)
 - [The command](#the-command)
+- [With the real firmware](#with-the-real-firmware)
 - [On GitHub, after every change](#on-github-after-every-change)
 - [Other systems, with Docker](#other-systems-with-docker)
 - [Keys](#keys)
@@ -154,6 +155,7 @@ node simulator.mjs --test folder another/folder
 | `--json report.json` | The same as JSON, also with the last text of the Serial Monitor |
 | `--limit 300` | The most seconds for one test |
 | `--patience 3` | All steps may wait 3 times longer. Good for a slow computer |
+| `--real` | Tests [with the real firmware](#with-the-real-firmware) |
 
 With `-` in place of a file name, the report goes to the output.
 
@@ -161,7 +163,7 @@ With `-` in place of a file name, the report goes to the output.
 |---|---|
 | `0` | All tests passed |
 | `1` | At least one test failed, or a sketch does not compile |
-| `2` | Nothing was tested: a wrong folder or a wrong option |
+| `2` | Nothing was tested: a wrong folder, a wrong option, or `--real` on a computer that does not have this mode |
 
 A sketch that needs a library tells you how to install it. In a script, install the libraries first. A text file with one name in each line works too, and `@2.1.4` chooses a version:
 
@@ -172,6 +174,33 @@ node simulator.mjs --install "DHT sensor library" "RTClib@2.1.4"
 ```bash
 node simulator.mjs --install libraries.txt
 ```
+
+## With the real firmware
+
+```bash
+node simulator.mjs --test my-lamp --real
+```
+
+This is [real hardware mode](REAL-HARDWARE.md): the same firmware that goes onto a real board runs on an emulated chip. It finds more: a sketch that needs too much memory, a crash with the text of the board, a task that forgets the watchdog. Get this mode once with the switch **Real hardware** in the page, or with `node simulator.mjs --install real`.
+
+It is slower. The first build of a project needs 10 to 40 seconds. So a test may take 600 seconds here, and all steps may wait 3 times longer.
+
+Most tests work in both ways without a change. Is a value different on the chip? Then write it into the step, in `"real"`. With `"real": false`, this mode leaves the step out:
+
+```json
+{ "steps": [
+  { "wait": "slider: 1.00 V", "real": { "wait": "slider: 0.9" } },
+  { "part": "led1.light", "above": 0.5, "real": false }
+] }
+```
+
+Some faults look different there, because the real firmware has to notice them by itself:
+
+| Fault | The usual way | With the real firmware |
+|---|---|---|
+| The router is gone (`"off"`) | The sketch hears it at once | The firmware waits for the router first. That needs about 8 seconds. The usual 4 seconds of a step are 12 seconds here, so they are enough |
+| `"drops"` | The connection is lost when the router goes | 2 seconds are too short for the firmware to notice. But the router has forgotten the board, and tells it so when it is back. Then the board connects again |
+| `"dip"` | The Serial Monitor says that the voltage was too low | It shows the real text, `Brownout detector was triggered`. When the board sleeps, or when the sketch has switched this detector off, `esp_reset_reason()` says `ESP_RST_POWERON` |
 
 ## On GitHub, after every change
 
@@ -214,7 +243,7 @@ A failed test shows up as a red cross. A mistake in a sketch is marked at its li
 | `limit` | The most seconds for one test | 300 |
 | `patience` | How many times longer the steps may wait | 3 |
 
-It is made for `ubuntu-latest` and `macos-latest`. With Windows it was not tried.
+It is made for `ubuntu-latest` and `macos-latest`. With Windows it was not tried. It tests in the usual way, not with the real firmware.
 
 ## Other systems, with Docker
 
@@ -249,7 +278,7 @@ A test needs no real keys. `#include "arduino_secrets.h"` works without a file o
 
 ## What a test cannot tell you
 
-- **It is not the real board.** A project that passes here should still be tried on real hardware. [LIMITS.md](LIMITS.md) has the details.
+- **It is not the real board.** A project that passes here should still be tried on real hardware. [LIMITS.md](LIMITS.md) has the details. The option `--real` comes closer.
 - **The voltage is simple here.** With `low`, the pins and the parts get less voltage. The simulator does not know at which voltage a certain sensor stops, and the board itself goes on. A real board can restart by itself long before that.
 - `slow` holds back the answers of the internet. The network at home, UDP and the web page of the board stay fast.
 - Examples that need Arduino Cloud cannot be tested with this command.
@@ -258,8 +287,8 @@ A test needs no real keys. `#include "arduino_secrets.h"` works without a file o
 
 | Where | Result |
 |---|---|
-| Mac with an Apple chip, December 2026 | The command, all faults, both reports |
+| Mac with an Apple chip, December 2026 | The command, all faults, both reports, also with `--real` |
 | Linux, in the Docker image | The same, and both ways to use Docker from above |
 | The GitHub Action | Runs on GitHub with `ubuntu-latest`, after every change of the simulator: with good projects, and with a sketch that has a mistake. **Not tried yet:** `macos-latest`, and the repository of somebody else |
 | GitLab, Jenkins | **Not tested yet** |
-| Windows, Ubuntu, Mac with an Intel chip | The automatic tests of the command and of all faults pass on GitHub's computers. Nobody has used them on a normal computer with these systems yet |
+| Windows, Ubuntu, Mac with an Intel chip | The automatic tests of the command and of all faults pass on GitHub's computers, in the usual way. Nobody has used them on a normal computer with these systems yet |

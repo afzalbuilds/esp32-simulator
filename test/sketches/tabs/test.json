@@ -1,0 +1,7 @@
+{
+  "onlyReal": "the normal mode compiles every tab for itself",
+  "steps": [
+    { "wait": "From the second tab: 405" },
+    { "wait": "From the third tab: 5" }
+  ]
+}

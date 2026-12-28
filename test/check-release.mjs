@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { root } from '../server/build.mjs';
 
-const problems = [], ignored = /^(\.cache|secrets|projects|simulator-data|local|node_modules|\.git)(\/|$)|^libraries\/(?!README\.md)|(^|\/)\.DS_Store$|\.log$/;
+const problems = [], ignored = /^(\.cache|secrets|projects|simulator-data|local|engine|node_modules|\.git)(\/|$)|^libraries\/(?!README\.md)|(^|\/)\.DS_Store$|\.log$/;
 const files = (function walk(dir) { return readdirSync(dir, { withFileTypes: true }).flatMap(e => { const p = join(dir, e.name), r = relative(root, p).replaceAll('\\', '/'); return ignored.test(r) ? [] : e.isDirectory() ? walk(p) : [r]; }); })(root);
 const examples = readdirSync(join(root, 'examples'), { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name);
 const rules = [
@@ -18,7 +18,7 @@ for (const f of files) {
   if (/\.(png|jpg|ico)$/.test(f) || f === 'test/check-release.mjs' || f === 'test/session.test.mjs') continue;
   readFileSync(join(root, f), 'utf8').split('\n').forEach((line, i) => { for (const [r, what] of rules) if (r.test(line)) problems.push(`${f}:${i + 1}: ${what}: ${line.trim().slice(0, 90)}`); });
 }
-for (const f of ['README.md', 'LICENSE', 'THIRD-PARTY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/INSTALL.md', 'docs/USE.md', 'docs/PARTS.md', 'docs/LIMITS.md', 'docs/DOCKER.md', 'docs/MCP.md', 'docs/TESTING.md', 'action.yml', 'docs/screenshot.png', '.gitignore', 'secrets.example.h']) if (!existsSync(join(root, f))) problems.push(`${f} is missing`);
+for (const f of ['README.md', 'LICENSE', 'THIRD-PARTY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'docs/INSTALL.md', 'docs/USE.md', 'docs/PARTS.md', 'docs/LIMITS.md', 'docs/DOCKER.md', 'docs/REAL-HARDWARE.md', 'docs/MCP.md', 'docs/TESTING.md', 'action.yml', 'docs/screenshot.png', 'docs/real-hardware.png', '.gitignore', 'secrets.example.h']) if (!existsSync(join(root, f))) problems.push(`${f} is missing`);
 for (const n of examples) for (const f of ['sketch.ino', 'circuit.json', 'test.json']) if (!existsSync(join(root, 'examples', n, f))) problems.push(`examples/${n}/${f} is missing`);
 for (const f of files.filter(f => f.endsWith('.md'))) for (const m of readFileSync(join(root, f), 'utf8').matchAll(/\]\((?!https?:|#)([^)\s]+)\)/g)) {
   const [file, part] = m[1].split('#'), to = join(root, f, '..', file);

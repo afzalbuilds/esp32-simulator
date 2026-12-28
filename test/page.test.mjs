@@ -3,7 +3,8 @@
 // Another simulator, for example in a container? Put its address into SIMULATOR_ADDRESS: http://localhost:8032
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -11,6 +12,11 @@ import { after, test } from 'node:test';
 // Projects, files and libraries of the tests go into a folder of their own. What was compiled before is used again.
 const folder = mkdtempSync(join(tmpdir(), 'simulator-data-'));
 process.env.SIMULATOR_DATA = folder;
+// For real hardware mode, this is a computer without the Arduino IDE. The downloads come from a server that sends a wrong file, as big as the first one.
+const { size } = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url))).chip.files.all, wrongFiles = createServer((req, res) => res.end(Buffer.alloc(size, 'x'))).listen(0, '127.0.0.1');
+await new Promise(r => wrongFiles.once('listening', r));
+Object.assign(process.env, { SIMULATOR_ENGINE: join(folder, 'engine'), ARDUINO_DIRECTORIES_DATA: join(folder, 'nothing'), ARDUINO_CLI: join(folder, 'nothing'), SIMULATOR_DOWNLOADS: `http://127.0.0.1:${wrongFiles.address().port}/` });
+after(() => { wrongFiles.closeAllConnections(); wrongFiles.close(); });
 const { closeBoards, serve } = await import('../server/http.mjs');
 
 const program = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium',
@@ -221,6 +227,28 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.equal(zip.start, 'PK'); assert.equal(zip.name, 'my-files-2');
     await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').value === 'examples/01-blink'`);
     assert.equal(await page.js(`!!document.querySelector('option[value="projects/my-files"]')`), false);
+  });
+
+  await t.test('real hardware mode: the page says what is missing, and does not use a wrong file', { skip: process.env.SIMULATOR_ADDRESS ? 'only with a simulator of its own' : false }, async () => {
+    await page.open('01-blink');
+    await page.click('.real');
+    await page.until(`document.querySelector('#real-window').open && document.querySelectorAll('#real-list li').length === 4`);
+    assert.equal(await page.js(`document.querySelector('#real').checked`), false);
+    assert.match(await page.text('#real-get'), /^Download \d+ MB$/);
+    for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+      await page.width(width, height);
+      assert.ok(await page.js(`(() => { const r = document.querySelector('#real-window').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth; })()`), `the window does not fit into ${width}x${height}`);
+    }
+    await page.click('#real-get');
+    await page.until(`document.querySelector('#real-text').textContent.includes('not the one that its makers published')`);
+    assert.equal(await page.text('#real-get'), 'Try again');
+    await page.click('#real-close');
+    assert.deepEqual(await page.js(`[document.querySelector('#real-window').open, document.querySelector('#real').checked, location.search.includes('real')]`), [false, false, false]);
+    await page.click('#run');   // the usual way still works
+    await page.until(`document.querySelector('#status').textContent.includes('Running')`, 60000);
+    assert.equal(await page.js(`document.querySelector('#real').disabled`), true);
+    await page.click('#run');
+    await page.until(`!document.querySelector('#real').disabled`);
   });
 
   await t.test('a page watches the board of an AI agent, uses it, and sees when the agent changes the project', async () => {

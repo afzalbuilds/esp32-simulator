@@ -11,6 +11,7 @@ import { inputsOf } from './inputs.mjs';
 import { install, installed, search } from './libraries.mjs';
 import { png } from './png.mjs';
 import { catalog, change, describe, inspect, load } from './projects.mjs';
+import { state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
 import { badStep, Board, casesOf, kinds, runSteps, runTest } from './steps.mjs';
@@ -22,13 +23,20 @@ const LONGEST = 45000;    // milliseconds of one step
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 /** Covers the keys of all projects, not only those of one. The text of a board is covered before, letter by letter, see serialOut in session.mjs. */
-const allKeys = async () => (await loadSecrets('', true)).mask;
+const allKeys = async () => (await loadSecrets('', { all: true })).mask;
 const deep = (v, f) => typeof v === 'string' ? f(v) : Array.isArray(v) ? v.map(x => deep(x, f)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [f(k), deep(x, f)])) : v;
+/** Real hardware mode needs programs of other people. Only the user may load them: they are big, and they have licenses. */
+async function needReal() {
+  const { ready, pieces, size } = await realHardware();
+  if (!ready) throw new Error(`Real hardware mode is not complete on this computer. Missing: ${pieces.filter(p => !p.have).map(p => p.name).join(', ')} (${Math.max(1, Math.round(size / 1e6))} MB). Ask the user to get it: with the switch "Real hardware" in the page, or with "node simulator.mjs --install real". Without "real_hardware" the usual way works.`);
+}
 /** A long text keeps its start and its end. */
 const cut = (text, most = 4000) => text.length <= most ? text : `${text.slice(0, most / 4)}\n[… ${text.length - most} letters are left out …]\n${text.slice(-most * 3 / 4)}`;
 /** Leaves out what is empty, so that answers stay short. */
 const short = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length) && !(typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)));
 const problems = list => (list || []).slice(0, 12).map(({ file, line, text }) => short({ file, line, text }));
+/** How much of the board a real firmware needs. In the usual way nobody knows it. */
+const room = ({ sizes: { text, data } = {} }) => text && data ? { program_bytes: `${text[0]} of ${text[1]}`, memory_bytes: `${data[0]} of ${data[1]}` } : {};
 const quote = v => JSON.stringify(v);
 
 /** The speed of the Serial Monitor: the one that the sketch uses. */
@@ -56,7 +64,8 @@ class Bench extends Board {
     return waiting && ['stopped', 'error'].includes(this.s.status) ? 'The board is not running' : '';
   }
   /** Takes the project as it is on the disk now, builds it and starts it. Does not wait for the end. */
-  begin(p) {
+  begin(p, real) {
+    this.s.real = real; this.patience = real ? 3 : 1;   // the chip starts, crashes and loses its Wi-Fi as slowly as a real one
     Object.assign(this, { project: { files: p.files, circuit: p.circuit }, ref: p.ref, stamp: p.stamp, result: null, files: 0, seen: this.s.hints.length = 0, from: this.end, first: this.end });
     // Two boards of one project need two memories. The keys are always those of the project.
     Object.assign(this.s, { source: p.dir, project: this.name === p.name ? p.name : `${p.name}-${this.name}`, keys: p.name });
@@ -89,7 +98,7 @@ class Bench extends Board {
   news(call, more = {}) {
     const s = this.s, state = s.state(), hints = s.hints.slice(this.seen);
     this.seen = s.hints.length;
-    return short({ board: this.name, project: this.ref, status: this.building ? 'building' : s.status, wifi: state.wifi === 'off' ? undefined : state.wifi, own_network: state.network, broken: state.faults, web_pages: state.doors.map(d => ({ port: d.port, url: `http://localhost:${d.address}/` })), hints, ...more });
+    return short({ board: this.name, project: this.ref, real_hardware: s.real || undefined, status: this.building ? 'building' : s.status, wifi: state.wifi === 'off' ? undefined : state.wifi, own_network: state.network, broken: state.faults, web_pages: state.doors.map(d => ({ port: d.port, url: `http://localhost:${d.address}/` })), hints, ...more });
   }
   /** The result comes when the program is gone, and its folder too. */
   async close() { const { dir } = this.s; this.closed = true; this.s.close(); await this.building; await this.s.ended; if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {}); }
@@ -130,6 +139,7 @@ function picture(p) {
 
 // ---------- the tools ----------
 const text = (description, more = {}) => ({ type: 'string', description, ...more }), object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
+const hardware = { type: 'boolean', description: 'true: real hardware mode. The official ESP32 package makes the same firmware that a real board gets, and an emulated chip runs it: with the memory, the limits and the crash texts of the board. The build needs 10 to 60 seconds.' };
 const board = text('Name of the board, from start_board. Not needed when only one board runs.'), projectName = text('For example "my-lamp", or "examples/01-blink" for an example.');
 const STEPS = `Look and wait:
 {"wait":"text"} until this text comes in the Serial Monitor · {"never":"text","for":1000} it must not come · {"part":"led1.light","above":0.5} a value of a part · {"pin":"D4","is":"high"} high, low, pwm or float · {"hint":"text"} a warning of the simulator · {"pause":500}
@@ -212,12 +222,13 @@ export const tools = {
   },
   check_project: {
     title: 'Check a project', readOnly: true,
-    about: 'Checks the circuit and compiles the sketch, without starting it. It tells to which part every GPIO leads, what is wrong with the wires, and the errors of the compiler with file and line.',
-    input: object({ project: projectName }, ['project']),
-    async run({ project }, call) {
+    about: 'Checks the circuit and compiles the sketch, without starting it. It tells to which part every GPIO leads, what is wrong with the wires, and the errors of the compiler with file and line. With "real_hardware" it is the compiler for the real board.',
+    input: object({ project: projectName, real_hardware: hardware }, ['project']),
+    async run({ project, real_hardware: real = false }, call) {
       const p = await load(project), { problems: bad, warnings, pins } = inspect(p.circuit), out = { circuit: short({ problems: bad, warnings, pins }) };
-      if (!compiler) throw new Error(noCompiler);
+      if (real) await needReal(); else if (!compiler) throw new Error(noCompiler);
       const s = new Session(`agent-${this.id}-check${++this.count}`, p.name);
+      s.real = real; s.setCircuit(p.circuit);   // the board has a setting for the size of the sketch
       s.on('event', e => { if (e.type === 'progress' && e.count) call.say(`Building: ${e.count} files`); });
       const stop = () => s.stop();
       call.signal.addEventListener('abort', stop);
@@ -225,28 +236,29 @@ export const tools = {
         const work = s.run(p.files, { start: false }), r = await Promise.race([work, pause(call.end - Date.now()).then(() => null)]);
         if (!r) { work.catch(() => {}).then(() => s.close()); return { data: { ok: false, ...out, build: 'It needs more time. The computer goes on, so call check_project again.' }, failed: true }; }
         if (r.cancelled) throw new Error('The call was cancelled.');
-        return { data: { ok: r.ok && !bad.length, ...out, build: short({ ok: r.ok, seconds: r.seconds && +r.seconds.toFixed(1), errors: problems(r.errors), warnings: problems(r.warnings), libraries: r.libraries, missing_libraries: r.missingLibraries }) } };
+        return { data: { ok: r.ok && !bad.length, ...out, build: short({ ok: r.ok, seconds: r.seconds && +r.seconds.toFixed(1), errors: problems(r.errors), warnings: problems(r.warnings), libraries: r.libraries, missing_libraries: r.missingLibraries, ...room(r) }) } };
       } finally { call.signal.removeEventListener('abort', stop); if (s.status !== 'building') { s.close(); if (s.dir) await rm(s.dir, { recursive: true, force: true }).catch(() => {}); } }
     }
   },
   start_board: {
     title: 'Start a board', open: true,
     about: `Builds a project and runs it on a simulated ESP32. It answers with the first text of the Serial Monitor, or with the errors of the compiler. The first build with a new library can take a minute: then the answer says "building", and the same call again waits for the rest. A board that runs already starts again with the files as they are now. Boards stop after 15 minutes without a call. "watch" is a page where the user can look at the board.`,
-    input: object({ project: projectName, board: text('Another name for the board, to run several at once. Usually the name of the project.') }, ['project']),   // later perhaps "hardware": an emulated chip instead of the simulation
-    async run({ project, board: wanted }, call) {
-      if (!compiler) throw new Error(noCompiler);
+    input: object({ project: projectName, board: text('Another name for the board, to run several at once. Usually the name of the project.'), real_hardware: { ...hardware, description: `${hardware.description} Without it, a board that is there keeps its mode, and a new one starts in the usual way.` } }, ['project']),
+    async run({ project, board: wanted, real_hardware: hard }, call) {
       const p = await load(project), name = wanted || p.name;
       if (!/^[\w-]{1,40}$/.test(name)) throw new Error('The name of a board has only letters, numbers, - and _.');
       if (!this.boards.has(name) && this.boards.size >= MOST) throw new Error(`There are ${MOST} boards already: ${[...this.boards.keys()].join(', ')}. Stop one with stop_board.`);
       let b = this.boards.get(name);
+      const real = hard ?? !!b?.s.real;
+      if (real) await needReal(); else if (!compiler) throw new Error(noCompiler);
       if (!b) {
         b = new Bench(`agent-${this.id}-${name}`, { name, files: p.files, circuit: p.circuit }, p.dir);
         b.name = name; this.boards.set(name, b); this.gone.delete(name); share(b.s);
       }
       return b.turn(call, async () => {
-        if (!(b.building && b.stamp === p.stamp)) b.begin(p);
+        if (!(b.building && b.stamp === p.stamp && b.s.real === real)) b.begin(p, real);
         if (!await b.ready()) return { data: { ...b.news(call), next: 'Call start_board again to wait for the end of the build.' } };
-        const r = b.result, build = { seconds: r.seconds && +r.seconds.toFixed(1), libraries: r.libraries, warnings: problems(r.warnings) };
+        const r = b.result, build = { seconds: r.seconds && +r.seconds.toFixed(1), libraries: r.libraries, warnings: problems(r.warnings), ...room(r) };
         if (!r.ok) return { failed: true, data: b.news(call, { status: 'not started', errors: r.cancelled ? [{ text: 'Somebody stopped the board.' }] : problems(r.errors), missing_libraries: r.missingLibraries }) };
         // The first words of the sketch, until it is quiet for a moment.
         for (let i = 0, last = -1, calm = 0; i < 30 && calm < 5 && ['running', 'sleeping'].includes(b.s.status); i++) { await b.sleep(100); calm = i > 7 && b.end === last ? calm + 1 : 0; last = b.end; }
@@ -285,7 +297,7 @@ export const tools = {
       if (include.includes('serial')) { const all = call.mask(b.since(Math.max(since ?? 0, b.first))); out.serial = since === undefined ? all.slice(-3000) : cut(all); out.next_serial = b.end; }
       if (include.includes('parts')) out.parts = Object.fromEntries(s.circuit.parts.map(p => [p.id, short({ ...(p.hand || p.input), ...Object.fromEntries(Object.entries(s.covered(p.view)).filter(([k, v]) => k !== 'image' && !(k === 'off' && !v)).map(([k, v]) => [k, typeof v === 'number' ? +v.toFixed(3) : typeof v === 'string' ? cut(call.mask(v), 1000) : v])) })]).filter(([, v]) => Object.keys(v).length));
       if (include.includes('pins')) out.pins = s.state().levels;
-      if (include.includes('files')) out.files = (await listFiles(s.project)).flatMap(({ place, files }) => files.map(f => ({ file: `${place}${f.path}`, bytes: f.size }))).slice(0, 200);
+      if (include.includes('files')) out.files = (await listFiles(s.store || s.project)).flatMap(({ place, files }) => files.map(f => ({ file: `${place}${f.path}`, bytes: f.size }))).slice(0, 200);
       if (include.includes('phone')) out.phone = s.phone.view;
       if (include.includes('pictures')) for (const p of s.circuit.parts) if (p.view.image) images.push({ name: p.id, png: picture(p) });
       if (include.includes('pictures') && !images.length) out.pictures = 'No display shows a picture now.';
@@ -295,9 +307,9 @@ export const tools = {
   run_test: {
     title: 'Run a test', open: true,
     about: 'Builds a project and does all steps of its test (test.json) on a new board with an empty memory, which stops at the end. Good to see if a change broke something. write_project saves a test.',
-    input: object({ project: projectName, limit_seconds: { type: 'integer', minimum: 5, maximum: 600, description: `For long tests, when your client can wait. Usually ${SECONDS}.` } }, ['project']),
-    async run({ project, limit_seconds: limit }, call) {
-      if (!compiler) throw new Error(noCompiler);
+    input: object({ project: projectName, real_hardware: hardware, limit_seconds: { type: 'integer', minimum: 5, maximum: 600, description: `For long tests, when your client can wait. Usually ${SECONDS}.` } }, ['project']),
+    async run({ project, real_hardware: real = false, limit_seconds: limit }, call) {
+      if (real) await needReal(); else if (!compiler) throw new Error(noCompiler);
       const p = await load(project), cases = casesOf(p.test);
       if (!cases[0]?.steps?.length) throw new Error(`"${project}" has no test. Save one with write_project: {"project": "${project}", "test": {"steps": [{"wait": "Ready"}]}}.`);
       if (p.test.cloud) throw new Error('The test of this example needs a stand-in for Arduino Cloud. It works only with: npm test -- 14-arduino-cloud');
@@ -312,7 +324,7 @@ export const tools = {
         for (const test of cases) {
           for (const b of all) { this.tests.delete(b); b.close(); }
           const r = await runTest({ id: `agent-${this.id}-test${++this.count}`, name: names, Kind: Bench, project: { ...p, name: names, keys: p.name }, source: p.dir, test, fresh: true,
-            made: boards => { all = boards; for (const b of all) { b.call = call; b.s.setBaud(speedOf(p.files)); this.tests.add(b); } } });
+            made: boards => { all = boards; for (const b of all) { b.call = call; b.s.real = real; if (real) b.patience = 3; b.s.setBaud(speedOf(p.files)); this.tests.add(b); } } });
           if (call.signal.aborted) throw new Error('The call was cancelled.');
           const one = { ...(test.name ? { test: test.name } : {}), steps: r.steps, of: test.steps?.length, seconds: r.seconds && +r.seconds.toFixed(1) };
           if (r.ok) { passed.push(short(one)); continue; }
@@ -364,7 +376,7 @@ export const tools = {
 export const instructions = `This server is a simulator for the ESP32 (Arduino sketches). The sketch is really compiled and runs together with its circuit, so you can test it without hardware.
 Usual way: list_projects or describe_parts to find a start · write_project (with copy_from for an example) · check_project · start_board · run_steps to press buttons, set sensors, wait for text and look at pins · change it and call start_board again · save the steps as a test and use run_test · stop_board.
 The user can watch a board at the address "watch" that start_board gives. Keys of the user are shown as •••••••• and are used by name in a sketch.
-It is a simulation: what differs from a real board is in docs/LIMITS.md of the simulator.`;
+It is a simulation: what differs from a real board is in docs/LIMITS.md of the simulator. With "real_hardware": true, start_board, check_project and run_test use the firmware for a real board on an emulated chip. That is slower, and good for a last check before the real board, or when a crash or the memory matters.`;
 
 export class Agent {
   constructor({ idle = IDLE } = {}) {

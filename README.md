@@ -9,6 +9,7 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
+- **Real hardware mode:** if you want, the same firmware that goes onto a real board runs on an emulated ESP32 chip. [More about it](docs/REAL-HARDWARE.md).
 - It finds typical mistakes: a missing resistor, a missing `pinMode`, a wrong Serial speed.
 - It works with the real Arduino libraries, without changes. You install more of them in the page.
 - **Test your projects with one command**, also on GitHub after every change. **Break things on purpose:** a silent sensor, a lost Wi-Fi, a weak battery.
@@ -55,12 +56,15 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 
 **[Use it with an AI agent](docs/MCP.md)**: how to connect Claude Code, Claude Desktop, Cursor, VS Code, Codex and others.
 
+**[Real hardware mode](docs/REAL-HARDWARE.md)**: what it is, what it downloads, and what is different.
+
 | System | State |
 |---|---|
 | Mac with an Apple chip | Tested, with and without Docker. The simulator is made and used on such a Mac |
 | Docker image, for Intel or AMD and for ARM | All tests pass in both kinds of the image |
 | Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
+| [Real hardware mode](docs/REAL-HARDWARE.md) | Tested on a Mac with an Apple chip, and in the Docker image for ARM. **Not tested yet** on Windows, on Intel computers, and side by side with a real board |
 
 ## The examples
 
@@ -89,7 +93,7 @@ For your own projects, see [docs/TESTING.md](docs/TESTING.md). This tests the si
 npm test
 ```
 
-It builds every example, presses the buttons, moves the sliders and checks the result. If Chrome is installed, it also tries the page with a real mouse, in a Chrome that you do not see. `npm test -- --offline` skips the tests that need the internet. `npm run check-real` compiles the examples with the official ESP32 tools, to be sure that they also fit a real board.
+It builds every example, presses the buttons, moves the sliders and checks the result. If Chrome is installed, it also tries the page with a real mouse, in a Chrome that you do not see. `npm test -- --offline` skips the tests that need the internet. `npm run check-real` compiles the examples with the official ESP32 tools, to be sure that they also fit a real board. `npm test -- --real` runs them all in [real hardware mode](docs/REAL-HARDWARE.md).
 
 The tests need the libraries of the examples, and a few more. This command installs them:
 

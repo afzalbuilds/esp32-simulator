@@ -12,17 +12,17 @@ const int LAMP = 4;
 
 DHT dht(32, DHT22);
 BLECharacteristic *temperature;
-volatile bool connected = false;   // Bluetooth has a task of its own, so two tasks use it
+volatile bool connected = false, gone = false;   // Bluetooth has a task of its own, so two tasks use them
 
 class Connections : public BLEServerCallbacks {
   void onConnect(BLEServer *) override {
     connected = true;
     Serial.println("A phone is connected");
   }
-  void onDisconnect(BLEServer *server) override {
+  void onDisconnect(BLEServer *) override {
     connected = false;
+    gone = true;   // loop() does the rest. startAdvertising() waits for the Bluetooth task, and this is the Bluetooth task
     Serial.println("The phone is gone");
-    server->startAdvertising();   // so that it can come back
   }
 };
 
@@ -57,6 +57,10 @@ void setup() {
 }
 
 void loop() {
+  if (gone) {
+    gone = false;
+    BLEDevice::startAdvertising();   // so that the phone can come back
+  }
   float celsius = dht.readTemperature();
   if (!isnan(celsius)) {
     int16_t value = round(celsius * 100);   // the rule for 2A6E: hundredths of a degree, two bytes

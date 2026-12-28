@@ -1,0 +1,18 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "Ready" },
+    { "type": "offer\n" },
+    { "wait": "Waiting for the other board" },
+    { "board": 2, "wait": "Ready" },
+    { "board": 2, "type": "look\n" },
+    { "board": 2, "wait": "Found Board with values", "within": 9000 },
+    { "wait": "The other board is here" },
+    { "board": 2, "wait": "Read: 120 bytes, all right", "within": 9000 },
+    { "board": 2, "wait": "The address is right" },
+    { "wait": "Written: 90 bytes, all right" },
+    { "board": 2, "wait": "Message " },
+    { "board": 2, "wait": "It is over" },
+    { "wait": "The other board is gone" }
+  ]
+}

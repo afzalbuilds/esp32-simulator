@@ -1,0 +1,59 @@
+{
+  "tests": [
+    { "name": "a sensor", "steps": [
+      { "wait": "light 120" },
+      { "break": "sun" },
+      { "wait": "light -1" },
+      { "repair": "sun" },
+      { "wait": "light 120" },
+      { "break": "sun", "how": "loose" },
+      { "wait": "light -1" },
+      { "wait": "light 120" },
+      { "wait": "light -1" },
+      { "wait": "light 120" },
+      { "repair": "sun" }
+    ] },
+    { "name": "a slider", "steps": [
+      { "set": "pot.value", "to": 45 },
+      { "wait": "slider 1" },
+      { "break": "pot", "how": "stuck" },
+      { "set": "pot.value", "to": 90 },
+      { "never": "slider 3", "for": 600 },
+      { "repair": "pot" },
+      { "wait": "slider 3" },
+      { "set": "pot.value", "to": 45 },
+      { "wait": "slider 1" },
+      { "break": "pot", "how": "noisy", "by": 30 },
+      { "wait": "slider 2" },
+      { "wait": "slider 0" },
+      { "wait": "slider 2" },
+      { "repair": "all" },
+      { "wait": "slider 1" }
+    ] },
+    { "name": "the voltage", "steps": [
+      { "wait": "Reason 1." },
+      { "wait": "light 120" },
+      { "wait": "half 16" },
+      { "break": "power", "how": "low", "by": 2.9 },
+      { "wait": "half 14" },
+      { "repair": "power" },
+      { "wait": "half 16" },
+      { "break": "power" },
+      { "wait": "too low", "real": { "wait": "Brownout detector was triggered" } },
+      { "wait": "Reason 9." },
+      { "wait": "light 0" },
+      { "restart": true },
+      { "wait": "Reason 1." },
+      { "wait": "light 120" },
+      { "type": "off\n" },
+      { "wait": "No detector" },
+      { "break": "power" },
+      { "wait": "Reason 9.", "real": { "wait": "Reason 1." } },
+      { "type": "sleep\n" },
+      { "wait": "Good night" },
+      { "pause": 300 },
+      { "break": "power" },
+      { "wait": "Reason 9.", "real": { "wait": "Reason 1." } }
+    ] }
+  ]
+}

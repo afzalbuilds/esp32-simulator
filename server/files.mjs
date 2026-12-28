@@ -14,13 +14,15 @@ export function toDisk(name) {
   return [...Buffer.from(name)].map((c, i, all) => c < 32 || c > 126 || '<>:"|?*\\%/'.includes(String.fromCharCode(c)) || (i === all.length - 1 && (c === 46 || c === 32)) || (device && !i) ? `%${c.toString(16).toUpperCase().padStart(2, '0')}` : String.fromCharCode(c)).join('');
 }
 export const fromDisk = name => Buffer.from(name.replace(/%([0-9A-Fa-f]{2})|([^%]+|%)/g, (_, code, rest) => code ? code.toLowerCase() : Buffer.from(rest).toString('hex')), 'hex').toString();
-const clean = project => String(project).replace(/[^\w-]/g, '') || 'sketch';
+/** The second board with the same project has a number after its name, see memory() in session.mjs. */
+const clean = project => /^[\w-]+\.\d+$/.test(project) ? project : String(project).replace(/[^\w-]/g, '') || 'sketch';
 export const folderOf = project => join(flash, clean(project));
 
-export async function walk(dir, path = '') {
+/** Everything in a folder. A folder that this computer cannot read counts as empty, or with "strict" it is an error. */
+export async function walk(dir, path = '', strict = false) {
   const out = [];
-  for (const e of (await readdir(dir, { withFileTypes: true }).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name))) {
-    if (e.isDirectory()) out.push(...await walk(join(dir, e.name), `${path}/${fromDisk(e.name)}`));
+  for (const e of (await readdir(dir, { withFileTypes: true }).catch(e => { if (strict && e.code !== 'ENOENT') throw e; return []; })).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (e.isDirectory()) out.push(...await walk(join(dir, e.name), `${path}/${fromDisk(e.name)}`, strict));
     else if (e.isFile()) out.push({ path: `${path}/${fromDisk(e.name)}`, size: (await stat(join(dir, e.name)).catch(() => ({ size: 0 }))).size });
   }
   return out;
@@ -46,7 +48,7 @@ export async function putFile(project, place, path, data) {
 }
 export const deleteFile = (project, place, path) => rm(onDisk(project, place, path), { force: true });
 /** What "Erase flash" deletes. A memory card keeps its files, as on the desk. */
-export async function eraseFiles(project) { for (const place of Object.keys(inFlash)) await rm(join(folderOf(project), place), { recursive: true, force: true }); await rm(join(folderOf(project), 'data.txt'), { force: true }); }
+export async function eraseFiles(project) { for (const place of Object.keys(inFlash)) await rm(join(folderOf(project), place), { recursive: true, force: true }); for (const f of ['data.txt', 'real-littlefs.txt', 'real-spiffs.txt']) await rm(join(folderOf(project), f), { force: true }); }
 
 const copyOver = async (from, to) => { for (const f of await walk(from)) { const target = join(to, ...f.path.split('/').filter(Boolean).map(toDisk)); await mkdir(dirname(target), { recursive: true }); await cp(join(from, ...f.path.split('/').filter(Boolean)), target); } };
 /**

@@ -10,8 +10,18 @@ left.forEach((n, i) => { pins[n] = { x: 12, y: top + i * step, side: 'left', lab
 right.forEach((n, i) => { pins[n] = { x: width - 12, y: top + i * step, side: 'right', label: n.split('.')[0] }; });
 pins.D0 = { x: 162, y: 402, side: 'right', label: 'D0', hidden: true };   // only the BOOT button is on this pin
 
+/** Real hardware mode: how the flash memory of 4 MB is shared between the program and its files. The names are from the menu "Partition Scheme" of
+ *  the Arduino IDE. Behind them: the table of the ESP32 package, and the most bytes for the program. */
+export const schemes = {
+  'Default 4MB with spiffs (1.2MB APP/1.5MB SPIFFS)': ['default', 0x140000],
+  'Default 4MB with ffat (1.2MB APP/1.5MB FATFS)': ['default_ffat', 0x140000],
+  'Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)': ['min_spiffs', 0x1E0000],
+  'No OTA (2MB APP/2MB SPIFFS)': ['no_ota', 0x200000],
+  'Huge APP (3MB No OTA/1MB SPIFFS)': ['huge_app', 0x300000]
+};
+
 export default {
-  type: 'board', label: 'ESP32 DevKit V1', group: null, size: [width, 482], pins, props: {}, input: { boot: false },
+  type: 'board', label: 'ESP32 DevKit V1', group: null, size: [width, 482], pins, props: { scheme: { label: 'Partition Scheme', options: Object.keys(schemes) } }, input: { boot: false },
   solve(c, p) {
     const plus = p.volts ?? 3.3;   // less with an empty battery, see server/faults.mjs
     c.resistor('GND.1', 'GND.2', 0.01);

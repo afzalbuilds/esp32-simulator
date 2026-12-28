@@ -10,19 +10,20 @@ const names = { '1800': 'Generic Access', '180a': 'Device Information', '180d': 
 const short = uuid => uuid.endsWith('-0000-1000-8000-00805f9b34fb') ? uuid.startsWith('0000') ? uuid.slice(4, 8) : uuid.slice(0, 8) : uuid;
 
 export class Phone {
-  /** session: gives send(line), mask(text), cover(buffer), changed(), number */
+  /** session: gives send(line), mask(text), cover(buffer), pieces(show), changed(), number */
   constructor(session) { this.session = session; this.phoneAddress = `5e:4d:3c:2b:1a:${String(session.number).padStart(2, '0')}`; this.near = -48; this.visible = true; this.reset(); }
   /** The board starts again. */
   reset() {
     this.stopScan();
     boards.delete(this.address);
+    const n = this.session.number, two = v => v.toString(16).padStart(2, '0');
+    this.address = `02:5a:5e:00:${this.session.real?.() ? `00:${two(n + 2)}` : `02:${two(n)}`}`;   // the same that BLEDevice::getAddress() says on the board
     if (this.peer) this.leave();
     for (const [id, client] of this.guests || []) client.send(`o ${id}`);
     this.guests = new Map();   // boards that are connected to this board: connection → their phone object
-    this.adverts = null; this.services = new Map(); this.characteristics = new Map(); this.serial = null; this.link = null; this.code = null; this.chat = ''; this.note = '';
+    this.adverts = null; this.services = new Map(); this.characteristics = new Map(); this.serial = null; this.link = null; this.code = null; this.chat = ''; this.hear = null; this.note = '';
     this.sending = [];
   }
-  get address() { return `02:5a:5e:00:${String(this.session.number).padStart(2, '0')}:02`; }
   send(line) { this.session.send(`b ${line}`); }
 
   /** From the sketch. */
@@ -40,11 +41,12 @@ export class Phone {
       if (x && this.link?.id === +a) { x.value = this.session.cover(Buffer.from(c === '-' ? '' : c, 'hex')); x.count++; x.asked = false; }
     }
     else if (kind === 'w') this.guests.get(+a)?.send(line);
+    else if (kind === 'D') this.ready(+a);
     else if (kind === 'k') { const guest = this.guests.get(+a); if (guest) { guest.send(`o ${a}`); guest.peer = null; this.guests.delete(+a); } else if (this.link?.id === +a) { this.link = null; this.note = 'The board ended the connection.'; } }
     else if (kind === 'C') { this.serial = { name: text(a), pin: b === '1' }; }
     else if (kind === 'c') { this.serial = null; if (this.link?.kind === 'serial') { this.link = null; this.note = 'Bluetooth Serial is off.'; } }
     else if (kind === 'T' && a === undefined) { if (this.link) this.link.open = true; this.code = null; }   // now the board has the connection
-    else if (kind === 'T') { this.chat = (this.chat + this.session.mask(this.decoder.decode(Buffer.from(a, 'hex'), { stream: true }))).slice(-20000); }
+    else if (kind === 'T') this.hear?.(this.decoder.decode(Buffer.from(a, 'hex'), { stream: true }));
     else if (kind === 'K') { if (this.link?.kind === 'serial') { this.link = null; this.code = null; this.note = this.serial?.pin ? 'The board did not accept the connection. Check the PIN.' : 'The board ended the connection.'; } }
     else if (kind === 'P') this.code = a;
     else if (kind === '?') { if (a === '1') this.scan(); else this.stopScan(); }
@@ -74,12 +76,18 @@ export class Phone {
     const other = boards.get(address);
     if (!other?.adverts?.connectable) return this.send('E -');
     const id = ++connections;
-    for (const s of other.services.values()) this.send(`G S ${s.line}`);
-    for (const c of other.characteristics.values()) this.send(`G H ${c.line}`);
     this.peer = { id, phone: other };
     other.guests.set(id, this); other.adverts = null; boards.delete(address);   // a board stops advertising when somebody is connected
     other.send(`O ${id} ${this.address} 517`); other.session.changed();
-    this.send(`E ${id}`);
+    if (!other.session.real?.()) other.ready(id);   // the real firmware must be asked for its table first. Then it says "D"
+  }
+  /** Another board, which is connected to this one, gets the table of this board. */
+  ready(id) {
+    const guest = this.guests.get(id);
+    if (!guest) return;
+    for (const s of this.services.values()) guest.send(`G S ${s.line}`);
+    for (const c of this.characteristics.values()) guest.send(`G H ${c.line}`);
+    guest.send(`E ${id}`);
   }
   leave() { const p = this.peer; if (!p) return; this.peer = null; p.phone.guests.delete(p.id); p.phone.send(`o ${p.id}`); }
 
@@ -94,6 +102,7 @@ export class Phone {
       this.send(`O ${this.link.id} ${this.phoneAddress} 517`);
     } else if (what === 'connect' && kind === 'serial' && this.serial) {
       this.link = { kind: 'serial', name: this.serial.name, open: false }; this.chat = ''; this.decoder = new TextDecoder();
+      const chat = this.link; this.hear = this.session.pieces(t => { if (this.link === chat) { this.chat = (this.chat + t).slice(-20000); this.session.changed(); } });
       this.send(`T 1 ${this.phoneAddress} ${hexOf(String(pin || ''))}`);
     } else if (what === 'disconnect' && this.link) { this.send(this.link.kind === 'ble' ? `o ${id}` : 'T 0'); this.link = null; this.code = null; }
     else if (what === 'say' && this.link?.kind === 'serial') this.send(`t ${hexOf(String(value).slice(0, 500))}`);

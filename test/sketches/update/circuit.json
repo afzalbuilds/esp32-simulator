@@ -1,0 +1,13 @@
+{
+  "title": "A new firmware over Wi-Fi",
+  "about": "The board writes it into the second place of its flash memory and starts it.",
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "board",
+      "x": 400,
+      "y": 60
+    }
+  ],
+  "wires": []
+}

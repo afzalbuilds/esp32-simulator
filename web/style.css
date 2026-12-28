@@ -28,7 +28,8 @@ h1 { font-size: 22px; font-weight: 700; margin-right: 10px; white-space: nowrap;
 #status { margin-left: auto; font-weight: 600; display: flex; align-items: center; gap: 9px; white-space: nowrap; }
 #status i { width: 13px; height: 13px; border-radius: 50%; background: #98a5a0; }
 #status.running i { background: #2bb35d; } #status.building i { background: var(--hint-line); } #status.sleeping i { background: #6b5fc7; } #status.error i { background: var(--stop); }
-.run { display: flex; gap: 10px; }
+.run { display: flex; gap: 10px; align-items: center; }
+.real { font-weight: 600; white-space: nowrap; margin: 0 4px 0 12px; } .real:has(:disabled) { color: var(--soft); } #real-now { color: var(--soft); font-weight: 500; }
 #run { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 122px; background: var(--go); color: #fff; font-size: 19px; padding: 8px 20px; }
 #run svg { width: 18px; height: 18px; fill: currentColor; } #run path { d: path("M4 2l14 8-14 8z"); }
 #run.stop { background: var(--stop); } #run.stop path { d: path("M3 3h14v14H3z"); }
@@ -65,6 +66,8 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 #zoom { grid-area: 2 / 1; place-self: end; display: flex; margin: 0 14px 12px 0; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 #zoom button { background: none; border-radius: 0; padding: 5px 12px; font-size: 16px; color: var(--soft); } #zoom button:hover { background: var(--mat); color: var(--ink); } #zoom [data-zoom=fit] { min-width: 72px; border: solid var(--line); border-width: 0 1px; }
 #inspector, #inspector form { display: flex; align-items: center; gap: 16px; } #inspector select { width: 7.4em; } #inspector label { white-space: normal; line-height: 1.15; } #inspector form { gap: 8px; } #inspector h3 { margin: 0; font-size: 18px; } #inspector label { display: flex; align-items: center; gap: 8px; } #inspector input { width: 130px; } #inspector input[inputmode] { width: 72px; } #inspector .bad { color: var(--stop); }
+/* The board has more settings in real hardware mode, and the names of the partition schemes are long. So they begin beside the button "Add part". */
+#inspector:not([hidden]):has([data-prop=scheme]) { display: contents; } #inspector label:has([data-prop=scheme]) { min-width: 0; white-space: nowrap; } #inspector [data-prop=scheme] { width: 330px; min-width: 0; text-overflow: ellipsis; }
 #hints { display: grid; gap: 6px; padding: 0 12px; } #hints:not(:empty) { padding: 0 12px 10px; }
 #hints p { background: var(--hint); border: 1px solid var(--hint-line); border-radius: 9px; padding: 9px 8px 9px 14px; font-size: 17px; font-weight: 500; display: flex; gap: 10px; align-items: start; }
 #hints button { background: none; padding: 0 8px; font-size: 20px; line-height: 1.1; margin-left: auto; }
@@ -92,6 +95,13 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 .places p { display: flex; align-items: center; gap: 10px; min-height: 38px; } .places p.open { background: #1c2b33; border-radius: 8px; } .places [data-look] { flex: 1; min-width: 0; text-align: left; background: none; font: 17px var(--mono); overflow: hidden; text-overflow: ellipsis; } .places [data-look]:hover { text-decoration: underline; } #paper { flex: 1; margin: 0; padding: 10px 14px; overflow: auto; background: #0b1216; border-radius: 8px; font: 17px/25px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 #view-libraries p[data-library] { display: flex; align-items: center; gap: 10px; min-height: 42px; border-bottom: 1px solid #22323a; } #view-libraries p span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #view-libraries i { font-style: normal; color: #c3d0d4; margin-left: 10px; } #work { margin-bottom: 6px; }
 
+/* The window of real hardware mode */
+dialog { width: min(780px, calc(100vw - 40px)); border: 1px solid var(--line); border-radius: 14px; padding: 24px 28px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 60px #0006; } dialog::backdrop { background: rgb(16 25 30 / .5); }
+dialog h2 { font-size: 24px; margin-bottom: 8px; } dialog p { margin: 0 0 12px; } dialog p:empty { display: none; } dialog .bad { color: var(--stop); font-weight: 600; }
+#real-list { list-style: none; margin: 0 0 14px; padding: 0; border-top: 1px solid var(--line); } #real-list li { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 9px 0; border-bottom: 1px solid var(--line); } #real-list small { grid-column: 1 / 3; color: var(--soft); font-size: 15px; } #real-list span { font-weight: 600; } #real-list .there span { color: var(--go); }
+#real-bar { width: 100%; height: 14px; accent-color: var(--go); margin-bottom: 4px; } #real-text { min-height: 1.4em; font-variant-numeric: tabular-nums; }
+.buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; } .go { background: var(--go); color: #fff; }
+
 /* The drawing */
 .part { cursor: grab; } .part.selected > .frame { stroke: var(--focus); stroke-width: 2.5; stroke-dasharray: 7 5; }
 .frame { fill: transparent; stroke: none; }
@@ -115,10 +125,10 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 #circuit g:focus { outline: none; } #circuit.keys g:focus { outline: 3px solid var(--focus); }
 /* The state of the Wi-Fi gets a second line in the same row, with room for the longest text. So nothing moves when it changes. */
 @media (max-width: 1900px) { #wifi-now { display: block; } #wifi-state { min-width: 9.2em; } #serial .tools .wide { display: none; } }
-@media (max-width: 1660px) { .picker select { width: 270px; } #about { font-size: 15px; } #tools, #router, #inspector { gap: 12px; } #rssi { width: 60px; } #inspector:has(label ~ label) h3 { max-width: 7em; white-space: normal; line-height: 1.15; } }
+@media (max-width: 1660px) { .picker select { width: 270px; } #about { font-size: 15px; } #tools, #router, #inspector { gap: 12px; } #rssi { width: 60px; } #inspector [data-prop=scheme] { width: 270px; } #inspector:has(label ~ label) h3 { max-width: 7em; white-space: normal; line-height: 1.15; } }
 @media (max-width: 1500px) { :root { font-size: 15px; } #editor pre, #editor textarea { font-size: 16px; line-height: 25px; } #log { font-size: 16px; line-height: 23px; } .picker select { width: 230px; } #about { font-size: 14px; } #tools { padding: 6px 10px; } #tools, #router, #inspector { gap: 6px 10px; } #rssi-text { width: 66px; } #inspector h3 { font-size: 16px; } #inspector input[inputmode] { width: 56px; } #parts { width: 740px; } #views button { padding: 8px 10px; } #serial .bar { min-height: 52px; padding: 7px 10px; } #serial .tools { gap: 8px; } }
 @media (max-width: 1900px) { #serial .tools .long { display: none; } }
 @media (max-width: 1660px) { #views .wide { display: none; } }
-@media (max-width: 1340px) { #views button { padding: 8px 9px; } #about { display: none; } #tools { padding: 6px 8px; } #tools, #router, #inspector { gap: 6px 8px; } #rssi { width: 40px; } }
+@media (max-width: 1340px) { #views button { padding: 8px 9px; } #about { display: none; } #tools { padding: 6px 8px; } #tools, #router, #inspector { gap: 6px 8px; } #rssi { width: 40px; } #inspector [data-prop=scheme] { width: 230px; } }
 @media (max-width: 1279px) { #router, #inspector { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .turning { animation-duration: 4s; } }

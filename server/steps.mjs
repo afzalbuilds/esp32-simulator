@@ -125,6 +125,7 @@ export const kinds = {
   async phone(b, { phone }, within) {
     if (typeof phone === 'string') return b.until(() => JSON.stringify(b.s.phone.view).includes(phone), within, () => `the phone does not show "${phone}", only ${JSON.stringify(b.s.phone.view)}`);
     if (phone.what === 'connect') await b.until(() => b.s.phone.view.finds.some(f => f.kind === phone.kind), within, () => `the phone finds nothing of the kind ${phone.kind}`);
+    if (phone.uuid) await b.until(() => [...b.s.phone.characteristics.values()].some(c => c.uuid.includes(phone.uuid)), within, () => `the phone sees no value ${phone.uuid}, only ${names([...b.s.phone.characteristics.values()].map(c => c.uuid))}`);   // real firmware must be asked for its values
     b.s.phone.do(phone);
   },
   /** Somebody opens the web page of the board, or sends it a form or a file. */
@@ -153,7 +154,7 @@ export const kinds = {
   async file(b, step, within) {
     const [place, ...path] = String(step.file).split('/');
     let text = null;
-    await b.until(async () => { text = await getFile(b.s.project, place, path.join('/')).then(String, () => null); return text !== null && text.includes(step.has ?? ''); }, within, () => text === null ? `there is no file ${step.file} on the board` : `${step.file} contains ${JSON.stringify(text.slice(0, 200))}`);
+    await b.until(async () => { text = await getFile(b.s.store || b.s.project, place, path.join('/')).then(String, () => null); return text !== null && text.includes(step.has ?? ''); }, within, () => text === null ? `there is no file ${step.file} on the board` : `${step.file} contains ${JSON.stringify(text.slice(0, 200))}`);
     return text;
   }
 };
@@ -164,7 +165,7 @@ async function openedDoor(b, step, within) {
 }
 
 /** The words that can stand next to the name of a step. */
-const details = new Set(['within', 'for', 'after', 'is', 'above', 'below', 'to', 'keep', 'area', 'at', 'led', 'has', 'status', 'form', 'upload', 'user', 'browser', 'port', 'protocol', 'send', 'board', 'how', 'by']), times = ['within', 'for', 'after', 'pause'];
+const details = new Set(['within', 'for', 'after', 'is', 'above', 'below', 'to', 'keep', 'area', 'at', 'led', 'has', 'status', 'form', 'upload', 'user', 'browser', 'port', 'protocol', 'send', 'board', 'how', 'by', 'real']), times = ['within', 'for', 'after', 'pause'];
 /** What is wrong with the form of a step, or ''. longest: the most milliseconds that one step may take. */
 export function badStep(step, { more = [], longest = 6e5 } = {}) {
   const all = [...Object.keys(kinds), ...more];
@@ -180,6 +181,7 @@ export function badStep(step, { more = [], longest = 6e5 } = {}) {
   if (['wait', 'never', 'part', 'pin', 'hint', 'set', 'press', 'pulse', 'type', 'visit', 'socket', 'file', 'cut', 'break', 'repair'].includes(named[0]) && (typeof step[named[0]] !== 'string' || !step[named[0]]) && !(named[0] === 'pin' && typeof step.pin === 'number')) return `${named[0]} needs a text`;
   const how = Object.values(ways).flatMap(Object.keys);
   if ('how' in step && !(named[0] === 'break' && how.includes(step.how))) return named[0] === 'break' ? `"how" is one of: ${names(how)}` : '"how" belongs to break';
+  if (step.real && (typeof step.real !== 'object' || Array.isArray(step.real))) return '"real" has the words that are different in real hardware mode, or it is false: then this mode leaves the step out';
   return '';
 }
 
@@ -187,10 +189,12 @@ export function badStep(step, { more = [], longest = 6e5 } = {}) {
 export async function runSteps(boards, steps, { more = {}, read = () => {} } = {}) {
   const all = { ...kinds, ...more };
   let n = 0;
-  for (const step of steps) {
+  for (const plain of steps) {
     n++;
     try {
-      const kind = Object.keys(all).find(k => k in step), b = boards[(step.board || 1) - 1];
+      const b = boards[(plain.board || 1) - 1], real = !!b?.s.real;
+      if (real && plain.real === false) continue;
+      const step = real && plain.real ? { ...plain, ...plain.real } : plain, kind = Object.keys(all).find(k => k in step);   // the real chip is not perfect, for example its analog inputs. docs/REAL-HARDWARE.md
       if (!kind) throw new Error(`unknown step ${JSON.stringify(step)}. A step has one of these names: ${names(Object.keys(all))}`);
       if (!b) throw new Error(`there is no board ${step.board} in this test`);
       b.look();
@@ -206,9 +210,9 @@ export const casesOf = test => Array.isArray(test?.tests) ? test.tests.map((t, i
 
 /**
  * Builds a project, starts it and does the steps of its test. Returns { ok, steps, seconds } or { ok: false, error, step }, or { skipped } when a library is missing.
- * Kind: another class of board. made(boards): before the start. after(boards): a last look when all steps were good, it may throw. more: other kinds of steps. fresh: the memory of the board and its cards are empty at the start.
+ * Kind: another class of board. made(boards): before the start. after(boards): a last look when all steps were good, it may throw. more: other kinds of steps. fresh: the memory of the board and its cards are empty at the start. keep: the next test needs the same program.
  */
-export async function runTest({ id, name = id, Kind = Board, project, source, test, more, made = () => {}, after = () => {}, fresh = false }) {
+export async function runTest({ id, name = id, Kind = Board, project, source, test, more, made = () => {}, after = () => {}, fresh = false, keep = false }) {
   const steps = test?.steps;
   if (!Array.isArray(steps) || !steps.length) return { ok: false, error: 'test.json has no steps' };
   const boards = Array.from({ length: Math.min(4, test.boards || 1) }, (_, i) => { const n = i ? `-${i + 1}` : ''; return new Kind(`${id}${n}`, { ...project, name: `${name}${n}` }, source); });
@@ -226,5 +230,5 @@ export async function runTest({ id, name = id, Kind = Board, project, source, te
   } catch (e) {
     if (e.missing) return { ok: false, skipped: `not tested, library missing: ${e.missing.join(', ')}`, missing: e.missing };
     return { ok: false, error: `step ${e.step || 0}: ${e.message}${hints()}`, step: e.step || 0, errors: e.errors, log: boards.map(b => b.log.slice(-2000)).join('\n') };
-  } finally { for (const b of boards) b.s.close(); for (const server of servers) server.close(); }
+  } finally { for (const b of boards) b.s.close(keep); for (const server of servers) server.close(); }
 }

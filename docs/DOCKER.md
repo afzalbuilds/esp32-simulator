@@ -75,8 +75,15 @@ Now there is a folder `simulator-data` next to it:
 | `simulator-data/projects` | Your projects. Make a copy of it from time to time |
 | `simulator-data/secrets` | The file for your keys, `arduino_secrets.h`. See [Your keys](USE.md#your-keys) |
 | `simulator-data/libraries` | Libraries that you installed. You can also put the folder of a library here |
+| `simulator-data/engine` | Only with [real hardware mode](REAL-HARDWARE.md): its download, 1.4 GB |
 
 `docker compose down` stops it. `docker compose pull` and then `docker compose up -d` updates it.
+
+## Real hardware mode
+
+The switch **Real hardware** at the top of the page works here too. The first time, it downloads about 480 MB, after it asked you. It is not in the image, because the image would then be nearly four times as big. The files need 1.4 GB in your storage `esp32-simulator`, in the folder `engine`, and they stay there when you update. [Real hardware mode](REAL-HARDWARE.md) explains what it is good for.
+
+It was tested in the image for ARM, on a Mac. The image for Intel and AMD is **not tested** with it yet.
 
 ## Your keys, without a folder
 

@@ -1,0 +1,13 @@
+{
+  "title": "Keys as in Arduino Cloud",
+  "about": "The sketch uses the names of its keys, and has no include line for them.",
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "board",
+      "x": 400,
+      "y": 60
+    }
+  ],
+  "wires": []
+}

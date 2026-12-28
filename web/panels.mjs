@@ -91,10 +91,10 @@ export function makePanels(sim) {
   // ---------- files of the board ----------
   const place = $('#view-files');
   let shown = '', open = null;
-  const address = (p, path) => `/api/file?project=${encodeURIComponent(sim.project().name)}&place=${p}&path=${encodeURIComponent(path)}`;
+  const board = () => `project=${encodeURIComponent(sim.project().name)}&session=${sim.session}`, address = (p, path) => `/api/file?${board()}&place=${p}&path=${encodeURIComponent(path)}`;
   async function files(force = false) {
     if (view !== 'files') return;
-    const code = Object.values(sim.project().files).join('\n'), list = await fetch(`/api/files?project=${encodeURIComponent(sim.project().name)}`).then(r => r.json()).catch(() => []);
+    const code = Object.values(sim.project().files).join('\n'), list = await fetch(`/api/files?${board()}`).then(r => r.json()).catch(() => []);
     const places = [...list.filter(p => p.place.startsWith('sd-') ? sim.cards().includes(p.place.slice(3)) : code.includes(p.label) || p.files.length && !/SPIFFS|LittleFS|FFat/.test(code))];
     for (const [id, label] of [['littlefs', 'LittleFS'], ['spiffs', 'SPIFFS'], ['ffat', 'FFat'], ...sim.cards().map(c => [`sd-${c}`, 'Memory card'])]) if (!places.some(p => p.place === id) && (id.startsWith('sd-') || code.includes(label))) places.push({ place: id, label, files: [] });
     const text = JSON.stringify([places, open]);

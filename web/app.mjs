@@ -2,6 +2,7 @@ import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
+import { makeReal } from '/web/real.mjs';
 
 const $ = s => document.querySelector(s), svg = $('#circuit');
 // With "?board=…" the page watches the board of an AI agent, see docs/MCP.md. Then the project comes from there, and the page never sends its own.
@@ -17,7 +18,10 @@ async function api(action, data = {}) {
 }
 const quiet = (action, data) => api(action, data).catch(e => hint(e.message));
 const isOn = () => status === 'running' || status === 'sleeping', isBusy = () => isOn() || status === 'building';
-const panels = makePanels({ api, quiet, hint, project: () => project, running: isOn, cards: () => [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id) }), { print } = panels;
+const panels = makePanels({ api, quiet, hint, session, project: () => project, running: isOn, cards: () => [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id) }), { print } = panels;
+const real = makeReal({ api, hint, changed: () => { address(); inspect(); } });
+/** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
+function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
 
 // ---------- faults on purpose, see server/faults.mjs ----------
 let broken = {};
@@ -144,7 +148,7 @@ function refresh(it) {
     }
   }
 }
-const circuit = () => ({ title: project.circuit.title, about: project.circuit.about, parts: [...items.values()].map(({ part: p }) => ({ id: p.id, type: p.type, x: Math.round(p.x), y: Math.round(p.y), ...(Object.keys(p.props).length ? { props: p.props } : {}), ...(Object.keys(p.input).length ? { input: p.input } : {}) })), wires });
+const circuit = () => ({ title: project.circuit.title, about: project.circuit.about, parts: [...items.values()].map(({ part: p }) => ({ id: p.id, type: p.type, x: Math.round(p.x), y: Math.round(p.y), ...(Object.values(p.props).some(v => v !== undefined) ? { props: p.props } : {}), ...(Object.keys(p.input).length ? { input: p.input } : {}) })), wires });
 // Undo: every change of the drawing is one step.
 let past = [], undone = [], last = '';
 function remember() { const now = JSON.stringify(circuit()); saved = false; if (now === last) return; past.push(last); if (past.length > 80) past.shift(); undone = []; last = now; }
@@ -161,7 +165,8 @@ function inspect() {
   const box = $('#inspector'), it = selected?.part && items.get(selected.part);
   for (const e of svg.querySelectorAll('.part')) e.classList.toggle('selected', e.dataset.part === selected?.part);
   if (it?.part.type === 'board') {
-    box.innerHTML = '<h3>ESP32 board</h3><button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>' + faultList('power', 'Power', 'good', ['low']) + '<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip</button>' + faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow']);
+    const { scheme } = parts.board.props;
+    box.innerHTML = `<h3>ESP32 board</h3>${real.on() ? `<label>${esc(scheme.label)}<select data-prop="scheme">${scheme.options.map(o => `<option${o === it.part.props.scheme ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>` : ''}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>` + faultList('power', 'Power', 'good', ['low']) + '<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip</button>' + faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow']);
   } else if (it) {
     const kind = parts[it.part.type];
     box.innerHTML = `<h3>${esc(kind.label)}</h3>${kind.sends ? `<form data-sends="${kind.sends}"><input autocomplete="off" aria-label="Text to send" placeholder="Text to send"><button class="quiet">Send</button></form>` : ''}${Object.entries(kind.props).map(([k, s]) => `<label>${esc(s.label)}${s.options ? `<select data-prop="${k}">${s.options.map(o => `<option${o === String(it.part.props[k]) ? ' selected' : ''}>${o}</option>`).join('')}</select>` : `<input data-prop="${k}" value="${esc(it.part.props[k])}"${typeof s.value === 'number' ? ' inputmode="decimal"' : ''}>`}</label>`).join('')}${faultList(it.part.id, 'Fault', 'none', ['silent', 'loose', ...(Object.keys(it.part.input).length ? ['stuck'] : []), ...(/data-(slide|pad)=/.test(kind.draw(it.part)) ? ['noisy'] : [])])}<button class="quiet bad" data-delete>Remove part</button>`;
@@ -178,6 +183,7 @@ $('#inspector').addEventListener('change', e => {
   if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
   if (e.target.dataset.prop && it) { it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value; drawAll(false); }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
+  if (e.target.dataset.prop === 'scheme' && isOn()) hint('The next Start uses the new Partition Scheme.');
   circuitChanged();
 });
 $('#inspector').addEventListener('click', e => { if ('delete' in e.target.dataset) removeSelected(); if ('dip' in e.target.dataset) quiet('fault', { what: 'power', how: 'dip' }); if ('erase' in e.target.dataset) { quiet('erase'); hint('The flash memory is empty now.'); } });
@@ -378,20 +384,25 @@ function hint(text) {
   s.textContent = text; b.textContent = '×'; b.ariaLabel = 'Close'; b.onclick = () => p.remove(); p.append(s, b); $('#hints').append(p);
   while ($('#hints').children.length > 3) $('#hints').firstChild.remove();
 }
+let began = 0;
+setInterval(() => { if (status === 'building' && real.on()) $('#status span').textContent = `Building… ${Math.round((Date.now() - began) / 1000)} s`; }, 500);   // the real compiler does not say how far it is
 const statusText = { stopped: 'Stopped', building: 'Building…', running: 'Running', sleeping: 'Deep sleep', error: 'Not started' };
 function setStatus(s) {
   status = s;
   $('#status').className = s; $('#status span').textContent = statusText[s];
-  $('#run').className = isBusy() ? 'stop' : ''; $('#run span').textContent = isBusy() ? 'Stop' : 'Start'; $('#restart').disabled = !isOn();
+  $('#run').className = isBusy() ? 'stop' : ''; $('#run span').textContent = isBusy() ? 'Stop' : 'Start'; $('#restart').disabled = !isOn(); real.lock(isBusy());
+  if (s === 'building') began = Date.now();
   if (!isOn()) beep(0);
   for (const it of items.values()) refresh(it);
 }
+/** The two numbers that the Arduino IDE shows, too. Only the real firmware has them. */
+const uses = sizes => { const part = ([n, most]) => `${n} bytes (${Math.round(n / most * 100)} %)`; return sizes?.text && sizes.data ? `The sketch uses ${part(sizes.text)} of the place for the program, and ${part(sizes.data)} of the memory.\n` : ''; };
 const handle = {
   status: e => setStatus(e.status),
-  progress: e => { if (status === 'building') $('#status span').textContent = e.count ? `Building… ${e.count} files` : 'Building…'; },
-  build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- Built in ${e.seconds.toFixed(1)} seconds ---\n${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
+  progress: e => { if (status === 'building' && !real.on()) $('#status span').textContent = e.count ? `Building… ${e.count} files` : 'Building…'; },
+  build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- ${e.same ? 'Nothing has changed, so the firmware is ready' : `${real.on() ? 'The real firmware was built' : 'Built'} in ${e.seconds.toFixed(1)} seconds`} ---\n${uses(e.sizes)}${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
   project: e => { if (!saved) return hint('The agent has changed this project. This window still shows your version, because it is not saved.'); events.close(); fillPicker().then(() => openProject(e.folder, e.name)); },
-  serial: e => print(e.text), hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text),
+  serial: e => print(e.text), hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text), real: e => real.show(e),
   state: e => {   // only the parts that changed are in it
     for (const [id, s] of Object.entries(e.parts)) {
       const it = items.get(id);
@@ -403,7 +414,7 @@ const handle = {
     const board = [...items.values()].find(i => i.part.type === 'board');
     if (board) { board.part.levels = isOn() ? e.levels : {}; refresh(board); }
     beep(isOn() ? Math.max(0, ...[...items.values()].map(i => i.part.view.hz || 0)) : 0);
-    showNetwork(e); showFaults(e.faults);
+    showNetwork(e); showFaults(e.faults); if (watching) real.follow(e.real);
     if (document.activeElement !== $('#rssi')) $('#rssi').value = e.router.rssi;
     $('#wifi-on').checked = e.router.on; $('#internet-on').checked = e.router.internet; $('#rssi-text').textContent = `−${Math.abs(e.router.rssi)} dBm`;
     if (e.phone) panels.phone(e.phone);
@@ -429,7 +440,7 @@ if (!watching) listen();   // else after the parts are drawn: the first message 
 $('#run').addEventListener('click', () => {
   if (isBusy()) return quiet('stop');
   panels.empty(); $('#hints').replaceChildren(); audio ??= new AudioContext();
-  selected = null; drawWires(); inspect(); setStatus('building'); quiet('run', { folder: project.folder, files: project.files, circuit: circuit() });
+  selected = null; drawWires(); inspect(); setStatus('building'); quiet('run', { folder: project.folder, files: project.files, circuit: circuit(), real: real.on() });
 });
 $('#restart').addEventListener('click', () => quiet('restart'));
 $('#wifi-on').addEventListener('change', e => quiet('router', { change: { on: e.target.checked } }));
@@ -475,7 +486,7 @@ async function openProject(folder, name) {
   project = await r.json(); selected = null; saved = true;
   items = new Map(project.circuit.parts.map(p => [p.id, { part: create(p) }])); wires = project.circuit.wires;
   $('#project').value = `${folder}/${name}`; document.title = `${project.circuit.title || name} – ESP32 Simulator`;
-  history.replaceState(null, '', `?${folder === 'projects' ? 'project' : 'example'}=${name}${watching ? `&board=${watching}` : ''}`);
+  address();
   panels.empty(); $('#hints').replaceChildren(); problems([], '');
   $('#about').textContent = $('#about').title = project.circuit.about || ''; if (project.circuit.about) print(`${project.circuit.about}\n`, 'said');
   showFile(Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();
@@ -486,3 +497,4 @@ async function openProject(folder, name) {
 $('#project').addEventListener('change', e => { const [folder, name] = e.target.value.split('/'); if (watching && leave()) { location.search = `?${folder === 'projects' ? 'project' : 'example'}=${name}`; return; } if (!leave()) { $('#project').value = `${project.folder}/${project.name}`; return; } openProject(folder, name); });
 const all = await fillPicker(), query = new URLSearchParams(location.search);
 await openProject(query.has('project') ? 'projects' : 'examples', query.get('project') || query.get('example') || all.examples[0].name);
+if (query.has('real') && !watching) real.ask();

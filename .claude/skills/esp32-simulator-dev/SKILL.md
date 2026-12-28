@@ -16,7 +16,9 @@ The simulator lets a beginner run an ESP32 sketch without a board, and lets a te
 4. The server solves the circuit: which pin, wire and part has which voltage. It keeps running when the browser tab is in the background.
 5. The browser only draws and sends mouse actions.
 
-It is **not** an emulator: the machine code is not ESP32 code. Say so wherever a reader could think otherwise. `DECISION.md` has the reasons and the alternatives.
+This usual way is **not** an emulator: the machine code is not ESP32 code. Say so wherever a reader could think otherwise. `DECISION.md` has the reasons and the alternatives.
+
+**Real hardware mode** is the second way, and an extra: arduino-cli makes the real firmware, and an emulated chip runs it (`server/real/`). It takes the place of the compiled sketch and speaks the same lines, so the circuit, the parts and the page do not know the difference. Read `docs/REAL-HARDWARE.md` first.
 
 ## Map
 
@@ -26,6 +28,7 @@ It is **not** an emulator: the machine code is not ESP32 code. Say so wherever a
 | `server/` | Build, run, circuit solver, network bridge, HTTP. Node built-in modules only. `explain.mjs` translates usual errors of old code, `visitor.mjs` leads a browser to the web page of a board |
 | `server/mcp.mjs`, `agent.mjs`, `projects.mjs`, `steps.mjs` | For AI agents: the protocol, the tools, the safe way to the files, and the steps of a test, which `test/run.mjs` uses as well. See `docs/MCP.md` |
 | `runtime/` | C++ headers and sources that replace the ESP32 core. `runtime/compat/<library>.h` is read before the files of that library, for the few that need help |
+| `server/real/` | Real hardware mode: installation, firmware, the emulated chip, and its own models of sensors, memory card and phone. `docs/REAL-HARDWARE.md` lists the files |
 | `parts/` | One file per part: electrical model and drawing together |
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
 | `server/faults.mjs`, `inputs.mjs` | Faults on purpose: what can break and how, and what a hand can set. The steps, the page and AI agents use them |
@@ -33,7 +36,7 @@ It is **not** an emulator: the machine code is not ESP32 code. Say so wherever a
 | `examples/` | One folder per example: `sketch.ino`, `circuit.json`, `test.json` |
 | `test/` | Runs every example for real and checks the result. `test/sketches/` has more sketches, only for tests |
 | `Dockerfile`, `docker-compose.yml`, `server/container.sh` | The image for Docker Hub. See `docs/DOCKER.md` |
-| `libraries/`, `secrets/`, `projects/`, `local/` | Git-ignored. Downloads, keys, the user's own work, private notes |
+| `libraries/`, `secrets/`, `projects/`, `local/`, `engine/` | Git-ignored. Downloads, keys, the user's own work, private notes, the programs for real hardware mode |
 
 ## Rules that are easy to break
 
@@ -92,6 +95,14 @@ A green test shows that the logic works. It does not show that a wire ends on th
 
 Read [references/arduino-cloud.md](references/arduino-cloud.md) first. Test with placeholder keys: a refused login by the server is a **pass**, because it proves DNS, TLS and MQTT.
 
+### Work on real hardware mode
+
+1. A part that only needs levels, voltages, I2C, SPI or a serial port works there without a change. A sensor with exact times needs a second model in `server/real/sensors.mjs`, in the clock of the chip.
+2. The line protocol in `runtime/src/sim.h` is for both ways. A new line there also needs an answer in `server/real/core.mjs`.
+3. Test both ways: `node test/run.mjs NAME` and `node test/run.mjs --real NAME`. When a value is really different on the chip, write it into the step: `"real": { "above": 2.4 }`. Do not make the test softer for both.
+4. The chip program is one file, and its checksum is in `server/real/downloads.json`. Change it only together with a new release that has the program, its license and all our changes to `esp32sim`.
+5. Every download is named in the page with its size, its source and its license before it starts. Nothing is loaded without a click.
+
 ### Work on the page
 
 Read [references/page-design.md](references/page-design.md) first. The page is recorded at 1920x1080 and watched on phones.
@@ -110,17 +121,19 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | `restart`, `erase`, `run`, `pause` | Restarts the board, deletes its flash, starts the sketch again, waits |
 | `visit`, `socket`, `file` | Opens the web page of the board (`browser`: like a real browser), opens a WebSocket, looks into a file in the flash or on the card |
 | `arrives`, `dashboard` | A value that came to the stand-in for Arduino Cloud, or that somebody changes there |
+| `fails`, `warns`, `scheme` | The sketch must not compile, and the reason. A warning of the compiler. Another partition scheme for real hardware mode |
 
 | Command | For |
 |---|---|
 | `node test/run.mjs <names>` | Only these examples and sketches. Without names, everything |
+| `node test/run.mjs --real` | The same in real hardware mode, and the tests with the chip (`test/chip.mjs`, `test/chip-tools.mjs`, `test/faults.test.mjs`). It needs that mode to be installed, and about ten minutes |
 | `… --memory`, `… --threads` | Looks for wrong use of memory, and for tasks that disturb each other. Run `--threads` in the Linux container: a Mac does not see two locks that wait for each other. Two small tests always fail then, because they make a mistake on purpose: a missing `loop()` and a crash |
 | `docker build -t esp32-simulator .`, then `docker run --rm esp32-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
 | `SIMULATOR_ADDRESS=http://localhost:8032 node --test test/page.test.mjs` | Tests the page of a simulator that is already running, for example in a container |
 
 Rules:
 - Wait for a condition with a time limit, never for a fixed time.
-- GitHub runs all tests on Windows, Linux and macOS after a push to `next` or `main`. Push to `next` first: students download `main`.
+- GitHub runs all tests on Windows, Linux and macOS after a push to `next` or `main`, in the usual way (`test.yml`) and in real hardware mode (`real.yml`). Push to `next` first: students download `main`.
 - Tests that need the internet are marked `"network": true` and are skipped with `--offline`.
 - The page itself is tested in `test/page.test.mjs` with an installed Chrome, without a window. Chrome only marks text or pulls things when `mouseMoved` says `button: 'left'`, so a test with other events finds nothing. Break the page once in a copy to see that a new test really fails.
 - Report what was really run. "Compiles" and "works" are two different results.
@@ -144,6 +157,9 @@ Rules:
 - **Pointers have 64 bits here and 32 on the board.** Sketches write `(int)parameter`, and libraries keep addresses in `uint32_t`.
 - **Two tasks really run at the same time here.** On the board they take turns more often. Shared data in `runtime/` needs a lock or an atomic. No lock may be held while a function of the sketch runs.
 - **An object of a library can use pins before `setup()`.** There is no connection to the server yet.
+- **Real hardware mode: the chip must not wait for JavaScript, and JavaScript must not call the chip while it runs.** The thread in `core.mjs` never goes back to its event loop. A promise or `console.log` there never comes to its end.
+- **Real hardware mode: the clock of the chip is not the clock of the computer.** On a slow computer they are apart for a moment. Times of the circuit count in cycles of the chip, never in `Date.now()`.
+- **Real hardware mode: arduino-cli speaks the language of the computer.** We set it to English before we read its answers. And Windows allows only 259 characters in a path, but the package of the ESP32 has long names.
 - **A container has another home folder and another user.** Everything that is written goes to `SIMULATOR_DATA` or `SIMULATOR_CACHE`.
 
 ## Before a release

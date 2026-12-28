@@ -2,6 +2,7 @@
 //   node simulator.mjs --test                      all of your own projects that have a test.json
 //   node simulator.mjs --test my-lamp ../sketches  these projects, and all projects in these folders
 // Options: --junit file   --json file   --limit seconds for one test (300)   --patience how many times longer the steps may wait (1)
+//          --real: real hardware mode, see docs/REAL-HARDWARE.md. There the limit is 600 and the patience 3, because the compiler and the chip need more time
 // Ends with 0 when everything is good, with 1 when a test failed, and with 2 when there was nothing to test.
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -9,6 +10,7 @@ import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promise
 import { availableParallelism } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { base, cleanName, isCode } from './http.mjs';
+import { state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { badStep, Board, casesOf, runTest } from './steps.mjs';
 
@@ -39,7 +41,7 @@ class Watched extends Board {
 }
 
 /** Does all tests of one folder. */
-async function testFolder(dir, { limit, patience }) {
+async function testFolder(dir, { limit, patience, real }) {
   // Two folders can have the same name, so the name of their memory on this computer also has some letters that only fit this folder.
   const name = basename(dir), clean = cleanName(name) || 'sketch', id = `test-${clean}-${createHash('sha256').update(dir).digest('hex').slice(0, 8)}`, out = more => ({ project: name, dir, ...more });
   let cases, project;
@@ -59,7 +61,7 @@ async function testFolder(dir, { limit, patience }) {
     let boards = [];
     const began = Date.now(), late = setTimeout(() => boards.forEach(b => b.s.stop()), limit * 1000);
     const baud = /\bSerial\s*\.\s*begin\s*\(\s*(\d+)/.exec(Object.values(project.files).join('\n'))?.[1];
-    const made = all => { boards = all; for (const b of all) { b.end_ = began + limit * 1000; b.patience = patience; b.s.setBaud(baud); } };
+    const made = all => { boards = all; for (const b of all) { b.end_ = began + limit * 1000; b.patience = patience; b.s.real = real; b.s.setBaud(baud); } };
     const r = await runTest({ id, name: id, Kind: Watched, project, source: dir, test, made, fresh: true }).catch(e => ({ ok: false, error: e.message }));
     clearTimeout(late);
     for (const b of boards) await b.s.eraseFlash(true).catch(() => {});
@@ -100,28 +102,30 @@ export const summary = results => `### ESP32 Simulator: ${results.filter(r => r.
 
 // ---------- the command ----------
 export async function testCommand(args, { version = '' } = {}) {
-  const names = [], options = { junit: '', json: '', limit: 300, patience: 1 };
+  const real = args.includes('--real'), names = [], options = { junit: '', json: '', limit: real ? 600 : 300, patience: real ? 3 : 1 };
+  args = args.filter(a => a !== '--real');
   for (let i = 0; i < args.length; i++) {
     const [, key, value] = /^--(\w+)(?:=(.*))?$/s.exec(args[i]) || [];
     if (!key) { names.push(args[i]); continue; }
-    if (!Object.hasOwn(options, key)) throw new Error(`There is no option --${key}. The options are: ${Object.keys(options).map(o => `--${o}`).join(', ')}.`);
+    if (!Object.hasOwn(options, key)) throw new Error(`There is no option --${key}. The options are: ${[...Object.keys(options), 'real'].map(o => `--${o}`).join(', ')}.`);
     const given = value ?? args[++i];
     if (!given) throw new Error(`--${key} needs a value.`);
     if (typeof options[key] === 'number' && !(+given > 0 && +given <= 3600)) throw new Error(`--${key} is a number from 1 to 3600.`);
     options[key] = typeof options[key] === 'number' ? +given : given;
   }
+  if (real && !(await realHardware()).ready) throw new Error('Real hardware mode is not complete on this computer. Get it with: node simulator.mjs --install real');
   await prepareSecrets();
   const folders = await foldersOf(names);
   if (!folders.length) throw new Error('No project has a test. A test is the file test.json next to the sketch, see docs/TESTING.md.');
   // A report can go to a public place, so the keys of all projects are covered in every word of it.
-  const { mask } = await loadSecrets('', true), github = process.env.GITHUB_ACTIONS === 'true', top = process.env.GITHUB_WORKSPACE || process.cwd();
+  const { mask } = await loadSecrets('', { all: true }), github = process.env.GITHUB_ACTIONS === 'true', top = process.env.GITHUB_WORKSPACE || process.cwd();
   const covered = v => typeof v === 'string' ? mask(v) : Array.isArray(v) ? v.map(covered) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, covered(x)])) : v;
   const print = [options.junit, options.json].includes('-') ? console.error : console.log, safe = t => { t = t.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '�'); return github ? harmless(t) : t; };   // "-": the report itself goes to the output
 
   // Tests look at the time, so a small computer does not do everything at once.
-  const all = [], waiting = folders.entries(), lane = async () => {
+  const all = [], waiting = folders.entries(), small = availableParallelism() < 6, lane = async () => {
     for (const [i, dir] of waiting) {
-      all[i] = covered(await testFolder(dir, options));
+      all[i] = covered(await testFolder(dir, { ...options, real }));
       for (const r of all[i]) {
         print(safe(r.ok ? `ok      ${title(r)} (${steps(r)}, ${r.seconds} s)` : `FAILED  ${title(r)}: ${r.error}`));
         if (r.ok) continue;
@@ -130,11 +134,11 @@ export async function testCommand(args, { version = '' } = {}) {
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(folders.length, availableParallelism() < 6 ? 2 : 4) }, lane));
+  await Promise.all(Array.from({ length: Math.min(folders.length, real ? small ? 1 : 3 : small ? 2 : 4) }, lane));
   const results = all.flat(), ok = results.every(r => r.ok);
   const write = async (to, text) => { if (to === '-') return void await new Promise(done => process.stdout.write(text, done)); await mkdir(dirname(resolve(to)), { recursive: true }); await writeFile(to, text); };
   if (options.junit) await write(options.junit, junit(results));
-  if (options.json) await write(options.json, `${JSON.stringify({ simulator: version, ok, passed: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length, tests: results.map(({ dir, ...r }) => ({ ...r, folder: relative(top, dir).replaceAll('\\', '/') || '.' })) }, null, 2)}\n`);
+  if (options.json) await write(options.json, `${JSON.stringify({ simulator: version, ...(real ? { real_hardware: true } : {}), ok, passed: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length, tests: results.map(({ dir, ...r }) => ({ ...r, folder: relative(top, dir).replaceAll('\\', '/') || '.' })) }, null, 2)}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, summary(results)).catch(() => {});
   print(`\n${results.filter(r => r.ok).length} of ${results.length} tests passed.`);
   for (const o of [process.stdout, process.stderr]) await new Promise(done => o.write('', done));   // the program ends after this, and a slow reader still needs the rest

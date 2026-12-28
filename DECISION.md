@@ -38,6 +38,25 @@ The compiler for Windows is [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw)
 - **The page is open only for the own computer.** The command in the guide has `127.0.0.1` in it. A public server on the internet is not a goal: everybody could run any program there.
 - **Projects, libraries and keys are in `/data`,** outside of the container. They stay after an update.
 
+## Real hardware mode
+
+**27 December 2026:** there is a second engine now. It is way A of the table below, next to way B and not instead of it. [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md) describes it.
+
+We ran two emulators with real Arduino firmware on a Mac:
+
+| | [esp32sim](https://github.com/mikroverk/esp32sim) 0.5.0 | [Espressif QEMU](https://github.com/espressif/qemu) 9.2.2 |
+|---|---|---|
+| License | MIT | GPL-2.0 |
+| Pins | Can be connected to our circuit | No way found to read them from outside |
+| Wi-Fi | Yes, in the emulated chip | No, only a virtual network cable |
+
+So we chose esp32sim. What we decided about it:
+
+- **One file for all systems.** The makers offer it for Macs and Linux, not for Windows. We compile it to WebAssembly, and Node.js runs it everywhere. This is slower than their own program, but it is fast enough for sketches with `delay()`, and nobody needs a compiler for it.
+- **The parts, the circuit and the page stay the same.** The emulated chip speaks the same lines as a sketch in the usual way. Only sensors with exact times, the memory card and the phone have a second model, in the clock of the chip.
+- **The firmware is made by the official tools,** not by us. Then a problem in the sketch is a problem on the real board too.
+- **It is an extra.** 500 MB and a slower start are too much for the first lesson. The usual way stays the first one.
+
 ## The ways compared
 
 | | A: emulate the chip | B: compile for the computer | C: all in the browser |
@@ -56,14 +75,13 @@ The compiler for Windows is [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw)
 | [Espressif QEMU](https://github.com/espressif/qemu) | GPL-2.0 | Ready for Apple Macs, 4.3 MB. Its [manual](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/esp32/README.md) describes a virtual Ethernet card, not Wi-Fi | No |
 | [QEMU of PICSimLab](https://github.com/lcgamboa/qemu) | GPL-2.0 | Has Wi-Fi files for the ESP32. No Mac download found | No |
 | [Velxio](https://github.com/davidmonterocrespo24/velxio) | AGPL-3.0 or paid | A finished browser simulator with ESP32, Wi-Fi and 150 parts. Runs at home with Docker. Commercial use is allowed under the AGPL | No code used. **A real alternative**, see below |
-| [esp32sim](https://github.com/mikroverk/esp32sim) | MIT | Runs the unchanged ESP32 program. Says that Wi-Fi reaches HTTPS sites. Ready for Apple Macs, 15.6 MB. Support for the classic ESP32 is marked "early", and there is no DHT22 | Not yet. Best candidate for a second engine |
+| [esp32sim](https://github.com/mikroverk/esp32sim) | MIT | Runs the unchanged ESP32 program. Says that Wi-Fi reaches HTTPS sites. Ready for Apple Macs, 15.6 MB. Support for the classic ESP32 is marked "early", and there is no DHT22 | Yes, for real hardware mode |
 
-None of these four was installed or run for this decision. The table repeats what their own pages say.
+None of these four was installed or run for the first decision. The table repeats what their own pages say. Two of them were tried later, see [Real hardware mode](#real-hardware-mode).
 
 ## Alternatives worth knowing
 
 - **Velxio** already does much of what this project wants, and more. If the goal is only to record lessons soon, try it first: it can be used commercially, and only people who change it and pass it on or host it must publish their changes. This project makes sense if you want something small, under your own control, with a permissive license.
-- **esp32sim** could later sit behind the same page and run the real ESP32 program. The server therefore keeps the engine separate from the circuit and the page.
 
 ## Drawings
 

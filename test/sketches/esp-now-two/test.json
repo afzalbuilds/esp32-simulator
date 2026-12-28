@@ -1,0 +1,13 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "Found the other board" },
+    { "board": 2, "wait": "Found the other board" },
+    { "wait": "A long message came, every byte is right" },
+    { "board": 2, "wait": "A long message came, every byte is right" },
+    { "wait": "It arrived" },
+    { "board": 2, "wait": "It arrived" },
+    { "board": 2, "stop": true },
+    { "wait": "It got lost" }
+  ]
+}

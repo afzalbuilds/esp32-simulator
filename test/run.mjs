@@ -2,6 +2,8 @@
 //   npm test                    everything
 //   npm test -- 03-slider       only this one
 //   npm test -- --offline       skip the tests that need the internet
+//   npm test -- --real          the examples run in real hardware mode, see docs/REAL-HARDWARE.md. It needs the ESP32 package of the Arduino IDE
+//   npm test -- --real --slower=5     the same, as if this computer were five times slower
 //   npm test -- --memory        the examples look for wrong memory access (or --threads: for two threads that disturb each other)
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -11,18 +13,43 @@ import { home, root } from '../server/build.mjs';
 import { open } from '../server/http.mjs';
 import { prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
-import { casesOf, runTest } from '../server/steps.mjs';
+import { casesOf, kinds, runTest } from '../server/steps.mjs';
 import { Cloud } from './cloud.mjs';
 
-const args = process.argv.slice(2), offline = args.includes('--offline'), names = args.filter(a => !a.startsWith('--'));
+const args = process.argv.slice(2), offline = args.includes('--offline'), real = args.includes('--real'), names = args.filter(a => !a.startsWith('--')), slower = +(args.find(a => a.startsWith('--slower=')) || '').slice(9) || 1;
 const watch = args.includes('--memory') ? 'memory' : args.includes('--threads') ? 'threads' : '', found = join(home, '.cache', 'checks');
 if (watch) { process.env.SIMULATOR_CHECK = watch; rmSync(found, { recursive: true, force: true }); mkdirSync(found, { recursive: true }); }
 const places = [join(root, 'examples'), join(root, 'test', 'sketches')], dirOf = name => join(places.find(p => existsSync(join(p, name, 'test.json'))), name), load = name => open('examples', name, dirOf(name));
 // Many tests look at the time. A small computer, like the ones of GitHub, must not do everything at once, or they come too late.
 const small = availableParallelism() < 6;
+if (slower > 1) process.env.SIM_CHIP_SLOWER = slower;
 await prepareSecrets();
 
-/** More steps, only for the examples with Arduino Cloud: a value that came to the stand-in for it, or that somebody changes there. See test/cloud.mjs. */
+const sayWarning = w => `${w.file}:${w.line} ${w.text}`;
+/** The finished firmware of another example or test sketch. */
+async function firmwareOf(name) {
+  const project = await load(name), s = new Session(`other-${name}`, `test-${name}`);
+  s.real = true; s.setCircuit(project.circuit);
+  try { return readFileSync(`${(await s.run(project.files, { start: false })).binary}.bin`); } finally { s.close(); }
+}
+/** More steps, only for our own tests. */
+const moreSteps = {
+  stop: b => b.s.stop(),
+  /** The board's own network: its name, or null when there is none. */
+  network: (b, step, within) => b.until(() => b.s.state().network === step.network, within, () => `the own network is ${b.s.state().network}`),
+  /** The sketch must not compile, and the simulator must say why. */
+  async fails(b, step) { const r = await b.s.run(b.project.files), all = (r.errors || []).map(e => e.text).join(' | '); if (r.ok || !all.includes(step.fails)) throw new Error(r.ok ? 'it compiles, but it must not' : `the error is ${all}`); },
+  /** The compiler must warn of this line, also when it had nothing to compile again. */
+  warns(b, step) { const all = b.built.warnings.map(sayWarning); if (!all.some(w => w.includes(step.warns))) throw new Error(`the compiler warns of ${all.join(' | ') || 'nothing'}`); },
+  /** Real hardware mode: another choice for the flash memory, see parts/board.mjs. */
+  scheme(b, step) { const c = b.project.circuit; b.project.circuit = { ...c, parts: c.parts.map(p => p.type === 'board' ? { ...p, props: { scheme: step.scheme } } : p) }; b.s.setCircuit(b.project.circuit); },
+  /** { "firmware": true } sends the finished firmware of this sketch to the page of the board, a name the one of another sketch. */
+  async visit(b, step, within) {
+    const { firmware } = step.upload || {};
+    return kinds.visit(b, firmware ? { ...step, upload: { ...step.upload, text: firmware === true ? readFileSync(`${b.s.binary}.bin`) : await firmwareOf(firmware) } } : step, within);
+  }
+};
+/** For the examples with Arduino Cloud: a value that came to the stand-in for it, or that somebody changes there. See test/cloud.mjs. */
 const cloudSteps = cloud => ({
   arrives: (b, step) => b.until(() => JSON.stringify(cloud.value(step.arrives)) === JSON.stringify(step.is), step.within ?? 400, () => `${step.arrives} is ${JSON.stringify(cloud.value(step.arrives))}`),
   dashboard(b, step) { for (const [n, v] of Object.entries(step.dashboard)) cloud.set(n, v); }
@@ -31,21 +58,25 @@ const cloudSteps = cloud => ({
 async function check(name) {
   const project = await load(name), test = JSON.parse(readFileSync(join(dirOf(name), 'test.json')));
   if (test.network && offline) return { name, skipped: 'needs the internet' };
-  const cloud = test.cloud ? await new Cloud({ things: test.cloud.things }).start() : null;
-  const made = boards => { if (cloud) { boards[0].s.servers['iot.arduino.cc:8884'] = cloud.address; for (const [n, v] of Object.entries(test.cloud.values || {})) cloud.set(n, v); } };
+  // The real firmware only accepts the certificate of the real server, so the stand-in is no help there. The real server must refuse the placeholder keys.
+  const cloud = test.cloud && !real ? await new Cloud({ things: test.cloud.things }).start() : null;
+  const made = boards => {
+    for (const b of boards) { b.s.real = real; b.s.placeholders = real && !!test.cloud; b.patience = real ? Math.max(3, slower) : 1; }   // the emulated chip needs a computer for itself, and its start needs time as on the real board
+    if (cloud) { boards[0].s.servers['iot.arduino.cc:8884'] = cloud.address; for (const [n, v] of Object.entries(test.cloud.values || {})) cloud.set(n, v); }
+  };
   const after = boards => {
-    const { libraries, warnings } = boards[0].built, missing = (test.libraries || []).filter(l => !libraries.some(b => b.toLowerCase().startsWith(l.toLowerCase())));
+    const all = casesOf(test).flatMap(t => t.steps), { libraries } = boards[0].built, warnings = boards[0].built.warnings.map(sayWarning).filter(w => !all.some(s => s.warns && w.includes(s.warns))), missing = (test.libraries || []).filter(l => !libraries.some(b => b.toLowerCase().startsWith(l.toLowerCase())));
     if (missing.length) throw new Error(`library not used: ${missing.join(', ')}`);
     // The sketch complains, but the test did not wait for that: then something is wrong here.
-    const trouble = boards.flatMap(b => b.log.match(/^.*Check the wires.*$/gm) || []).find(line => !casesOf(test).flatMap(t => t.steps).some(s => s.wait && line.includes(s.wait)));
+    const trouble = boards.flatMap(b => b.log.match(/^.*Check the wires.*$/gm) || []).find(line => !all.some(s => s.wait && line.includes(s.wait)));
     if (trouble) throw new Error(`the sketch says "${trouble}"`);
-    if (warnings.length) throw new Error(`compiler warning: ${warnings[0].file}:${warnings[0].line} ${warnings[0].text}`);
+    if (warnings.length) throw new Error(`compiler warning: ${warnings[0]}`);
   };
   const cases = casesOf(test);
   let steps = 0;
   try {
     for (const one of cases) {
-      const r = await runTest({ id: `test-${name}`, project, source: dirOf(name), test: one, more: cloud ? cloudSteps(cloud) : {}, made, after, fresh: cases.length > 1 });
+      const r = await runTest({ id: `test-${name}`, project, source: dirOf(name), test: one, more: { ...moreSteps, ...(test.cloud ? cloudSteps(cloud) : {}) }, made, after, fresh: cases.length > 1, keep: one !== cases.at(-1) });
       if (!r.ok) return { name, ...r, error: one.name ? `${one.name}: ${r.error}` : r.error };
       steps += r.steps;
     }
@@ -53,26 +84,33 @@ async function check(name) {
   } finally { cloud?.stop(); }
 }
 
-const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && (!names.length || names.includes(n))).sort());
-if (names.length && all.length !== names.length) { console.error(`There is no example ${names.filter(n => !all.includes(n)).join(', ')}.`); process.exit(1); }
+const onlyReal = dir => JSON.parse(readFileSync(join(dir, 'test.json'))).onlyReal;   // for example the texts of a crash, which come from the real firmware
+const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && (real || !onlyReal(join(p, n))) && (!names.length || names.includes(n))).sort());
+for (const n of names.filter(n => !all.includes(n))) { console.error(places.some(p => existsSync(join(p, n, 'test.json'))) ? `${n} is only for real hardware mode. Add --real.` : `There is no example ${n}.`); process.exitCode = 1; }
+if (process.exitCode) process.exit();
 
 // First only the compiler works, and then the tests. What it made stays in .cache, so the tests do not wait for it.
-await Promise.all(all.map(async name => { const project = await load(name); await new Session(`test-${name}`, `test-${name}`).run(project.files, { start: false }); }));
+const building = all.values(), make = async () => { for (const name of building) { const project = await load(name), s = new Session(`test-${name}`, `test-${name}`); s.real = real; s.setCircuit(project.circuit); await s.run(project.files, { start: false }); s.close(true); } };
+await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
 
 let bad = 0;
 if (!names.length) {
-  const files = readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs')).map(f => join(root, 'test', f));
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : []), ...files], { encoding: 'utf8' });
+  const files = (real ? ['chip.mjs', 'chip-tools.mjs', 'faults.test.mjs'] : readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs'))).map(f => join(root, 'test', f));
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : []), ...files], { encoding: 'utf8', env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } });
   if (r.status) { bad++; console.log(r.stdout, r.stderr); }
-  console.log(`${r.status ? 'FAILED' : 'ok    '}  small tests of the parts (${files.length} files)`);
+  console.log(`${r.status ? 'FAILED' : 'ok    '}  ${real ? 'Start, Stop and EN at bad moments, faults, AI agents' : `small tests of the parts (${files.length} files)`}`);
   for (const [, name, why] of r.stdout.matchAll(/^\s*﹣ (.+?) \([\d.]+ms\) # (.+)$/gm)) console.log(`skip    ${name}: ${why}`);
 }
-const results = [], waiting = all.entries(), lane = async () => { for (const [i, name] of waiting) results[i] = await check(name); };
-await Promise.all(Array.from({ length: small ? 3 : all.length }, lane));
-for (const r of results) {
-  if (!r.ok && !r.skipped) bad++;
-  console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}`);
+const results = [], waiting = all.entries(), lane = async () => { for (const [i, name] of waiting) { results[i] = await check(name); show(); } };
+let shown = 0;
+/** Prints what is done, in the order of the list. */
+function show() {
+  for (let r; (r = results[shown]); shown++) {
+    if (!r.ok && !r.skipped) bad++;
+    console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}`);
+  }
 }
+await Promise.all(Array.from({ length: real ? small ? 1 : 3 : small ? 3 : all.length }, lane));
 // Two tasks of a sketch or of a library may share a variable of their own, as on the real board. Only our own code must not do that.
 const ours = new Set(readdirSync(join(root, 'runtime'), { recursive: true }).map(f => basename(f)));
 const notOurs = report => { const first = [...report.matchAll(/^\s+#0 .*$/gm)].slice(0, 2).map(m => /[ /]([\w.-]+\.(?:ino|cpp|c)):\d+/.exec(m[0])?.[1]); return first.length === 2 && first.every(f => f && !ours.has(f)); };

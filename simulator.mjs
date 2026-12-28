@@ -2,8 +2,9 @@
 // Start: node simulator.mjs      Options: --port 8032   --no-open
 // Compile all examples now, so that they start faster later: node simulator.mjs --prepare
 // For AI agents, over the input and output of this program (see docs/MCP.md): node simulator.mjs --mcp      Option: --no-page
-// Test projects and write a report (see docs/TESTING.md): node simulator.mjs --test my-lamp ../sketches --junit report.xml
+// Test projects and write a report (see docs/TESTING.md): node simulator.mjs --test my-lamp ../sketches --junit report.xml      Option: --real
 // Install Arduino libraries: node simulator.mjs --install "DHT sensor library" "Adafruit SSD1306@2.5.15"    --install examples: all that the examples use (tests: only for the tests)
+// Get what real hardware mode needs, see docs/REAL-HARDWARE.md: node simulator.mjs --install real
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { compiler, noCompiler } from './server/build.mjs';
@@ -11,6 +12,7 @@ import { serve, version } from './server/http.mjs';
 
 const args = process.argv.slice(2), wanted = args.includes('--port') ? Number(args[args.indexOf('--port') + 1]) : 8032;
 if (Number(process.versions.node.split('.')[0]) < 22) { console.error(`This simulator needs Node.js 22 or newer. You have ${process.versions.node}. Get it from https://nodejs.org`); process.exit(1); }
+if (args[0] === '--install' && args[1] === 'real') { const { inTerminal } = await import('./server/real/install.mjs'); process.exit(await inTerminal() ? 0 : 1); }
 if (args[0] === '--install') {
   const { install } = await import('./server/libraries.mjs');
   const list = place => readFileSync(place, 'utf8').split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).filter(Boolean);
@@ -23,7 +25,7 @@ if (args[0] === '--install') {
   process.exit();
 }
 if (args.includes('--mcp')) await (await import('./server/mcp.mjs')).overStdio({ page: !args.includes('--no-page') });   // for AI agents. It ends together with the program that started it
-if (!compiler) { console.error(noCompiler); process.exit(1); }
+if (!compiler && !(args[0] === '--test' && args.includes('--real'))) { console.error(noCompiler); process.exit(1); }
 if (args[0] === '--test') process.exit(await (await import('./server/testing.mjs')).testCommand(args.slice(1), { version }).catch(e => { console.error(e.message); return 2; }));
 if (args[0] === '--prepare') {
   const { open } = await import('./server/http.mjs'), { Session } = await import('./server/session.mjs'), { prepareSecrets } = await import('./server/secrets.mjs');

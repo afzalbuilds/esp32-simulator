@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "Address 192.168.1.184, router 192.168.1.1" },
+    { "visit": "/", "has": "asked for 192.168.1.184" },
+    { "type": "on\n" },
+    { "wait": "Own network: 1" },
+    { "network": "Own network" },
+    { "type": "look\n" },
+    { "wait": "Found 1", "within": 9000 },
+    { "network": "Own network" },
+    { "type": "off\n" },
+    { "wait": "Off: 1" },
+    { "network": null },
+    { "visit": "/", "has": "asked for 192.168.1.184" }
+  ]
+}

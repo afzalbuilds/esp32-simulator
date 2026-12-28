@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { mkdir, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { build, cache, home } from './build.mjs';
 import { parts } from '../parts/index.mjs';
@@ -12,6 +13,8 @@ import { eraseFiles, flash, folderOf, uploadFiles } from './files.mjs';
 import { Logic } from './logic.mjs';
 import { openBridge, openDoor } from './netbridge.mjs';
 import { Phone } from './phone.mjs';
+import { buildFirmware } from './real/firmware.mjs';
+import { FlashFiles } from './real/flashfs.mjs';
 import { loadSecrets } from './secrets.mjs';
 
 const reasons = { power: 1, button: 1, software: 3, crash: 4, watchdog: 6, deepsleep: 8, brownout: 9 };
@@ -25,6 +28,7 @@ export function crashReason(code, signal, windows = process.platform === 'win32'
     SIGABRT: 'It stopped itself with abort().', STACK: 'A function called itself again and again, or its local variables are too big.' }[kind] || `${kind}.`);
 }
 const hex = s => Buffer.from(String(s)).toString('hex');
+const chip = fileURLToPath(new URL('./real/chip.mjs', import.meta.url));
 
 /** At the wrong speed the real board and the real Serial Monitor read other signs, and not all of them. */
 const nonsense = text => [...text].filter((_, i) => i % 3 === 0).map(c => '�x⸮&~³¡'[c.codePointAt(0) % 7]).join('');
@@ -35,9 +39,12 @@ const checks = project => { const log = join(home, '.cache', 'checks', project);
 export class Session extends EventEmitter {
   constructor(id, project) {
     super();
-    this.id = id; this.project = project.replace(/[^\w-]/g, '') || 'sketch';
+    this.id = id; this.project = project.replace(/[^\w-]/g, '') || 'sketch'; this.store = '';   // store: the name of its flash memory and of the folder with its files
     this.router = { on: true, internet: true, rssi: -52, ssid: 'Simulator-WiFi', password: '12345678' };
     this.servers = {};   // only for tests: { 'name:port': { host, port, rejectUnauthorized } }
+    this.placeholders = false;   // only for tests: not the keys of the user
+    this.real = false;   // real hardware mode for the next start: see docs/REAL-HARDWARE.md
+    this.newProgram = false;   // real hardware mode: the flash memory does not have the program yet that was built last
     this.monitorBaud = 115200; this.sketchBaud = 0;
     this.status = 'stopped'; this.wifi = 'off'; this.hints = []; this.levels = {}; this.crashes = [];
     this.circuit = new Circuit(); this.pending = this.dirty = false; this.log = '';
@@ -45,7 +52,7 @@ export class Session extends EventEmitter {
     this.number = 1; while ([...boards].some(b => b.number === this.number)) this.number++;   // each board has its own MAC address
     boards.add(this);
     const session = this;
-    this.phone = new Phone({ number: this.number, send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, cover: b => session.secrets ? session.secrets.cover(b) : b, changed: () => this.show() });
+    this.phone = new Phone({ number: this.number, send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, cover: b => session.secrets ? session.secrets.cover(b) : b, pieces: show => session.secrets ? session.secrets.pieces(show) : show, changed: () => this.show(), real: () => !!this.job });
     this.faults = new Faults(this);
     this.connectLogic();
   }
@@ -76,29 +83,55 @@ export class Session extends EventEmitter {
   hint(text) { text = this.secrets ? this.secrets.mask(text) : text; if (this.hints.includes(text)) return; this.hints.push(text); this.say('hint', { text }); }
   hintOver(text) { this.hints = this.hints.filter(h => h !== text); this.say('hintOver', { text }); }
 
+  /**
+   * Usually the memory of a board has the name of its project. But two windows can run the same project, and these are two boards. In real
+   * hardware mode the whole flash memory is in one file, and two boards would destroy it. So the second one gets a memory of its own.
+   */
+  twins() { return [...boards].filter(b => b !== this && b.project === this.project && !['stopped', 'error'].includes(b.status) && (b.real || this.real)); }
+  memory() {
+    const taken = new Set(this.twins().map(b => b.store));
+    if (this.real && this.store.split('.')[0] === this.project && !taken.has(this.store)) return this.store;
+    for (let n = 1; ; n++) { const name = n > 1 ? `${this.project}.${n}` : this.project; if (!taken.has(name)) return name; }
+  }
+  take() {
+    this.store = this.memory();
+    if (this.store !== this.project) this.hint('Another window runs this project. So the board here has a flash memory and files of its own.');
+  }
+  /** The files that come with the sketch go into the memory of the board. One copy after the other, also when somebody presses Stop and Start. */
+  upload() {
+    return this.copying = Promise.resolve(this.copying).catch(() => {}).then(async () => {
+      const files = await uploadFiles(this.store, this.source, this.circuit.parts.filter(p => p.type === 'sd').map(p => p.id));
+      if (files.length) this.serialOut(`--- Copied to the board: ${files.join(', ').slice(0, 300)} ---\n`, true);
+    });
+  }
+
   /** Builds the sketch and starts it. With { start: false } it only builds. */
   async run(files, { start = true } = {}) {
     const turn = this.turn = (this.turn || 0) + 1;
     this.stop(false);
     this.hints = []; this.crashes = []; this.log = '';
-    this.secrets = await loadSecrets(this.keys || this.project, this.agent);
+    this.secrets = await loadSecrets(this.keys || this.project, { all: this.agent, placeholders: this.placeholders });
+    this.tell = this.secrets.pieces(t => this.print(t));
     const dir = this.dir = join(cache, 'sketches', `${this.project}-${this.id.replace(/\W/g, '')}`);
     await this.ended;   // Windows cannot replace a program that still runs
     await mkdir(dir, { recursive: true });
+    for (const b of this.twins()) if (b.listeners_ === 0 && !b.agent) { b.stop(); await b.ended; }   // its window was closed, or loaded again, a moment ago
+    if (turn !== this.turn) return { ok: false, cancelled: true };
+    this.take();
     this.setStatus('building', { text: 'Building' });
     let count = 0;
-    const result = await build({ ...files, 'arduino_secrets.h': this.secrets.text }, dir, (step, file) => { if (file) count++; this.say('progress', { step, count }); });
+    const real = this.real, result = await (real ? buildFirmware : build)({ ...files, 'arduino_secrets.h': this.secrets.text }, dir, (step, file) => { if (file) count++; this.say('progress', { step, count }); }, { ...this.circuit.parts.find(p => p.type === 'board')?.props, place: join(cache, 'real', this.project) });
     if (turn !== this.turn) return { ok: false, cancelled: true };
     for (const m of result.errors || []) {
       const name = /undeclared|not declared/.test(m.text) && /'(SECRET_\w+)'/.exec(m.text)?.[1];
-      if (name) m.text = `${name} is missing in the file ${this.secrets.file}. Add this line there: #define ${name} "your value"`;
+      if (name && !this.secrets.names.includes(name)) m.text = `${name} is missing in the file ${this.secrets.file}. Add this line there: #define ${name} "your value"`;
     }
-    for (const m of [...(result.errors || []), ...(result.warnings || [])]) m.text = this.secrets.mask(m.text);
-    this.say('build', { ok: result.ok, seconds: result.seconds, errors: result.errors, warnings: result.warnings || [], libraries: result.libraries });
+    for (const m of [...(result.errors || []), ...(result.warnings || [])]) m.text = this.secrets.maskErrors(m.text);
+    this.say('build', { ok: result.ok, same: !!result.same, seconds: result.seconds, errors: result.errors, warnings: result.warnings || [], libraries: result.libraries, sizes: result.sizes });
     if (!result.ok) { this.setStatus('error'); return result; }
-    this.binary = result.binary;
-    const files_ = await uploadFiles(this.project, this.source, this.circuit.parts.filter(p => p.type === 'sd').map(p => p.id));
-    if (files_.length) this.serialOut(`--- Copied to the board: ${files_.join(', ').slice(0, 300)} ---\n`, true);
+    this.binary = result.binary; this.job = real ? result.job : null; this.newProgram = real;
+    await this.upload();
+    if (turn !== this.turn) return { ok: false, cancelled: true };
     if (start) await this.start('power'); else this.setStatus('stopped');
     return result;
   }
@@ -107,7 +140,7 @@ export class Session extends EventEmitter {
     this.circuit.reset(reason === 'power' || reason === 'brownout');
     this.connectLogic();
     this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.wifi = 'off'; this.uarts.clear(); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset();
-    const turn = this.turn;
+    const mine = this.beginning = {};   // only the last start counts, also when somebody clicks EN two times
     let child, rest = '', next = null;
     // The sketch checks its own Wi-Fi state. Asking for it here would be too early: that message may still be on the way.
     const bridge = openBridge(() => this.router.on && this.router.internet, channel => {
@@ -123,17 +156,18 @@ export class Session extends EventEmitter {
       });
       channel.resume();
     }, (name, port) => this.servers[`${name}:${port}`], () => this.secrets.coverStream(), () => [...this.doors.values()], () => this.faults.late);
-    await Promise.all([bridge.ready, mkdir(folderOf(this.project), { recursive: true })]);
-    if (turn !== this.turn) return bridge.close();   // somebody pressed Stop in the meantime
+    await Promise.all([bridge.ready, mkdir(folderOf(this.store), { recursive: true }), this.ended]);
+    if (mine !== this.beginning) return bridge.close();   // somebody pressed Stop in the meantime
     this.bridge = bridge;
-    try { child = spawn(this.binary, [], { stdio: 'pipe', cwd: this.dir, windowsHide: true,
-      env: { PATH: process.env.PATH, HOME: this.dir, SIM_PORT: String(bridge.port), SIM_TOKEN: bridge.token, SIM_NVS: relative(this.dir, join(flash, `${this.project}.txt`)), SIM_FILES: relative(this.dir, folderOf(this.project)), SIM_RESET_REASON: String(reasons[reason] || 0), SIM_RTC: 'rtc-memory', SIM_BOARD: String(this.number), ...wake,
+    const job = this.job && { ...this.job, flash: join(flash, `${this.store}.bin`), files: folderOf(this.store), number: this.number, upload: reason === 'power' || this.newProgram, names: Object.keys(this.servers).map(n => n.split(':')[0]), log: !!process.env.SIM_CHIP_LOG, slower: +process.env.SIM_CHIP_SLOWER || 1 };
+    try { child = spawn(job ? process.execPath : this.binary, job ? [chip] : [], { stdio: 'pipe', cwd: this.dir, windowsHide: true,
+      env: { PATH: process.env.PATH, HOME: this.dir, SIM_PORT: String(bridge.port), SIM_TOKEN: bridge.token, SIM_NVS: relative(this.dir, join(flash, `${this.store}.txt`)), SIM_FILES: relative(this.dir, folderOf(this.store)), SIM_RESET_REASON: String(reasons[reason] || 0), SIM_RTC: 'rtc-memory', SIM_BOARD: String(this.number), ...wake, ...(job ? { SIM_CHIP: JSON.stringify(job) } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), ...(process.env.TZ ? { TZ: process.env.TZ } : {}), ...(process.env.SIMULATOR_CHECK ? checks(this.project) : {}) } }); } catch (e) { return this.refused(e); }
     this.child = child;
     this.startedAt = Date.now();
     const decoder = new StringDecoder('utf8');
-    child.stdout.on('data', d => this.serialOut(decoder.write(d)));
-    child.stderr.on('data', d => this.hint(`The sketch stopped with a message: ${String(d).slice(0, 300)}`));
+    child.stdout.on('data', d => { if (this.child === child) this.serialOut(decoder.write(d)); });
+    child.stderr.on('data', d => { if (this.child === child) this.hint(`The sketch stopped with a message: ${String(d).slice(0, 300)}`); });
     child.stdin.on('error', () => {});
     child.on('error', e => { if (this.child === child) this.refused(e); });
     this.ended = new Promise(gone => child.on('close', (code, signal) => {
@@ -146,6 +180,7 @@ export class Session extends EventEmitter {
       const channel = this.channel;   // its last lines may still be on the way
       if (!channel || channel.destroyed) setImmediate(finish); else { channel.once('close', finish); setTimeout(finish, 200); }
     }));
+    if (job?.use) this.ended = this.ended.then(() => new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint() {} }).after()).catch(() => {});   // the next start says what is wrong
     this.setStatus('running', { reason });
     this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)' }[reason]} ---\n`, true);
     clearInterval(this.ticker);
@@ -195,25 +230,54 @@ export class Session extends EventEmitter {
     clearTimeout(this.timer);
     this.start('deepsleep', { SIM_WAKE: String(wakes[why]), SIM_WAKE_PINS: String(pins) }).catch(e => this.refused(e));
   }
-  restart() { if (!this.binary) return; this.stop(false); return this.start('button'); }
+  /** EN. A board that gets a new program just now has none to start. While a board is off, another window can take its memory: the other one has another program. */
+  async restart() {
+    if (!this.binary || this.status === 'building') return;
+    const off = ['stopped', 'error'].includes(this.status), turn = this.turn, before = this.store;
+    this.stop(false);
+    if (off) { this.take(); if (this.store !== before) { this.newProgram = !!this.job; await this.upload(); } }
+    if (turn === this.turn) return this.start('button');
+  }
   /** The voltage falls for a moment. The board starts again, and nothing in the memory is left, also not in the parts. */
   async dip() {
     const { turn } = this;
     if (!['running', 'sleeping'].includes(this.status)) throw new Error('the board is not running');
-    this.stop(false);
+    if (this.job && await this.brownout()) return;
+    this.stop(false); await this.ended;   // Windows cannot delete a file that is still in use
     await rm(join(this.dir, 'rtc-memory'), { force: true });
     if (turn === this.turn) await this.start('brownout');
   }
+  /** Real hardware mode: the chip has a detector for this. The firmware hears it, says so in the Serial Monitor, and restarts by itself. False:
+   *  nobody hears it, because the sketch has switched the detector off, or because the chip sleeps. Then the power comes back like after a new start. */
+  brownout() {
+    const { child } = this;
+    return this.dipping ||= new Promise(done => {
+      this.dipped = done; setTimeout(done, 3000, false);
+      this.serialOut('\n--- The voltage was too low for a moment ---\n', true);
+      this.toSketch('v');
+    }).then(good => { this.dipping = this.dipped = null; return good || this.child !== child; });
+  }
   stop(tell = true) {
-    clearTimeout(this.timer); clearInterval(this.ticker); this.sleeping = null; this.closeDoors(); this.network = null; this.phone.reset();
+    this.beginning = null; clearTimeout(this.timer); clearInterval(this.ticker); this.sleeping = null; this.closeDoors(); this.network = null; this.phone.reset();
     const child = this.child, channel = this.channel; this.child = null; this.channel = null;
     if (child) { child.kill('SIGKILL'); channel?.destroy(); this.bridge.close(); }
     this.circuit.reset(tell); this.connectLogic(); this.wifi = 'off'; this.changed();
     if (tell) { this.turn = (this.turn || 0) + 1; this.setStatus('stopped'); }
   }
   /** card: true deletes the files on the memory cards, too. Only for the boards of tests. */
-  async eraseFlash(card = false) { this.stop(); await rm(join(flash, `${this.project}.txt`), { force: true }); await eraseFiles(this.project); if (card) await rm(folderOf(this.project), { recursive: true, force: true, maxRetries: 5 }); }
-  close() { this.faults.close(); this.stop(); clearTimeout(this.showing); boards.delete(this); }
+  async eraseFlash(card = false) {
+    this.stop(); await this.ended;
+    const store = this.memory();
+    for (const end of ['txt', 'bin']) await rm(join(flash, `${store}.${end}`), { force: true });
+    await eraseFiles(store);
+    if (card) await rm(folderOf(store), { recursive: true, force: true, maxRetries: 5 });
+  }
+  /** The window is gone. Its folder has only the program, and the next window builds its own. keep: only the tests need the program again. */
+  close(keep = false) {
+    this.faults.close(); this.stop(); clearTimeout(this.showing); boards.delete(this);
+    if (this.dir && !keep) this.ended = Promise.resolve(this.ended).then(() => rm(this.dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })).catch(() => {});
+    return this.ended;
+  }
 
   toSketch(line) { if (this.channel?.writable) this.channel.write(`${line}\n`); }
   fromSketch(line) {
@@ -239,12 +303,18 @@ export class Session extends EventEmitter {
     else if (kind === 'Q') this.toSketch(`J ${a} ${this.answer(b, line.split(' ').slice(3))}`);
     else if (kind === 'B') { this.sketchBaud = n; this.checkBaud(); }
     else if (kind === 'H') this.hint(line.slice(2));
+    else if (kind === 'f') this.newProgram = false;
     else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); this.changed(); }   // visitors of the own network stay
     else if (kind === 'b') this.phone.line(line.slice(2));
     else if (kind === 'O') this.openDoor(n);
     else if (kind === 'o') this.closeDoor(n);
     else if (kind === 'A') { this.network = a === undefined ? null : { ssid: Buffer.from(a.slice(1), 'hex').toString(), password: Buffer.from((b || 'p').slice(1), 'hex').toString() }; this.show(); }
     else if (kind === 'n') { for (const other of boards) if (other !== this && other.child) other.toSketch(line); }   // ESP-NOW
+    else if (kind === 'z') { if (n) { this.closeDoors(); this.network = null; this.setStatus('sleeping', { seconds: b === '-' ? null : +b }); } else this.setStatus('running', { reason: 'deepsleep' }); }   // the emulated chip sleeps and wakes up by itself
+    else if (kind === 'v') {   // the answer to a short dip of the voltage. 1: the chip starts again, and all parts lose what they know, too
+      if (n) { board.reset(true); this.connectLogic(); this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.tellExact(true); this.solve(true); }
+      this.dipped?.(!!n);
+    }
     else if (kind === 'R') { this.sendRouter(); this.tellExact(true); this.solve(true); this.toSketch('G'); }
   }
   /** Questions of the sketch that need an answer from a part. */
@@ -319,15 +389,22 @@ export class Session extends EventEmitter {
       else if (d.kind === 'hcsr04') now.set(`Q ${d.trigger}`, [`Q ${d.trigger} ${d.echo} ${(+d.centimeters).toFixed(1)}`, `Q ${d.trigger} -1 0`]);
       else if (d.kind === 'touch') now.set(`C ${d.pin}`, [`C ${d.pin} ${d.value}`, `C ${d.pin} -1`]);
     }
+    if (this.job) now.set('s', [this.cards(), 's']);
     for (const [key, [line]] of now) if (this.sentDevices.get(key)?.[0] !== line) this.toSketch(line);
     for (const [key, [, end]] of this.sentDevices) if (!now.has(key)) this.toSketch(end);
     this.sentDevices = now;
+  }
+  /** The real firmware talks with a memory card itself, so it must know which pins the cards have: cs, sck, name, size. */
+  cards() {
+    const pins = Object.keys(this.circuit.board.gpio).map(Number), at = (p, pin) => pins.find(n => this.logic.line(this.circuit.nodeOf(n)) === this.logic.line(this.circuit.node.get(`${p.id}.${pin}`)));
+    const card = p => p.type === 'sd' && p.mem.on && p.props.size !== 'no card' && [at(p, 'cs'), at(p, 'sck'), at(p, 'mosi'), at(p, 'miso')].every(n => n !== undefined) ? `${at(p, 'cs')},${at(p, 'sck')},${p.id},${parseInt(p.props.size)}` : '';
+    return ['s', ...this.circuit.parts.map(card).filter(Boolean)].join(' ');
   }
   /** Text that a display or a terminal shows can have a key in it. */
   covered(view) { if (!this.secrets || !Object.values(view).some(v => typeof v === 'string' || Array.isArray(v))) return view; return Object.fromEntries(Object.entries(view).map(([k, v]) => [k, k === 'image' ? v : typeof v === 'string' ? this.secrets.mask(v) : Array.isArray(v) ? v.map(x => typeof x === 'string' ? this.secrets.mask(x) : x) : v])); }
   state() {
     return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), network: this.network?.ssid ?? null, phone: this.phone.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
-      parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.hand || p.input }])), faults: this.faults.list };
+      parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.hand || p.input }])), faults: this.faults.list, real: !!this.real };
   }
   show() { if (this.showing) return; this.showing = setTimeout(() => { this.showing = null; this.circuit.picture(this.logic); this.say('state', this.news()); if (this.circuit.pictureTaken()) this.changed(); }, 30); }
   /** For the page: only the parts that changed since the last time. */
@@ -360,13 +437,7 @@ export class Session extends EventEmitter {
   }
   serialOut(text, own = false) {
     if (!own && this.sketchBaud && this.sketchBaud !== this.monitorBaud) text = nonsense(text);
-    // A key can arrive in pieces. Letters that may be the start of one wait for the rest.
-    clearTimeout(this.waiting);
-    text = this.secrets.mask((this.held || '') + text);
-    const open = own ? 0 : this.secrets.openEnd(text);
-    this.held = open ? text.slice(-open) : '';
-    if (open) { text = text.slice(0, -open); this.waiting = setTimeout(() => { const t = this.held; this.held = ''; this.print(t.length < 4 ? t : '••••'); }, 1000); }
-    this.print(text);
+    this.tell(text, own);
   }
   print(text) {
     if (!text) return;

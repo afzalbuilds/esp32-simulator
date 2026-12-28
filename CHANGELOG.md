@@ -2,6 +2,20 @@
 
 ## Next version (not released yet)
 
+**Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
+
+- The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).
+- All 51 examples and all parts work in both modes. A board in one mode can talk to a board in the other one.
+- A crash shows the real text of the chip, and below it an explanation with the line of the sketch.
+- The board has a new setting for this mode: **Partition Scheme**, as in the Arduino IDE. A sketch that is too big gets a message that says what to choose.
+- A board can get a new firmware over its own web page (`Update`), restart, and run it.
+- Several `.ino` files are put together, as in the Arduino IDE.
+- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows, Intel computers, and the same sketch on a real board side by side.
+- **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.
+- For developers: `node test/run.mjs --real` runs all examples in this mode.
+
+**AI agents, tests with one command, and faults on purpose:**
+
 - **AI agents can use the simulator.** Claude Code, Claude Desktop, Cursor, VS Code, Codex and other programs connect with MCP: `node simulator.mjs --mcp`, or the address `http://localhost:8032/mcp` when the simulator runs, for example in Docker. With 12 tools an agent finds examples and parts, writes a project, checks the wires, reads the errors of the compiler, runs the sketch, presses buttons, sets sensors, looks at the displays and runs tests. See [docs/MCP.md](docs/MCP.md).
 - **Watch the agent:** it gets a link to a page that shows its board. You can use the buttons there, too.
 - An agent never sees your keys, and it works only in the folder `projects`.
@@ -12,8 +26,12 @@
 - New example: **When things break**.
 - `--install` also takes a text file with one library in each line.
 - Tests: the new step `press` presses a button and lets it go again.
-- A key with a quotation mark or a backslash is now covered in the Serial Monitor, too.
+- Your keys are covered better: also a key with a quotation mark or a backslash, a key that has another key in it, and keys in the errors of the compiler.
 - On a busy computer a press on the remote control could get lost. Now an interrupt always sees the exact time of its pulse.
+
+Also new, in both modes:
+
+- Other boards see a board under the Bluetooth address that it prints itself. Before, the two were different.
 
 ## 0.2.0 (27 December 2026)
 

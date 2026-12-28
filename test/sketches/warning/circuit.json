@@ -1,0 +1,13 @@
+{
+  "title": "A warning of the compiler",
+  "about": "The warning must also come when the compiler has nothing to do.",
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "board",
+      "x": 400,
+      "y": 60
+    }
+  ],
+  "wires": []
+}

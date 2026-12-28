@@ -2,6 +2,8 @@
 
 The simulator does not copy the chip. It compiles your sketch for your computer and answers the calls to the ESP32 itself. **A sketch that works here should still be tried on a real board.**
 
+This page is about the usual way. There is a second one: in [real hardware mode](REAL-HARDWARE.md), the same firmware that goes onto a real board runs on an emulated chip. It needs a big download and starts slower, but many of the limits on this page are gone there.
+
 ## What works
 
 | Topic | What you can use |
@@ -80,16 +82,19 @@ You then see an error of the compiler, not a sketch that does strange things.
 - **MicroPython.** The simulator only runs Arduino sketches in C++
 - **Other boards**, for example ESP32-S3, ESP32-C3 or Arduino Uno. The board here is an ESP32 DevKit V1 with 30 pins
 - Camera, I2S sound, Ethernet, USB, Matter, Zigbee
-- Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works
+- Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` works too
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
 - Counting the board's own pulses: the pulse counter only counts pulses that come from a part
 - The check of a server by a fingerprint (`verify()` of `WiFiClientSecure`). It always says no. Use a certificate with `setCACert()`
+- Several `.ino` files that use functions of each other. Here, each file is compiled for itself. Put these functions into a file `.h` or `.cpp`, or use [real hardware mode](REAL-HARDWARE.md)
 - A breadboard and a capacitor. Wires go directly from pin to pin, so you do not need them here. On a real circuit you do
 - The board as a helper on somebody else's I2C bus (`Wire.begin(address)`)
 - Pairing and encryption for BLE, a BLE keyboard or mouse
 - Names in the home network such as `esp32.local`, and an access point that opens a page by itself (captive portal). The simulator tells you so
 
 ## Different from a real board
+
+Many of these differences are smaller in real hardware mode: [compare them](REAL-HARDWARE.md#what-is-different-from-the-usual-way).
 
 | Topic | Here | Real board |
 |---|---|---|

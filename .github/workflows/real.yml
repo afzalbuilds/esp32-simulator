@@ -1,0 +1,49 @@
+# Runs all examples in real hardware mode on GitHub's own computers: the firmware for a real board, on the emulated chip.
+# It also tests the download of this mode, because every one of these computers starts without it. See docs/REAL-HARDWARE.md.
+name: Real hardware mode
+
+on:
+  push:
+    branches: [main, next]
+  workflow_dispatch:        # the button "Run workflow" on the page "Actions"
+
+permissions:
+  contents: read
+
+concurrency:                # a newer version stops the tests of the older one
+  group: real-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180    # the official compiler needs much more time than the one of the usual way, most of all on Windows
+    strategy:
+      fail-fast: false      # a problem on one system must not hide the others
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+          - { name: Mac with Apple chip, os: macos-latest }
+          - { name: Mac with Intel chip, os: macos-15-intel }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep the line ends as they are in the ZIP file
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Get the Arduino libraries
+        run: node simulator.mjs --install examples tests
+      - name: Get the parts of real hardware mode
+        run: node simulator.mjs --install real
+
+      - name: Run all examples as real firmware
+        run: node test/run.mjs --real | tee result.txt
+      - name: Nothing was skipped
+        run: if grep '^skip' result.txt; then exit 1; fi

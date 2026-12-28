@@ -1,0 +1,8 @@
+{ "steps": [
+  { "erase": true },
+  { "run": true },
+  { "wait": "Start number 1.", "within": 20000 },
+  { "restart": true },
+  { "wait": "Start number 2.", "within": 20000 },
+  { "file": "ffat/count.txt", "has": "2", "real": false }
+] }

@@ -1,0 +1,16 @@
+{
+  "title": "The firmware of another sketch over Wi-Fi",
+  "about": "The simulator did not build it for this board, so it does not know where its functions are.",
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "board",
+      "x": 400,
+      "y": 60,
+      "props": {
+        "scheme": "Minimal SPIFFS (1.9MB APP with OTA/128KB SPIFFS)"
+      }
+    }
+  ],
+  "wires": []
+}

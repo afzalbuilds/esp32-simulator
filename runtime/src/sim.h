@@ -12,12 +12,16 @@
 //                     Q id question: the server answers with J. Q id i2c ..., Q id spi ..., Q id sd ...
 //                     A ssid password: own network, A: not any more      b ...: Bluetooth, see bluetooth.cpp
 //                     n ...: ESP-NOW, see espnow.cpp. The server sends it to all other boards
+//                     R: it is ready, so the server says everything       z 1 seconds, z 0: deep sleep, only in real hardware mode
+//                     v 1|0: the answer to v, the chip starts again, or it did not notice it. Only in real hardware mode
+//                     f: the flash memory has the new program and the new files. Only in real hardware mode
 //   from the server:  D pin level   | A pin millivolts | T pin celsius humidity 22|11, U pin: a DHT sensor is there, or not any more
 //                     K id | J id answer | N router settings | G (go) | b ... | n ...
 //                     E pin 0|1: send every change of this pin          Y 0|1: a chip answers on SPI
 //                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
 //                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first
 //                     V number data: serial ports 1 and 2               C port id: somebody wants to talk to a server of the sketch (sent as "c")
+//                     s cs,sck,name,gigabytes ...: memory cards, v: the voltage falls for a moment. Only for real hardware mode, see server/real/core.mjs
 // Data is always written in hex.
 #pragma once
 #include <atomic>

@@ -6,7 +6,8 @@ import net from 'node:net';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { build, cache, home } from '../server/build.mjs';
-import { prepareSecrets } from '../server/secrets.mjs';
+import { Phone } from '../server/phone.mjs';
+import { loadSecrets, prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
 import { findFunctions, toCpp } from '../server/sketch.mjs';
 
@@ -155,6 +156,102 @@ test('keys are never shown', async () => {
     assert.equal(wrong.ok, false);
     assert.ok(!JSON.stringify([wrong, b.all.events]).includes('invented-key'));
   } finally { b.s.close(); rmSync(file); }
+});
+
+test('keys are hidden in every form that they can have in the file, and when they come in pieces', async () => {
+  const file = join(home, 'secrets', 't-forms.h');
+  assert.ok(!existsSync(file));
+  writeFileSync(file, String.raw`// The network "usual" at home
+#include "other.h"
+#define SECRET_SSID "Simulator-WiFi"
+#define SECRET_PASS forgot-the-quotes  // these are missing
+#define SECRET_PORT 8883
+#define SECRET_ALIAS SECRET_PASS
+#define SECRET_TEXT "with \"quotes\" inside"
+#define SECRET_TWO "first-half-" "second-half"
+#define SECRET_OPEN "no-second-quote
+const char certificate[] = R"PEM(-----BEGIN KEY-----
+MIIEinvented
+-----END KEY-----)PEM";
+`);
+  try {
+    const s = await loadSecrets('t-forms');
+    for (const key of ['forgot-the-quotes', 'with "quotes" inside', 'with \\"quotes\\" inside', 'first-half-second-half', 'no-second-quote', 'MIIEinvented']) {
+      assert.equal(s.mask(`a ${key} b`), 'a •••••••• b');
+      assert.equal(String(s.cover(Buffer.from(`a ${key} b`))), `a ${'*'.repeat(key.length)} b`);
+      let shown = '';
+      const hear = s.pieces(t => { shown += t; });
+      for (const letter of `a ${key} b`) { hear(letter); assert.ok(/^a? ?•* ?b?$/.test(shown), shown); }
+      assert.match(shown, /^a (•{8}){1,2} b$/);   // the two halves can also come out as two values
+    }
+    const open = 'usual other.h 8883 SECRET_PASS Simulator-WiFi';
+    assert.equal(s.mask(open), open);
+    assert.deepEqual(s.names, ['SECRET_SSID', 'SECRET_PASS', 'SECRET_PORT', 'SECRET_ALIAS', 'SECRET_TEXT', 'SECRET_TWO', 'SECRET_OPEN']);
+    assert.match(s.page, /^#define SECRET_SSID +"Simulator-WiFi"$/m); assert.match(s.page, /^#define SECRET_PORT +•+$/m); assert.match(s.page, /^#define SECRET_PASS +•+$/m); assert.match(s.page, /^#define SECRET_TWO +"•+"$/m); assert.doesNotMatch(s.page, /forgot|quotes" i|half|second-quote/);
+
+    // The board sends a key over Bluetooth Serial, letter by letter.
+    const phone = new Phone({ number: 1, send() {}, mask: s.mask, cover: s.cover, pieces: s.pieces, changed() {} }), send = text => phone.line(`T ${Buffer.from(text).toString('hex')}`);
+    phone.line(`C ${Buffer.from('board').toString('hex')} 0`); phone.do({ what: 'connect', kind: 'serial' }); phone.line('T');
+    for (const letter of 'key forgot-the-quotes end') { send(letter); assert.doesNotMatch(phone.view.chat, /fo/); }
+    assert.equal(phone.view.chat, 'key •••••••• end');
+  } finally { rmSync(file); }
+});
+
+test('keys that contain other keys, in pieces of every size', async () => {
+  const file = join(home, 'secrets', 't-pieces.h');
+  assert.ok(!existsSync(file));
+  writeFileSync(file, '#define SECRET_SSID "Mueller"\n#define SECRET_PASS "Mueller2019!"\n#define SECRET_KEY "abab"\n#define SECRET_TWO "xababab"\n#define SECRET_THREE "9!abc"\n');
+  try {
+    const s = await loadSecrets('t-pieces');
+    for (const text of ['to Mueller with Mueller2019! now', 'xabababab xabab', 'Mueller2019!abc', 'Mueller2019 Muelle', 'ab ab aba xab', 'xababMueller201Mueller2019!']) for (let size = 1; size <= 9; size++) for (let first = 0; first < size; first++) {
+      const cut = [text.slice(0, first)]; for (let at = first; at < text.length; at += size) cut.push(text.slice(at, at + size));
+      let shown = ''; const hear = s.pieces(t => { shown += t; }); for (const piece of cut) hear(piece); hear('', true);
+      assert.equal(shown, s.mask(text), JSON.stringify(cut));
+      const stream = s.coverStream(), got = []; stream.on('data', d => got.push(d)); const end = new Promise(ok => stream.on('end', ok));
+      for (const piece of cut) stream.write(Buffer.from(piece)); stream.end(); await end;
+      assert.equal(String(Buffer.concat(got)), String(s.cover(Buffer.from(text))), JSON.stringify(cut));
+    }
+  } finally { rmSync(file); }
+});
+test('without its quotes, a key is also hidden in parts', async () => {
+  const file = join(home, 'secrets', 't-parts.h');
+  assert.ok(!existsSync(file));
+  writeFileSync(file, '#define SECRET_SSID 2019Rain!Tree42\n#define SECRET_PASS hunter2\n#define SECRET_ON true\n#define SECRET_PIN 4711\n#define SECRET_CALL String("abcd")\n');
+  try {
+    const s = await loadSecrets('t-parts');
+    for (const [text, shown] of [["'Tree42' was not declared", "'••••••••' was not declared"], ['invalid suffix "Rain" on integer constant', 'invalid suffix "••••••••" on integer constant'], ["operator\"\"Rain", 'operator""••••••••'], ["'hunter2' was not declared", "'••••••••' was not declared"],
+      ["'Street42' and 'Rainbow', true, String, SECRET_PASS", "'Street42' and 'Rainbow', true, String, SECRET_PASS"]]) assert.equal(s.maskErrors(text), shown);
+    assert.equal(s.mask('It is a Tree42 in the Rain'), 'It is a Tree42 in the Rain', 'in other texts these are usual words');
+    assert.doesNotMatch(s.page, /2019|Rain|Tree|hunter|4711|abcd/);
+  } finally { rmSync(file); }
+});
+
+test('EN starts one board, not two', async () => {
+  const b = board('t-en'), started = [], sketch = 'void setup() { Serial.begin(115200); Serial.println("begins"); }\nvoid loop() { delay(10); }\n';
+  let child = null;
+  Object.defineProperty(b.s, 'child', { get: () => child, set: c => { child = c; if (c) started.push(c); } });
+  const building = b.run(`// ${Date.now()}\n${sketch}`);
+  await b.until(() => b.s.status === 'building');
+  b.s.restart();   // somebody clicks while the compiler works
+  assert.ok((await building).ok);
+  await b.until(() => b.all.log.includes('begins'));
+  assert.equal(started.length, 1);
+  b.all.log = '';
+  b.s.restart(); b.s.restart();
+  await b.until(() => b.all.log.includes('begins'));
+  assert.equal(started.length, 2);
+  b.s.close();
+});
+
+test('two windows with the same project: in real hardware mode every board has a flash memory of its own', () => {
+  const [a, b, c] = ['t-twin1', 't-twin2', 't-twin3'].map(id => { const { s } = board(id); s.project = 't-twins'; return s; }), start = (s, real) => { s.real = real; s.store = s.memory(); s.status = 'running'; return s.store; };
+  assert.equal(start(a, false), 't-twins'); assert.equal(start(b, false), 't-twins');   // the usual way: one folder, as before
+  assert.equal(start(c, true), 't-twins.2');
+  a.status = b.status = 'stopped';
+  assert.equal(start(c, true), 't-twins.2', 'it keeps what it has');
+  assert.equal(start(a, true), 't-twins'); assert.equal(start(b, true), 't-twins.3');
+  c.project = 'other';
+  assert.equal(start(c, true), 'other');
 });
 
 test('two boards run at the same time and do not mix', async () => {
@@ -569,7 +666,6 @@ test('the BOOT button pulls GPIO 0 to LOW', async () => {
 
 test('old code from the internet gets an explanation', async () => {
   const b = board('t-old'), r = await b.run('#include <WiFi.h>\nvoid ready(WiFiEvent_t e) {}\nvoid setup() {\n  ledcSetup(0, 5000, 8);\n  ledcAttachPin(2, 0);\n  WiFi.onEvent(ready, SYSTEM_EVENT_STA_GOT_IP);\n}\nvoid loop() {}\n');
-  b.s.close();
   assert.equal(r.ok, false);
   const all = r.errors.map(e => e.text).join('\n');
   assert.match(r.errors[0].text, /ledcAttach\(pin, 5000, 8\)/);
@@ -577,6 +673,7 @@ test('old code from the internet gets an explanation', async () => {
   assert.match(all, /ARDUINO_EVENT_WIFI_STA_GOT_IP/);
   const other = await build({ 'sketch.ino': '#include <ESP8266WiFi.h>\nvoid setup() {}\nvoid loop() {}\n' }, b.s.dir);
   assert.match(other.errors[0].text, /For the ESP32 write #include <WiFi\.h>/);
+  b.s.close();   // it deletes the folder
 });
 
 test('a pointer may become a number, as on the board, but other mistakes stay mistakes', async () => {

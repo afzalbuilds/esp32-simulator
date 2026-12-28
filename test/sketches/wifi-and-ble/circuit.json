@@ -1,0 +1,16 @@
+{
+  "title": "Wi-Fi and Bluetooth together",
+  "about": "The real firmware needs the Partition Scheme Huge APP for it.",
+  "parts": [
+    {
+      "id": "esp32",
+      "type": "board",
+      "x": 400,
+      "y": 60,
+      "props": {
+        "scheme": "Huge APP (3MB No OTA/1MB SPIFFS)"
+      }
+    }
+  ],
+  "wires": []
+}

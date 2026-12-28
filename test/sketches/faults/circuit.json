@@ -1,0 +1,22 @@
+{
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40 },
+    { "id": "sun", "type": "bh1750", "x": 700, "y": 40 },
+    { "id": "pot", "type": "potentiometer", "x": 20, "y": 40 },
+    { "id": "r1", "type": "resistor", "x": 20, "y": 300, "props": { "ohms": 10000 } },
+    { "id": "r2", "type": "resistor", "x": 20, "y": 400, "props": { "ohms": 10000 } }
+  ],
+  "wires": [
+    { "from": "sun.vcc", "to": "board.3V3" },
+    { "from": "sun.gnd", "to": "board.GND.2" },
+    { "from": "sun.sda", "to": "board.D21" },
+    { "from": "sun.scl", "to": "board.D22" },
+    { "from": "pot.vcc", "to": "board.3V3" },
+    { "from": "pot.gnd", "to": "board.GND.1" },
+    { "from": "pot.sig", "to": "board.D34" },
+    { "from": "board.3V3", "to": "r1.a" },
+    { "from": "r1.b", "to": "board.D35" },
+    { "from": "r1.b", "to": "r2.a" },
+    { "from": "r2.b", "to": "board.GND.1" }
+  ]
+}

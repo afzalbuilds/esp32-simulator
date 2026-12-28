@@ -1,11 +1,12 @@
 // The page and its small interface. Listens on this computer only, because it compiles and runs programs.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, posix } from 'node:path';
-import { home, root } from './build.mjs';
+import { cache, home, root } from './build.mjs';
 import { deleteFile, getFile, listFiles, putFile, walk } from './files.mjs';
 import { install, installed, remove, search } from './libraries.mjs';
+import * as real from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
 import { readZip, writeZip } from './zip.mjs';
@@ -95,17 +96,34 @@ export function closeBoards() {
 }
 const actions = {
   circuit: (s, m) => s.setCircuit(m.circuit),
-  run: (s, m) => { s.project = cleanName(m.project) || 'sketch'; s.source = join(base(m.folder), s.project); s.setCircuit(m.circuit); s.run(m.files).catch(e => { s.hint(`The simulator had a problem: ${e.message}`); s.setStatus('error'); }); },
+  run: (s, m) => { s.project = cleanName(m.project) || 'sketch'; s.source = join(base(m.folder), s.project); s.setCircuit(m.circuit); s.real = !!m.real; s.run(m.files).catch(e => { s.hint(`The simulator had a problem: ${e.message}`); s.setStatus('error'); }); },
   stop: s => s.stop(), restart: s => s.restart(), erase: s => s.eraseFlash(),
   input: (s, m) => s.setInput(m.part, m.key, m.value), pulse: (s, m) => s.pulse(m.part, m.key),
   router: (s, m) => s.setRouter(m.change || {}), fault: async (s, m) => { if (m.how) await s.faults.break(m.what, m.how); else if (m.what === 'all') s.faults.repair(); else s.faults.end(m.what); }, serial: (s, m) => s.serialIn(String(m.text)), baud: (s, m) => s.setBaud(m.baud),
   phone: (s, m) => s.phone.do(m), save: (s, m) => save(m),
   deleteProject: async (s, m) => { const name = cleanName(m.name); if (!name) throw new Error('Which project?'); s.stop(); await rm(join(base('projects'), name), { recursive: true, force: true }); },
-  deleteFile: (s, m) => deleteFile(cleanName(m.project) || 'sketch', m.place, m.path),
-  install: async (s, m) => ({ done: await install(m.name, text => s.say('library', { text })) }), remove: (s, m) => remove(m.name)
+  deleteFile: async (s, m) => { await settled(m.session); await deleteFile(memory(m.session, cleanName(m.project) || 'sketch'), m.place, m.path); told(m.session, m.place); },
+  install: async (s, m) => ({ done: await install(m.name, text => s.say('library', { text })) }), remove: (s, m) => remove(m.name),
+  /** Real hardware mode: what is there, and what is missing. The download starts only here, after a click. */
+  real: async (s, m) => { if (m.do === 'install') real.install().catch(() => {}); if (m.do === 'stop') real.stop(); return real.state(); }
 };
+real.installer.on('news', async () => { const now = await real.state(); for (const s of sessions.values()) s.say('real', now); });
 
 const project = q => cleanName(q.get('project')) || 'sketch';
+/** The folder with the files of the board in this window. */
+const memory = (id, name) => { const s = sessions.get(String(id)); return s?.store && s.project === name ? s.store : name; };
+/** A moment after Stop, the files that the sketch wrote last are in the folder, too. Before that, nobody should change them. */
+const settled = id => { const s = sessions.get(String(id)); return s && !s.child ? s.ended : null; };
+/** Somebody changed a file in the tab Files. In real hardware mode the files are in the flash memory of the chip, so a board that runs does not see it yet. */
+function told(id, place) {
+  const s = sessions.get(String(id));
+  if (s?.job && s.child) s.hint(place === 'ffat' ? 'In real hardware mode, the tab Files cannot change the files in FFat. With LittleFS it works.' : 'The board runs, so it gets the change in the tab Files at its next start. Press EN on the board.');
+}
+/** Every window has a folder for its program. The folders of windows that did not end in the usual way are deleted after some days. */
+async function tidy() {
+  const all = join(cache, 'sketches');
+  for (const name of await readdir(all).catch(() => [])) { const at = join(all, name), about = await stat(at).catch(() => null); if (about && Date.now() - about.mtimeMs > 7 * 86400000) await rm(at, { recursive: true, force: true }).catch(() => {}); }
+}
 /** Other web pages must not reach this program. A browser says in "Origin" which page asks, and in "Host" which address it uses. In a container the port outside can be another one. */
 export function allowed(req, port, inside = host !== '127.0.0.1') {
   const name = String(req.headers.host || ''), [, only, , at] = /^(\[[\da-f:.]+\]|[^:]+)(:(\d+))?$/i.exec(name) || [];
@@ -137,15 +155,18 @@ export async function serve(port) {
         const data = Buffer.concat(parts);
         if (url.pathname === '/api/import') return reply(200, await unpack(q.get('name') || 'project.zip', data));
         if (url.pathname === '/api/export') return reply(200, await pack(JSON.parse(data)), 'application/zip');
-        await putFile(project(q), q.get('place'), q.get('path'), data);
+        await settled(q.get('session'));
+        await putFile(memory(q.get('session'), project(q)), q.get('place'), q.get('path'), data);
+        told(q.get('session'), q.get('place'));
         return reply(200, { ok: true });
       }
       if (req.method !== 'GET') return reply(405, { error: 'Not allowed' });
       if (url.pathname === '/api/health') return reply(200, { ok: true, version });
       if (url.pathname === '/api/libraries') return reply(200, q.get('search') ? await search(q.get('search')) : await installed());
-      if (url.pathname === '/api/files') return reply(200, await listFiles(project(q)));
+      if (['/api/files', '/api/file'].includes(url.pathname)) await settled(q.get('session'));
+      if (url.pathname === '/api/files') return reply(200, await listFiles(memory(q.get('session'), project(q))));
       if (url.pathname === '/api/file') {   // the keys are not in it, also when the sketch wrote them into a file
-        const data = (await loadSecrets(project(q))).cover(await getFile(project(q), q.get('place'), q.get('path')));
+        const data = (await loadSecrets(project(q))).cover(await getFile(memory(q.get('session'), project(q)), q.get('place'), q.get('path')));
         return reply(200, data, 'application/octet-stream', { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(q.get('path')))}` });
       }
       if (url.pathname === '/api/list') return reply(200, { examples: await list('examples'), projects: await list('projects') });
@@ -166,7 +187,8 @@ export async function serve(port) {
     } catch (e) { if (!res.headersSent) reply(e.code === 'ENOENT' ? 404 : 400, { error: e.code === 'ENOENT' ? 'Not found' : e.message }); }
   });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, ok); });
-  const quit = () => { closeBoards(); process.exit(0); };
+  tidy();
+  const quit = () => { if (quit.once) process.exit(0); quit.once = true; setTimeout(() => process.exit(0), 1500); closeBoards().finally(() => process.exit(0)); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
   return server;
 }

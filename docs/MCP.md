@@ -173,6 +173,8 @@ The projects of the agent are normal projects. You find them in the page under *
 | `search_libraries` | Searches in the official list of Arduino libraries |
 | `install_library` | Installs a library. This loads files from the internet |
 
+**With the real firmware:** `check_project`, `start_board` and `run_test` have the choice `real_hardware`. Then the official ESP32 package builds the firmware that a real board gets, and an emulated chip runs it. The agent sees how much memory the sketch needs, and what a crash looks like on the board. It is slower, so it is good for a last check. You must get [this mode](REAL-HARDWARE.md) once yourself, because it is a big download: an agent cannot start it. Just say: *"Test it with the real firmware, too."*
+
 The steps are the same as in the file `test.json` of every example. So an agent can try something with `run_steps`, and then save the same steps as a test. [TESTING.md](TESTING.md#all-steps) lists all steps.
 
 ## Your keys
@@ -199,7 +201,7 @@ Wi-Fi passwords and other keys belong into the file `secrets/arduino_secrets.h`,
 | One step | At most 45 seconds |
 | Clients that use the address `http://localhost:8032/mcp` | They share their boards. Two agents at the same time should use different names for them |
 
-What the simulator itself can and cannot do is in [LIMITS.md](LIMITS.md). A project that works here should still be tried on a real board.
+What the simulator itself can and cannot do is in [LIMITS.md](LIMITS.md) and, for the real firmware, in [REAL-HARDWARE.md](REAL-HARDWARE.md#what-does-not-work). A project that works here should still be tried on a real board.
 
 ## Something does not work
 
@@ -209,6 +211,7 @@ What the simulator itself can and cannot do is in [LIMITS.md](LIMITS.md). A proj
 | The client cannot connect to `http://localhost:8032/mcp` | Open <http://localhost:8032>. Does the page not open? Then start the simulator first |
 | "The C++ compiler is missing" | The agent can read and write, but not build. See [INSTALL.md](INSTALL.md) |
 | The first start is slow | The first build of a sketch with big libraries can take a minute. After that it takes one or two seconds |
+| "Real hardware mode is not complete on this computer" | Press the switch **Real hardware** in the page, or run `node simulator.mjs --install real` |
 | The agent does not use the simulator | Say it: *"Use the esp32-simulator tools."* |
 
 Do you want to see if the simulator answers at all? Run this command in its folder. It must print one long line with `"name":"esp32-simulator"` in it:

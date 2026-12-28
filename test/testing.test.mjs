@@ -94,6 +94,9 @@ test('wrong words end with 2, a test ends at its limit, and nothing goes on afte
     const r = await run(['--test', ...args]);
     assert.equal(r.code, 2, `${args}: ${r.out}`); assert.match(r.err, why);
   }
+  // Real hardware mode, on a computer that has nothing of it.
+  const real = await run(['--test', 'starts', '--real'], { SIMULATOR_ENGINE: join(top, 'no-engine') });
+  assert.equal(real.code, 2, real.out); assert.match(real.err, /^Real hardware mode is not complete on this computer\. Get it with: node simulator\.mjs --install real$/m);
   put('long/long.ino', `${starts}// long\n`); put('long/test.json', { steps: [{ wait: 'start 1' }, { wait: 'never', within: 60000 }] });
   const r = await run(['--test', join(top, 'long'), '--limit', '6']);
   assert.equal(r.code, 1); assert.match(r.out, /FAILED {2}long: The time for this test is over: 6 seconds/);

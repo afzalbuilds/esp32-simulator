@@ -1,4 +1,5 @@
 // Things that go wrong on purpose: broken sensors, bad Wi-Fi, a weak battery. The tests use the same steps as test.json.
+// "npm test -- --real" runs this file again with the real firmware: TEST_REAL=1.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { afterEach, test } from 'node:test';
@@ -6,11 +7,11 @@ import { prepareSecrets } from '../server/secrets.mjs';
 import { badStep, Board, runSteps } from '../server/steps.mjs';
 
 await prepareSecrets();
-const open = [];
+const open = [], real = !!process.env.TEST_REAL;
 afterEach(() => { for (const b of open.splice(0)) b.s.close(); });
-async function board(name, sketch, parts = [], wires = []) {
+async function board(name, sketch, parts = [], wires = [], servers = {}) {
   const b = new Board(`t-fault-${name}`, { name: `t-fault-${name}`, files: { 'sketch.ino': sketch }, circuit: { parts, wires: wires.map(([from, to]) => ({ from, to })) } });
-  open.push(b);
+  open.push(b); b.s.real = real; b.patience = real ? Math.max(3, +process.env.SIM_CHIP_SLOWER || 1) : 1; b.s.servers = servers;
   await b.s.eraseFlash();
   await b.start();
   return Object.assign(b, { do: (...steps) => runSteps([b], steps) });
@@ -76,7 +77,7 @@ void setup() {
 void loop() { Serial.printf("half %d\\n", analogReadMilliVolts(34)); delay(50); }`,
   [{ id: 'a', type: 'resistor', props: { ohms: 10000 } }, { id: 'b', type: 'resistor', props: { ohms: 10000 } }, { id: 'relay', type: 'relay', props: { active: 'HIGH' } }],
   [['board.3V3', 'a.a'], ['a.b', 'b.a'], ['b.b', 'board.GND.1'], ['a.b', 'board.D34'], ['relay.vcc', 'board.VIN'], ['relay.gnd', 'board.GND.1'], ['relay.in', 'board.D5']]);
-  await b.do({ wait: 'reason 1 start 1 kept 0' }, { restart: true }, { wait: 'start 2' }, { wait: 'half 1' }, { part: 'relay.on', is: true }, { break: 'power' }, { wait: 'voltage was too low' }, { wait: 'reason 9 start 3 kept 0' });
+  await b.do({ wait: 'reason 1 start 1 kept 0' }, { restart: true }, { wait: 'start 2' }, { wait: 'half 1' }, { part: 'relay.on', is: true }, { break: 'power' }, { wait: 'voltage was too low' }, { wait: `reason 9 start 3 kept ${real ? 1 : 0}` });   // the real chip keeps such a variable when the dip is short
   assert.deepEqual(b.s.state().faults, {});
   await b.do({ pause: 150 });
   const good = last(b, 'half');
@@ -97,8 +98,7 @@ void loop() {
   HTTPClient http; http.setConnectTimeout(3000); http.setTimeout(8000); http.begin("http://test.example/"); unsigned long from = millis();
   int code = http.GET(); String text = code == 200 ? http.getString() : ""; http.end();
   Serial.printf("code %d %s after %s\\n", code, text.c_str(), millis() - from > 900 ? "long" : "short"); delay(100);
-}`);
-    b.s.servers['test.example:80'] = { host: '127.0.0.1', port: server.address().port };
+}`, [], [], { 'test.example:80': { host: '127.0.0.1', port: server.address().port } });
     await b.do({ wait: 'code 200 hello after short', within: 9000 }, { break: 'wifi' }, { wait: 'no wifi' });
     assert.equal(b.s.state().router.on, false);
     await b.do({ repair: 'wifi' }, { wait: 'code 200', within: 9000 }, { break: 'wifi', how: 'slow', by: 500 }, { wait: 'code 200 hello after long', within: 9000 }, { repair: 'wifi' }, { wait: 'code 200 hello after short', within: 9000 });

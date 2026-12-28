@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "wait": "The network is Simulator-WiFi." },
+    { "wait": "8" },
+    { "wait": "17" }
+  ]
+}

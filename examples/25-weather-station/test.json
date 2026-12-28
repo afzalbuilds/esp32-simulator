@@ -9,6 +9,8 @@
     { "set": "weather1.pressure", "to": 950 },
     { "wait": "-5.0 C, 90 %, 950 hPa", "within": 3000 },
     { "set": "light1.light", "to": 0 },
-    { "wait": ", 0 lux", "within": 3000 }
+    { "wait": ", 0 lux", "within": 3000 },
+    { "set": "light1.light", "to": 80 },
+    { "wait": ", 1000 lux", "within": 3000 }
   ]
 }

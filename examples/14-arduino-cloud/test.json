@@ -4,12 +4,12 @@
   "libraries": ["ArduinoIoTCloud","Arduino_ConnectionHandler","DHT sensor library"],
   "steps": [
     { "wait": "24.0 C, 45 %", "within": 15000 },
-    { "wait": "Connected to Arduino IoT Cloud", "within": 40000 },
-    { "arrives": "temperature", "is": 24, "within": 15000 },
-    { "dashboard": { "light": true } },
-    { "wait": "Light ON" },
-    { "pin": "D2", "is": "high" },
+    { "wait": "Connected to Arduino IoT Cloud", "within": 40000, "real": { "wait": "Error: 5" } },
+    { "arrives": "temperature", "is": 24, "within": 15000, "real": false },
+    { "dashboard": { "light": true }, "real": false },
+    { "wait": "Light ON", "real": false },
+    { "pin": "D2", "is": "high", "real": false },
     { "set": "dht1.celsius", "to": 30 },
-    { "arrives": "temperature", "is": 30, "within": 20000 }
+    { "arrives": "temperature", "is": 30, "within": 20000, "real": { "wait": "30.0 C, 45 %" } }
   ]
 }

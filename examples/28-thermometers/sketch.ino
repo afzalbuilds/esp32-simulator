@@ -7,7 +7,7 @@ DallasTemperature digital(&wire);
 const int NTC = 34;
 
 float ntcCelsius() {
-  float share = analogRead(NTC) / 4095.0;          // the part of 3.3 V that is at the 10 kOhm resistor
+  float share = analogReadMilliVolts(NTC) / 3300.0;   // the part of 3.3 V that is at the 10 kOhm resistor
   float ohms = 10000 * (1 / share - 1);
   return 1 / (log(ohms / 10000) / 3950 + 1 / 298.15) - 273.15;   // formula with the numbers of this NTC
 }

@@ -1,0 +1,157 @@
+// Real hardware mode: the official ESP32 package of the Arduino IDE compiles the sketch to the same firmware that a real board gets.
+// arduino-cli does that, the program that also works inside of the Arduino IDE. Where it is, and what else is needed: install.mjs.
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { constants, existsSync } from 'node:fs';
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { schemes } from '../../parts/board.mjs';
+import { home, libraryFolders, readErrors, root } from '../build.mjs';
+import { names as bluetooth, PIN } from './bluetooth.mjs';
+import { symbols } from './elf.mjs';
+import { find, settings } from './install.mjs';
+import { names } from './radio.mjs';
+
+const wanted = [...names, ...bluetooth, PIN, 'lfs_mount', 'SPIFFS_mount'];   // functions of the firmware where the chip tells us something
+const ino = 'sketch.ino';   // the usual name of the main file, and the one of every finished firmware
+/** The main file: Arduino puts the other .ino files behind it. Its name says which one it is, or it is the one with setup(). */
+const mainOf = files => { const all = Object.keys(files).filter(f => f.endsWith('.ino')); return all.includes(ino) ? ino : all.find(f => /\bvoid\s+setup\s*\(/.test(files[f])) || all[0]; };
+const readAnswer = text => { try { return JSON.parse(text); } catch { return {}; } };
+const quoted = path => `"${path}"`, exe = process.platform === 'win32' ? '.exe' : '';
+// Three small changes. The table of the flash memory comes from our own program, which needs no Python and makes the same file.
+// There is no "merged" file: it is a copy of the others, 4 MB big, and nobody needs it here. And the compiler warns of the same mistakes as in the usual way.
+const changes = [`tools.gen_esp32part.cmd=${quoted(process.execPath)} ${quoted(fileURLToPath(new URL('./parttable.mjs', import.meta.url)))}`, 'recipe.hooks.objcopy.postobjcopy.3.pattern=',
+  'compiler.warning_flags.default=-Wall -Wno-unused -Wno-format -Wno-sign-compare -Wno-deprecated-declarations'];
+
+/**
+ * As in Arduino Cloud: a sketch can use the names SECRET_... without an include line for them. In the usual way the compiler gets this wish.
+ * arduino-cli would give it to all libraries, too, so here the line goes into the files that need it. arduino-cli counts the lines of the
+ * main file, and no line may be added there: its first line moves into a small file, behind the include line.
+ * written: a folder with these files as they were before. In its messages, the compiler shows the lines from there, and arduino-cli reads
+ * the names of missing libraries in these messages.
+ */
+export function withKeys(files, written, main = mainOf(files)) {
+  const keys = 'arduino_secrets.h', first = 'with_arduino_secrets.h', needs = /\bSECRET_\w/, all = Object.entries(files).filter(([f]) => f !== keys);
+  if (!files[keys] || !needs.test(all.map(([, text]) => text).join('\n')) || all.some(([, text]) => /^[ \t]*#[ \t]*include[ \t]*["<]arduino_secrets\.h/m.test(text))) return files;
+  const out = { ...files, [keys]: `${files[keys]}\n#pragma once\n` }, top = f => `#include "${keys}"\n#line 1 "${join(written, f).replace(/[\\"]/g, '\\$&')}"\n`;
+  for (const [f, text] of all) if (/\.(?:h|hh|hpp|c|cc|cpp)$/i.test(f) && needs.test(text)) out[f] = top(f) + text;
+  if (!all.some(([f, text]) => f.endsWith('.ino') && needs.test(text))) return out;
+  const lines = files[main].split('\n'), n = belongs(files[main]);
+  out[first] = `${top(main)}${lines.slice(0, n).join('\n')}\n`;
+  out[main] = [`#include "${first}"`, ...lines.slice(1, n).map(() => ''), ...lines.slice(n)].join('\n');
+  return out;
+}
+
+/** How many lines at the start belong together: a long comment, a long string, everything from #if to #endif, and a line that goes on after a "\". */
+function belongs(text) {
+  let deep = 0;
+  for (const m of text.matchAll(/\\\r?\n|\/\/(?:\\\r?\n|[^\n])*|\/\*(?:[^]*?\*\/|[^]*)|R"([^\s()\\]*)\((?:[^]*?\)\1"|[^]*)|"(?:\\[^]|[^"\\\n])*"|'(?:\\[^]|[^'\\\n])*'|^[ \t]*#[ \t]*(if|endif)|\n/gm)) {
+    if (m[2]) deep += m[2] === 'if' ? 1 : -1;
+    else if (m[0] === '\n' && deep < 1) return text.slice(0, m.index).split('\n').length;
+  }
+  return text.split('\n').length;
+}
+
+/** arduino-cli cuts a list of folders at the commas, except between quotes. */
+export const inList = path => /[,"]/.test(path) ? `"${path.replaceAll('"', '""')}"` : path;
+/** The libraries of the simulator come first, then those of the Arduino IDE, as in the present way. */
+function libraries() {
+  const all = libraryFolders(), ours = all.filter(f => [home, root].includes(dirname(f)) || (process.env.ARDUINO_LIBRARIES || '').includes(f)), ide = all.find(f => !ours.includes(f));
+  return { args: ours.flatMap(f => ['--libraries', inList(f)]), env: ide ? { ARDUINO_DIRECTORIES_USER: dirname(ide) } : {} };
+}
+
+// arduino-cli asks a helper for the functions of the sketch. In an Arduino folder of our own that is functions.mjs. The Arduino IDE has ctags for it.
+const helper = `tools.ctags.pattern=${quoted(process.execPath)} ${quoted(fileURLToPath(new URL('./functions.mjs', import.meta.url)))} "{source_file}"`;
+/** Too big for the board: what the linker and arduino-cli say about it, in words for beginners. */
+export function tooBig(text, said, scheme) {
+  const mb = n => `${(n / 1048576).toFixed(2)} MB`, [, used, most] = /uses (\d+) bytes .*?program storage.*? (\d+) bytes/.exec(said) || [], [, area, more] = /region `?(iram|dram)\w+' overflowed by (\d+) bytes/.exec(text) || [];
+  if (area === 'dram') return `The variables of the sketch need ${more} bytes more memory than the ESP32 has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
+  if (area) return `The functions with IRAM_ATTR need ${more} bytes more than the ESP32 has for them. Use IRAM_ATTR only for short functions.`;
+  if (!used || +used <= +most) return '';
+  const huge = Object.keys(schemes).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools, with the board "ESP32 Dev Module".`;
+  return `The sketch is too big for its place in the flash memory: it has ${mb(used)}, and there is room for ${mb(most)}. ${choose}`;
+}
+
+// A newer version of the simulator can build in another way, or look for other functions. Then the old firmware is not right any more.
+const program = Promise.all(['firmware.mjs', 'functions.mjs', 'parttable.mjs', 'elf.mjs', 'radio.mjs', 'bluetooth.mjs', '../sketch.mjs', '../build.mjs'].map(f => readFile(new URL(f, import.meta.url), 'utf8')));
+/** Everything that goes into a firmware, as a short text. The same text as last time means: the same firmware, and the compiler has nothing to do. */
+async function stateOf(used, ...all) {
+  const ages = async dir => Promise.all((await readdir(dir, { recursive: true, withFileTypes: true })).filter(e => e.isFile()).map(async e => `${e.name} ${(await stat(join(e.parentPath, e.name))).mtimeMs}`));
+  return createHash('sha1').update(JSON.stringify([await program, all, await Promise.all(libraryFolders().map(f => readdir(f).catch(() => []))), await Promise.all(used.map(ages))])).digest('hex');
+}
+/** The files that the chip needs. Every board has its own copy, because another window can build the same project again. */
+const bring = async (from, to) => { await mkdir(dirname(to), { recursive: true }); await Promise.all(['.bin', '.bootloader.bin', '.partitions.bin', '.elf'].map(end => copyFile(from + end, to + end, constants.COPYFILE_FICLONE))); };
+
+/** Deletes everything in a folder, only not these names. */
+const keep = async (folder, names) => { for (const f of await readdir(folder)) if (!names.includes(f)) await rm(join(folder, f), { recursive: true }); };
+/** Puts these files into a folder, and nothing else. A file that is the same as before keeps its age. */
+async function fill(folder, files) {
+  await mkdir(folder, { recursive: true });
+  await keep(folder, Object.keys(files));
+  for (const [f, text] of Object.entries(files)) if (await readFile(join(folder, f), 'utf8').catch(() => null) !== text) await writeFile(join(folder, f), text);
+}
+
+let noCtags = false;      // the ctags of the Arduino IDE cannot run on this computer
+const last = new Map();   // the last build of every project
+let core = null;          // the first build also compiles the core, which all sketches share. The others wait for it
+/** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. */
+export async function buildFirmware(files, dir, report, { scheme, place }) {
+  // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other.
+  const mine = Promise.allSettled([last.get(place), core]).then(() => make(files, join(dir, 'real', ino), report, scheme, place));
+  last.set(place, mine); core ||= mine;
+  let good = false;
+  try { const r = await mine; good = r.ok; return r; } finally { if (last.get(place) === mine) last.delete(place); if (core === mine && !good) core = null; }
+}
+async function make(files, binary, report = () => {}, scheme, place) {
+  const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [], ...r }), tools = await find(), wrong = (text, file = '') => done({ ok: false, errors: [{ file, line: 0, text }] });
+  if (tools.need.length) return wrong('Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
+  const main = mainOf(files), given = Object.entries(files);
+  if (!main) return wrong('The project has no .ino file.');
+  for (const [f] of given) if (!/^[\w-][\w.-]*$/.test(f)) return wrong('A file name can only have letters, numbers, dot, - and _.', f);
+  // arduino-cli wants a folder with the name of the main file. The other two names begin with a dot, so no sketch can have them.
+  const folder = main.slice(0, -4), source = join(place, folder), written = join(place, '.written'), note = join(place, '.last.json');
+  files = withKeys(files, written, main);
+  await fill(source, files);
+  await keep(place, [folder, '.written', '.last.json']);
+  await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
+  // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
+  const [table, room] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`];
+  // Nothing changed since the last time? Then the old answer is still right.
+  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary } });
+  if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary).then(() => true, () => false)) return { ...good(before.answer), same: true };
+  report('Compiling the real firmware');
+  await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more
+  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', 'esp32:esp32:esp32doit-devkit-v1', '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
+    { maxBuffer: 32 << 20, timeout: 900000, windowsHide: true, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } }, (error, stdout, stderr) => ready({ ok: !error, said: readAnswer(stdout), text: stderr || error?.message || '' })));
+  let r = await build();
+  if (!r.ok && !tools.data && !noCtags && /[\\/]ctags(?:\.exe)?\b.*:/.test(r.text + (r.said.error || ''))) { noCtags = true; r = await build(); }
+  const textOf = () => r.said.compiler_err || r.text.replace(/^.*discovery builtin:.*\n?/gm, '');
+  /** The compiled files of the sketch, with their age. */
+  const objects = async (folder = join(r.said.builder_result.build_path, 'sketch')) => Object.fromEntries(await Promise.all((await readdir(folder)).filter(f => f.endsWith('.o')).map(async f => [f, (await stat(join(folder, f))).mtimeMs])));
+  let text = textOf();
+  // arduino-cli only shows the warnings of the files that it compiles now. It also takes files that it compiled before a mistake in another file, or
+  // before somebody emptied our folder. Nobody has kept the warnings of those, so it has to compile them again.
+  const lost = r.ok ? Object.entries(await objects()).filter(([f, time]) => time < began && time !== before.times?.[f]) : [];
+  if (lost.length) {
+    await Promise.all(lost.map(([f]) => rm(join(r.said.builder_result.build_path, 'sketch', f))));
+    r = await build(); text += textOf();
+  }
+  const said = new Set(), once = m => { const all = JSON.stringify(m); return !said.has(all) && !!said.add(all); };   // it compiles the .ino files every time
+  const all = readErrors(text, main).filter(once), isMine = m => m.file in files;
+  const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), warnings = all.filter(m => m.kind === 'warning' && isMine(m));
+  if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]),
+    errors: all.some(m => m.kind === 'error') ? all.filter(m => m.kind === 'error') : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
+  const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, wanted);
+  const addr2line = `${about.get('compiler.path') || ''}${about.get('compiler.prefix') || ''}addr2line${exe}`;
+  const kind = 'lfs_mount' in places ? 'littlefs' : 'SPIFFS_mount' in places ? 'spiffs' : '', tool = join(about.get(`runtime.tools.mk${kind}.path`) || '', `mk${kind}${exe}`);
+  const sizes = Object.fromEntries((r.said.builder_result.executable_sections_size || []).map(s => [s.name, [s.size, s.max_size]]));
+  // The warnings of the files that did not change are still true.
+  const times = await objects(), again = Object.keys(times).filter(f => times[f] !== before.times?.[f]);
+  const object = file => `${file.endsWith('.ino') ? `${main}.cpp` : file}.o`, old = (before.answer?.warnings || []).filter(w => object(w.file) in times ? !again.includes(object(w.file)) : !again.length);
+  const answer = { ok: true, libraries: names_, warnings: [...warnings, ...old], sizes, job: { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])),
+    bluetooth: places[bluetooth[0]] ? bluetooth.filter(n => places[n]).map(n => `${n} ${places[n].at.toString(16)} ${places[n].size.toString(16)}`).join('\n') : '', use: kind ? { kind, tool } : null } }, folders = used.map(l => l.install_dir);
+  await bring(firmware, binary);
+  await writeFile(note, JSON.stringify({ state: await state(folders), used: folders, firmware, times, answer }));
+  return good(answer);
+}

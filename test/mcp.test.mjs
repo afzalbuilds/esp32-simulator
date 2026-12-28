@@ -20,8 +20,8 @@ const isAlive = pid => { try { process.kill(pid, 0); return true; } catch { retu
 after(async () => { for (const c of open) c.kill(); rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
 /** Starts the program as a client does. modern: every request has its own _meta. Else the connection begins with "initialize". */
-async function client({ modern = true, version = '2025-11-25', begin = true } = {}) {
-  const child = spawn(process.execPath, [join(root, 'simulator.mjs'), '--mcp'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }), waiting = new Map(), notes = [], all = { text: '', errors: '' };
+async function client({ modern = true, version = '2025-11-25', begin = true, env = {} } = {}) {
+  const child = spawn(process.execPath, [join(root, 'simulator.mjs'), '--mcp'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, ...env } }), waiting = new Map(), notes = [], all = { text: '', errors: '' };
   open.add(child); child.once('exit', () => open.delete(child));
   let rest = '', id = 0;
   child.stderr.on('data', d => { all.errors += d; });
@@ -158,6 +158,18 @@ test('wrong input gets an answer that helps, and changes nothing', async () => {
   assert.match((await c.use('run_steps', { steps: [{ pin: 'D77' }] })).text, /the board has no pin/);
   const r = await c.ask('tools/call', { name: 'delete_everything', arguments: {} });
   assert.deepEqual([r.error.code, r.error.message], [-32602, 'Unknown tool: delete_everything']);
+  await c.end();
+});
+
+test('without the parts of real hardware mode, an agent hears how the user gets them, and nothing starts', async () => {
+  const c = await client({ env: { SIMULATOR_ENGINE: join(folder, 'no-engine') } });
+  await c.use('write_project', { project: 'hard', files: [{ name: 'sketch.ino', text: lamp }], circuit, test: { steps: [{ wait: 'Ready' }] } });
+  for (const tool of ['check_project', 'start_board', 'run_test']) {
+    const r = await c.use(tool, { project: 'hard', real_hardware: true });
+    assert.ok(r.isError && /Real hardware mode is not complete on this computer\. Missing: .+ \(\d+ MB\)\. Ask the user to get it: .*--install real/.test(r.text), `${tool}: ${r.text}`);
+  }
+  assert.deepEqual((await c.use('read_board', {})).boards, []);
+  assert.equal((await c.use('run_test', { project: 'hard' })).ok, true);   // the usual way still works
   await c.end();
 });
 

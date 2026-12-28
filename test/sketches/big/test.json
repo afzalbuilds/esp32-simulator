@@ -1,0 +1,9 @@
+{ "onlyReal": "only the real firmware has a size", "steps": [
+  { "erase": true },
+  { "fails": "The sketch is too big for its place in the flash memory" },
+  { "fails": "choose \"Huge APP (3MB No OTA/1MB SPIFFS)\" as Partition Scheme" },
+  { "scheme": "Huge APP (3MB No OTA/1MB SPIFFS)" },
+  { "run": true },
+  { "wait": "The sum is 1. The files have 896 KB.", "within": 30000 },
+  { "file": "littlefs/note.txt", "has": "in the new place" }
+] }

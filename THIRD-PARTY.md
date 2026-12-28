@@ -54,6 +54,21 @@ They are not in the image: [Async TCP](https://github.com/ESP32Async/AsyncTCP) a
 
 They are separate programs that come together in one image. The license of one does not change the license of another.
 
+## Real hardware mode
+
+[This mode](docs/REAL-HARDWARE.md) needs programs from other people. **They are not in this repository and not in the Docker image.** The simulator downloads them to your computer when you press **Download**, each one from the place where its makers offer it. If you have the Arduino IDE with the ESP32 package, it uses these and copies nothing. The licenses were read on 27 December 2026:
+
+| What | License |
+|---|---|
+| [esp32sim](https://github.com/mikroverk/esp32sim) 0.5.0, the emulated chip | MIT. The file that you download is made from its source with additions of this project, for example for the parts of the circuit and for Bluetooth. It comes from the release `chip-1` of this repository, together with the license and all our changes |
+| [ROM of the ESP32](https://github.com/espressif/esp-rom-elfs), the program that is built into the chip | Apache-2.0 |
+| [arduino-cli](https://github.com/arduino/arduino-cli) | GPL-3.0. It runs as a separate program |
+| [ESP32 package for Arduino](https://github.com/espressif/arduino-esp32) | LGPL-2.1 |
+| Libraries of Espressif in this package ([ESP-IDF](https://github.com/espressif/esp-idf), Wi-Fi, Bluetooth) | Mostly Apache-2.0. The package has the list |
+| Tools in this package: the compiler, [esptool](https://github.com/espressif/esptool), [mklittlefs](https://github.com/earlephilhower/mklittlefs), [mkspiffs](https://github.com/igrr/mkspiffs) | GPL-3.0 with the exception for compiled programs, GPL-2.0, MIT, MIT. They run as separate programs |
+
+The files in `server/real` are our own. The simulated phone was written from the public Bluetooth specification, and the memory card from the public descriptions of FAT and SD cards.
+
 ## Data and names
 
 - `examples/11-secure-login/root_ca.h` holds the public certificate "Amazon Root CA 1". It is no secret and no program.
