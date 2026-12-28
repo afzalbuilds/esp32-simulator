@@ -2,7 +2,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -137,12 +137,14 @@ function findLibrary(all, header) {
 const pointers = compiler?.clang ? ['-fms-extensions', '-Werror=microsoft', '-Wno-pointer-to-int-cast', '-Wno-void-pointer-to-int-cast'] : ['-fpermissive'];
 const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17', ...(compiler.clang ? ['-Wc++11-narrowing', '-Wno-error=c++11-narrowing'] : []), ...pointers, '-include', slash(join(runtime, 'include', 'board_strings.h'))];
 const program = file => extname(file) === '.c' ? compiler.cc : compiler.cxx;
-/** Reads the list that the compiler makes for "make". Headers that it did not find are in it without a folder. */
-export const missingHeaders = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replaceAll('\\ ', ' ')).filter(h => h && !isAbsolute(h) && !/^[A-Za-z]:\//.test(h));
+/** Reads the list that the compiler makes for "make". */
+const listOf = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replaceAll('\\ ', ' ')).filter(Boolean);
+/** Headers that the compiler did not find are in this list without a folder. */
+export const missingHeaders = text => listOf(text).filter(h => !isAbsolute(h) && !/^[A-Za-z]:\//.test(h));
 /** Asks the compiler which headers a file really needs. Headers behind #if for other boards are not in the answer. It must be -M, because with -MM the GCC of Linux leaves out a missing <Header.h>. */
-async function headersOf(file, more) {
+async function headersOf(file, more, sketch) {
   const r = await limited(() => run(program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)]));
-  return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)) };
+  return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)), own: listOf(r.stdout).filter(h => slash(dirname(h)) === slash(sketch)).map(h => basename(h)) };
 }
 
 /** files: { name: text }. options.model: the name of the board, see parts/boards. Returns { ok, binary, errors, libraries, seconds }. */
@@ -154,9 +156,10 @@ export async function build(files, dir, report = () => {}, options = {}) {
   for (const name of Object.keys(files)) if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return done({ ok: false, errors: [{ file: name, line: 0, text: 'A file name can only have letters, numbers, dot, - and _.' }] });
   const inos = Object.keys(files).filter(f => f.endsWith('.ino'));
   if (!inos.length) return done({ ok: false, errors: [{ file: '', line: 0, text: 'The project has no .ino file.' }] });
-  const mine = [];
+  const mine = [], sketch = join(dir, 'src'), nameOf = name => name.endsWith('.ino') ? `${name}.cpp` : name, names = Object.keys(files).map(nameOf);
+  for (const f of await readdir(sketch)) if (!names.includes(f)) await rm(join(sketch, f), { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });   // the project had this file before
   for (const [name, text] of Object.entries(files)) {
-    const target = join(dir, 'src', name.endsWith('.ino') ? `${name}.cpp` : name), body = name.endsWith('.ino') ? toCpp(name, text) : text;
+    const target = join(sketch, nameOf(name)), body = name.endsWith('.ino') ? toCpp(name, text) : text;
     if (await readFile(target, 'utf8').catch(() => null) !== body) await writeFile(target, body);
     if (isSource(target)) mine.push(target);
   }
@@ -175,9 +178,10 @@ export async function build(files, dir, report = () => {}, options = {}) {
   const plainName = l => l.name.replace(/\W/g, '_'), libraryOf = new Map(), marks = file => libraryOf.has(file) ? [`-DSIM_LIBRARY_${plainName(libraryOf.get(file))}`] : [];
   const compat = file => [...defines, ...words, ...marks(file), ...used.map(l => join(runtime, 'compat', `${plainName(l)}.h`)).filter(existsSync).flatMap(f => ['-include', slash(f)])];
   let check = [...mine], unknown = new Map();
+  const reads = new Map();   // TFT_eSPI, for example, reads a file of the sketch with its settings
   for (let round = 0; round < 20 && check.length; round++) {
     const missing = new Map();
-    await Promise.all(check.map(async f => { for (const h of (await headersOf(f, [...includes(), ...compat(f)])).missing) if (!missing.has(h)) missing.set(h, f); }));
+    await Promise.all(check.map(async f => { const r = await headersOf(f, [...includes(), ...compat(f)], sketch); reads.set(f, r.own); for (const h of r.missing) if (!missing.has(h)) missing.set(h, f); }));
     let added = false;
     unknown = new Map();
     for (const [h, from] of missing) {
@@ -201,7 +205,7 @@ export async function build(files, dir, report = () => {}, options = {}) {
   const jobs = [...runtimeSources, tableFile, ...libSources, ...mine].map(async file => {
     // The runtime knows nothing about libraries and boards. So it is compiled once, and not again for every other set of libraries.
     const own = mine.includes(file), core = runtimeSources.includes(file) || file === tableFile, s = own ? hash(...Object.entries(files).flat()) : await stamp(file);
-    const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp, ...words)}.o`, ready = join(root, '.cache', 'obj', name);
+    const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp, ...words, ...(own ? [] : (reads.get(file) || []).flatMap(h => [h, files[h]])))}.o`, ready = join(root, '.cache', 'obj', name);
     const object = home !== root && existsSync(ready) ? ready : join(cache, 'obj', name);   // the container brings the usual ones
     if (!existsSync(object)) {
       if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...(own ? [...quiet(), ...keys] : core ? [...base.slice(0, 1), `-I${slash(join(runtime, 'src'))}`] : includes()), ...(core ? [...defines, ...forRuntime] : compat(file)), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),

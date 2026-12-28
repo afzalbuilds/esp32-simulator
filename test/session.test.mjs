@@ -1,8 +1,9 @@
 // Mistakes that beginners make, hidden keys, and two boards at the same time.
 import assert from 'node:assert/strict';
 import { createSocket } from 'node:dgram';
-import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { build, cache, home } from '../server/build.mjs';
@@ -53,6 +54,22 @@ test('a missing library is named', async () => {
   const b = board('t-library'), r = await b.run('#include <NoSuchLibrary.h>\nvoid setup() {}\nvoid loop() {}\n');
   b.s.close();
   assert.match(r.errors[0].text, /"NoSuchLibrary\.h" was not found/);
+});
+
+// TFT_eSPI reads a file of the sketch with the pins and the size of the display. A student corrects a wrong pin there.
+test('a library that reads a settings file of the sketch sees each change of it, also when the file is gone', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'simulator-library-')), lamp = join(folder, 'Small_Lamp'), had = process.env.ARDUINO_LIBRARIES;
+  t.after(() => { if (had === undefined) delete process.env.ARDUINO_LIBRARIES; else process.env.ARDUINO_LIBRARIES = had; rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+  mkdirSync(lamp); writeFileSync(join(lamp, 'library.properties'), 'name=Small Lamp\nversion=1.0.0\n'); writeFileSync(join(lamp, 'Small_Lamp.h'), 'int lampPin();\n');
+  writeFileSync(join(lamp, 'Small_Lamp.cpp'), '#include "Small_Lamp.h"\n#if __has_include(<lamp_setup.h>)\n#include <lamp_setup.h>\n#else\n#define LAMP_PIN 1\n#endif\nint lampPin() { return LAMP_PIN; }\n');
+  process.env.ARDUINO_LIBRARIES = folder;
+  const b = board('t-settings'), sketch = '#include <Small_Lamp.h>\nvoid setup() { Serial.begin(115200); Serial.printf("pin %d\\n", lampPin()); }\nvoid loop() { delay(10); }\n';
+  for (const pin of [4, 5, 0, 4]) {   // 0: the sketch has no such file
+    b.all.log = '';
+    const r = await b.run({ 'sketch.ino': sketch, ...(pin ? { 'lamp_setup.h': `#define LAMP_PIN ${pin}\n` } : {}) });
+    assert.ok(r.ok, JSON.stringify(r.errors));
+    await b.until(() => /pin \d/.test(b.all.log)); assert.match(b.all.log, new RegExp(`pin ${pin || 1}\\b`));
+  }
 });
 
 test('questions about one character answer as in the Arduino reference', async () => {
