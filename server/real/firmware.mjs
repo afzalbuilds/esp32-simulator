@@ -6,15 +6,17 @@ import { constants, existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { schemes } from '../../parts/board.mjs';
 import { boardOf, notReal } from '../../parts/boards/index.mjs';
+import { schemesOf } from '../../parts/boards/schemes.mjs';
 import { home, libraryFolders, readErrors, root } from '../build.mjs';
+import { explainAll, knownTroubles } from '../explain.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
 import { symbols } from './elf.mjs';
 import { find, settings } from './install.mjs';
 import { names } from './radio.mjs';
 
-const wanted = [...names, ...bluetooth, PIN, 'lfs_mount', 'SPIFFS_mount'];   // functions of the firmware where the chip tells us something
+const keepsText = '_ZL13flushTXBufferPKhj';   // the official package keeps a text for the USB port, because it cannot send it now
+const wanted = [...names, ...bluetooth, PIN, keepsText, 'lfs_mount', 'SPIFFS_mount'];   // functions of the firmware where the chip tells us something
 const ino = 'sketch.ino';   // the usual name of the main file, and the one of every finished firmware
 /** The main file: Arduino puts the other .ino files behind it. Its name says which one it is, or it is the one with setup(). */
 const mainOf = files => { const all = Object.keys(files).filter(f => f.endsWith('.ino')); return all.includes(ino) ? ino : all.find(f => /\bvoid\s+setup\s*\(/.test(files[f])) || all[0]; };
@@ -65,12 +67,12 @@ function libraries() {
 // arduino-cli asks a helper for the functions of the sketch. In an Arduino folder of our own that is functions.mjs. The Arduino IDE has ctags for it.
 const helper = `tools.ctags.pattern=${quoted(process.execPath)} ${quoted(fileURLToPath(new URL('./functions.mjs', import.meta.url)))} "{source_file}"`;
 /** Too big for the board: what the linker and arduino-cli say about it, in words for beginners. */
-export function tooBig(text, said, scheme) {
+export function tooBig(text, said, scheme, board = boardOf()) {
   const mb = n => `${(n / 1048576).toFixed(2)} MB`, [, used, most] = /uses (\d+) bytes .*?program storage.*? (\d+) bytes/.exec(said) || [], [, area, more] = /region `?(iram|dram)\w+' overflowed by (\d+) bytes/.exec(text) || [];
-  if (area === 'dram') return `The variables of the sketch need ${more} bytes more memory than the ESP32 has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
-  if (area) return `The functions with IRAM_ATTR need ${more} bytes more than the ESP32 has for them. Use IRAM_ATTR only for short functions.`;
+  if (area === 'dram') return `The variables of the sketch need ${more} bytes more memory than the ${board.chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
+  if (area) return `The functions with IRAM_ATTR need ${more} bytes more than the ${board.chip.name} has for them. Use IRAM_ATTR only for short functions.`;
   if (!used || +used <= +most) return '';
-  const huge = Object.keys(schemes).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools, with the board "ESP32 Dev Module".`;
+  const huge = Object.keys(schemesOf(board)).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, open "Flash memory", and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools${board === boardOf() ? ', with the board "ESP32 Dev Module"' : ''}.`;
   return `The sketch is too big for its place in the flash memory: it has ${mb(used)}, and there is room for ${mb(most)}. ${choose}`;
 }
 
@@ -107,7 +109,7 @@ export async function buildFirmware(files, dir, report, { scheme, model, place }
   try { const r = await mine; good = r.ok; return r; } finally { if (last.get(place) === mine) last.delete(place); if (core === mine && !good) core = null; }
 }
 async function make(files, binary, report = () => {}, scheme, place, board) {
-  const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [], ...r }), tools = await find(), wrong = (text, file = '') => done({ ok: false, errors: [{ file, line: 0, text }] });
+  const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [], ...r }), tools = await find(board.chipId), wrong = (text, file = '') => done({ ok: false, errors: [{ file, line: 0, text }] });
   if (tools.need.length) return wrong('Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
   const main = mainOf(files), given = Object.entries(files);
   if (!main) return wrong('The project has no .ino file.');
@@ -119,9 +121,9 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   await keep(place, [folder, '.written', '.last.json']);
   await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
-  const [table, room] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`];
+  const schemes = schemesOf(board), [table, room] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`];
   // Nothing changed since the last time? Then the old answer is still right.
-  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, board.arduino).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary } });
+  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, board.arduino).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary).then(() => true, () => false)) return { ...good(before.answer), same: true };
   report('Compiling the real firmware');
   await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more
@@ -142,17 +144,17 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   }
   const said = new Set(), once = m => { const all = JSON.stringify(m); return !said.has(all) && !!said.add(all); };   // it compiles the .ino files every time
   const all = readErrors(text, main).filter(once), isMine = m => m.file in files;
-  const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), warnings = all.filter(m => m.kind === 'warning' && isMine(m));
+  const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = knownTroubles(used, files, board), warnings = all.filter(m => m.kind === 'warning' && isMine(m));
   if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]),
-    errors: all.some(m => m.kind === 'error') ? all.filter(m => m.kind === 'error') : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
+    errors: all.some(m => m.kind === 'error') ? explainAll(all.filter(m => m.kind === 'error'), files, board, troubles) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
   const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, wanted);
   const addr2line = `${about.get('compiler.path') || ''}${about.get('compiler.prefix') || ''}addr2line${exe}`;
   const kind = 'lfs_mount' in places ? 'littlefs' : 'SPIFFS_mount' in places ? 'spiffs' : '', tool = join(about.get(`runtime.tools.mk${kind}.path`) || '', `mk${kind}${exe}`);
   const sizes = Object.fromEntries((r.said.builder_result.executable_sections_size || []).map(s => [s.name, [s.size, s.max_size]]));
   // The warnings of the files that did not change are still true.
   const times = await objects(), again = Object.keys(times).filter(f => times[f] !== before.times?.[f]);
-  const object = file => `${file.endsWith('.ino') ? `${main}.cpp` : file}.o`, old = (before.answer?.warnings || []).filter(w => object(w.file) in times ? !again.includes(object(w.file)) : !again.length);
-  const answer = { ok: true, libraries: names_, warnings: [...warnings, ...old], sizes, job: { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])),
+  const object = file => `${file.endsWith('.ino') ? `${main}.cpp` : file}.o`, old = (before.answer?.warnings || []).filter(w => w.file).filter(w => object(w.file) in times ? !again.includes(object(w.file)) : !again.length);
+  const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
     bluetooth: places[bluetooth[0]] ? bluetooth.filter(n => places[n]).map(n => `${n} ${places[n].at.toString(16)} ${places[n].size.toString(16)}`).join('\n') : '', use: kind ? { kind, tool } : null } }, folders = used.map(l => l.install_dir);
   await bring(firmware, binary);
   await writeFile(note, JSON.stringify({ state: await state(folders), used: folders, firmware, times, answer }));

@@ -83,15 +83,24 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   for (const font of Object.keys(fonts)) await t.test(`the row above the circuit fits into every window from 1280 to 1920, ${font}`, async () => {
     await page.open('09-watering'); await write(font);
     const inside = async what => { const r = await page.js(`(() => { const last = Math.max(...[...document.querySelectorAll('#tools *')].map(e => e.getBoundingClientRect().right)); return { last, page: document.documentElement.scrollWidth, window: innerWidth }; })()`); assert.ok(r.last <= r.window && r.page <= r.window, `${what}: ${JSON.stringify(r)}`); };
+    const corner = () => page.js(`(() => { const r = document.querySelector('#circuit').getBoundingClientRect(); return { x: r.right - 12, y: r.top + 12 }; })()`), high = () => page.js(`document.querySelector('#tools').getBoundingClientRect().height`);   // an empty corner, not the buttons for the size
     for (const width of [1280, 1366, 1440, 1512, 1600, 1728, 1920]) {
       await page.width(width, 787);
       await page.js(`document.querySelector('#wifi-now').textContent = 'network not found'`); await inside(`long Wi-Fi state, ${width}`);
       await page.click('[data-part^=soil] text'); await page.until(`document.querySelector('#inspector').textContent.includes('Volts when dry')`); await inside(`settings of the soil sensor, ${width}`);
       await page.click('[data-part=board] .board-name'); await page.until(`document.querySelector('#inspector').textContent.includes('Short dip')`); await inside(`settings of the board, ${width}`);
-      await page.click(await page.js(`(() => { const r = document.querySelector('#circuit').getBoundingClientRect(); return { x: r.right - 12, y: r.top + 12 }; })()`)); await page.until(`!document.querySelector('#router').hidden`);   // an empty corner, not the buttons for the size
+      await page.click(await corner()); await page.until(`!document.querySelector('#router').hidden`);
     }
+    const boxes = async names => { for (const box of names) { await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('#inspector summary')].find(s => s.textContent === '${box}').getBoundingClientRect(); return { x: r.x + 10, y: r.y + 10 }; })()`)); await page.until(`[...document.querySelectorAll('#inspector details')].some(d => d.open && d.firstChild.textContent === '${box}')`); await inside(`the box ${box}`); } };
     await page.width(1280, 787); await page.click('[data-part=board] .board-name'); await takeBoard('XIAO ESP32S3 Sense'); await inside('settings of the board with the longest name');
-    for (const box of ['About', 'Faults']) { await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('#inspector summary')].find(s => s.textContent === '${box}').getBoundingClientRect(); return { x: r.x + 10, y: r.y + 10 }; })()`)); await page.until(`[...document.querySelectorAll('#inspector details')].some(d => d.open && d.firstChild.textContent === '${box}')`); await inside(`the box ${box}`); }
+    await boxes(['About', 'Faults']);
+    // Real hardware mode has one box more. Only the switch is on here: this computer may not have the files for this mode.
+    for (const width of [1280, 1512, 1920]) {
+      await page.width(width, 787); await page.click(await corner()); await page.until(`!document.querySelector('#router').hidden`); await page.js(`document.querySelector('#real').checked = true`);
+      const before = await high(); await page.click('[data-part=board] .board-name'); await page.until(`!!document.querySelector('#inspector .flash [data-prop=scheme]')`); await inside(`settings of the board in real hardware mode, ${width}`);
+      if (!font.startsWith('wide') && process.platform !== 'linux') assert.equal(await high(), before, `the circuit does not jump when the board is clicked, ${width}`);
+      await boxes(['Flash memory', 'Faults']);
+    }
   });
 
   await t.test('another board: the wires go with it, the page says what to write, and Ctrl+Z brings the old one back', async () => {

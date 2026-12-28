@@ -1,0 +1,17 @@
+{
+  "onlyReal": true,
+  "tests": [
+    { "name": "XIAO ESP32C3", "model": "XIAO ESP32C3", "steps": [
+      { "wait": "Ready" }, { "type": "w" }, { "wait": "Text w", "within": 1000 }, { "type": "x" }, { "wait": "Text x", "within": 1000 }, { "type": "y" }, { "wait": "Text y", "within": 1000 }, { "type": "a" }, { "never": "?", "for": 200 }, { "type": "b" }, { "never": "?", "for": 200 }, { "type": "c" }, { "never": "?", "for": 200 }, { "type": "d" }, { "never": "?", "for": 200 }, { "type": "e" }, { "never": "?", "for": 200 }, { "hint": "Write delay(2); before Serial.print" }, { "type": "z" }, { "wait": "Text z" }
+    ] },
+    { "name": "XIAO ESP32C6", "model": "XIAO ESP32C6", "steps": [
+      { "wait": "Ready" }, { "type": "w" }, { "wait": "Text w", "within": 1000 }, { "type": "x" }, { "wait": "Text x", "within": 1000 }, { "type": "y" }, { "wait": "Text y", "within": 1000 }, { "type": "a" }, { "never": "?", "for": 200 }, { "type": "b" }, { "never": "?", "for": 200 }, { "type": "c" }, { "never": "?", "for": 200 }, { "type": "d" }, { "never": "?", "for": 200 }, { "type": "e" }, { "never": "?", "for": 200 }, { "hint": "Write delay(2); before Serial.print" }, { "type": "z" }, { "wait": "Text z" }
+    ] },
+    { "name": "XIAO ESP32S3", "model": "XIAO ESP32S3", "steps": [
+      { "wait": "Ready" }, { "type": "w" }, { "wait": "Text w", "within": 1000 }, { "type": "x" }, { "wait": "Text x", "within": 1000 }, { "type": "y" }, { "wait": "Text y", "within": 1000 }, { "type": "a" }, { "wait": "Text a", "within": 1000 }, { "type": "b" }, { "wait": "Text b", "within": 1000 }, { "type": "c" }, { "wait": "Text c", "within": 1000 }, { "type": "d" }, { "wait": "Text d", "within": 1000 }, { "type": "e" }, { "wait": "Text e", "within": 1000 }
+    ] },
+    { "name": "ESP32 DevKit V1", "model": "ESP32 DevKit V1", "steps": [
+      { "wait": "Ready" }, { "type": "w" }, { "wait": "Text w", "within": 1000 }, { "type": "x" }, { "wait": "Text x", "within": 1000 }, { "type": "y" }, { "wait": "Text y", "within": 1000 }, { "type": "a" }, { "wait": "Text a", "within": 1000 }, { "type": "b" }, { "wait": "Text b", "within": 1000 }, { "type": "c" }, { "wait": "Text c", "within": 1000 }, { "type": "d" }, { "wait": "Text d", "within": 1000 }, { "type": "e" }, { "wait": "Text e", "within": 1000 }
+    ] }
+  ]
+}

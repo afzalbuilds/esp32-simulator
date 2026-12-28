@@ -1,9 +1,10 @@
 import { changeBoard, changeInWords } from '/parts/boards/change.mjs';
 import { boardOf, factsOf, notReal } from '/parts/boards/index.mjs';
+import { schemesOf } from '/parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
-import { makeEditor } from '/web/editor.mjs';
 import { curve } from '/parts/wires.mjs';
+import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
 import { makeReal } from '/web/real.mjs';
 
@@ -22,7 +23,7 @@ async function api(action, data = {}) {
 const quiet = (action, data) => api(action, data).catch(e => hint(e.message));
 const isOn = () => status === 'running' || status === 'sleeping', isBusy = () => isOn() || status === 'building';
 const panels = makePanels({ api, quiet, hint, session, project: () => project, running: isOn, cards: () => { const b = boardPart(); return [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id).concat((boardOf(b).carries || []).filter(c => c.type === 'sd').map(c => `${b?.id}-${c.id}`)); } }), { print } = panels;
-const real = makeReal({ api, hint, changed: () => { address(); inspect(); }, refuse: () => watching ? '' : notReal(boardOf(boardPart())) });
+const real = makeReal({ api, hint, changed: () => { address(); inspect(); }, board: () => boardOf(boardPart()), refuse: () => watching ? '' : notReal(boardOf(boardPart())) });
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
 
@@ -168,9 +169,10 @@ function inspect() {
   const box = $('#inspector'), it = selected?.part && items.get(selected.part);
   for (const e of svg.querySelectorAll('.part')) e.classList.toggle('selected', e.dataset.part === selected?.part);
   if (it?.part.type === 'board') {
-    const board = boardOf(it.part), choice = (key, now) => { const { label, options } = parts.board.props[key]; return `<label>${esc(label)}<select data-prop="${key}">${options.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`; };
+    const board = boardOf(it.part), choice = (key, now, options = parts.board.props[key].options) => { const { label } = parts.board.props[key]; return `<label>${esc(label)}<select data-prop="${key}">${options.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`; };
+    const erase = '<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>';
     const box_ = (name, inside, kind = '') => `<details class="menu" name="board"><summary>${name}</summary><div class="drop ${kind}">${inside}</div></details>`;
-    box.innerHTML = `${choice('model', board.name)}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() ? choice('scheme', it.part.props.scheme) : ''}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>`
+    box.innerHTML = `${choice('model', board.name)}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() ? box_('Flash memory', choice('scheme', it.part.props.scheme, Object.keys(schemesOf(board))) + erase, 'flash') : erase}`
       + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}`, 'faults');
   } else if (it) {
     const kind = parts[it.part.type];

@@ -10,8 +10,10 @@ import { basename, delimiter, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { chips } from '../../parts/boards/chips.mjs';
+import { boardOf, boards, notReal } from '../../parts/boards/index.mjs';
 import { cache, home } from '../build.mjs';
-import { readZip } from '../zip.mjs';
+import { readZip, writeZip } from '../zip.mjs';
 
 const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '';
 export const engine = process.env.SIMULATOR_ENGINE || join(home, 'engine');   // the downloads. The folder can be moved to a newer copy of the simulator
@@ -20,7 +22,7 @@ const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: proce
 /** Windows allows 259 characters for a path, and the compiler opens files that are 168 characters below its Arduino folder. */
 export const roomy = (folder, platform = process.platform) => platform !== 'win32' || folder.length <= 90;
 /** A small Arduino folder of its own, so that nothing changes in the one of the Arduino IDE. */
-const own = roomy(join(engine, 'arduino')) ? join(engine, 'arduino') : join(caches, 'engine'), chip = join(engine, `chip-${list.chip.version}.wasm`), rom = join(engine, list.rom.inside), ownCli = join(engine, `arduino-cli${exe}`);
+const own = roomy(join(engine, 'arduino')) ? join(engine, 'arduino') : join(caches, 'engine'), ownCli = join(engine, `arduino-cli${exe}`);
 const packageOf = data => join(data, 'packages', 'esp32');
 /** Where arduino-cli builds. The ESP32 package hands this path to bash without quotes, so brackets or "&" in it would stop every build.
  *  And below it are long names. Then it is the usual place for such files. */
@@ -29,6 +31,14 @@ const built = join(/^[\w .:/\\~-]+$/.test(cache) && roomy(cache) ? cache : cache
 const system = { 'win32-arm64': 'win32-x64' }[`${process.platform}-${process.arch}`] || `${process.platform}-${process.arch}`;
 const host = { 'darwin-arm64': 'arm64-apple-darwin', 'darwin-x64': 'x86_64-apple-darwin', 'linux-arm64': 'aarch64-linux-gnu', 'linux-x64': 'x86_64-pc-linux-gnu', 'win32-x64': 'x86_64-mingw32' }[system];
 const file = piece => piece.files[system] || piece.files.all;
+
+// ---------- the chips ----------
+/** What belongs to a chip: the emulated one and its ROM. The first one is older than the others, so its files have shorter names. */
+const first = 'esp32', ofChip = id => id === first ? { ...list.chip, rom: list.rom.inside } : list.chips[id];
+const program = id => join(engine, `chip-${ofChip(id).version}${id === first ? '' : `-${id}`}.wasm`), rom = id => join(engine, ofChip(id).rom);
+export const known = [first, ...Object.keys(list.chips)];
+/** The tools in the ESP32 package that this chip needs. There are two compilers, and every chip has libraries of its own. */
+const toolsOf = id => list.package.tools.filter(t => !t.chips || t.chips.includes(id));
 
 // ---------- what is there ----------
 const ideFolder = process.env.ARDUINO_DIRECTORIES_DATA || { darwin: join(homedir(), 'Library', 'Arduino15'), win32: join(process.env.LOCALAPPDATA || homedir(), 'Arduino15') }[process.platform] || join(homedir(), '.arduino15');
@@ -49,17 +59,25 @@ async function packageIn(data) {
   return all.filter(v => /^3\.\d+\.\d+$/.test(v) && existsSync(join(place, v, 'platform.txt'))).sort(older).pop() || '';
 }
 
+/** The parts of the ESP32 package that an own Arduino folder does not have yet, for this chip. The Arduino IDE always loads the parts for all chips. */
+async function missing(id) {
+  if (await packageIn(own) !== list.package.version) return [list.package, ...toolsOf(id)];
+  if ((await lstat(packageOf(own)).catch(() => null))?.isSymbolicLink()) return [];
+  return toolsOf(id).filter(t => !existsSync(join(packageOf(own), 'tools', t.name, t.version)));
+}
+
 let noLink = false;   // this computer does not allow a link between folders
-/** { cli, data, version, chip, rom, need }. data: the Arduino folder, '' means the one of the Arduino IDE. need: what is missing, as names of steps.
+/** For a chip: { cli, data, version, chip, rom, need }. data: the Arduino folder, '' means the one of the Arduino IDE. need: what is missing, as names of steps.
  *  The step "link" loads nothing: the own folder gets a link to the package of the Arduino IDE. */
-export async function find() {
+export async function find(id = first) {
   const [mine, ide, theirs] = await Promise.all([packageIn(own), packageIn(ideFolder), cliOfIde()]), cli = existsSync(ownCli) && ownCli, need = [];
-  if (!existsSync(chip)) need.push('chip');
-  if (!existsSync(rom)) need.push('rom');
+  if (!existsSync(program(id))) need.push('chip');
+  if (!existsSync(rom(id))) need.push('rom');
   if (!cli && !theirs) need.push('cli');
   const direct = !mine && ide && theirs;   // the usual case: everything of the Arduino IDE is there
   if (!direct && !mine) need.push(ide && !noLink ? 'link' : 'package');
-  return { cli: direct ? theirs : cli || theirs, data: direct ? '' : own, version: mine || ide, chip, rom, need };
+  else if (!direct && (await missing(id)).length) need.push('package');   // it was loaded for another chip
+  return { cli: direct ? theirs : cli || theirs, data: direct ? '' : own, version: mine || ide, chip: program(id), rom: rom(id), need };
 }
 /** The settings of arduino-cli. With an own folder it uses only that one. It asks nothing from the internet, also not for updates. */
 export const settings = data => ({ ARDUINO_UPDATER_ENABLE_NOTIFICATION: 'false', ARDUINO_BUILD_CACHE_PATH: built,
@@ -67,22 +85,25 @@ export const settings = data => ({ ARDUINO_UPDATER_ENABLE_NOTIFICATION: 'false',
 
 // ---------- the list for the page ----------
 const about = {
-  chip: { name: 'Emulated ESP32', what: 'A program that works like the chip.', from: 'github.com/afzalbuilds', license: 'MIT', files: () => [list.chip] },
-  rom: { name: 'ROM of the ESP32', what: 'The program that is built into every chip.', from: 'github.com/espressif', license: 'Apache-2.0', files: () => [list.rom] },
-  cli: { name: `arduino-cli ${list.cli.version}`, what: 'It makes the firmware. The Arduino IDE has it inside.', from: 'github.com/arduino', license: 'GPL-3.0', files: () => [list.cli] },
-  package: { name: `ESP32 package ${list.package.version}`, what: 'The official package for the Arduino IDE, with the compiler.', from: 'github.com/espressif, with two small tools from github.com/earlephilhower and github.com/igrr', license: 'LGPL-2.1, tools GPL', files: () => [list.package, ...list.package.tools] }
+  chip: { name: id => `Emulated ${chips[id].name}`, what: 'A program that works like the chip.', from: 'github.com/afzalbuilds', license: 'MIT', files: id => [ofChip(id)] },
+  rom: { name: id => `ROM of the ${chips[id].name}`, what: 'The program that is built into every chip.', from: 'github.com/espressif', license: 'Apache-2.0', files: () => [list.rom] },
+  cli: { name: () => `arduino-cli ${list.cli.version}`, what: 'It makes the firmware. The Arduino IDE has it inside.', from: 'github.com/arduino', license: 'GPL-3.0', files: () => [list.cli] },
+  package: { name: () => `ESP32 package ${list.package.version}`, what: 'The official package for the Arduino IDE, with the compiler.', from: 'github.com/espressif, with two small tools from github.com/earlephilhower and github.com/igrr', license: 'LGPL-2.1, tools GPL', files: missing }
 };
-const bytes = step => (about[step]?.files() || []).reduce((sum, p) => sum + file(p).size, 0);
+const bytes = async (step, id) => (await about[step]?.files(id) || []).reduce((sum, p) => sum + file(p).size, 0), sum = numbers => numbers.reduce((a, b) => a + b, 0);
+/** What the ESP32 package needs on the disk, next to the downloaded files. */
+const unpacked = async (need, id) => need.includes('package') ? sum((await missing(id)).map(p => p.unpacked)) : 0;
 let running = null, trouble = '';
 /** Says "news" when something changed, for all open windows. */
 export const installer = new EventEmitter().setMaxListeners(0);
-export async function state() {
-  let have = await find();
-  if (have.need.join() === 'link' && !running && !trouble) { await install().catch(() => {}); have = await find(); }
-  const need = have.need, size = need.reduce((sum, s) => sum + bytes(s), 0), kept = { cli: have.cli && have.cli !== ownCli, package: have.version && !have.data };
-  const names = { ...(have.cli ? { cli: `arduino-cli ${await versionOf(have.cli)}` } : {}), ...(have.version ? { package: `ESP32 package ${have.version}` } : {}) };
-  return { ready: !need.length, system: !!host, version: have.version, tested: list.package.version, size, disk: size + (need.includes('package') ? list.package.unpacked : 0), short: own.startsWith(engine) ? '' : own, work: running && { text: running.text, share: running.share }, trouble,
-    pieces: ['package', 'cli', 'rom', 'chip'].map(id => ({ id, name: names[id] || about[id].name, what: about[id].what, from: about[id].from, license: about[id].license, size: bytes(id), have: need.includes(id) || (id === 'package' && need.includes('link') && !have.version) ? '' : kept[id] ? 'ide' : 'here' })) };
+/** What the page shows for a board with this chip. */
+export async function state(chip = first) {
+  let have = await find(chip);
+  if (have.need.join() === 'link' && !running && !trouble) { await install(chip).catch(() => {}); have = await find(chip); }
+  const need = have.need, sizes = Object.fromEntries(await Promise.all(['package', 'cli', 'rom', 'chip'].map(async s => [s, need.includes(s) ? await bytes(s, chip) : 0]))), size = sum(Object.values(sizes)), more = need.includes('package') && have.version, kept = { cli: have.cli && have.cli !== ownCli, package: have.version && !have.data };
+  const names = { ...(have.cli ? { cli: `arduino-cli ${await versionOf(have.cli)}` } : {}), ...(have.version ? { package: `ESP32 package ${have.version}${more ? `, parts for the ${chips[chip].name}` : ''}` } : {}) };
+  return { chip, ready: !need.length, system: !!host, version: have.version, tested: list.package.version, size, disk: size + await unpacked(need, chip), short: own.startsWith(engine) ? '' : own, work: running && { text: running.text, share: running.share }, trouble,
+    pieces: ['package', 'cli', 'rom', 'chip'].map(id => ({ id, name: names[id] || about[id].name(chip), what: about[id].what, from: about[id].from, license: about[id].license, size: sizes[id], have: need.includes(id) || (id === 'package' && need.includes('link') && !have.version) ? '' : kept[id] ? 'ide' : 'here' })) };
 }
 
 // ---------- downloads ----------
@@ -145,15 +166,20 @@ export function pick(archive, name, packed) {
 async function put(path, data, program) { if (!data) throw final(`${basename(path)} is not in the download.`); await mkdir(dirname(path), { recursive: true }); await writeFile(`${path}.new`, data); if (program) await chmod(`${path}.new`, 0o755); await rename(`${path}.new`, path); }
 
 // ---------- the ESP32 package ----------
-/** The lists of an Arduino folder, with only the parts for this chip and this computer. The complete package has eight more chips, and is four times as big. */
-async function lists() {
+/** arduino-cli installs a tool only together with a platform that is not there yet. When a chip comes later, this is an empty one with the name "parts".
+ *  It is written here, not downloaded, and deleted again after the installation. */
+const parts = { name: 'parts.zip', data: writeZip({ 'parts/platform.txt': `name=Parts for more chips\nversion=${list.package.version}\n`, 'parts/boards.txt': '# This platform has no boards.\n' }) }, partsAt = () => join(packageOf(own), 'hardware', 'parts');
+/** The lists of an Arduino folder, with only the parts for this computer, for this chip and for those that are there already. The complete package has all chips, and is much bigger. */
+async function lists(id) {
+  const tools = list.package.tools.filter(t => toolsOf(id).includes(t) || existsSync(join(packageOf(own), 'tools', t.name, t.version))), toolsDependencies = tools.map(t => ({ packager: 'esp32', name: t.name, version: t.version }));
+  const platform = (architecture, f) => ({ name: architecture, architecture, version: list.package.version, category: 'ESP32', ...entry(f), boards: [{ name: 'ESP32 Dev Board' }], toolsDependencies });
   const entry = f => ({ url: f.url, archiveFileName: f.name, checksum: `SHA-256:${f.sha256}`, size: String(f.size) }), tool = t => ({ name: t.name, version: t.version, systems: [{ host, ...entry(file(t)) }] });
   const write = (name, data) => put(join(own, name), JSON.stringify(data, null, 1));
   await write('library_index.json', { libraries: [] });
   await write('package_index.json', { packages: [{ name: 'builtin', maintainer: 'Arduino', websiteURL: 'https://www.arduino.cc/', email: '', platforms: [], tools: [] }] });   // the helpers of arduino-cli: we use none, see functions.mjs
   await write('package_esp32_index.json', { packages: [{ name: 'esp32', maintainer: 'Espressif Systems', websiteURL: 'https://github.com/espressif/arduino-esp32', email: '',
-    platforms: [{ name: 'esp32', architecture: 'esp32', version: list.package.version, category: 'ESP32', ...entry(file(list.package)), boards: [{ name: 'ESP32 Dev Board' }], toolsDependencies: list.package.tools.map(t => ({ packager: 'esp32', name: t.name, version: t.version })) }],
-    tools: list.package.tools.map(tool) }] });
+    platforms: [platform('esp32', file(list.package)), platform('parts', { url: 'http://localhost/parts.zip', name: parts.name, size: parts.data.length, sha256: createHash('sha256').update(parts.data).digest('hex') })],
+    tools: tools.map(tool) }] });
   await mkdir(join(own, 'user'), { recursive: true });
 }
 /** Deletes a package of our own. A link to the folder of the Arduino IDE is only a link: what is behind it stays. */
@@ -191,9 +217,9 @@ async function work(job) {
   try { await complete(job); } finally { await rm(join(own, 'tmp'), { recursive: true, force: true }).catch(() => {}); await free(); }   // "tmp": what arduino-cli unpacked before somebody stopped it
 }
 async function complete(job) {
-  const { signal } = job.stop, { need } = await find(), steps = need.filter(s => s !== 'link'), all = need.reduce((sum, s) => sum + bytes(s), 0), down = join(engine, 'downloads');
+  const { signal } = job.stop, { id } = job, { need } = await find(id), steps = need.filter(s => s !== 'link'), all = sum(await Promise.all(need.map(s => bytes(s, id)))), down = join(engine, 'downloads');
   if (!host) throw final('There are no ready programs for this kind of computer. Real hardware mode works on Windows, Linux and macOS, with an Intel, AMD or ARM64 processor.');
-  const room = all * 1.05 + (need.includes('package') ? list.package.unpacked : 0), disk = await statfs(engine).catch(() => null), free = disk ? disk.bavail * disk.bsize : Infinity;
+  const room = all * 1.05 + await unpacked(need, id), disk = await statfs(engine).catch(() => null), free = disk ? disk.bavail * disk.bsize : Infinity;
   if (free < room) throw final(`This needs ${size(room)} on the disk, and only ${size(free)} are free.`);
   let before = 0;
   const get = async (piece, name, folder = down) => {
@@ -202,42 +228,54 @@ async function complete(job) {
     return path;
   };
   for (const step of steps) {
-    const { name } = about[step];
-    if (step === 'chip') { await put(chip, gunzipSync(await readFile(await get(list.chip, name)))); for (const old of await readdir(engine)) if (/^chip-\d+\.wasm$/.test(old) && old !== basename(chip)) await rm(join(engine, old)); }
-    if (step === 'rom') { const f = await get(list.rom, name); await put(rom, pick(list.rom.inside, f, await readFile(f))); }
+    const name = about[step].name(id);
+    if (step === 'chip') { await put(program(id), gunzipSync(await readFile(await get(ofChip(id), name)))); const kind = f => f.replace(/\d+/, ''); for (const old of await readdir(engine)) if (/^chip-\d+(-\w+)?\.wasm$/.test(old) && kind(old) === kind(basename(program(id))) && old !== basename(program(id))) await rm(join(engine, old)); }
+    if (step === 'rom') { const f = await get(list.rom, name), packed = await readFile(f); for (const chip of known) await put(rom(chip), pick(basename(rom(chip)), f, packed)); }   // the file has the ROM of all chips
     if (step === 'cli') { const f = await get(list.cli, name); await put(ownCli, pick(`arduino-cli${exe}`, f, await readFile(f)), true); asked.delete(ownCli); }
     if (step === 'package') {
-      const staging = join(own, 'staging', 'packages');
-      for (const p of [list.package, ...list.package.tools]) await get(p, name, staging);
+      const staging = join(own, 'staging', 'packages'), pieces = await missing(id), new_ = pieces.includes(list.package);
+      for (const p of pieces) await get(p, name, staging);
       say(job, `${name}: unpacking. This needs one or two minutes.`, 1);
-      await lists(); await remove(packageOf(own));
-      await arduino((await find()).cli, ['core', 'install', `esp32:esp32@${list.package.version}`, '--additional-urls', pathToFileURL(join(own, 'package_esp32_index.json')).href.replaceAll(',', '%2C')], signal);   // arduino-cli cuts this list at the commas
-      if (await packageIn(own) !== list.package.version) throw final('The ESP32 package is not there after the installation.');
+      if (new_) await remove(packageOf(own));   // half of a package, or a link to the one of the Arduino IDE
+      else { await rm(partsAt(), { recursive: true, force: true }); await put(join(staging, parts.name), parts.data); }
+      await lists(id);
+      await arduino((await find()).cli, ['core', 'install', `esp32:${new_ ? 'esp32' : 'parts'}@${list.package.version}`, '--additional-urls', pathToFileURL(join(own, 'package_esp32_index.json')).href.replaceAll(',', '%2C')], signal);   // arduino-cli cuts this list at the commas
+      await rm(partsAt(), { recursive: true, force: true });
+      if ((await missing(id)).length) throw final('The ESP32 package is not complete after the installation.');
     }
   }
-  if ((await find()).need.includes('link')) try { await lists(); await link(); } catch {
+  if ((await find(id)).need.includes('link')) try { await lists(id); await link(); } catch {
     noLink = true;
     throw final('This computer does not allow a link to the ESP32 package of the Arduino IDE. So the simulator needs a copy of its own.');
   }
   await rm(down, { recursive: true, force: true }); await rm(join(own, 'staging'), { recursive: true, force: true });
-  const left = (await find()).need;
-  if (left.length) throw final(`Something is still missing: ${left.map(s => about[s]?.name || 'the link to the Arduino IDE').join(', ')}.`);
+  const left = (await find(id)).need;
+  if (left.length) throw final(`Something is still missing: ${left.map(s => about[s]?.name(id) || 'the link to the Arduino IDE').join(', ')}.`);
 }
-function say(job, text, share) { job.text = text; job.share = Math.min(1, share); if (Date.now() - (job.told || 0) > 200 || share >= 1) { job.told = Date.now(); installer.emit('news'); } }
-/** Gets everything that is missing. When it runs already, a second call only waits for the same end. */
-export function install() {
+function say(job, text, share) { job.text = text; job.share = Math.min(1, share); if (Date.now() - (job.told || 0) > 200 || share >= 1) { job.told = Date.now(); installer.emit('news', job.id); } }
+/** Gets everything that is missing for a chip. When it runs already, a second call only waits for the same end. */
+export function install(id = first) {
   if (running) return running.done;
-  const job = running = { text: 'Starting', share: 0, stop: new AbortController() };
+  const job = running = { id, text: 'Starting', share: 0, stop: new AbortController() };
   trouble = '';
-  job.done = work(job).catch(e => { if (!job.stop.signal.aborted) throw Error(trouble = e.final ? e.message : e.code === 'ENOSPC' ? 'The disk is full.' : `The installation stopped: ${e.message}`); }).finally(() => { running = null; installer.emit('news'); });
-  installer.emit('news');
+  job.done = work(job).catch(e => { if (!job.stop.signal.aborted) throw Error(trouble = e.final ? e.message : e.code === 'ENOSPC' ? 'The disk is full.' : `The installation stopped: ${e.message}`); }).finally(() => { running = null; installer.emit('news', id); });
+  installer.emit('news', id);
   return job.done;
 }
 export function stop() { running?.stop.abort(); }
-/** The same with text in a terminal, for "node simulator.mjs --install real". */
-export async function inTerminal() {
-  const now = await state(), line = p => `  ${(p.have ? p.have === 'ide' ? 'in the IDE' : 'is there' : size(p.size)).padEnd(11)} ${p.name.padEnd(22)} ${p.have ? '' : `${p.from}, ${p.license}`}`.trimEnd();
-  console.log(`Real hardware mode needs:\n${now.pieces.map(line).join('\n')}`);
+/** The command that gets everything for these boards. */
+export const installReal = (...list) => `node simulator.mjs --install real${list.every(b => b === boardOf()) ? '' : list.map(b => ` "${b.name}"`).join('')}`;
+/** The same with text in a terminal, for "node simulator.mjs --install real". names: other boards than the usual one. */
+export async function inTerminal(names = []) {
+  const wrong = names.find(n => !boards.has(n)), all = names.length ? names.map(n => boards.get(n)) : [boardOf()];
+  if (wrong) { console.error(`There is no board "${wrong}". The boards are: ${[...boards.keys()].join(', ')}.`); return false; }
+  for (const b of all) if (notReal(b)) { console.error(notReal(b)); return false; }
+  for (const id of new Set(all.map(b => b.chipId))) if (!await one(id)) return false;
+  return true;
+}
+async function one(id) {
+  const now = await state(id), line = p => `  ${(p.have ? p.have === 'ide' ? 'in the IDE' : 'is there' : size(p.size)).padEnd(11)} ${p.name.padEnd(22)} ${p.have ? '' : `${p.from}, ${p.license}`}`.trimEnd();
+  console.log(`Real hardware mode for the ${chips[id].name} needs:\n${now.pieces.map(line).join('\n')}`);
   if (now.ready) { console.log('Everything is there.'); return true; }
   console.log(`\nThe download has ${size(now.size)} and needs ${size(now.disk)} on the disk. Ctrl+C stops it. The next try goes on from there.`);
   const nice = process.stdout.isTTY;
@@ -247,5 +285,5 @@ export async function inTerminal() {
     const text = `${String(Math.round(running.share * 100)).padStart(3)} %  ${running.text}`, step = nice ? text : text.replace(/[\d.]+ [KMG]B of .*/, '').replace(/^( *\d*)\d %/, '$10 %');   // in a file only every tenth line
     if (step !== last) { last = step; process.stdout.write(nice ? `\r${text.padEnd(70)}` : `${text}\n`); }
   });
-  try { await install(); console.log(`${nice ? '\n' : ''}Ready. Start the simulator and switch "Real hardware" on.`); return true; } catch (e) { console.error(`${nice ? '\n' : ''}${e.message}`); return false; }
+  try { await install(id); console.log(`${nice ? '\n' : ''}Ready. Start the simulator and switch "Real hardware" on.`); return true; } catch (e) { console.error(`${nice ? '\n' : ''}${e.message}`); return false; }
 }

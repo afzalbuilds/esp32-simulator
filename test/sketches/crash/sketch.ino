@@ -30,7 +30,7 @@ void setup() {
 void loop() {
   switch (Serial.read()) {
     case 'm': useNothing(); break;
-    case 'd': Serial.println(divide(10, digitalRead(4))); break;
+    case 'd': Serial.println(divide(10, random(1))); break;
     case 's': Serial.println(deeper(1)); break;
     case 'a': abort(); break;
     case 'f': {
@@ -51,6 +51,7 @@ void loop() {
     case 'i': noInterrupts(); while (true) {} break;
     case 'l': Serial.printf("LittleFS: %d\n", LittleFS.begin()); break;
     case 'p': Serial.printf("SPIFFS: %d\n", SPIFFS.begin()); break;
+    case 'z': Serial.println(millis() % 0); break;   // the compiler sees it, warns, and puts a stop sign there
   }
   delay(10);
 }

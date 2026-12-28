@@ -1,0 +1,11 @@
+{
+  "title": "Light sleep",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "low1", "type": "button", "x": 60, "y": 60 }
+  ],
+  "wires": [
+    { "from": "low1.1b", "to": "board.D33" },
+    { "from": "low1.2b", "to": "board.GND.1" }
+  ]
+}

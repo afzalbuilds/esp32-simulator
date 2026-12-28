@@ -32,7 +32,7 @@ export const chips = {
     adc1: '0-4', adc2: { pins: '5', why: 'never' }, touch: '', touchUp: false, dac: '',
     uart: [[20, 21], [18, 19]], i2c: 1, spi: { number: 0, count: 1 }, ledc: [6, 14, 40], rmt: 2, counters: 0, timers: 2,
     wake: { gpio: '0-5' }, classic: false,
-    boot: 9, start: '2 8', heap: [310000, 280000, 275000, 260000]
+    boot: 9, start: '2 8', heap: [310000, 280000, 275000, 260000], real: true
   },
   esp32s3: {
     name: 'ESP32-S3', model: 'ESP32-S3', revision: 2, cores: 2, mhz: [240, 160, 80, 40, 20, 10], arch: 'xtensa',
@@ -40,7 +40,7 @@ export const chips = {
     adc1: '1-10', adc2: { pins: '11-20', why: 'wifi' }, touch: '- 1-14', touchUp: true, dac: '',
     uart: [[44, 43], [15, 16], [19, 20]], i2c: 2, spi: { number: 0, count: 2 }, ledc: [8, 14, 40], rmt: 4, counters: 4, timers: 4,
     wake: { ext0: '0-21', ext1: '0-21', ext1Low: 'any', touch: true }, classic: false,
-    boot: 0, start: '3 45 46', heap: [385000, 345000, 340000, 300000]
+    boot: 0, start: '3 45 46', heap: [385000, 345000, 340000, 300000], real: true
   },
   esp32c6: {
     name: 'ESP32-C6', model: 'ESP32-C6', revision: 1, cores: 1, mhz: [160, 80, 40, 20, 10], arch: 'riscv',
@@ -48,7 +48,7 @@ export const chips = {
     adc1: '0-6', adc2: null, touch: '', touchUp: false, dac: '',
     uart: [[17, 16], [4, 5], [4, 5]], i2c: 2, slow: { uart: 2, i2c: 1, sda: 6, scl: 7 }, spi: { number: 0, count: 1 }, ledc: [6, 20, 40], rmt: 2, counters: 4, timers: 2,
     wake: { ext1: '0-7', ext1Low: 'any', ext1Each: true, gpio: '0-7' }, classic: false,
-    boot: 9, start: '4 5 8 15', heap: [440000, 410000, 405000, 390000]
+    boot: 9, start: '4 5 8 15', heap: [440000, 410000, 405000, 390000], real: true
   }
 };
 

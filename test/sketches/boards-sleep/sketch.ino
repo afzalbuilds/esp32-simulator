@@ -41,7 +41,7 @@ void setup() {
     default: esp_deep_sleep_enable_gpio_wakeup(1ULL << HIGH_PIN, ESP_GPIO_WAKEUP_GPIO_HIGH);
 #endif
   }
-#if CONFIG_IDF_TARGET_ESP32 || CONFIG_IDF_TARGET_ESP32S3
+#if !CONFIG_IDF_TARGET_ESP32C3
   esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);   // the pull resistors work during the sleep, too
   rtc_gpio_pullup_en((gpio_num_t)LOW_PIN);
   rtc_gpio_pulldown_en((gpio_num_t)HIGH_PIN);

@@ -3,10 +3,11 @@ import { esc } from '/parts/shared.mjs';
 
 const $ = s => document.querySelector(s), size = n => n < 1e8 ? `${(n / 1e6).toFixed(1)} MB` : n < 1e9 ? `${Math.round(n / 1e6)} MB` : `${(n / 1e9).toFixed(1)} GB`;
 
-/** sim: { api, hint, changed(), refuse(): why this mode cannot run the board of the project, or '' } */
+/** sim: { api, hint, changed(), board(): the one of the project, refuse(): why this mode cannot run it, or '' } */
 export function makeReal(sim) {
   const box = $('#real'), label = $('#real-now'), window_ = $('#real-window'), get = $('#real-get'), close = $('#real-close'), bar = $('#real-bar');
   let now = null, busy = false, seen = false;
+  const chip = () => sim.board().chipId, state = more => sim.api('real', { chip: chip(), ...more });   // every chip needs other files
   function draw() {
     const { work } = now;
     label.textContent = work ? `${Math.round(work.share * 100)} %` : '';
@@ -19,9 +20,10 @@ export function makeReal(sim) {
     close.textContent = work ? 'Go on in the background' : 'Not now';
   }
   /** News from the server, while it downloads and unpacks. */
-  function show(state) {
+  function show(news) {
+    if (news.chip !== chip()) return state().then(now => now.chip === chip() && show(now), () => {});   // it was for the board of another window
     const worked = now?.work, open = window_.open;
-    now = state;
+    now = news;
     if (now.ready && worked) {
       window_.close();
       if (open) turn(true);
@@ -32,7 +34,7 @@ export function makeReal(sim) {
   function turn(on) { box.checked = on; sim.changed(); }
   async function ask() {
     if (sim.refuse()) return sim.hint(`${sim.refuse()} Use the usual way for this board.`);
-    try { now = await sim.api('real'); } catch (e) { return sim.hint(e.message); }
+    try { now = await state(); } catch (e) { return sim.hint(e.message); }
     draw();
     if (now.ready) {
       turn(true);
@@ -40,12 +42,16 @@ export function makeReal(sim) {
     } else if (!window_.open) window_.showModal();
   }
   box.addEventListener('change', () => { if (!box.checked) return sim.changed(); box.checked = false; ask(); });
-  get.addEventListener('click', () => sim.api('real', { do: now.work ? 'stop' : 'install' }).then(show, e => sim.hint(e.message)));
+  get.addEventListener('click', () => state({ do: now.work ? 'stop' : 'install' }).then(show, e => sim.hint(e.message)));
   close.addEventListener('click', () => window_.close());
   return {
     on: () => box.checked, show, ask,
-    /** Another board came into the circuit. */
-    fit() { if (box.checked && sim.refuse()) { turn(false); sim.hint(`${sim.refuse()} So this mode is off now.`); } },
+    /** Another board came into the circuit. Its chip may need more files. */
+    async fit() {
+      if (!box.checked) return;
+      const why = sim.refuse() || (await state().then(s => s.ready, () => true) ? '' : `Real hardware mode needs more files for the ${sim.board().chip.name}. Switch it on again to see them.`);
+      if (why && box.checked) { turn(false); sim.hint(`${why} So this mode is off now.`); }
+    },
     /** The page watches the board of somebody else, who chooses the mode. */
     follow(on) { if (on !== seen) turn(seen = on); },
     /** The mode of a sketch that runs cannot change. */

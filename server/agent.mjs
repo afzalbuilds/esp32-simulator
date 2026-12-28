@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { boardIn, notReal } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { compiler, noCompiler } from './build.mjs';
 import { listFiles } from './files.mjs';
@@ -11,7 +12,7 @@ import { inputsOf } from './inputs.mjs';
 import { install, installed, search } from './libraries.mjs';
 import { png } from './png.mjs';
 import { catalog, change, describe, inspect, load } from './projects.mjs';
-import { state as realHardware } from './real/install.mjs';
+import { installReal, state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
 import { badStep, Board, casesOf, kinds, runSteps, runTest } from './steps.mjs';
@@ -26,9 +27,11 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 const allKeys = async () => (await loadSecrets('', { all: true })).mask;
 const deep = (v, f) => typeof v === 'string' ? f(v) : Array.isArray(v) ? v.map(x => deep(x, f)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [f(k), deep(x, f)])) : v;
 /** Real hardware mode needs programs of other people. Only the user may load them: they are big, and they have licenses. */
-async function needReal() {
-  const { ready, pieces, size } = await realHardware();
-  if (!ready) throw new Error(`Real hardware mode is not complete on this computer. Missing: ${pieces.filter(p => !p.have).map(p => p.name).join(', ')} (${Math.max(1, Math.round(size / 1e6))} MB). Ask the user to get it: with the switch "Real hardware" in the page, or with "node simulator.mjs --install real". Without "real_hardware" the usual way works.`);
+async function needReal(circuit) {
+  const board = boardIn(circuit), why = notReal(board);
+  if (why) throw new Error(`${why} Without "real_hardware" it works.`);
+  const { ready, pieces, size } = await realHardware(board.chipId);
+  if (!ready) throw new Error(`Real hardware mode is not complete on this computer. Missing: ${pieces.filter(p => !p.have).map(p => p.name).join(', ')} (${Math.max(1, Math.round(size / 1e6))} MB). Ask the user to get it: with the switch "Real hardware" in the page, or with "${installReal(board)}". Without "real_hardware" the usual way works.`);
 }
 /** A long text keeps its start and its end. */
 const cut = (text, most = 4000) => text.length <= most ? text : `${text.slice(0, most / 4)}\n[… ${text.length - most} letters are left out …]\n${text.slice(-most * 3 / 4)}`;
@@ -226,7 +229,7 @@ export const tools = {
     input: object({ project: projectName, real_hardware: hardware }, ['project']),
     async run({ project, real_hardware: real = false }, call) {
       const p = await load(project), { problems: bad, warnings, pins } = inspect(p.circuit), out = { circuit: short({ problems: bad, warnings, pins }) };
-      if (real) await needReal(); else if (!compiler) throw new Error(noCompiler);
+      if (real) await needReal(p.circuit); else if (!compiler) throw new Error(noCompiler);
       const s = new Session(`agent-${this.id}-check${++this.count}`, p.name);
       s.real = real; s.setCircuit(p.circuit);   // the board has a setting for the size of the sketch
       s.on('event', e => { if (e.type === 'progress' && e.count) call.say(`Building: ${e.count} files`); });
@@ -250,7 +253,7 @@ export const tools = {
       if (!this.boards.has(name) && this.boards.size >= MOST) throw new Error(`There are ${MOST} boards already: ${[...this.boards.keys()].join(', ')}. Stop one with stop_board.`);
       let b = this.boards.get(name);
       const real = hard ?? !!b?.s.real;
-      if (real) await needReal(); else if (!compiler) throw new Error(noCompiler);
+      if (real) await needReal(p.circuit); else if (!compiler) throw new Error(noCompiler);
       if (!b) {
         b = new Bench(`agent-${this.id}-${name}`, { name, files: p.files, circuit: p.circuit }, p.dir);
         b.name = name; this.boards.set(name, b); this.gone.delete(name); share(b.s);
@@ -309,8 +312,8 @@ export const tools = {
     about: 'Builds a project and does all steps of its test (test.json) on a new board with an empty memory, which stops at the end. Good to see if a change broke something. write_project saves a test.',
     input: object({ project: projectName, real_hardware: hardware, limit_seconds: { type: 'integer', minimum: 5, maximum: 600, description: `For long tests, when your client can wait. Usually ${SECONDS}.` } }, ['project']),
     async run({ project, real_hardware: real = false, limit_seconds: limit }, call) {
-      if (real) await needReal(); else if (!compiler) throw new Error(noCompiler);
       const p = await load(project), cases = casesOf(p.test);
+      if (real) await needReal(p.circuit); else if (!compiler) throw new Error(noCompiler);
       if (!cases[0]?.steps?.length) throw new Error(`"${project}" has no test. Save one with write_project: {"project": "${project}", "test": {"steps": [{"wait": "Ready"}]}}.`);
       if (p.test.cloud) throw new Error('The test of this example needs a stand-in for Arduino Cloud. It works only with: npm test -- 14-arduino-cloud');
       if (limit) call.end = Date.now() + limit * 1000;

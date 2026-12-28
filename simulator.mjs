@@ -4,7 +4,7 @@
 // For AI agents, over the input and output of this program (see docs/MCP.md): node simulator.mjs --mcp      Option: --no-page
 // Test projects and write a report (see docs/TESTING.md): node simulator.mjs --test my-lamp ../sketches --junit report.xml      Option: --real
 // Install Arduino libraries: node simulator.mjs --install "DHT sensor library" "Adafruit SSD1306@2.5.15"    --install examples: all that the examples use (tests: only for the tests)
-// Get what real hardware mode needs, see docs/REAL-HARDWARE.md: node simulator.mjs --install real
+// Get what real hardware mode needs, see docs/REAL-HARDWARE.md: node simulator.mjs --install real      For another board: --install real "XIAO ESP32S3"
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { compiler, noCompiler } from './server/build.mjs';
@@ -12,7 +12,7 @@ import { serve, version } from './server/http.mjs';
 
 const args = process.argv.slice(2), wanted = args.includes('--port') ? Number(args[args.indexOf('--port') + 1]) : 8032;
 if (Number(process.versions.node.split('.')[0]) < 22) { console.error(`This simulator needs Node.js 22 or newer. You have ${process.versions.node}. Get it from https://nodejs.org`); process.exit(1); }
-if (args[0] === '--install' && args[1] === 'real') { const { inTerminal } = await import('./server/real/install.mjs'); process.exit(await inTerminal() ? 0 : 1); }
+if (args[0] === '--install' && args[1] === 'real') { const { inTerminal } = await import('./server/real/install.mjs'); process.exit(await inTerminal(args.slice(2)) ? 0 : 1); }
 if (args[0] === '--install') {
   const { install } = await import('./server/libraries.mjs');
   const list = place => readFileSync(place, 'utf8').split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).filter(Boolean);

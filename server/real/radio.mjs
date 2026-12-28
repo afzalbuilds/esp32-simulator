@@ -4,8 +4,8 @@ import { saved } from './nvs.mjs';
 import { MS } from './sensors.mjs';
 
 const WINDOW = 65536;                         // so many bytes may be on the way before the other side must say that it has them
-const CONFIG = 1, CONNECT = 2, CHANNEL = 3;   // functions of the firmware: the chip says when they are called
-const watched = { esp_wifi_set_config: CONFIG, esp_wifi_connect: CONNECT, chip_v7_set_chan_nomac: CHANNEL };
+const CONFIG = 1, CONNECT = 2, CHANNEL = 3, FREQUENCY = 4;   // functions of the firmware: the chip says when they are called
+const watched = { esp_wifi_set_config: CONFIG, esp_wifi_connect: CONNECT, chip_v7_set_chan_nomac: CHANNEL, phy_change_channel: FREQUENCY };   // the last two set the radio: the first ESP32 gets a channel, the newer chips get megahertz
 export const names = ['tcp_listen_pcbs', 'netif_list', ...Object.keys(watched)];
 const dotted = n => [24, 16, 8, 0].map(s => n >>> s & 255).join('.');
 const EVERYBODY = 'ffffffffffff', ESPRESSIF = Buffer.from('18fe34', 'hex');
@@ -21,7 +21,7 @@ export class Radio {
     this.router(router);
   }
   /** A firmware has started. symbols: where its functions are. Of one that came over Wi-Fi nobody knows that. */
-  firmware(symbols) { this.symbols = symbols; for (const [name, id] of Object.entries(watched)) if (symbols[name]) this.x.chip_watch(symbols[name], id); }
+  firmware(symbols) { this.symbols = symbols; for (const [name, id] of Object.entries(watched)) if (symbols[name] && !(id === FREQUENCY && symbols.chip_v7_set_chan_nomac)) this.x.chip_watch(symbols[name], id); }
   router({ on, internet, rssi, ssid, psk }) { this.network = on ? ssid : null; this.give(Buffer.concat([ssid, psk]), (at, n) => this.x.chip_router(on, internet, rssi, ssid.length, at, n)); }
   /** The chip starts again. Its servers and its network are gone. */
   reset() { if (this.ports.size) this.before = this.ports; for (const p of this.ports) this.say(`o ${p}`); if (this.own) this.say('A'); this.flows.clear(); this.forget(); }
@@ -104,6 +104,7 @@ export class Radio {
   saved(name) { const value = saved(this.flash(), 'nvs.net80211', name) || Buffer.alloc(4); return Buffer.from(name.endsWith('ssid') ? value.subarray(0, 4 + value.readUInt32LE(0)) : text(value)); }
   called(id, a, data) {
     if (id === CHANNEL) this.channel = a & 255;
+    else if (id === FREQUENCY) this.channel = a === 2484 ? 14 : Math.round((a - 2407) / 5);
     else if (id === CONNECT) { this.wanted ||= this.saved('sta.ssid').subarray(4); this.say(this.wanted.length && !this.network?.equals(this.wanted) ? 'L 1' : 'L 6'); }
     else if (a === 1) this.ap = { ssid: data[96] ? data.subarray(0, data[96]) : text(data.subarray(0, 32)), psk: text(data.subarray(32, 96)) };   // wifi_ap_config_t: ssid[32], password[64], ssid_len
     else this.wanted = text(data.subarray(0, 32));

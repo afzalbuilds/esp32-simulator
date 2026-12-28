@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { cp, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { boardOf, boards, factsOf, gpioOf, named, usual } from '../parts/boards/index.mjs';
+import { schemesOf } from '../parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { root } from './build.mjs';
 import { Circuit } from './circuit.mjs';
@@ -76,6 +77,10 @@ export function tidy(circuit, old = null) {
       props[k] = s.options ? String(v) : typeof s.value === 'number' ? +v : String(v);
       if (s.options && !s.options.includes(props[k])) bad.push(`${id}: "${k}" cannot be ${JSON.stringify(v)}. It can be: ${names(s.options)}.`);
       if (typeof s.value === 'number' && !Number.isFinite(props[k])) bad.push(`${id}: "${k}" must be a number.`);
+    }
+    if (p.type === 'board' && kind.props.scheme.options.includes(props.scheme) && boards.has(props.model || usual)) {   // not every board has every one
+      const board = boardOf({ props }), has = Object.keys(schemesOf(board));
+      if (!has.includes(props.scheme)) bad.push(`${id}: the ${board.name} has no Partition Scheme ${JSON.stringify(props.scheme)}. It can be: ${names(has)}.`);
     }
     for (const k of Object.keys(p.input || {})) if (!(k in (kind.input || {}))) bad.push(`${id}: ${p.type} has no input "${k}". It has: ${names(Object.keys(kind.input || {})) || 'none'}.`);
     const was = before.get(id), at = isPlace(p) ? p : was?.type === p.type && isPlace(was) ? was : p.type === 'board' ? { x: 320, y: 40 } : null;
@@ -205,7 +210,7 @@ export async function exampleOf(type) {
 /** What the names of the pins do not tell, for agents. For people it is in docs/PARTS.md. */
 const divider = 'It is only a resistor. Build a voltage divider: 3V3, this part, a GPIO with an analog input, a resistor of 10 kΩ, GND.';
 export const notes = {
-  board: 'The setting "model" chooses the board, see "boards". Without it, this is the ESP32 DevKit V1 with 30 pins. There D4 is GPIO 4. TX2 is GPIO 17, RX2 is 16, VP is 36, VN is 39. D34, D35, VP and VN can only read. 3V3 gives 3.3 V, VIN gives 5 V. A pin allows 3.3 V and about 40 mA. With Wi-Fi on, analogRead works only with D32 to D35, VP and VN. The setting "scheme" is only for real hardware mode: how much room the flash memory has for the sketch and for files.',
+  board: 'The setting "model" chooses the board, see "boards". Without it, this is the ESP32 DevKit V1 with 30 pins. There D4 is GPIO 4. TX2 is GPIO 17, RX2 is 16, VP is 36, VN is 39. D34, D35, VP and VN can only read. 3V3 gives 3.3 V, VIN gives 5 V. A pin allows 3.3 V and about 40 mA. With Wi-Fi on, analogRead works only with D32 to D35, VP and VN. The setting "scheme" is only for real hardware mode: how much room the flash memory has for the sketch and for files. Not every board has every scheme.',
   led: 'It needs a resistor of about 220 to 330 Ω in its line.', 'rgb-led': 'Common minus. Each color needs its own resistor.', neopixel: 'Connect dout with the next din for a longer chain.', buzzer: 'A passive one needs tone(), an active one only HIGH.',
   button: '1a and 1b are one side, 2a and 2b the other one. Between a GPIO with INPUT_PULLUP and GND it reads LOW while it is pressed.', 'slide-switch': 'com is connected with a, and with b when it is on.', joystick: 'vrx and vry are analog, sw is LOW while it is pressed (INPUT_PULLUP).', touch: 'For touchRead(): a low number when it is touched. On an ESP32-S3 it is the other way around: a high one.',
   ds18b20: 'dq needs a resistor of 4.7 kΩ to vcc.', ldr: divider, ntc: divider, soil: 'out is analog. Wet soil gives a LOWER voltage.', pir: 'It needs 5 V (pin VIN or 5V).', hcsr04: 'The 5 V type gives 5 V at echo, too much for the ESP32. Choose the type HC-SR04P with 3V3.',

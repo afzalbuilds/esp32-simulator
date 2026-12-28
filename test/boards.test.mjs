@@ -9,7 +9,11 @@ import test, { after } from 'node:test';
 import { changeBoard, changeInWords } from '../parts/boards/change.mjs';
 import { chips, range } from '../parts/boards/chips.mjs';
 import { boardOf, boards, factsOf, gpioOf, named, pinOf, pinsInWords, usual } from '../parts/boards/index.mjs';
-import { build, compiler, root } from '../server/build.mjs';
+import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
+import { hides } from '../parts/wires.mjs';
+import { everyScheme, schemesOf } from '../parts/boards/schemes.mjs';
+import { build, compiler, readErrors, root } from '../server/build.mjs';
+import { explainAll, knownTroubles } from '../server/explain.mjs';
 import { Circuit } from '../server/circuit.mjs';
 import { tidy } from '../server/projects.mjs';
 import { Session } from '../server/session.mjs';
@@ -85,6 +89,62 @@ test('another board: the buses go to the usual pins, and an analog input stays o
   }
   assert.throws(() => changeBoard(old, 'XIAO'), /There is no board "XIAO". The boards are: ESP32 DevKit V1, XIAO ESP32C3/);
 });
+test('another board: the pins of a bus are only named when the sketch has their numbers', () => {
+  const tft = { parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'tft1', type: 'tft' }, { id: 'oled1', type: 'oled' }], wires: [['tft1.cs', 'D5'], ['tft1.reset', 'D4'], ['tft1.dc', 'D2'], ['tft1.mosi', 'D23'], ['tft1.sck', 'D18'], ['oled1.sda', 'D21'], ['oled1.scl', 'D22']].map(([from, to]) => ({ from, to: `board.${to}` })) };
+  const r = changeBoard(tft, c3.name), say = (code, result = r) => changeInWords(result, code);
+  assert.equal(say('Adafruit_ILI9341 tft(5, 2, 4);   // SCK 18, MOSI 23\nvoid loop() { delay(23); int x = 21 + 18; }'), '');
+  assert.equal(say('#define TFT_MOSI 23\n#define TFT_SCLK 18\n'), 'The XIAO ESP32C3 has other pins. In the sketch, write D10 instead of 23 and D8 instead of 18.');
+  assert.equal(say('void setup() {\n  Wire.begin(21, 22);\n'), 'The XIAO ESP32C3 has other pins. In the sketch, write D4 instead of 21 and D5 instead of 22.');
+  assert.equal(say('U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, 22, 21);').split('write ')[1], 'D4 instead of 21 and D5 instead of 22.');
+  const back = changeBoard(r.circuit, usual);
+  assert.match(say('SPI.begin(D8, D9, D10);', back), /18 instead of D8/); assert.match(say('SPI.begin(D8, D9, D10);', back), /23 instead of D10/); assert.doesNotMatch(say('SPI.begin();', back), /D10/);
+});
+for (const from of boards.values()) test(`from ${from.name} to every other board: each part gets a pin that can do its work, and the page says what to write`, () => {
+  for (const [name, example] of examples) for (const to of boards.values()) {
+    const old = changeBoard(example, from.name).circuit, { circuit, write, lost } = changeBoard(old, to.name), next = new Map(write), c = new Circuit(circuit), where = `${name} from ${from.name} to ${to.name}`;
+    const touch = range(to.chip.touch), gpiosAt = (p, pin) => c.gpioAt.get(c.node.get(`${p.id}.${pin}`)) || [];
+    for (const p of circuit.parts) {
+      for (const pin of parts[p.type].analog || []) for (const n of gpiosAt(p, pin)) assert.ok(range(to.chip.adc1).includes(n), `${where}: ${p.id}.${pin} cannot be measured at GPIO ${n}`);
+      if (p.type === 'touch' && touch.length) for (const n of gpiosAt(p, 'pad')) assert.ok(touch.includes(n), `${where}: GPIO ${n} does not feel a finger`);
+    }
+    // A wire may only be lost when the new board has too few pins, or too few that can measure a voltage.
+    const before = new Circuit(old), pins = [...new Set(old.wires.flatMap(w => [w.from, w.to]).filter(e => e.startsWith('board.')).map(e => e.slice(6)))].filter(pin => typeof from.gpio[pin] === 'number'), printed = Object.keys(to.pins).filter(k => to.pins[k].kind === 'gpio' && !to.pins[k].hidden).map(k => to.gpio[k]);
+    const measured = pins.filter(pin => old.parts.some(p => (parts[p.type].analog || []).some(a => before.node.get(`${p.id}.${a}`) === before.node.get(`board.${pin}`))));
+    if (pins.length <= printed.length - (to.usb ? 0 : 2) && measured.length <= printed.filter(n => range(to.chip.adc1).includes(n)).length) assert.deepEqual(lost, [], where);
+    if (from !== to && !to.usb) for (const n of to.chip.uart[0]) assert.ok(!(c.gpioAt.get(c.nodeOf(n)) && circuit.wires.some(w => [w.from, w.to].includes(`board.${pinOf(n, to)}`))), `${where}: GPIO ${n} belongs to the Serial Monitor`);
+    // The sketch has a number on the DevKit V1 and a name on the small boards. With the new words, it must find the pin where the wire is now.
+    const other = w => w.from.startsWith('board.') ? [w.from.slice(6), w.to] : [w.to.slice(6), w.from], own = w => /^board\./.test(w.from) !== /^board\./.test(w.to), isBus = pin => ['SDA', 'SCL', 'SCK', 'MISO', 'MOSI'].some(n => from.names[n] === from.gpio[pin]);
+    for (const w of old.wires.filter(own)) {
+      const [pin, end] = other(w), now = circuit.wires.filter(own).map(other).find(([, e]) => e === end)?.[0];
+      if (now === undefined || typeof from.gpio[pin] !== 'number' || isBus(pin)) continue;
+      const word = from.numbered ? String(from.gpio[pin]) : pin, said = next.get(word) ?? word;
+      assert.equal(/^\d/.test(said) ? +said : to.gpio[said], to.gpio[now], `${where}: ${end} is at ${now} now, but the sketch says ${said}`);
+      if (to.numbered) assert.match(said, /^\d+$/, `${where}: the ${to.name} has no names`);
+    }
+  }
+});
+
+test('another board: the new ways of the wires hide nothing, and no wire lies on another one', () => {
+  const [low, high] = [Math.min, Math.max];
+  for (const [name, old] of examples) for (const { name: model } of boards.values()) {
+    const { circuit, lost } = changeBoard(old, model, true), where = `${name} with the ${model}`, was = old.wires.filter(w => !lost.includes(w)), own = circuit.wires.filter(w => [w.from, w.to].some(e => e.startsWith('board.')));
+    const all = circuit.parts.map(p => { const q = create(p), [w, h] = sizeOf(q); return { id: q.id, x0: q.x, y0: q.y, x1: q.x + w, y1: q.y + h, pins: pinsOf(q) }; }), at = end => { const [id, ...pin] = end.split('.'), b = all.find(q => q.id === id), q = b.pins[pin.join('.')]; return [b.x0 + q.x, b.y0 + q.y]; };
+    const ways = own.map(w => {
+      const had = was[circuit.wires.indexOf(w)].via?.length, points = [at(w.from), ...(w.via || []), at(w.to)];
+      if (!w.via) assert.ok(!hides(circuit, w), `${where}: ${w.from} to ${w.to} goes over a part`);
+      if (!had && w.via) assert.ok(hides(circuit, { from: w.from, to: w.to }), `${where}: ${w.from} to ${w.to} was a curve, and nothing is in its way`);
+      return { ends: [w.from, w.to], lines: w.via ? points.slice(1).map((q, i) => [low(points[i][0], q[0]), low(points[i][1], q[1]), high(points[i][0], q[0]), high(points[i][1], q[1])]) : [] };
+    });
+    for (const { ends, lines } of ways) lines.forEach(([x0, y0, x1, y1], i) => {
+      assert.ok(low(x1 - x0, y1 - y0) <= 1, `${where}: ${ends.join(' to ')} is not straight`);
+      for (const b of all) if (!(i === 0 && ends[0].startsWith(`${b.id}.`)) && !(i === lines.length - 1 && ends[1].startsWith(`${b.id}.`))) assert.ok(x1 <= b.x0 + 1 || x0 >= b.x1 - 1 || y1 <= b.y0 + 1 || y0 >= b.y1 - 1, `${where}: ${ends.join(' to ')} goes over ${b.id}`);
+    });
+    ways.forEach((v, i) => ways.slice(0, i).filter(w => !w.ends.some(e => v.ends.includes(e))).forEach(w => { for (const a of v.lines) for (const b of w.lines) for (const k of [0, 1]) {   // 0: both upright, 1: both flat
+      const upright = l => l[2 + k] - l[k] <= 1, along = low(a[3 - k], b[3 - k]) - high(a[1 - k], b[1 - k]);
+      if (upright(a) && upright(b) && Math.abs(a[k] - b[k]) < 5) assert.ok(along < 12, `${where}: ${v.ends.join(' to ')} lies on ${w.ends.join(' to ')}`);
+    } }));
+  }
+});
 
 // The sketches of the internet are for the first ESP32. On other chips, the message must say what to do.
 const wrong = [
@@ -101,6 +161,22 @@ test('wrong for this board: the message says what to write instead', { skip: !co
   }));
 });
 
+test('a library that does not work on a real board with this chip: the page says it, and what repairs it', () => {
+  const say = (name, version, board, setup = '') => knownTroubles([{ name: 'Wire', version: '3.3.7' }, { name, version }], { 'sketch.ino': 'void setup() {}', 'tft_setup.h': setup }, board).map(w => w.text).join(' ');
+  assert.match(say('OneWire', '2.3.8', c6), /^OneWire 2\.3\.8 does not know the ESP32-C6\. The Arduino IDE cannot make a program/); assert.match(say('OneWire', '2.3.7', c6), /^OneWire 2\.3\.7/);
+  for (const b of [c3, s3, boards.get(usual)]) assert.equal(say('OneWire', '2.3.8', b), '');
+  for (const next of ['2.3.9', '2.4', '3.0.0']) assert.equal(say('OneWire', next, c6), '', `nobody has tried version ${next}`);
+  assert.match(say('TFT_eSPI', '2.5.43', s3), /two more lines.*#define USE_FSPI_PORT and #define TFT_MISO D9$/); assert.match(say('TFT_eSPI', '2.5.43', s3, '#define USE_FSPI_PORT\n'), /two more lines/);
+  assert.equal(say('TFT_eSPI', '2.5.43', s3, '#define USE_FSPI_PORT\n#define TFT_MISO D9\n'), ''); assert.match(say('TFT_eSPI', '2.5.43', s3, '// #define USE_FSPI_PORT\n#define TFT_MISO D9\n'), /two more lines/);
+  assert.match(say('TFT_eSPI', '2.5.43', c3), /four more lines.*docs\/BOARDS\.md/); assert.equal(say('TFT_eSPI', '2.5.43', c3, '#include <soc/soc.h>\n#undef REG_SPI_BASE\n#define REG_SPI_BASE(i) DR_REG_SPI2_BASE\n#define TFT_MISO D9'), ''); assert.match(say('TFT_eSPI', '2.5.43', c6), /does not know the ESP32-C6.*Adafruit ILI9341/);
+  // The words of the compiler of the Arduino IDE get the same explanations, each one only once.
+  const errors = explainAll([4, 5].map(line => ({ file: 'sketch.ino', line, text: "'BluetoothSerial' does not name a type" })), { 'sketch.ino': '' }, c3);
+  assert.match(errors[0].text, /The ESP32-C3 has only Bluetooth LE/); assert.doesNotMatch(errors[1].text, /only Bluetooth LE/);
+  // A library that does not know the chip has errors inside of itself. Nobody can repair them in the sketch, so only the sentence about the library stays.
+  const inside = readErrors('/a b/libraries/OneWire/util/OneWire_direct_gpio.h:174:5: error: no viable overloaded\nC:\\A\\libraries\\DHT\\DHT.h:3:1: error: another library\nsketch.ino:2:1: error: my own mistake\n', 'OneWire.cpp'), texts = b => explainAll(inside, {}, b, knownTroubles([{ name: 'OneWire', version: '2.3.8' }], {}, b)).map(e => e.text);
+  assert.deepEqual(texts(c6).slice(1), ['another library', 'my own mistake']); assert.match(texts(c6)[0], /Choose another board, for example the XIAO ESP32C3\.$/); assert.equal(texts(c3).length, 3);
+});
+
 test('a sketch that runs stops when the board changes, and it is built for the new one', { skip: !compiler && 'no compiler' }, async () => {
   const s = new Session('boards-change', 'boards-change'), files = { 'sketch.ino': 'void setup() { Serial.begin(115200); Serial.println(ESP.getChipModel()); }\nvoid loop() { delay(10); }\n' }, circuit = model => ({ parts: [{ id: 'board', type: 'board', props: { model } }], wires: [] });
   const said = async text => { for (let i = 0; !s.log.includes(text); i++) { assert.ok(i < 200, `"${text}" did not come: ${s.log}`); await new Promise(r => setTimeout(r, 20)); } };
@@ -115,11 +191,21 @@ test('a sketch that runs stops when the board changes, and it is built for the n
   } finally { s.close(); }
 });
 test('real hardware mode refuses a board whose chip it does not have', async () => {
-  const s = new Session('boards-real', 'boards-real'), b = [...boards.values()].find(b => !b.chip.real);
-  if (!b) return s.close();
-  s.real = true; s.setCircuit({ parts: [{ id: 'board', type: 'board', props: { model: b.name } }], wires: [] });
-  const r = await s.run({ 'sketch.ino': 'void setup() {}\nvoid loop() {}\n' }); s.close();
-  assert.ok(!r.ok); assert.match(r.errors[0].text, new RegExp(`does not have the chip of the ${b.name} yet`));
+  const s = new Session('boards-real', 'boards-real'), { chip, name } = c6, { real } = chip;
+  chip.real = false;   // as for a chip that is new here
+  try {
+    s.real = true; s.setCircuit({ parts: [{ id: 'board', type: 'board', props: { model: name } }], wires: [] });
+    const r = await s.run({ 'sketch.ino': 'void setup() {}\nvoid loop() {}\n' });
+    assert.ok(!r.ok); assert.match(r.errors[0].text, new RegExp(`does not have the chip of the ${name} yet`));
+  } finally { chip.real = real; s.close(); }
+});
+test('a board has only its own Partition Schemes', () => {
+  const said = (model, scheme) => tidy({ parts: [{ id: 'board', type: 'board', props: { ...(model ? { model } : {}), scheme } }], wires: [] }).bad.join('\n');
+  for (const b of boards.values()) for (const scheme of everyScheme) {
+    const text = said(b.name === usual ? '' : b.name, scheme);
+    if (Object.hasOwn(schemesOf(b), scheme)) assert.equal(text, ''); else assert.ok(text.startsWith(`board: the ${b.name} has no Partition Scheme "${scheme}". It can be: ${Object.keys(schemesOf(b))[0]}`), text);
+  }
+  assert.match(said('XIAO ESP32C3', 'Big'), /"scheme" cannot be "Big"/); assert.match(said('XIAO', everyScheme[0]), /"model" cannot be "XIAO"/);
 });
 
 test('docs/BOARDS.md says the same as the data', () => {

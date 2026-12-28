@@ -1,21 +1,25 @@
 // Real hardware mode without a chip: the installation, the files that the firmware needs, and what we read from it. The chip itself runs in
 // "node test/run.mjs --real".
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { schemes } from '../parts/board.mjs';
+import { boardOf } from '../parts/boards/index.mjs';
+import { schemesOf } from '../parts/boards/schemes.mjs';
 import { Card } from '../server/real/card.mjs';
 import { CrashReader, places } from '../server/real/crash.mjs';
+import { callers } from '../server/real/elf.mjs';
 import { Disk } from '../server/real/fat.mjs';
 import { FlashFiles, partitions } from '../server/real/flashfs.mjs';
 import { inList, tooBig, withKeys } from '../server/real/firmware.mjs';
 import { asTags } from '../server/real/functions.mjs';
-import { alone, load, pick, roomy } from '../server/real/install.mjs';
+import { alone, find, load, pick, roomy } from '../server/real/install.mjs';
 import { saved } from '../server/real/nvs.mjs';
 import { encrypt, Pairing } from '../server/real/pairing.mjs';
 import { table } from '../server/real/parttable.mjs';
@@ -97,10 +101,38 @@ test('one file out of an archive', () => {
 });
 test('the list of downloads has everything for every computer', () => {
   const list = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url)));
-  for (const piece of [list.chip, list.rom, list.cli, list.package, ...list.package.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
+  for (const piece of [list.chip, ...Object.values(list.chips), list.rom, list.cli, list.package, ...list.package.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
     const f = piece.files[system] || piece.files.all;
     assert.match(f.url, /^https:\/\/github\.com\//); assert.match(f.sha256, /^[\da-f]{64}$/); assert.ok(f.size > 0 && f.url.endsWith(f.name), f.name);
   }
+});
+// The real arduino-cli and our installer, with tiny files from a server on this computer instead of the real ones. Every chip needs other parts,
+// and arduino-cli does nothing by itself when the package is there already.
+test('the parts for more chips come to a package that is there already', async t => {
+  const { cli } = await find();
+  if (!cli) return t.skip('there is no arduino-cli on this computer');
+  const root = fileURLToPath(new URL('..', import.meta.url)), at = join(folder, 'installer'), engine = join(at, 'engine'), list = JSON.parse(readFileSync(join(root, 'server/real/downloads.json'))), files = new Map();
+  for (const f of ['server', 'parts', 'package.json']) cpSync(join(root, f), join(at, f), { recursive: true });
+  const small = (piece, data) => { for (const f of Object.values(piece.files)) { files.set(f.name, data); Object.assign(f, { size: data.length, sha256: sum(data) }); } };
+  small(list.package, writeZip({ 'esp32/platform.txt': 'name=ESP32 Arduino\nversion=3.3.7\n', 'esp32/boards.txt': 'one.name=One\n' }));
+  for (const p of list.package.tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name }));
+  for (const p of [list.chip, ...Object.values(list.chips)]) small(p, gzipSync('a chip'));
+  writeFileSync(join(at, 'server/real/downloads.json'), JSON.stringify(list));
+  mkdirSync(engine); for (const rom of [list.rom.inside, ...Object.values(list.chips).map(c => c.rom)]) writeFileSync(join(engine, rom), 'a ROM');
+  let loaded = [];
+  for (const [name, data] of files) ways[`parts/${name}`] = (req, res) => { loaded.push(name); res.end(data); };
+  const env = { ...process.env, SIMULATOR_ENGINE: engine, SIMULATOR_DOWNLOADS: `http://127.0.0.1:${server.address().port}/parts/`, ARDUINO_DIRECTORIES_DATA: join(at, 'no-ide'), ARDUINO_CLI: cli };
+  const put = chip => new Promise((done, failed) => execFile(process.execPath, ['--input-type=module', '-e', `const { install, state } = await import(${JSON.stringify(pathToFileURL(join(at, 'server/real/install.mjs')).href)}); await install('${chip}'); console.log((await state('${chip}')).ready);`], { env }, (e, out) => e ? failed(e) : done(out.trim())));
+  const tools = join(engine, 'arduino/packages/esp32/tools');
+  assert.equal(await put('esp32c3'), 'true');
+  assert.deepEqual(readdirSync(tools).sort(), ['esp-rv32', 'esp32c3-libs', 'esptool_py', 'mklittlefs', 'mkspiffs']);
+  loaded = [];
+  assert.equal(await put('esp32'), 'true');
+  assert.deepEqual(loaded.map(n => list.package.tools.find(p => Object.values(p.files).some(f => f.name === n))?.name || 'chip').sort(), ['chip', 'esp-x32', 'esp32-libs']);
+  assert.equal(await put('esp32s3'), 'true');
+  assert.deepEqual(readdirSync(tools).sort(), ['esp-rv32', 'esp-x32', 'esp32-libs', 'esp32c3-libs', 'esp32s3-libs', 'esptool_py', 'mklittlefs', 'mkspiffs']);
+  assert.deepEqual(readdirSync(join(engine, 'arduino/packages/esp32/hardware')), ['esp32']);
+  assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')).sort(), ['chip-1.wasm', 'chip-2-esp32c3.wasm', 'chip-2-esp32s3.wasm']);
 });
 // The checksums are those of the files that the program of Espressif makes from the same lines.
 test('the partition table is the one that a real board gets', () => {
@@ -148,11 +180,60 @@ void lambda(std::function<void(int)> f) { f(1); }
   assert.ok(tags.some(t => t.startsWith('values') && t.includes('kind:variable')) && tags.some(t => t.startsWith('button')));   // they can name a function before it is written
 });
 
-test('a crash in simple words', () => {
+test('a crash in simple words', async () => {
   const said = [], reader = new CrashReader({ firmware: '/x', source: '/x', addr2line: '', hint: t => said.push(t) });
   for (const piece of ['Guru Meditation Err', "or: Core  1 panic'ed (IntegerDivideByZero). Exception was unhandled.\r\nCore  1 register dump:\r\n", 'Backtrace: 0x400d1234:0x3ffb1f00 0x400d5678:0x3ffb1f20\r\n\r\nRebooting...\r\n']) reader.read(piece);
   reader.read('\r\nassert failed: xQueueSemaphoreTake queue.c:1709 (( pxQueue ))\r\nRebooting...\r\n');
+  await reader.last;
   assert.deepEqual(said, ['The sketch crashed. It divided by zero.', 'The sketch crashed. It used a queue or a semaphore that does not exist. Create it before the first use, and look if there was enough memory for it.']);
+  // Over USB, the end of the text is lost when the chip starts again
+  for (let i = 0; i < 2; i++) reader.read("Guru Meditation Error: Core  1 panic'ed (IntegerDivideByZero). Exception was unhandled.\n\nBacktrace: 0x42002056:0x3fcebd60\n\nELF file SHA256: f4d905654\n\nRebootiESP-ROM:esp32s3-20210327\nBuild:Mar 27 2021\nrst:0xc (RTC_SW_CPU_RST),boot:0xf (SPI_FAST_FLASH_BOOT)\n");
+  reader.read("Guru Meditation Error: Core  1 panic'ed (IntegerDivideByZero).ESP-ROM:esp32s3-20210327\nBuild:Mar 27 2021\nrst:0xc (RTC_SW_CPU_RST),boot:0xf (SPI_FAST_FLASH_BOOT)\n");
+  await reader.last;
+  assert.deepEqual(said.slice(2), Array(3).fill('The sketch crashed. It divided by zero.'));
+});
+/** A firmware file with a few functions: [name, address, halfwords of code] */
+function smallElf(name, functions) {
+  const from = functions[0][1], last = functions.at(-1), code = Buffer.alloc(last[1] - from + last[2].length * 2), names = Buffer.from(`\0${functions.map(f => f[0]).join('\0')}\0`), list = Buffer.alloc(16 * (functions.length + 1));
+  functions.forEach(([n, at, words], i) => { words.forEach((w, j) => code.writeUInt16LE(w, at - from + 2 * j)); const s = 16 * (i + 1); list.writeUInt32LE(names.indexOf(`\0${n}\0`) + 1, s); list.writeUInt32LE(at, s + 4); list.writeUInt32LE(2 * words.length, s + 8); list[s + 12] = 0x12; list.writeUInt16LE(1, s + 14); });
+  const head = Buffer.alloc(84 + 3 * 40), table = 84, parts = [[1, code], [2, list], [3, names]];
+  head.writeUInt32BE(0x7f454c46); head[4] = 1;
+  for (const [at, v] of [[28, 52], [32, table]]) head.writeUInt32LE(v, at);
+  for (const [at, v] of [[42, 32], [44, 1], [46, 40], [48, 3]]) head.writeUInt16LE(v, at);
+  [1, head.length, from, from, code.length, code.length].forEach((v, i) => head.writeUInt32LE(v, 52 + 4 * i));
+  let offset = head.length;
+  parts.forEach(([type, data], i) => { const at = table + 40 * i; head.writeUInt32LE(type, at + 4); head.writeUInt32LE(offset, at + 16); head.writeUInt32LE(data.length, at + 20); head.writeUInt32LE(type === 2 ? 2 : 0, at + 24); offset += data.length; });
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, `${name}.elf`), Buffer.concat([head, ...parts.map(p => p[1])]));
+  return join(folder, name);
+}
+test('who called whom on a chip with a RISC-V core: from the first lines of each function', async () => {
+  // addi sp,sp,-16 | sw ra,12(sp) | addi sp,sp,-560 | sw ra,556(sp) | addi sp,sp,16 | ret | something else
+  const small = 0x1141, keep = 0xc606, big = [0x0113, 0xdd01], keepBig = [0x2623, 0x2211], back = 0x0141, ret = 0x8082, x = 0x0001;
+  const firmware = smallElf('riscv', [
+    ['leaf', 0x42000000, [x, x, x, ret]], ['middle', 0x42000010, [small, keep, x, x, back, ret, small, keep, x, x]], ['outer', 0x42000030, [...big, ...keepBig, x, x, x]], ['start', 0x42000040, [x, x]]
+  ]), stack = new Map([[0x1000 + 12, 0x4200003c], [0x1010 + 556, 0x42000042]]), word = at => stack.get(at), list = async at => (await callers([`${firmware}.elf`], { sp: 0x1000, word, ...at })).map(a => a.toString(16));
+  assert.deepEqual(await list({ pc: 0x42000004, ra: 0x42000018 }), ['42000004', '42000017', '4200003b', '42000041'], 'the first function keeps nothing on the stack: the register has the way back');
+  assert.deepEqual(await list({ pc: 0x42000022, ra: 5 }), ['42000022', '4200003b', '42000041'], 'behind the end of another path of the same function');
+  assert.deepEqual(await list({ pc: 0x42000010, ra: 0x42000038, sp: 0x1010 }), ['42000010', '42000037', '42000041'], 'at the first instruction');
+  assert.deepEqual(await list({ pc: 0, ra: 0x42000018 }), ['0', '42000017', '4200003b', '42000041'], 'a function pointer that is empty');
+  assert.deepEqual(await list({ pc: 0x42000018, ra: 5, word: () => undefined }), ['42000018'], 'the piece of the stack is too short');
+  // snprintf() of the ESP32-C6 is in its ROM: the way back goes through both files.
+  const rom = smallElf('rom', [['inside', 0x40000000, [small, keep, x, x]]]), deep = { pc: 0x40000006, ra: 0, sp: 0x1000, word: at => ({ 0x100c: 0x42000018, 0x101c: 0x4200003c })[at] };
+  assert.deepEqual((await callers([`${firmware}.elf`, `${rom}.elf`], deep)).map(a => a.toString(16)), ['40000006', '42000017', '4200003b'], 'from the ROM into the firmware');
+  assert.deepEqual((await callers([`${firmware}.elf`], deep)).map(a => a.toString(16)), ['40000006'], 'without the ROM file');
+
+  const said = [], reader = new CrashReader({ firmware, source: '/x', addr2line: '', hint: t => said.push(t) });
+  const crash = (first, more = '') => `Guru Meditation Error: Core  0 panic'ed (${first}). \r\n${more}\r\nCore  0 register dump:\r\nMEPC    : 0x42000004  RA      : 0x42000018  SP      : 0x00001000  GP      : 0x4080ca04  \r\n\r\nStack memory:\r\n00001000: 0x00000000 0x00000000 0x00000000 0x4200003c\r\n\r\n\r\nELF file SHA256: 123\r\n\r\nRebooting...\r\n`;
+  for (const text of [crash('Store access fault'), crash('Stack protection fault', 'Detected in task "loopTask" at 0x42000020\r\n'), crash('Illegal instruction'), crash('Load address misaligned')]) reader.read(text);
+  await reader.last;
+  assert.deepEqual(said.map(t => t.replace('The sketch crashed. ', '').split('. ')[0]), ['It used memory that it does not own', 'The stack of loop() is full', 'It went to a place where no program is', 'It used memory that it does not own']);
+  // Over USB the restart can cut the text. The emulator sends the stack, too, but only the one of this crash counts.
+  const found = [];
+  reader.trace = list => found.push(list);
+  for (const at of [0x1000, 0x2000]) { reader.more = { at, words: Uint32Array.from({ length: 200 }, (_, i) => stack.get(at + 4 * i) ?? 0) }; reader.read(`${crash('Store access fault').split('  GP')[0]}  G\r\nrst:0xc (RTC_SW_CPU_RST),boot:0xf\r\n`); }
+  await reader.last;
+  assert.deepEqual(found, [['0x42000004', '0x42000017', '0x4200003b', '0x42000041'], ['0x42000004', '0x42000017']]);
 });
 test('the line of a crash, on every system', () => {
   assert.deepEqual(places('0x400d1234: useNothing() at /home/name/x/real/sketch/sketch.ino:7\n (inlined by) loop() at /home/name/x/real/sketch/tools.h:21\n0x400d5678: loopTask(void*) at /home/name/cores/esp32/main.cpp:74\n', '/home/name/x/real/sketch'),
@@ -363,7 +444,7 @@ test('the phone pairs with a board as the specification says', () => {
 test('a sketch that is too big: the message says what to do', () => {
   const said = 'Sketch uses 1772511 bytes (135%) of program storage space. Maximum is 1310720 bytes.\nGlobal variables use 64216 bytes (19%) of dynamic memory, leaving 263464 bytes for local variables. Maximum is 327680 bytes.\n';
   assert.match(tooBig('', said), /it has 1\.69 MB, and there is room for 1\.25 MB\. .*choose "Huge APP/);
-  assert.match(tooBig('', said.replace('1310720', '1700000'), Object.keys(schemes).at(-1)), /Use fewer libraries/);
+  assert.match(tooBig('', said.replace('1310720', '1700000'), Object.keys(schemesOf(boardOf())).at(-1)), /Use fewer libraries/);
   assert.equal(tooBig('', said.replace('1772511', '290000')), '');
   assert.match(tooBig("ld: region `dram0_0_seg' overflowed by 297616 bytes", ''), /variables .* need 297616 bytes more memory/);
   assert.match(tooBig("ld: region `iram0_0_seg' overflowed by 512 bytes", ''), /IRAM_ATTR/);

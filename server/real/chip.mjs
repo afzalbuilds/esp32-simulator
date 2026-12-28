@@ -1,8 +1,9 @@
 // Real hardware mode. For the server this program is a sketch like any other: the same lines on the channel (they are explained in
-// runtime/src/sim.h), and Serial on stdin and stdout. Inside is an emulated ESP32, and it runs the real firmware: see core.mjs.
+// runtime/src/sim.h), and Serial on stdin and stdout. Inside is an emulated chip, and it runs the real firmware: see core.mjs.
 // Here is only what has to do with the outside: the channel, Serial, and the connections to the internet.
 import { connect } from 'node:net';
 import { MessageChannel, Worker } from 'node:worker_threads';
+import { boardOf } from '../../parts/boards/index.mjs';
 import { CrashReader } from './crash.mjs';
 import { FlashFiles } from './flashfs.mjs';
 import { Sockets } from './sockets.mjs';
@@ -19,7 +20,8 @@ channel.on('data', d => { const end = d.lastIndexOf('\n'); if (end < 0) { rest +
 channel.on('error', () => {});
 channel.on('close', () => process.exit(0));   // Stop, or the simulator is gone. The flash memory is already in its file
 
-process.stdin.on('data', d => tell({ uart: 0, data: d }));
+const monitor = boardOf({ props: { model: job.model } }).usb ? 'usb' : 0;   // where the Serial Monitor is
+process.stdin.on('data', d => tell({ uart: monitor, data: d }));
 process.stdin.on('error', () => {});
 process.stdout.on('error', () => {});
 const sockets = new Sockets({ port: server, token, tell: event => tell({ net: event }), names: job.names });
@@ -28,11 +30,12 @@ const hint = text => { const say = () => channel.write(`H ${text}\n`); if (chann
 const files = job.use && new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint });
 job.images = files ? await files.before().catch(e => files.give(`The tab Files does not work for this board now: ${e.path?.startsWith(job.files) ? `this computer cannot read or write "${e.path.slice(job.files.length + 1)}"` : e.message}. The files on the board stay as they are. EN tries it again.`)) : [];
 const worker = new Worker(new URL('./core.mjs', import.meta.url), { workerData: { job, bell, port: port2 }, transferList: [port2] });
-const crashes = new CrashReader({ firmware: job.firmware, source: job.source, addr2line: job.addr2line, hint });
+const crashes = new CrashReader({ firmware: job.firmware, rom: job.rom, source: job.source, addr2line: job.addr2line, hint });
 let held = null;   // text that waits for its speed: the line with the speed goes another way than the text
 chip.on('message', m => {
   if (typeof m === 'string') { channel.write(m); if (/^B /m.test(m)) { held ||= []; setTimeout(() => { if (held) process.stdout.write(Buffer.concat(held)); held = null; }, 5); } }
   else if (m.text) { crashes.read(typeof m.text === 'string' ? m.text : Buffer.from(m.text).toString('latin1')); if (held) held.push(Buffer.from(m.text)); else process.stdout.write(m.text); }
+  else if (m.stack) crashes.more = m.stack;
   else if (m.ops) sockets.take(m.ops);
   else if (m.took) sockets.took(m);
   else if (m.visit) sockets.visit(m);

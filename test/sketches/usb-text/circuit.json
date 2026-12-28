@@ -1,0 +1,7 @@
+{
+  "title": "Text over USB",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 }
+  ],
+  "wires": []
+}

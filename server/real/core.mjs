@@ -1,35 +1,37 @@
-// Real hardware mode: the emulated ESP32, and everything of the circuit that needs exact times. This is a thread of its own. It never
+// Real hardware mode: the emulated chip, and everything of the circuit that needs exact times. This is a thread of its own. It never
 // goes back to the event loop of Node.js: it runs the chip for two milliseconds, hears the news, waits until the clock of this
 // computer is there too, and runs again. chip.mjs does everything that has to do with the outside.
 //
-// The chip is one WebAssembly file (docs/REAL-HARDWARE.md says where it comes from). It calls the functions in "host" in the moment
+// Every chip is one WebAssembly file (docs/REAL-HARDWARE.md says where it comes from). It calls the functions in "host" in the moment
 // when something happens. They answer with entries in its inbox: a pin gets a level, now or later, or a voltage, or it is touched.
-// "t" is always the time of the chip: cycles of 240 MHz since the power came on.
+// "t" is always the time of the chip: cycles of 240 MHz since the power came on, also for a chip with another speed.
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { receiveMessageOnPort, workerData } from 'node:worker_threads';
+import { boardOf } from '../../parts/boards/index.mjs';
 import { Bluetooth, PIN } from './bluetooth.mjs';
 import { Card } from './card.mjs';
 import { Dht, MS, OneWire, Sonar, US } from './sensors.mjs';
 import { Radio } from './radio.mjs';
 
 const { job, port, bell } = workerData;       // bell counts the messages for this thread, so it can sleep until one comes
-const PINS = [0, 2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35, 36, 39];
+const board = boardOf({ props: { model: job.model } });
+const PINS = Object.values(board.gpio).filter(n => n !== null && (board.usb || !board.chip.uart[0].includes(n)));   // the pins that the circuit can reach. Where the Serial Monitor is a serial port, its two pins belong to it
 const SLICE = 1.9 * MS, PICTURE = 25 * MS;    // SLICE does not fit to the tick of FreeRTOS, so two in a row do not end in the same work of it. PICTURE: the page cannot draw more often. A pin that switches faster is counted, and reported once in this time
 const MANY = 40;                              // more changes than this in that time are not sent one by one
 const NOBODY = 2, OUTPUT = 3, INPUT = 1, PULLUP = 4, PULLDOWN = 8, OPEN = 140;   // OPEN: millivolts that an open analog pin reads, about
 const VOLTS = 100, TOUCH = 200;               // in the inbox: a voltage for pin n is 100 + n, a touch 200 + n
-const FLASH = 4 << 20;
+const FLASH = board.flash << 20;
 const usual = [300, 1200, 2400, 4800, 9600, 19200, 31250, 38400, 57600, 74880, 115200, 230400, 250000, 460800, 500000, 921600, 1000000, 2000000];
 const nearest = baud => usual.find(b => Math.abs(baud / b - 1) < 0.03) || baud;
 const hex = data => Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('hex'), unhex = s => Buffer.from(s || '', 'hex');
 
 const newCount = t => ({ from: t, changes: 0, turns: 0, high: 0, time: 0, short: Infinity, long: 0 });
-const pins = Array.from({ length: 40 }, (_, n) => PINS.includes(n) ? { n, out: false, level: 0, low: false, mode: 0, wanted: NOBODY, told: NOBODY, mv: -1, toldMv: null, touch: false, toldTouch: false,
+const pins = Array.from({ length: 64 }, (_, n) => PINS.includes(n) ? { n, out: false, level: 0, low: false, mode: 0, wanted: NOBODY, told: NOBODY, mv: -1, toldMv: null, touch: false, toldTouch: false,
   exact: false, sensor: null, quiet: 0, played: 0, up: 0, down: 0, last: 0, fast: '', pwm: false, count: newCount(0) } : null);
 const all = pins.filter(Boolean);
 const uarts = new Map(), answers = new Map(), cards = new Map(), models = new Map(), sonars = new Map(), later = [];
-let now = 0, going = false, moved = true, fresh = false, order = 0, answered = 0, questions = 0, spiAnswers = false, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, log = [], waited = 0, asleep = false, dipped = false, exact = 0;
+let now = 0, going = false, moved = true, fresh = false, order = 0, answered = 0, questions = 0, spiAnswers = false, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, log = [], waited = 0, asleep = false, dipped = false, exact = 0, kept = 0;
 
 // ---------- messages ----------
 const hinted = new Set();
@@ -41,6 +43,14 @@ function flush() {
   if (run) say('') , said.pop();
   if (said.length) { port.postMessage(`${said.join('\n')}\n`); said = []; }
   if (text.length) { port.postMessage({ text: Buffer.concat(text) }); text = []; }
+}
+/** The crash text of a RISC-V core has only the first kilobyte of the stack, and over USB the restart can cut that, too. The line of the sketch is often further up. So the other thread gets more of the stack, before the line with the stack pointer. */
+let seen = '';
+function crashed() {
+  seen += Buffer.concat(text).toString('latin1');
+  const sp = /MEPC .* SP +: 0x(\w{8}) /.exec(seen)?.[1];
+  seen = sp ? '' : seen.slice(-100);   // the line can come in two pieces
+  if (sp) { const at = parseInt(sp, 16); port.postMessage({ stack: { at, words: Uint32Array.from({ length: 4096 }, (_, i) => x.chip_peek(at + 4 * i)) } }); }
 }
 /** Hears everything that has come. Returns false when there was nothing. */
 function take() {
@@ -207,9 +217,9 @@ function i2c(t, route, address, count, data) {
 const RESET = 2, BOOT = 1;   // the chip starts: the addresses of the old program still count, or its start program works. 0: the firmware runs
 let starting = BOOT;
 const forget = { add: id => later.push({ forget: id }) };
-/** Serial ports. The first one is the Serial Monitor. */
+/** Serial ports. On a board without a USB port of its own the first one is the Serial Monitor. */
 function uart(number, speed, rx, tx, data) {
-  if (number) {
+  if (number || board.usb) {
     const u = { rx: pinOr(rx), tx: pinOr(tx), baud: nearest(speed) }, old = uarts.get(number);
     if (old?.baud !== u.baud || old?.rx !== u.rx || old?.tx !== u.tx) { uarts.set(number, u); say(`U ${number} ${u.rx} ${u.tx} ${u.baud}`); }
     if (data.length) say(`u ${number} ${hex(data)}`);
@@ -230,11 +240,12 @@ const event = {
   5: (t, route, count, low, high, data) => { const back = spi(route, count, [low, high], data); if (back) u8.set(back, reply); return back ? back.length : 0; },
   6: (t, route, address, count, some, data) => i2c(t, route, address, count, some ? data : null),
   7: (t, state) => radio.station(state),
-  8: () => { starting = RESET; pulls = [0, 0, 0, 0]; if (dipped) lost(); off(); uarts.clear(); if (asleep) say('z 0'); asleep = false; },
-  9: (t, ticks) => { off(); asleep = true; say(`z 1 ${ticks === 0xffffffff ? '-' : (ticks / 150000).toFixed(3)}`); },   // deep sleep. The pull resistors go on working
+  8: () => { starting = RESET; kept = 0; pulls = [0, 0, 0, 0]; if (dipped) lost(); off(); uarts.clear(); if (asleep) say('z 0'); asleep = false; },
+  9: (t, ticks) => { off(); asleep = true; kept = 0; say(`z 1 ${ticks === 0xffffffff ? '-' : (ticks / 150000).toFixed(3)}`); },   // deep sleep. The pull resistors go on working
   10: (t, a, b, c, d, frame) => radio.air(t, frame),
-  11: (t, id, a, b, c, data) => { if (id === SECRET) bluetooth.secret(a, b); else radio.called(id, a, data); },
-  12: (t, a, b, c, d, packet) => bluetooth?.packet(Buffer.from(packet))
+  11: (t, id, a, b, c, data) => { if (id === KEPT) { if (a && b) kept ||= t; } else if (id === SECRET) bluetooth.secret(a, b); else radio.called(id, a, data); },
+  12: (t, a, b, c, d, packet) => bluetooth?.packet(Buffer.from(packet)),
+  13: (t, a, b, c, d, data) => { kept = 0; if (baud !== 'usb') say(`B ${baud = 'usb'}`); text.push(Buffer.from(data)); }   // the USB port has no speed
 };
 /** The voltage was too low, and the chip starts again because of that. The parts have no memory of the time before, so the server says everything again. */
 function lost() { dipped = false; say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; } }
@@ -298,7 +309,7 @@ function save() {
 x.chip_flash_news();
 const radio = new Radio({ x, give, say, hint, flush, until, later, post: m => port.postMessage(m), peek: at => x.chip_peek(at) >>> 0, buffer: () => { refresh(); return u8; }, flash: () => u8.subarray(flashAt, flashAt + FLASH) });
 
-const SECRET = 100, bluetooth = job.bluetooth ? new Bluetooth({ x, give, say, hint, own: `02:5a:5e:00:00:${(job.number + 2).toString(16).padStart(2, '0')}`, log: words => { if (job.log) writeSync(2, `${words}\n`); } }) : null;
+const SECRET = 100, KEPT = 101, bluetooth = job.bluetooth ? new Bluetooth({ x, give, say, hint, own: `02:5a:5e:00:00:${(job.number + 2).toString(16).padStart(2, '0')}`, log: words => { if (job.log) writeSync(2, `${words}\n`); } }) : null;
 
 // ---------- whose program runs? ----------
 // After an update over Wi-Fi it can be another firmware than the one that the simulator has built. Its functions are at other places, and
@@ -314,6 +325,7 @@ function look() {
   if (same !== ours) port.postMessage({ ours: ours = same });
   radio.firmware(ours ? job.symbols : {});
   if (!ours) return hint('The board runs another firmware now: the one that it got over Wi-Fi. The simulator did not build it, so it does not know where its functions are. Bluetooth does not work in it, and a crash has no line numbers. Press Start to bring your own sketch back.');
+  if (job.keepsText) x.chip_watch(job.keepsText, KEPT);
   if (!bluetooth) return;
   if (give(Buffer.from(job.bluetooth), (at_, n) => x.chip_bluetooth(at_, n))) hint(`Bluetooth does not work here: ${log.at(-1)}`);
   if (job.symbols[PIN]) x.chip_watch(job.symbols[PIN], SECRET);
@@ -327,12 +339,12 @@ x.chip_boot();
 // needs. cpi: what the chip has now. It gets less while a sensor with exact times is asked or while the interrupts are off: a slow chip would
 // read wrong values then, or its watchdog would bite. For this moment, the clock may be late. It also gets late on a computer that needs more than
 // SLOWEST. The calculation for a Wi-Fi with a password has 24 million instructions. With 64 cycles for each, the watchdog restarted the board.
-const masked = [0, 0], SLOWEST = 32;
+const masked = Array(board.chip.cores).fill(0), SLOWEST = 32;
 let began = performance.now(), need = 1, cpi = 1, work = 0, time = 0, code = 0;
 while (!code) {
   take();
   for (const m of later.splice(0)) {
-    if (m.uart !== undefined) give(m.data, (at, n) => x.chip_uart(m.uart, at, n));
+    if (m.uart !== undefined) give(m.data, (at, n) => m.uart === 'usb' ? x.chip_usb(at, n) : x.chip_uart(m.uart, at, n));
     else if (m.router) radio.router(m.router);
     else if (m.dip) { if (x.chip_brownout()) dipped = true; else say('v 0'); }
     else if (m.forget) { if (!answers.delete(m.forget)) later.push(m); }
@@ -351,16 +363,19 @@ while (!code) {
   now = x.chip_time();
   if (now - counted > PICTURE) { counted = now; for (const p of all) if (!p.pwm && (p.count.changes || p.fast)) report(p, now); }
   radio.after(now); bluetooth?.after(now);
+  // The official package looks for the USB cable in every tick. When interrupts come back, it does all missed ticks at once, and none of them sees a sign of the computer. The first text of a sketch also waits, but not for long.
+  if (kept && now - kept > 100 * MS) { kept = 0; hint('The USB port did not send a text of the sketch, so it waits for the next one. After interrupts were off for a few milliseconds, the official ESP32 package thinks for a moment that the USB cable is gone. The DHT library switches them off while it reads its sensor. Write delay(2); before Serial.print(). A real board runs the same program, so it should do the same.'); }
   if (entries) x.chip_news(taken());
   if (starting) look();
   for (const m of models.values()) m.tick(now);
+  if (text.length && board.chip.arch === 'riscv') crashed();
   save(); flush();
-  for (const core of [0, 1]) { const level = x.chip_level(core); masked[core] = level > 2 && level < 15 ? masked[core] + 2 : level && level < 15 ? masked[core] + 1 : 0; }
+  for (const core of masked.keys()) { const level = x.chip_level(core); masked[core] = level > 2 && level < 15 ? masked[core] + 2 : level && level < 15 ? masked[core] + 1 : 0; }
   if (cpi === need) { work += to - from - waited; time += slice / MS; }
   if (time >= 40) {
     const next = Math.min(Math.max(Math.ceil(need * work / time / 0.8 - 0.1), Math.floor(need / 2), 1), need * 2 + 1, SLOWEST);
     if (next < need || work / time > 0.92) need = next;
-    if (job.log) writeSync(2, `t ${(now / MS).toFixed(0)} ms, load ${(work / time).toFixed(2)}, cycles per instruction ${need}, at ${(x.chip_pc(0) >>> 0).toString(16)} and ${(x.chip_pc(1) >>> 0).toString(16)}\n`);
+    if (job.log) writeSync(2, `t ${(now / MS).toFixed(0)} ms, load ${(work / time).toFixed(2)}, cycles per instruction ${need}, at ${masked.map((_, core) => (x.chip_pc(core) >>> 0).toString(16)).join(' and ')}\n`);
     work = time = 0;
   }
   let ahead = now / MS - (performance.now() - began);

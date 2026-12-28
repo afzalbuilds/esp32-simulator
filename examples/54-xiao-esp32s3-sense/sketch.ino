@@ -19,7 +19,8 @@ void setup() {
 
 void loop() {
   delay(1000);
-  int percent = map(analogRead(SLIDER), 0, 4095, 0, 100);
+  // Millivolts are more exact than analogRead(). But a real chip measures only up to about 3100 mV, so there you never see 100 %
+  int percent = map(analogReadMilliVolts(SLIDER), 0, 3300, 0, 100);
   File file = SD.open("/values.csv", FILE_APPEND);   // write at the end of the file
   if (!file) {
     Serial.println("Cannot write");

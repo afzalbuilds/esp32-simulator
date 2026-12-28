@@ -12,7 +12,10 @@ import { addressBytes, addressText, bytes, hex, orDash, u16, uuidBytes, uuidText
 
 /** The emulated chip has no radio program of its own: these functions of the firmware talk to this file instead. */
 export const names = ['esp_bt_controller_init', '_bt_controller_bss_start', '_bt_controller_bss_end', 'xTaskCreatePinnedToCore', 'vTaskDelay', 'esp_bt_controller_enable', 'esp_bt_controller_disable', 'esp_bt_controller_deinit',
-  'esp_bt_controller_get_status', 'esp_bt_controller_mem_release', 'esp_bt_controller_rom_mem_release', 'esp_bt_mem_release', 'esp_vhci_host_register_callback', 'esp_vhci_host_check_send_available', 'esp_vhci_host_send_packet', 'esp_ble_tx_power_get', 'esp_ble_tx_power_set'];
+  'esp_bt_controller_get_status', 'esp_bt_controller_mem_release', 'esp_bt_controller_rom_mem_release', 'esp_bt_mem_release', 'esp_vhci_host_register_callback', 'esp_vhci_host_check_send_available', 'esp_vhci_host_send_packet', 'esp_ble_tx_power_get', 'esp_ble_tx_power_set',
+  // The ESP32-C6 has no esp_vhci…: its Bluetooth program (NimBLE) and the radio part give each other their own packets
+  'hci_transport_host_callback_register', 'r_ble_hci_trans_buf_alloc', 'r_ble_hci_trans_buf_free', 'ble_transport_to_ll_cmd_impl', 'ble_transport_to_ll_acl_impl', 'npl_freertos_funcs_init', 'npl_freertos_funcs_get', 'esp_register_npl_funcs', 'npl_freertos_mempool_init',
+  'nimble_port_get_dflt_eventq', 'npl_freertos_eventq_init', 'calloc', 'malloc', 'free', 'r_os_mempool_init', 'r_os_mbuf_pool_init', 'r_os_msys_register', 'r_os_msys_get_pkthdr', 'r_os_mbuf_append', 'r_os_mbuf_free_chain'];
 export const PIN = 'esp_bt_gap_set_pin';     // the sketch wants a PIN: the page must ask for it
 const EVERY = 30 * MS, ROOM = 10, TURN = 6;   // the radio has room for 10 packets, and sends 6 of them every 30 ms. So a sketch that sends too much must wait
 const COMPLETE = 0x0e, STATUS = 0x0f, GONE = 0x05, SENT = 0x13, LE = 0x3e;   // events
@@ -61,10 +64,11 @@ const does = {
   0x2022: (b, p) => { b.event(LE, [7, p[0], p[1], ...u16(251), ...u16(2120), ...u16(251), ...u16(2120)]); return [0, p[0], p[1]]; },
   0x2023: () => [0, ...u16(251), ...u16(2120)],
   0x202a: () => [0, 5],
-  0x202f: () => [0, ...u16(251), ...u16(2120), ...u16(251), ...u16(2120)]
+  0x202f: () => [0, ...u16(251), ...u16(2120), ...u16(251), ...u16(2120)],
+  0xfc01: () => [1]                                                             // a fixed random address? This radio has none, so the firmware makes one
 };
 // Only settings: nothing here depends on them.
-const settings = [0x080f, 0x0c01, 0x0c05, 0x0c16, 0x0c18, 0x0c1c, 0x0c1e, 0x0c20, 0x0c24, 0x0c26, 0x0c2f, 0x0c31, 0x0c33, 0x0c3a, 0x0c43, 0x0c45, 0x0c47, 0x0c52, 0x0c5b, 0x0c63, 0x0c6d, 0x0c7a, 0x2001, 0x2010, 0x2011, 0x2012, 0x2014, 0x2024, 0x2027, 0x2028, 0x2029, 0x202d, 0x202e];
+const settings = [0x080f, 0x0c01, 0x0c05, 0x0c16, 0x0c18, 0x0c1c, 0x0c1e, 0x0c20, 0x0c24, 0x0c26, 0x0c2f, 0x0c31, 0x0c33, 0x0c3a, 0x0c43, 0x0c45, 0x0c47, 0x0c52, 0x0c5b, 0x0c63, 0x0c6d, 0x0c7a, 0x2001, 0x2010, 0x2011, 0x2012, 0x2014, 0x2024, 0x2027, 0x2028, 0x2029, 0x202d, 0x202e, 0x204e];
 const withHandle = [0x080d, 0x0811, 0x0c28, 0x0c37];   // the answer repeats the number of the connection
 
 export class Bluetooth {

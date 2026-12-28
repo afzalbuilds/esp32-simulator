@@ -9,8 +9,9 @@ import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { boardIn, boards as known } from '../parts/boards/index.mjs';
 import { base, cleanName, isCode } from './http.mjs';
-import { state as realHardware } from './real/install.mjs';
+import { installReal, state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { badStep, Board, casesOf, runTest } from './steps.mjs';
 
@@ -33,6 +34,15 @@ async function foldersOf(names) {
     all.push(...found);
   }
   return [...new Set(all)];
+}
+
+/** One board for each chip of these projects, and of the boards that their tests choose. A file that nobody can read says so in its own test. */
+async function chipsOf(folders) {
+  const names = await Promise.all(folders.map(async dir => {
+    const [circuit, test] = await Promise.all(['circuit.json', 'test.json'].map(f => readFile(join(dir, f), 'utf8').then(JSON.parse).catch(() => null)));
+    return casesOf(test).flatMap(t => t.model ?? boardIn(circuit).name);
+  }));
+  return [...new Map(names.flat().map(name => known.get(name)).filter(Boolean).map(b => [b.chipId, b])).values()];
 }
 
 /** A test may not go on for ever, and a board that stopped does nothing any more. */
@@ -113,10 +123,14 @@ export async function testCommand(args, { version = '' } = {}) {
     if (typeof options[key] === 'number' && !(+given > 0 && +given <= 3600)) throw new Error(`--${key} is a number from 1 to 3600.`);
     options[key] = typeof options[key] === 'number' ? +given : given;
   }
-  if (real && !(await realHardware()).ready) throw new Error('Real hardware mode is not complete on this computer. Get it with: node simulator.mjs --install real');
   await prepareSecrets();
   const folders = await foldersOf(names);
   if (!folders.length) throw new Error('No project has a test. A test is the file test.json next to the sketch, see docs/TESTING.md.');
+  if (real) {
+    const missing = [];
+    for (const board of await chipsOf(folders)) if (board.chip.real && !(await realHardware(board.chipId)).ready) missing.push(board);
+    if (missing.length) throw new Error(`Real hardware mode is not complete on this computer. Get it with: ${installReal(...missing)}`);
+  }
   // A report can go to a public place, so the keys of all projects are covered in every word of it.
   const { mask } = await loadSecrets('', { all: true }), github = process.env.GITHUB_ACTIONS === 'true', top = process.env.GITHUB_WORKSPACE || process.cwd();
   const covered = v => typeof v === 'string' ? mask(v) : Array.isArray(v) ? v.map(covered) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, covered(x)])) : v;

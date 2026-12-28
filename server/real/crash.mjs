@@ -1,8 +1,11 @@
 // Real hardware mode: when something goes wrong, an ESP32 writes a text for experts into the Serial Monitor, for example
 // "Guru Meditation Error". It stays there, as on a real board. Here the page gets the same news in simple words, with the line of
-// the sketch. The numbers after "Backtrace:" are places in the firmware, and a tool of the compiler knows their lines.
+// the sketch. The numbers after "Backtrace:" are places in the firmware, and a tool of the compiler knows their lines. The newer chips with a
+// RISC-V core (C3, C6) have no "Backtrace:": they print their registers and a piece of the stack, and callers() finds the same places there.
+// This piece is often too short, so core.mjs sends more of the stack: `more`.
 import { execFile } from 'node:child_process';
 import { basename } from 'node:path';
+import { callers } from './elf.mjs';
 
 const task = name => name === 'loopTask' ? 'loop()' : `the task "${name}"`;
 const fullStack = name => `The stack of ${task(name)} is full. Usual reasons: a function that calls itself again and again, or local variables that are too big.`;
@@ -13,12 +16,14 @@ const borders = 'It wrote over the end of its memory, or it gave memory back two
 const reasons = [
   [/Stack canary watchpoint triggered \((.+?)\)/, name => fullStack(name)],
   [/A stack overflow in task (.+?) has been detected/, name => fullStack(name)],
-  [/Debug exception reason: BREAK instr/, () => 'Its memory was damaged before. The most usual reason: the stack is full, because a function calls itself again and again, or because local variables are too big.'],
+  [/^Detected in task "(.+?)" at/, name => fullStack(name)],
+  [/Debug exception reason: BREAK instr/, () => 'Two usual reasons. The stack is full, because a function calls itself again and again, or because local variables are too big. Or this line can only go wrong, for example because it divides by 0. Then the compiler puts a stop sign there.'],
+  [/panic'ed \(Breakpoint\)/, () => 'This line can only go wrong, so the compiler put a stop sign there. For example, it divides by 0, or it uses an empty pointer.'],
   [/panic'ed \(IntegerDivideByZero\)/, () => 'It divided by zero.'],
-  [/panic'ed \((?:Load|Store)\w+\)/, () => memory],
-  [/panic'ed \((?:InstrFetchProhibited|IllegalInstruction|InstrFetchError)\)/, () => 'It went to a place where no program is. Usual reasons: a function without its return line, or a pointer to a function that is still empty.'],
+  [/panic'ed \((?:Load|Store)(?:\w+| \w+ fault| address misaligned)\)/, () => memory],
+  [/panic'ed \((?:InstrFetchProhibited|IllegalInstruction|InstrFetchError|Illegal instruction|Instruction \w+ \w+)\)/, () => 'It went to a place where no program is. Usual reasons: a function without its return line, or a pointer to a function that is still empty.'],
   [/panic'ed \(Interrupt wdt timeout/, () => 'Interrupts were off for too long. Usual reasons: a function for an interrupt that needs too much time, or noInterrupts() without interrupts().'],
-  [/panic'ed \(Cache disabled/, () => 'A function for an interrupt ran at a moment when the flash memory was busy. Write IRAM_ATTR in front of its name.'],
+  [/panic'ed \(Cache (?:disabled|error)/, () => 'A function for an interrupt ran at a moment when the flash memory was busy. Write IRAM_ATTR in front of its name.'],
   [/^CORRUPT HEAP/, () => borders],
   [/^assert failed: (?:multi_heap|tlsf|block_|remove_free|insert_free)/, () => borders],
   [/^assert failed: (?:xQueue|xTaskPriorityInherit|vQueue)/, () => 'It used a queue or a semaphore that does not exist. Create it before the first use, and look if there was enough memory for it.'],
@@ -31,7 +36,9 @@ const reasons = [
 const news = [
   [/SPIFFS: mount failed/, 'SPIFFS'], [/esp_littlefs: mount failed/, 'LittleFS']
 ].map(([sign, name]) => [sign, `${name}.begin() found no file system. A new board needs ${name}.begin(true) once: it formats the memory.`]);
-const interesting = /panic'ed|^Backtrace:|^Rebooting|assert failed|^abort\(\)|stack overflow in task|Debug exception|CORRUPT HEAP|task_wdt|mount failed/;
+/** The crash is over. Over USB the last words can be cut off, but then comes the first line of the next start. */
+const over = /^Reboot|^rst:0x/;
+const interesting = /panic'ed|^Backtrace:|^Reboot|^rst:0x|assert failed|^abort\(\)|stack overflow in task|Debug exception|CORRUPT HEAP|task_wdt|mount failed|^Detected in task|^MEPC|^ELF file|^[0-9a-f]{8}: 0x/;
 
 /** What the first line means, or ''. */
 export const reasonOf = line => { for (const [sign, say] of reasons) { const m = sign.exec(line); if (m) return say(...m.slice(1)); } return ''; };
@@ -44,7 +51,7 @@ export function places(answer, folder) {
 
 /** Reads what comes out of Serial, and gives hints. */
 export class CrashReader {
-  constructor({ firmware, source, addr2line, hint }) { Object.assign(this, { firmware, source, addr2line, hint, rest: '', reason: '', told: false }); }
+  constructor({ firmware, rom = '', source, addr2line, hint }) { Object.assign(this, { firmware, rom, source, addr2line, hint, rest: '', reason: '', told: false, core: null, more: null, last: Promise.resolve() }); }
   read(text) {
     this.rest += text;
     if (!text.includes('\n')) { if (this.rest.length > 5000) this.rest = ''; return; }
@@ -54,21 +61,35 @@ export class CrashReader {
   }
   line(l) {
     for (const [sign, text] of news) if (sign.test(l)) return this.hint(text);
-    if (l.startsWith('Rebooting')) { if (this.reason && !this.told) this.tell('', this.reason); this.reason = ''; this.told = false; return; }
+    if (this.core && (l.startsWith('ELF file') || over.test(l))) this.registers();
+    if (over.test(l)) { const { reason } = this; if (reason && !this.told) this.after(() => this.tell('', reason)); this.reason = ''; this.told = false; return; }
     if (this.told) return;   // the place of the other processor core, and the end of the text
-    if (l.startsWith('Backtrace:')) return this.trace(l);
+    if (l.startsWith('Backtrace:')) { const list = [...l.matchAll(/(0x\w{8}):0x\w+/g)].map(m => m[1]).slice(0, 40), { reason } = this; this.told = true; return this.after(() => this.trace(list, reason)); }
+    if (l.startsWith('MEPC')) { const [pc, ra, sp] = [...l.matchAll(/0x(\w{8})/g)].map(m => parseInt(m[1], 16)); this.core = { pc, ra, sp, stack: new Map() }; return; }
+    if (/^[0-9a-f]{8}: 0x/.test(l)) { const [at, ...words] = l.split(/:? /); words.forEach((w, i) => this.core?.stack.set(parseInt(at, 16) + 4 * i, +w)); return; }
     const reason = reasonOf(l);
     // The first line of a crash says it best, but the reason of a debug exception comes in the second one.
     if (reason && (!this.reason || this.reason.startsWith('The chip says'))) this.reason = reason;
   }
+  /** One crash after the other, so that their messages keep their order. */
+  after(job) { this.last = this.last.then(job).catch(() => {}); }
   tell(where, reason) { this.hint(`The sketch crashed${where}. ${reason || 'The Serial Monitor says more.'}`); }
-  trace(l) {
-    const addresses = [...l.matchAll(/(0x\w{8}):0x\w+/g)].map(m => m[1]).slice(0, 40), reason = this.reason;
-    this.told = true;
+  /** The end of the text of a RISC-V chip. */
+  registers() {
+    const { stack, ...core } = this.core, { reason, told } = this, more = this.more?.at === core.sp ? this.more : null;
+    this.core = this.more = null; this.told = true;
+    if (told) return;
+    this.after(async () => {
+      const list = await callers([`${this.firmware}.elf`, this.rom].filter(Boolean), { ...core, word: at => stack.get(at) ?? more?.words[(at - more.at) / 4] }).catch(() => []);
+      return this.trace(list.map(a => `0x${a.toString(16)}`), reason);
+    });
+  }
+  trace(addresses, reason) {
     if (!addresses.length || !this.addr2line) return this.tell('', reason);
-    execFile(this.addr2line, ['-pfiaC', '-e', `${this.firmware}.elf`, ...addresses], { timeout: 20000, windowsHide: true }, (error, answer) => {
+    return new Promise(done => execFile(this.addr2line, ['-pfiaC', '-e', `${this.firmware}.elf`, ...addresses], { timeout: 20000, windowsHide: true }, (error, answer) => {
       const [first] = error ? [] : places(answer, this.source);
       this.tell(first ? ` in line ${first.line} of ${first.file}, in ${first.name.replace(/\(.*$/, '')}()` : '', reason);
-    });
+      done();
+    }));
   }
 }
