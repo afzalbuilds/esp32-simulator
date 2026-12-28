@@ -68,7 +68,8 @@ export const gas = board({ type: 'gas', label: 'Gas and smoke sensor (MQ-2)', co
 
 /** A scale: a bar of metal that bends a little, and the chip HX711 that measures it. 24 clocks bring the 24 bits of one value. The chip sleeps while
  *  its clock stays HIGH for more than 60 microseconds. After that, and after power on, the first value needs 400 ms, and DT is HIGH until then.
- *  A busy computer can make a short pulse of the sketch longer. So in the usual way only 50 ms are a sleep. */
+ *  A busy computer can make a short pulse of the sketch longer. So in the usual way only 50 ms are a sleep, and nothing in the middle of a value.
+ *  After the first bit, the next pulse tells it: nobody asks a chip that still measures, so the sketch only goes on with its value. */
 const hxPins = row({ gnd: 'GND', dt: 'DT', sck: 'SCK', vcc: 'VCC' }, 'left', 8, 34, 28);
 export const hx711 = {
   type: 'hx711', label: 'Scale (load cell with HX711)', group: 'Sensors', size: [300, 158], pins: hxPins,
@@ -78,8 +79,8 @@ export const hx711 = {
   listens: ['sck'], outputs: ['dt'],
   edge(p, pin, level, api) {
     const m = p.mem;
-    if (level === 1) m.high = api.time;
-    else if (m.on && api.time - m.high > (api.exact ? 60 : 50000)) { m.ready = false; m.next = Date.now() + 400; api.out('dt', 1); }
+    if (level === 1) { m.high = api.time; if (m.first && !m.ready) m.ready = true; m.first = false; }
+    else if (m.on && api.time - m.high > (api.exact ? 60 : m.left > 0 && m.left < 23 ? Infinity : 50000)) { m.first = !api.exact && m.ready && m.left === 23; m.ready = false; m.next = Date.now() + 400; api.out('dt', 1); }
     if (!m.on || level !== 1 || !m.ready) return;
     if (m.left > 0) { m.left--; api.out('dt', m.raw >> m.left & 1); } else { m.ready = false; m.next = Date.now() + 100; api.out('dt', 1); }
   },

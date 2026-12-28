@@ -3,11 +3,10 @@
 #ifdef __cplusplus
 #include <Arduino.h>
 #include <SPI.h>
-#include "chip_off.h"
 #ifndef DISABLE_ALL_LIBRARY_WARNINGS
 #define DISABLE_ALL_LIBRARY_WARNINGS
 #endif
-#include <TFT_eSPI.h>
+#include <TFT_eSPI.h>   // our own User_Setup_Select.h in the folder include brings chip_off.h
 #if !__has_include(<tft_setup.h>) && TFT_CS == PIN_D8 && TFT_DC == PIN_D3 && TFT_RST == PIN_D4   // the file User_Setup.h is still as it was
 #error TFT_eSPI must know your display and its pins. Add a file with the name tft_setup.h to the sketch. An example is in docs/USE.md, in the part about libraries.
 #endif

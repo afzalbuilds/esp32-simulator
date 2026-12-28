@@ -88,3 +88,14 @@ test('BME280 and MPU-6050: every reading has fresh values, also when it begins i
   m.mem.turn = [0, 90]; assert.ok(Math.abs(short(read(m, 0x43, 2)) - 90 * 131) < 20, 'only the gyroscope');
   const long = read(m, 0x3A, 15); assert.equal(long.length, 15); assert.ok(Math.abs(short(long.slice(5, 7)) - 16384) < 40, 'a long reading that begins earlier: 1 g to the ground');
 });
+
+test('the scale HX711: a pulse that a busy computer made longer is no sleep', () => {
+  const p = create({ id: 's', type: 'hx711' }), { edge, tick } = parts.hx711, api = { time: 0, exact: false, out(pin, level) { p.mem.out.dt = level; } };
+  p.mem.on = true; p.mem.out = { dt: 1 }; p.input.grams = 500;
+  const pulse = (long = 5) => { api.time += 5; edge(p, 'sck', 1, api); const bit = p.mem.out.dt; api.time += long; edge(p, 'sck', 0, api); return bit; };
+  const measured = () => { p.mem.next = 0; tick(p, api); assert.equal(p.mem.out.dt, 0, 'the next value is ready'); };
+  const grams = (...slow) => { let v = 0; for (let i = 0; i < 25; i++) { const bit = pulse(slow.includes(i) ? 90000 : 5); if (i < 24) v = v << 1 | bit; } return Math.round((v - 8000) / 420); };
+  for (const slow of [[], [0], [0, 1, 2], [12], [23], [24], [0, 12, 24]]) { measured(); assert.equal(grams(...slow), 500, `long pulses: ${slow}`); }
+  measured(); pulse(100000); assert.equal(p.mem.out.dt, 1, 'power_down() and power_up(): it measures again'); measured(); assert.equal(grams(), 500);
+  api.exact = true; measured(); pulse(70); assert.equal(p.mem.out.dt, 1, 'the time of a chip is exact: 60 microseconds are enough'); measured(); assert.equal(grams(), 500);
+});
