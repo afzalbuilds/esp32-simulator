@@ -1,0 +1,14 @@
+{
+  "title": "Ways out of deep sleep",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "low1", "type": "button", "x": 60, "y": 60 },
+    { "id": "high1", "type": "button", "x": 60, "y": 260 }
+  ],
+  "wires": [
+    { "from": "low1.1b", "to": "board.D33" },
+    { "from": "low1.2b", "to": "board.GND.1" },
+    { "from": "high1.1b", "to": "board.D32" },
+    { "from": "high1.2b", "to": "board.3V3" }
+  ]
+}

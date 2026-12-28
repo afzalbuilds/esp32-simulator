@@ -1,0 +1,16 @@
+{
+  "libraries": ["Adafruit BME280 Library", "Adafruit SSD1306"],
+  "steps": [
+    { "wait": "48 %" },
+    { "part": "board.led", "is": 0 },
+    { "lit": "oled1", "area": [0, 0, 128, 24], "above": 200 },
+    { "lit": "oled1", "area": [60, 40, 68, 16], "is": 0 },
+    { "set": "weather1.humidity", "to": 80 },
+    { "wait": "80 %, too wet", "within": 3000 },
+    { "part": "board.led", "above": 0.9 },
+    { "lit": "oled1", "area": [60, 40, 68, 16], "above": 50, "within": 1000 },
+    { "set": "weather1.humidity", "to": 40 },
+    { "wait": "40 %", "within": 3000 },
+    { "part": "board.led", "is": 0 }
+  ]
+}

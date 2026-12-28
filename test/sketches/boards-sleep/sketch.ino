@@ -1,0 +1,54 @@
+// The ways out of deep sleep. Not every chip has all of them.
+#include <driver/rtc_io.h>
+
+#if CONFIG_IDF_TARGET_ESP32        // the pins that parts/boards/change.mjs gives to the wires of circuit.json
+const int LOW_PIN = 33, HIGH_PIN = 32;
+#elif CONFIG_IDF_TARGET_ESP32C3
+const int LOW_PIN = D1, HIGH_PIN = D2;
+#else
+const int LOW_PIN = D0, HIGH_PIN = D1;
+#endif
+RTC_DATA_ATTR int starts = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(LOW_PIN, INPUT_PULLUP);
+  pinMode(HIGH_PIN, INPUT_PULLDOWN);
+  delay(100);
+  int why = esp_sleep_get_wakeup_cause();
+  Serial.printf("Start %d: %s\n", ++starts, why == ESP_SLEEP_WAKEUP_EXT0 ? "ext0" : why == ESP_SLEEP_WAKEUP_EXT1 ? "ext1" : why == ESP_SLEEP_WAKEUP_GPIO ? "gpio" : why == ESP_SLEEP_WAKEUP_TIMER ? "timer" : "power");
+#if SOC_PM_SUPPORT_EXT1_WAKEUP
+  if (why == ESP_SLEEP_WAKEUP_EXT1) Serial.printf("ext1 pin %s\n", esp_sleep_get_ext1_wakeup_status() == 1ULL << LOW_PIN ? "low" : "high");
+#endif
+#if SOC_GPIO_SUPPORT_DEEPSLEEP_WAKEUP
+  if (why == ESP_SLEEP_WAKEUP_GPIO) Serial.printf("gpio pin %s\n", esp_sleep_get_gpio_wakeup_status() == 1ULL << LOW_PIN ? "low" : "high");
+#endif
+  while (digitalRead(LOW_PIN) == LOW || digitalRead(HIGH_PIN) == HIGH) delay(5);
+
+  switch (starts) {   // every start tries another way
+    case 1: esp_sleep_enable_timer_wakeup(300000); break;
+#if CONFIG_IDF_TARGET_ESP32
+    case 2: esp_sleep_enable_ext0_wakeup((gpio_num_t)LOW_PIN, 0); break;
+    default: esp_sleep_enable_ext1_wakeup(1ULL << HIGH_PIN, ESP_EXT1_WAKEUP_ANY_HIGH);
+#elif CONFIG_IDF_TARGET_ESP32S3
+    case 2: esp_sleep_enable_ext0_wakeup((gpio_num_t)HIGH_PIN, 1); break;
+    default: esp_sleep_enable_ext1_wakeup(1ULL << LOW_PIN, ESP_EXT1_WAKEUP_ANY_LOW);
+#elif CONFIG_IDF_TARGET_ESP32C6
+    case 2: esp_deep_sleep_enable_gpio_wakeup(1ULL << LOW_PIN, ESP_GPIO_WAKEUP_GPIO_LOW); break;
+    default: esp_sleep_enable_ext1_wakeup_io(1ULL << LOW_PIN, ESP_EXT1_WAKEUP_ANY_LOW); esp_sleep_enable_ext1_wakeup_io(1ULL << HIGH_PIN, ESP_EXT1_WAKEUP_ANY_HIGH);
+#else
+    case 2: esp_deep_sleep_enable_gpio_wakeup(1ULL << LOW_PIN, ESP_GPIO_WAKEUP_GPIO_LOW); break;
+    default: esp_deep_sleep_enable_gpio_wakeup(1ULL << HIGH_PIN, ESP_GPIO_WAKEUP_GPIO_HIGH);
+#endif
+  }
+#if CONFIG_IDF_TARGET_ESP32 || CONFIG_IDF_TARGET_ESP32S3
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);   // the pull resistors work during the sleep, too
+  rtc_gpio_pullup_en((gpio_num_t)LOW_PIN);
+  rtc_gpio_pulldown_en((gpio_num_t)HIGH_PIN);
+#endif
+  Serial.println("Good night");
+  Serial.flush();
+  esp_deep_sleep_start();
+}
+
+void loop() {}

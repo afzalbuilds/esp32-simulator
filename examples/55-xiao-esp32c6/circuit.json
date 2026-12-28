@@ -1,0 +1,19 @@
+{
+  "title": "XIAO ESP32C6: weather display",
+  "about": "Move the sliders of the sensor. The display shows the values, and the yellow light on the board goes on when the air is too wet.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 90, "y": 150, "props": { "model": "XIAO ESP32C6" } },
+    { "id": "oled1", "type": "oled", "x": 420, "y": 40 },
+    { "id": "weather1", "type": "bme280", "x": 420, "y": 260 }
+  ],
+  "wires": [
+    { "from": "board.D4", "to": "weather1.sda", "color": "blue", "via": [[60,334],[60,464],[380,464],[380,380]] },
+    { "from": "board.D5", "to": "weather1.scl", "color": "yellow", "via": [[78,361],[78,442],[362,442],[362,352]] },
+    { "from": "weather1.sda", "to": "oled1.sda", "color": "blue", "via": [[380,380],[380,168]] },
+    { "from": "weather1.scl", "to": "oled1.scl", "color": "yellow", "via": [[362,352],[362,140]] },
+    { "from": "board.3V3", "to": "oled1.vcc", "color": "red", "via": [[326,280],[326,112]] },
+    { "from": "board.3V3", "to": "weather1.vcc", "color": "red", "via": [[326,280],[326,296]] },
+    { "from": "board.GND", "to": "oled1.gnd", "color": "black", "via": [[344,253],[344,84]] },
+    { "from": "board.GND", "to": "weather1.gnd", "color": "black", "via": [[344,253],[344,324]] }
+  ]
+}

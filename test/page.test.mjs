@@ -79,6 +79,7 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   // Some Linux computers have only a font with very wide letters. Then a row may need a second line, but nothing may stick out of the window.
   const fonts = { 'own font': '', 'wide font': 'Verdana, "DejaVu Sans"' }, write = font => page.js(`document.documentElement.style.fontFamily = ${JSON.stringify(fonts[font])}`);
 
+  const takeBoard = name => page.js(`(() => { const s = document.querySelector('[data-prop=model]'); s.value = '${name}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   for (const font of Object.keys(fonts)) await t.test(`the row above the circuit fits into every window from 1280 to 1920, ${font}`, async () => {
     await page.open('09-watering'); await write(font);
     const inside = async what => { const r = await page.js(`(() => { const last = Math.max(...[...document.querySelectorAll('#tools *')].map(e => e.getBoundingClientRect().right)); return { last, page: document.documentElement.scrollWidth, window: innerWidth }; })()`); assert.ok(r.last <= r.window && r.page <= r.window, `${what}: ${JSON.stringify(r)}`); };
@@ -89,6 +90,20 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
       await page.click('[data-part=board] .board-name'); await page.until(`document.querySelector('#inspector').textContent.includes('Short dip')`); await inside(`settings of the board, ${width}`);
       await page.click(await page.js(`(() => { const r = document.querySelector('#circuit').getBoundingClientRect(); return { x: r.right - 12, y: r.top + 12 }; })()`)); await page.until(`!document.querySelector('#router').hidden`);   // an empty corner, not the buttons for the size
     }
+    await page.width(1280, 787); await page.click('[data-part=board] .board-name'); await takeBoard('XIAO ESP32S3 Sense'); await inside('settings of the board with the longest name');
+    for (const box of ['About', 'Faults']) { await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('#inspector summary')].find(s => s.textContent === '${box}').getBoundingClientRect(); return { x: r.x + 10, y: r.y + 10 }; })()`)); await page.until(`[...document.querySelectorAll('#inspector details')].some(d => d.open && d.firstChild.textContent === '${box}')`); await inside(`the box ${box}`); }
+  });
+
+  await t.test('another board: the wires go with it, the page says what to write, and Ctrl+Z brings the old one back', async () => {
+    await page.width(1512, 787); await page.open('02-button');
+    const wires = () => page.js(`[...document.querySelectorAll('#layer-wires [data-wire]')].map(w => w.outerHTML).join()`), shown = name => page.until(`document.querySelector('[data-part=board] .board-name').textContent === '${name}'`), says = text => page.until(`document.querySelector('#hints').textContent.includes('${text}')`), before = await wires();
+    await page.click('#add'); await page.click('[data-model="XIAO ESP32C3"]'); await shown('XIAO'); await says('In the sketch, write D3 instead of 18.');
+    await page.key('z', 2); await shown('ESP32'); assert.equal(await wires(), before); assert.equal(await page.text('#hints'), '');
+    await page.click('[data-part=board] .board-name'); await takeBoard('XIAO ESP32C6'); await shown('XIAO'); await says('write D3 instead of 4.');
+    await takeBoard('XIAO ESP32S3'); await says('write D0 instead of 18.'); await takeBoard('ESP32 DevKit V1'); await shown('ESP32'); assert.equal(await wires(), before, 'the first board has its old wires again');
+    await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Running'`, 90000);
+    await takeBoard('XIAO ESP32C3'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`); await says('Press Start to build the sketch for it.');
+    await page.open('54-xiao-esp32s3-sense'); await page.click('#tab-files'); await page.until(`document.querySelector('[data-place="sd-board-card"] h3')?.textContent.includes('on the board')`); await page.click('#tab-serial');
   });
 
   await t.test('pulling a wire or a part works, and marks no text', async () => {
@@ -269,7 +284,7 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.open('29-gas-alarm'); await page.click('#run'); await says('The light is on');
     await page.click('[data-part=light1] .frame, [data-part=light1] text'); await choose('light1', 'silent'); await page.until(`document.querySelector('[data-part=light1]').classList.contains('broken') && document.querySelector('[data-part=light1] .warn-tag').textContent.includes('no answer')`);
     await choose('light1', ''); await page.until(`!document.querySelector('.broken') && !document.querySelector('[data-part=light1] .warn-tag').textContent`);
-    await page.click('[data-part=board] .board-name'); await page.click('[data-dip]'); await says('the voltage was too low');
+    await page.click('[data-part=board] .board-name'); await page.click('#inspector details:has(.faults) summary'); await page.click('[data-dip]'); await says('the voltage was too low');
     await choose('power', 'low'); await choose('wifi', 'slow'); await page.until(`document.querySelector('[data-fault=power]').value === 'low' && document.querySelector('[data-part=board]').isConnected`);
     await page.open('29-gas-alarm'); await page.click('[data-part=board] .board-name'); assert.equal(await page.js(`document.querySelector('[data-fault=power]').value`), '');
   });

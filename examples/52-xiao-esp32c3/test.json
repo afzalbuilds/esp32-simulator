@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "Hello from the XIAO ESP32C3" },
+    { "wait": "Good night" },
+    { "part": "led1.light", "is": 0 },
+    { "pause": 300 },
+    { "press": "button1.pressed", "for": 300 },
+    { "part": "led1.light", "above": 0.5, "within": 1500 },
+    { "wait": "Visit number 1", "within": 4000 },
+    { "wait": "Good night" },
+    { "part": "led1.light", "is": 0 },
+    { "pause": 300 },
+    { "press": "button1.pressed", "for": 300 },
+    { "wait": "Visit number 2", "within": 4000 }
+  ]
+}

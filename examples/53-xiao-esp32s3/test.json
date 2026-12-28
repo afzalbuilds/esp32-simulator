@@ -1,0 +1,21 @@
+{
+  "steps": [
+    { "wait": "Brightness 0" },
+    { "wait": "Without a finger" },
+    { "part": "board.led", "is": 0 },
+    { "press": "pad1.touched", "for": 200 },
+    { "wait": "Brightness 30" },
+    { "part": "board.led", "above": 0.2 },
+    { "pause": 100 },
+    { "press": "pad1.touched", "for": 200 },
+    { "wait": "Brightness 110" },
+    { "pause": 100 },
+    { "press": "pad1.touched", "for": 200 },
+    { "wait": "Brightness 255" },
+    { "part": "board.led", "above": 0.9 },
+    { "pause": 100 },
+    { "press": "pad1.touched", "for": 200 },
+    { "wait": "Brightness 0" },
+    { "part": "board.led", "is": 0 }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "title": "XIAO ESP32C3: doorbell",
+  "about": "The small board sleeps. Press the button: it wakes up, switches the lamp on and counts the visit.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 150, "props": { "model": "XIAO ESP32C3" } },
+    { "id": "button1", "type": "button", "x": 90, "y": 190, "props": { "color": "blue", "name": "Bell" } },
+    { "id": "r1", "type": "resistor", "x": 600, "y": 277, "props": { "ohms": "220" } },
+    { "id": "led1", "type": "led", "x": 740, "y": 150, "props": { "color": "yellow" } }
+  ],
+  "wires": [
+    { "from": "button1.2b", "to": "board.D1", "color": "blue", "via": [[262,254],[262,239]] },
+    { "from": "button1.1b", "to": "board.GND", "color": "black", "via": [[222,214],[222,120],[552,120],[552,239]] },
+    { "from": "board.D10", "to": "r1.a", "color": "green" },
+    { "from": "r1.b", "to": "led1.anode", "color": "green", "via": [[766,293]] },
+    { "from": "led1.cathode", "to": "board.GND", "color": "black", "via": [[786,340],[566,340],[566,239]] }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "steps": [
+    { "wait": "Card with" },
+    { "wait": "30 % written", "within": 3000 },
+    { "set": "slider1.value", "to": 80 },
+    { "wait": "80 % written", "within": 3000 },
+    { "file": "sd-board-card/values.csv", "has": ",30" },
+    { "file": "sd-board-card/values.csv", "has": ",80" },
+    { "file": "sd-board-card/values.csv", "has": "seconds,percent" }
+  ]
+}

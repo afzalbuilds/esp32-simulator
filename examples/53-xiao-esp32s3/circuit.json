@@ -1,0 +1,11 @@
+{
+  "title": "XIAO ESP32S3: touch lamp",
+  "about": "Touch the foil. The small orange light on the board gets brighter with every touch.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 400, "y": 140, "props": { "model": "XIAO ESP32S3" } },
+    { "id": "pad1", "type": "touch", "x": 160, "y": 120 }
+  ],
+  "wires": [
+    { "from": "pad1.pad", "to": "board.D0", "color": "yellow", "via": [[215,262],[340,262],[340,216]] }
+  ]
+}

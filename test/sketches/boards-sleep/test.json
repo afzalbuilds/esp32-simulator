@@ -1,0 +1,16 @@
+{
+  "tests": [
+    { "name": "ESP32 DevKit V1", "steps": [
+      { "wait": "Start 1: power" }, { "wait": "Good night" }, { "wait": "Start 2: timer", "within": 3000 }, { "wait": "Good night" }, { "pause": 200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Start 3: ext0", "within": 3000 }, { "wait": "Good night" }, { "pause": 200 }, { "press": "high1.pressed", "for": 150 }, { "wait": "Start 4: ext1", "within": 3000 }, { "wait": "ext1 pin high" }, { "wait": "Good night" }, { "pause": 200 }
+    ] },
+    { "name": "XIAO ESP32C3", "model": "XIAO ESP32C3", "steps": [
+      { "wait": "Start 1: power" }, { "wait": "Good night" }, { "wait": "Start 2: timer", "within": 3000 }, { "wait": "Good night" }, { "pause": 200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Start 3: gpio", "within": 3000 }, { "wait": "gpio pin low" }, { "wait": "Good night" }, { "pause": 200 }, { "press": "high1.pressed", "for": 150 }, { "wait": "Start 4: gpio", "within": 3000 }, { "wait": "gpio pin high" }, { "wait": "Good night" }, { "pause": 200 }
+    ] },
+    { "name": "XIAO ESP32S3", "model": "XIAO ESP32S3", "steps": [
+      { "wait": "Start 1: power" }, { "wait": "Good night" }, { "wait": "Start 2: timer", "within": 3000 }, { "wait": "Good night" }, { "pause": 200 }, { "press": "high1.pressed", "for": 150 }, { "wait": "Start 3: ext0", "within": 3000 }, { "wait": "Good night" }, { "pause": 200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Start 4: ext1", "within": 3000 }, { "wait": "ext1 pin low" }, { "wait": "Good night" }, { "pause": 200 }
+    ] },
+    { "name": "XIAO ESP32C6", "model": "XIAO ESP32C6", "steps": [
+      { "wait": "Start 1: power" }, { "wait": "Good night" }, { "wait": "Start 2: timer", "within": 3000 }, { "wait": "Good night" }, { "pause": 200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Start 3: gpio", "within": 3000 }, { "wait": "gpio pin low" }, { "wait": "Good night" }, { "pause": 200 }, { "press": "high1.pressed", "for": 150 }, { "wait": "Start 4: ext1", "within": 3000 }, { "wait": "ext1 pin high" }, { "wait": "Good night" }, { "pause": 200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Start 5: ext1", "within": 3000 }, { "wait": "ext1 pin low" }, { "wait": "Good night" }, { "pause": 200 }
+    ] }
+  ]
+}
