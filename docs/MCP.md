@@ -136,7 +136,7 @@ The client can start a container of its own. It uses the same projects as your o
   "mcpServers": {
     "tuts-esp32-simulator": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "-v", "tuts-esp32-simulator:/data", "afzalbuilds/tuts-esp32-simulator", "node", "simulator.mjs", "--mcp"]
+      "args": ["run", "-i", "--rm", "-v", "tuts-esp32-simulator:/data", "mafzal9/tuts-esp32-simulator", "node", "simulator.mjs", "--mcp"]
     }
   }
 }

@@ -1,6 +1,8 @@
 # Changes
 
-## Next version (not released yet)
+## 0.2.0 (28 December 2026)
+
+**The big one: Docker, 53 parts, 51 examples, Bluetooth, web pages on the board, tests with one command, and AI agents.**
 
 - **New name: Tuts ESP32 Simulator.** The project was called "ESP32 Simulator" before. The old address on GitHub still leads here.
 - **AI agents can use the simulator.** Claude Code, Claude Desktop, Cursor, VS Code, Codex and other programs connect with MCP: `node simulator.mjs --mcp`, or the address `http://localhost:8032/mcp` when the simulator runs, for example in Docker. With 12 tools an agent finds examples and parts, writes a project, checks the wires, reads the errors of the compiler, runs the sketch, presses buttons, sets sensors, looks at the displays and runs tests. See [docs/MCP.md](docs/MCP.md).
@@ -15,14 +17,9 @@
 - Tests: the new step `press` presses a button and lets it go again.
 - A key with a quotation mark or a backslash is now covered in the Serial Monitor, too.
 - On a busy computer a press on the remote control could get lost. Now an interrupt always sees the exact time of its pulse.
-
-## 0.2.0 (27 December 2026)
-
-**The big one: Docker, 53 parts, 50 examples, Bluetooth, and web pages on the board.**
-
 - **Docker:** one command starts the simulator on Windows, Linux and Mac. The compiler, all libraries and all examples are already in the image. See [docs/DOCKER.md](docs/DOCKER.md).
 - **53 parts** instead of 14. New: OLED, LCD and color displays, LED strips and matrix, seven-segment displays, keypad, joystick, rotary knob, touch, card reader, remote control, servo, DC and stepper motors with their drivers, many sensors, clock, scale, GPS, microSD card, a chip for more inputs, and others. All of them are in [docs/PARTS.md](docs/PARTS.md).
-- **50 examples** instead of 14, in groups, each one with a test.
+- **51 examples** instead of 14, in groups, each one with a test.
 - **Libraries:** the new tab **Libraries** installs them from the official list of Arduino, also with one press from an error message. About 60 libraries were tried, among them FastLED, TFT_eSPI, U8g2, IRremote, WiFiManager and ESP Async WebServer. [docs/LIMITS.md](docs/LIMITS.md#libraries) has the list.
 - **Web pages on the board:** `WebServer`, `ESPAsyncWebServer`, WebSockets, and a network of the board's own (access point). You open the page in your browser.
 - **Bluetooth:** Bluetooth Serial and Bluetooth Low Energy, with a simulated phone in the tab **Phone**. Two boards find each other in two windows, with BLE or ESP-NOW.

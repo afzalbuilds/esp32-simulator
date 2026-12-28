@@ -221,7 +221,7 @@ It is made for `ubuntu-latest` and `macos-latest`. With Windows it was not tried
 The image has everything in it, also the libraries of the examples. This tests all projects in the folder where you are, and writes `report.xml`:
 
 ```bash
-docker run --rm -v "$PWD":/work:ro afzalbuilds/tuts-esp32-simulator node simulator.mjs --test /work --junit - > report.xml
+docker run --rm -v "$PWD":/work:ro mafzal9/tuts-esp32-simulator node simulator.mjs --test /work --junit - > report.xml
 ```
 
 GitLab, in the file `.gitlab-ci.yml`:
@@ -229,7 +229,7 @@ GitLab, in the file `.gitlab-ci.yml`:
 ```yaml
 esp32:
   image:
-    name: afzalbuilds/tuts-esp32-simulator
+    name: mafzal9/tuts-esp32-simulator
     entrypoint: [""]
   script:
     - node /app/simulator.mjs --test . --junit report.xml --patience 3
