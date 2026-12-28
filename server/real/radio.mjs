@@ -15,7 +15,7 @@ export class Radio {
   /** chip: x (its functions), give, say, hint, post (to the other thread), peek, buffer, flash, flush, until, later */
   constructor(chip) { Object.assign(this, chip, { symbols: {}, flows: new Map(), looked: 0, addresses: [], number: 0, network: null, before: new Set([80]) }); this.forget(); }
   /** What does not live longer than one start of the chip. */
-  forget() { Object.assign(this, { ports: new Set(), joined: false, channel: 1, own: null, guest: '', visits: [], ap: null, wanted: null, last: null, key: true, hurry: 0 }); }
+  forget() { Object.assign(this, { ports: new Set(), joined: false, channel: 1, home: 0, own: null, guest: '', visits: [], asks: [], joining: 0, ap: null, wanted: null, last: null, key: true, hurry: 0 }); }
   start(router) {
     if (this.give(Buffer.from('ssid=router,psk=12345678'), (at, n) => this.x.chip_wifi(at, n))) this.say('H The emulated Wi-Fi did not start.');
     this.router(router);
@@ -31,6 +31,8 @@ export class Radio {
   message(m) {
     if (m.net) { const [kind, id] = m.net; if (kind === 3 || this.flows.has(id)) this.queue(id, m.net); else this.tell(m.net); }
     else if (m.visit) this.visits.push({ ...m.visit, until: Date.now() + 15000 });
+    else if (m.join) this.joining = Date.now() + 15000;
+    else if (m.ask) this.asks.push(m.ask);
     else if (m.frame) this.give(m.frame, (at, n) => this.x.chip_hear(m.channel, -45, at, n));
   }
   tell([kind, id, number = 0, data = Buffer.alloc(0)]) { return this.give(data, (at, n) => this.x.chip_net_event(kind, id, number, at, n)); }
@@ -53,12 +55,14 @@ export class Radio {
     if (n) { const at = this.x.chip_net(); this.post({ ops: this.buffer().slice(at, at + n) }); }
     for (const [id, list] of this.flows) this.move(id, list);
     if (this.visits.length) this.visitors();
+    if (this.joining || this.asks.length) this.phone();
     if (now - this.looked < 100 * MS && this.addresses.length) return;   // as soon as the radio is on, other boards may send something
     const at = this.x.chip_addresses(), b = this.buffer();
     this.addresses = [hex(b.subarray(at, at + 6)), hex(b.subarray(at + 6, at + 12))].filter(a => +`0x${a}`);
     if (now - this.looked < 100 * MS) return;
     this.looked = now;
     this.servers();
+    if (this.joined) { const home = this.address(); if (home && home !== this.home) { this.home = home; this.say(`L 3 ${dotted(home)}`); } }
     // The own network is over. While the board looks for other networks it is also silent, but it keeps its address.
     if (this.own && now - this.own.seen > (b.subarray(at + 6, at + 12).some(v => v) ? 10000 : 300) * MS) { this.own = null; this.guest = ''; this.say('A'); }
   }
@@ -87,17 +91,29 @@ export class Radio {
     for (const v of this.visits.splice(0)) {
       if (Date.now() > v.until || !this.joined && !this.own) continue;
       if (this.joined) { const address = this.address(); if (address) go(v, 0, address); else this.visits.push(v); continue; }
-      const { ssid, psk, key } = this.own;
-      if (this.guest !== key) { this.guest = key; this.give(Buffer.concat([ssid, psk]), (at, n) => this.x.chip_guest(ssid.length, at, n)); }
-      const home = this.x.chip_guest_home() >>> 0;
+      const home = this.enter();
       if (home) go(v, 1, home); else this.visits.push(v);
     }
+  }
+  /** The phone joins the own network of the board. Returns the address of the board there, or 0: it needs a moment. */
+  enter() {
+    const { ssid, psk, key } = this.own;
+    if (this.guest !== key) { this.guest = key; this.give(Buffer.concat([ssid, psk]), (at, n) => this.x.chip_guest(ssid.length, at, n)); }
+    return this.x.chip_guest_home() >>> 0;
+  }
+  /** What the phone of the page wants: to join, and to ask the DNS server of the sketch. */
+  phone() {
+    if (this.joining && Date.now() > this.joining) this.joining = 0;
+    const home = this.own ? this.enter() : 0;
+    if (!home) { if (!this.joining) this.asks = []; return; }
+    if (this.joining) { this.joining = 0; this.say(`j ${dotted(home)}`); }
+    for (const question of this.asks.splice(0)) this.post({ asked: this.give(question, (at, n) => this.x.chip_net_ask(53, at, n)) });
   }
 
   // ---------- what the chip reports while it runs: here nobody may call one of its functions ----------
   /** 0: not in the network of the router, 1: joined, 2: wrong password */
   station(state) {
-    this.joined = state === 1; if (state) this.hurry = 0;
+    this.joined = state === 1; this.home = 0; if (state) this.hurry = 0;
     this.say(`L ${[5, 3, 4][state]}`);
     if (state === 2) this.hint('The Wi-Fi password in the sketch is not the password of the router.');
   }

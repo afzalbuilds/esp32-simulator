@@ -6,12 +6,13 @@ import dns from 'node:dns';
 import net from 'node:net';
 
 const WINDOW = 65536, FULL = 262144;   // FULL: so many bytes may wait for the chip
+const NAMES = '224.0.0.251';   // mDNS: everybody in the home network hears it
 const CONNECTED = 1, FAILED = 2, DATA = 3, END = 4, RESET = 5, CREDIT = 6, PACKET = 7, FOUND = 8, NOT_FOUND = 9;
 const REFUSED = 1, UNREACHABLE = 2, OFFLINE = 4;
 
 export class Sockets {
-  /** port and token: the bridge. tell(event): to the chip. names: names of servers that exist only in a test. */
-  constructor({ port, token, tell, names = [] }) { Object.assign(this, { port, token, tell, flows: new Map(), names: new Map(names.map((n, i) => [n, `10.0.2.${100 + i}`])) }); }
+  /** port and token: the bridge. tell(event): to the chip. say(line): to the simulator. names: names of servers that exist only in a test. */
+  constructor({ port, token, tell, say = () => {}, names = [] }) { Object.assign(this, { port, token, tell, say, flows: new Map(), names: new Map(names.map((n, i) => [n, `10.0.2.${100 + i}`])) }); }
 
   /** Records of the chip: kind, flags, port, number, length, bytes. They are explained in esp-soc/src/nat/queue.rs of the chip. */
   take(ops) {
@@ -64,10 +65,17 @@ export class Sockets {
   visit({ visit: id, id: number, address }) { this.bridge(id, `accept ${number} ${address}`, () => {}, () => this.tell([RESET, id])); }
   took({ took: id, n }) { const s = this.flows.get(id); if (s && (s.waiting -= n) < FULL / 2 && s.isPaused()) s.resume(); }
   openUdp(id, address, port) {
+    // The board says its name to its network. The real network of this computer must not hear it: there is no board. So the simulator hears it, see names.mjs.
+    if (port === 5353 && (address === NAMES || address.startsWith('192.168.1.'))) return void this.flows.set(id, { packet: d => this.say(`y ${id} ${Buffer.from(d).toString('hex')}`), names: true, close() {} });
+    if (+address.split('.')[0] >= 224) return void this.flows.set(id, { packet() {}, close() {} });   // other messages to a group, or to everybody: also not for the real network
     const s = dgram.createSocket('udp4');
     s.on('message', d => this.tell([PACKET, id, 0, d])); s.on('error', () => {});
     this.flows.set(id, { packet: d => s.send(Buffer.from(d), port, address, () => {}), close: () => s.close() });
   }
+  /** A message of the other boards: "y flow bytes". Flow 0: nobody asked for it. */
+  neighbour(line) { const [, id, data] = line.split(' '); for (const [n, f] of this.flows) if (f.names && (!+id || n === +id)) this.tell([PACKET, n, 0, Buffer.from(data, 'hex')]); }
+  /** The phone asked the DNS server of the sketch. */
+  asked(id) { this.flows.set(id, { packet: d => this.say(`g ${Buffer.from(d).toString('hex')}`), close() {} }); }
   async find(id, type, name) {
     const own = this.names.get(name.toLowerCase());
     if (type !== 1) return this.tell([FOUND, id, 60]);   // only the short addresses, the network of the chip has no others

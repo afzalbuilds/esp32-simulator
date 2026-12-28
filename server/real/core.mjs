@@ -98,6 +98,8 @@ function heard(line) {
   else if (kind === 'N') later.push({ router: { on: +a, internet: +b, rssi: +c, ssid: unhex(d.slice(1)), psk: unhex(e.slice(1)) } });
   else if (kind === 'c') later.push({ visit: { port: +a, id: b } });
   else if (kind === 'n') radio.board(line);
+  else if (kind === 'j') later.push({ join: true });
+  else if (kind === 'g') later.push({ ask: unhex(a) });
   else if (kind === 'v') later.push({ dip: true });
   else if (kind === 'b') bluetooth?.line(line.slice(2));
   else if (kind === 'M') later.push({ microphone: line.split(' ').slice(1).map(Number) });

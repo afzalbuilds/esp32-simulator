@@ -16,7 +16,7 @@ const channel = connect(server, '127.0.0.1', () => channel.write(`${token} chann
 let rest = '';
 channel.setNoDelay(true);
 channel.setEncoding('utf8');
-channel.on('data', d => { const end = d.lastIndexOf('\n'); if (end < 0) { rest += d; return; } const lines = rest + d.slice(0, end); rest = d.slice(end + 1); tell({ lines }); });
+channel.on('data', d => { const end = d.lastIndexOf('\n'); if (end < 0) { rest += d; return; } let lines = rest + d.slice(0, end); rest = d.slice(end + 1); if (/^y /m.test(lines)) lines = lines.split('\n').filter(l => l[0] !== 'y' || void sockets.neighbour(l)).join('\n'); if (lines) tell({ lines }); });
 channel.on('error', () => {});
 channel.on('close', () => process.exit(0));   // Stop, or the simulator is gone. The flash memory is already in its file
 
@@ -24,7 +24,7 @@ const monitor = boardOf({ props: { model: job.model } }).usb ? 'usb' : 0;   // w
 process.stdin.on('data', d => tell({ uart: monitor, data: d }));
 process.stdin.on('error', () => {});
 process.stdout.on('error', () => {});
-const sockets = new Sockets({ port: server, token, tell: event => tell({ net: event }), names: job.names });
+const sockets = new Sockets({ port: server, token, tell: event => tell({ net: event }), say: line => channel.write(`${line}\n`), names: job.names });
 
 const hint = text => { const say = () => channel.write(`H ${text}\n`); if (channel.connecting) channel.once('connect', say); else say(); };
 const files = job.use && new FlashFiles({ flash: job.flash, firmware: job.firmware, fresh: job.upload, place: job.files, use: job.use, hint });
@@ -39,6 +39,7 @@ chip.on('message', m => {
   else if (m.ops) sockets.take(m.ops);
   else if (m.took) sockets.took(m);
   else if (m.visit) sockets.visit(m);
+  else if (m.asked) sockets.asked(m.asked);
   else if (m.flash) files?.changed(...m.flash);
   else if (m.ours !== undefined) crashes.addr2line = m.ours ? job.addr2line : '';   // another firmware has other lines
   else if (m.end) channel.end(() => process.exit(1));
