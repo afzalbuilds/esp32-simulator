@@ -68,7 +68,7 @@ async function check(name) {
     if (cloud) { boards[0].s.servers['iot.arduino.cc:8884'] = cloud.address; for (const [n, v] of Object.entries(test.cloud.values || {})) cloud.set(n, v); }
   };
   const after = boards => {
-    const all = casesOf(test).flatMap(t => t.steps).flatMap(s => real && 'real' in s ? s.real ? [{ ...s, ...s.real }] : [] : [s]), { libraries, warnings: said } = boards[0].built || { libraries: [], warnings: [] }, warnings = said.map(sayWarning).filter(w => !all.some(s => s.warns && w.includes(s.warns))), missing = (test.libraries || []).filter(l => !libraries.some(b => b.toLowerCase().startsWith(l.toLowerCase())));
+    const all = casesOf(test).flatMap(t => t.steps).flatMap(s => s.real === !real ? [] : real && s.real ? [{ ...s, ...s.real }] : [s]), { libraries, warnings: said } = boards[0].built || { libraries: [], warnings: [] }, warnings = said.map(sayWarning).filter(w => !all.some(s => s.warns && w.includes(s.warns))), missing = (test.libraries || []).filter(l => !libraries.some(b => b.toLowerCase().startsWith(l.toLowerCase())));
     if (missing.length) throw new Error(`library not used: ${missing.join(', ')}`);
     // The sketch complains, but the test did not wait for that: then something is wrong here.
     const trouble = boards.flatMap(b => b.log.match(/^.*Check the wires.*$/gm) || []).find(line => !all.some(s => s.wait && line.includes(s.wait)));

@@ -29,7 +29,7 @@ const reasons = [
   [/^assert failed: (?:multi_heap|tlsf|block_|remove_free|insert_free)/, () => borders],
   [/^assert failed: (?:xQueue|xTaskPriorityInherit|vQueue)/, () => 'It used a queue or a semaphore that does not exist. Create it before the first use, and look if there was enough memory for it.'],
   [/^assert failed: (\S+) \S+ \((.*)\)$/, (name, text) => `The system found a mistake in ${name}(): ${text}`],
-  [/task_wdt: Task watchdog got triggered/, () => 'A task worked for 5 seconds without a pause. Write delay(1) into its loop.'],
+  [/task_wdt: Task watchdog got triggered/, () => 'A task worked for too long without a pause. Write delay(1) into its loop.'],
   [/^abort\(\) was called/, () => 'It stopped itself with abort(). Look at the lines before this one in the Serial Monitor.'],
   [/panic'ed \((.+?)\)/, name => `The chip says: ${name}.`]
 ];

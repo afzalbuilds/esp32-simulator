@@ -6,6 +6,7 @@
     { "wait": "Now the sketch hangs" },
     { "set": "button1.pressed", "to": false },
     { "wait": "The watchdog restarted the board", "after": 3500, "within": 7000 },
-    { "wait": "Ready" }
+    { "wait": "Ready" },
+    { "hint": "A task worked for too long without a pause", "real": true, "within": 20000 }
   ]
 }

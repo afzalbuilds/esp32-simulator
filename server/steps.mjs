@@ -182,7 +182,7 @@ export function badStep(step, { more = [], longest = 6e5 } = {}) {
   if (['wait', 'never', 'part', 'pin', 'hint', 'set', 'press', 'pulse', 'type', 'visit', 'socket', 'file', 'cut', 'break', 'repair'].includes(named[0]) && (typeof step[named[0]] !== 'string' || !step[named[0]]) && !(named[0] === 'pin' && typeof step.pin === 'number')) return `${named[0]} needs a text`;
   const how = Object.values(ways).flatMap(Object.keys);
   if ('how' in step && !(named[0] === 'break' && how.includes(step.how))) return named[0] === 'break' ? `"how" is one of: ${names(how)}` : '"how" belongs to break';
-  if (step.real && (typeof step.real !== 'object' || Array.isArray(step.real))) return '"real" has the words that are different in real hardware mode, or it is false: then this mode leaves the step out';
+  if ('real' in step && typeof step.real !== 'boolean' && (typeof step.real !== 'object' || !step.real || Array.isArray(step.real))) return '"real" has the words that are different in real hardware mode, or it is false: then this mode leaves the step out, or it is true: then only this mode does the step';
   return '';
 }
 
@@ -194,7 +194,7 @@ export async function runSteps(boards, steps, { more = {}, read = () => {} } = {
     n++;
     try {
       const b = boards[(plain.board || 1) - 1], real = !!b?.s.real;
-      if (real && plain.real === false) continue;
+      if (plain.real === !real) continue;   // false: not in real hardware mode. true: only there
       const step = real && plain.real ? { ...plain, ...plain.real } : plain, kind = Object.keys(all).find(k => k in step);   // the real chip is not perfect, for example its analog inputs. docs/REAL-HARDWARE.md
       if (!kind) throw new Error(`unknown step ${JSON.stringify(step)}. A step has one of these names: ${names(Object.keys(all))}`);
       if (!b) throw new Error(`there is no board ${step.board} in this test`);

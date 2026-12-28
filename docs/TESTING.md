@@ -208,12 +208,13 @@ This is [real hardware mode](REAL-HARDWARE.md): the same firmware that goes onto
 
 It is slower. The first build of a project needs 10 to 40 seconds. So a test may take 600 seconds here, and all steps may wait 3 times longer.
 
-Most tests work in both ways without a change. Is a value different on the chip? Then write it into the step, in `"real"`. With `"real": false`, this mode leaves the step out:
+Most tests work in both ways without a change. Is a value different on the chip? Then write it into the step, in `"real"`. With `"real": false`, this mode leaves the step out. With `"real": true`, only this mode does the step:
 
 ```json
 { "steps": [
   { "wait": "slider: 1.00 V", "real": { "wait": "slider: 0.9" } },
-  { "part": "led1.light", "above": 0.5, "real": false }
+  { "part": "led1.light", "above": 0.5, "real": false },
+  { "hint": "The sketch crashed in line 12", "real": true }
 ] }
 ```
 
