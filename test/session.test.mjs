@@ -520,6 +520,32 @@ test('an object that reads its button before setup() sees the pull-up resistor',
   assert.deepEqual(b.s.hints, []);
 });
 
+test('an interrupt sees the time of its pulse, also when the computer stops it for a moment', async () => {
+  const b = board('t-late-look');
+  b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'ir', type: 'infrared', x: 0, y: 200 }], wires: [['vcc', '3V3'], ['gnd', 'GND.1'], ['out', 'D15']].map(([a, z]) => ({ from: `ir.${a}`, to: `board.${z}` })) });
+  const r = await b.run(`#include <thread>
+volatile uint32_t at[40]; volatile int many = 0, high = 0; volatile bool pauses = false;
+void IRAM_ATTR flash() {
+  if (pauses) { delayMicroseconds(700); if (digitalRead(15)) high++; many++; return; }                 // the flash is over after 560 us
+  if (many % 4 == 1) std::this_thread::sleep_for(std::chrono::milliseconds(2));                      // as if the computer did something else
+  uint32_t now = micros();
+  if (many < 40) at[many++] = now;
+}
+void setup() { Serial.begin(115200); pinMode(15, INPUT); attachInterrupt(digitalPinToInterrupt(15), flash, FALLING); Serial.println("ready"); }
+void loop() {
+  if (many < 34) return;
+  delay(20);
+  if (pauses) Serial.printf("high %d;\\n", high);
+  else { uint32_t worst = 0; for (int i = 1; i < 34; i++) { uint32_t gap = at[i] - at[i - 1], off = 100000; for (uint32_t good : {1120u, 2250u, 13500u}) off = min(off, gap > good ? gap - good : good - gap); worst = max(worst, off); } Serial.printf("worst %u;\\n", (unsigned)worst); }
+  pauses = true; many = 0;
+}`);
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  await b.until(() => b.all.log.includes('ready') && b.s.circuit.byId.get('ir').mem.on);
+  const press = async (key, answer) => { b.s.setInput('ir', 'key', key); await sleep(60); b.s.setInput('ir', 'key', ''); await b.until(() => answer.test(b.all.log)); await sleep(130); return +answer.exec(b.all.log)[1]; };
+  const worst = await press('1', /worst (\d+);/), high = await press('2', /high (\d+);/);
+  assert.ok(worst < 100, `a flash is wrong by ${worst} us`);
+  assert.ok(high >= 28 && high <= 33, `${high} of 34 flashes were over after the pause`);   // only the long first one is not. A busy computer may wait too long
+});
 test('an object that sets its pin before setup() can switch it later', async () => {
   // Many libraries call pinMode() at this moment, for example for a display. That message must not get lost, on no system.
   const b = board('t-early');

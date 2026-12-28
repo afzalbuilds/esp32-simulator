@@ -246,15 +246,19 @@ void sim::endFrame() {
   if (frame.time > real) port::sleep(frame.time - real);
 }
 
-static thread_local uint64_t late = 0, waited = 0;
+static thread_local uint64_t late = 0, waited = 0, plan = 0;   // plan: the interrupt has not looked at the clock yet
 uint64_t sim::now() {
   uint64_t real = realMicros();
   if (frame.on) { if (real - frame.real < 200000) return frame.time += ++frame.calls % 2; frame.on = false; }
+  if (plan) { late = real > plan ? real - plan : 0; plan = 0; }   // its first look shows the planned time, also when the computer stopped it just before
   return real > late ? real - late : 0;
 }
-Punctual::Punctual(uint64_t planned) { uint64_t real = realMicros(); late = planned && real > planned ? real - planned : 0; }
-Punctual::~Punctual() { late = 0; }
+Punctual::Punctual(uint64_t planned) { uint64_t real = realMicros(); late = planned && real > planned ? real - planned : 0; plan = planned; }
+Punctual::~Punctual() { late = plan = 0; }
+// A pause of an interrupt counts from its planned time, too.
+static void lookAtClock() { if (plan) sim::now(); }
 void sim::waitUntil(uint64_t time) {
+  lookAtClock();
   uint64_t t = realMicros();
   if (t + 300 < time) port::sleep(time - t - 150);
   while (realMicros() < time) std::this_thread::yield();
@@ -264,10 +268,11 @@ uint64_t sim::delayedMicros() { return waited; }
 uint32_t micros() { checkpoint(); return static_cast<uint32_t>(sim::now()); }
 uint32_t millis() { endFrame(); checkpoint(); return static_cast<uint32_t>(sim::now() / 1000); }
 int64_t esp_timer_get_time() { return static_cast<int64_t>(sim::now()); }
-void delay(uint32_t ms) { endFrame(); flushQueue(); if (inInterrupt()) port::sleep(ms * 1000ULL); else rest(ms * 1000ULL); }
+void delay(uint32_t ms) { endFrame(); lookAtClock(); flushQueue(); if (inInterrupt()) port::sleep(ms * 1000ULL); else rest(ms * 1000ULL); }
 void delayMicroseconds(uint32_t us) {
   if (frame.on) { frame.time += us; return; }
   ports();
+  lookAtClock();
   waited += us;
   uint64_t end = realMicros() + us;
   if (us > 2000) { flushQueue(); port::sleep(us - 1000); }

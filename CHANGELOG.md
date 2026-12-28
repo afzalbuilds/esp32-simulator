@@ -13,6 +13,7 @@
 - `--install` also takes a text file with one library in each line.
 - Tests: the new step `press` presses a button and lets it go again.
 - A key with a quotation mark or a backslash is now covered in the Serial Monitor, too.
+- On a busy computer a press on the remote control could get lost. Now an interrupt always sees the exact time of its pulse.
 
 ## 0.2.0 (27 December 2026)
 
