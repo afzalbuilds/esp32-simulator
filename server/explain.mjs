@@ -64,6 +64,7 @@ const troubles = [
   ['TFT_eSPI', '2.5.43', 'esp32c6', refused('ESP32-C6', ' Use another library for the display, for example Adafruit ILI9341.')],
   ['TFT_eSPI', '2.5.43', 'esp32s3', 'does not work on a real ESP32-S3 without two more lines in the file tft_setup.h: #define USE_FSPI_PORT and #define TFT_MISO <MISO>', [/^\s*#\s*define\s+USE_[FH]SPI_PORT\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]],
   ['TFT_eSPI', '2.5.43', 'esp32c3', 'does not work on a real ESP32-C3 without four more lines in the file tft_setup.h. They are in docs/BOARDS.md, in the part about libraries.', [/^\s*#\s*define\s+REG_SPI_BASE\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]],
+  ['TFT_eSPI', '2.5.43', 'numbers', `mixes the numbers of the pins with the GPIOs, so the display shows nothing on a real <BOARD>. ${legacy}`, [/(?!)/]],   // no line in the sketch repairs it
   ['Adafruit NeoPixel', '1.16.0', 'numbers', `cannot be built for a real <BOARD> with the usual setting. ${legacy}`],
   ...[['OneWire', '2.3.8'], ['ESP32Servo', '6.0.0'], [/\bshift(Out|In)(?=\s*\()/, '']].map(([name, version]) => [name, version, 'numbers', `wants the GPIO, and not the number of the pin. ${legacy}`, [/\bdigitalPinToGPIONumber\s*\(/]])
 ];
