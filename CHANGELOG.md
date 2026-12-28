@@ -42,6 +42,7 @@ In the usual way:
 - `LittleFS.usedBytes()`, `Serial.baudRate()`, the reasons for a lost Wi-Fi connection and the limits of timers and ESP-NOW are the ones of the board.
 - The pulse counter counts pulses that the sketch makes itself, and `pulseIn()` measures them.
 - `ledcFade` gives a hint: it stops a real board with version 3.3.7 of the ESP32 core.
+- The hint "Call pinMode(18, OUTPUT) first" does not come by mistake any more when `pinMode()` follows at once. That was very rare.
 
 Also new, in both modes:
 

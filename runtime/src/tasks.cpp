@@ -434,7 +434,7 @@ bool sim::interruptsStuck() {
   static uint64_t last = 0, before = 0;   // only the watchdog asks
   uint64_t since = closed;
   if (since != last) { last = since; before = port::worked(); }
-  return since && realMicros() - since > 1000000 && port::worked() - before > 1000000;
+  return since && realMicros() > since + 1000000 && port::worked() - before > 1000000;
 }
 
 // ---------- timers of FreeRTOS and of the ESP-IDF ----------
