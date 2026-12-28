@@ -1,0 +1,8 @@
+{
+  "parts": [
+    { "id": "board", "type": "board", "x": 0, "y": 0 }
+  ],
+  "wires": [
+    { "from": "board.D25", "to": "board.D34" }
+  ]
+}

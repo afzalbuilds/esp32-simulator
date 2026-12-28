@@ -13,7 +13,7 @@ import { gunzipSync } from 'node:zlib';
 import { cache, home } from '../build.mjs';
 import { readZip } from '../zip.mjs';
 
-const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '', emulator = list['chip-2'];   // chip-1 cannot wait for an upload, see port.mjs
+const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '', emulator = list['chip-3'];   // chip-1 cannot wait for an upload, see port.mjs. chip-3 was compared with a real board, see test/board
 export const engine = process.env.SIMULATOR_ENGINE || join(home, 'engine');   // the downloads. The folder can be moved to a newer copy of the simulator
 /** The usual place of this system for files that a program can make again. */
 const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: process.env.LOCALAPPDATA }[process.platform] || join(homedir(), '.cache'), 'tuts-esp32-simulator');

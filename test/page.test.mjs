@@ -13,7 +13,7 @@ import { after, test } from 'node:test';
 const folder = mkdtempSync(join(tmpdir(), 'simulator-data-'));
 process.env.SIMULATOR_DATA = folder;
 // For real hardware mode, this is a computer without the Arduino IDE. The downloads come from a server that sends a wrong file, as big as the first one.
-const { size } = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url)))['chip-2'].files.all, wrongFiles = createServer((req, res) => res.end(Buffer.alloc(size, 'x'))).listen(0, '127.0.0.1');
+const { size } = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url)))['chip-3'].files.all, wrongFiles = createServer((req, res) => res.end(Buffer.alloc(size, 'x'))).listen(0, '127.0.0.1');
 await new Promise(r => wrongFiles.once('listening', r));
 Object.assign(process.env, { SIMULATOR_ENGINE: join(folder, 'engine'), ARDUINO_DIRECTORIES_DATA: join(folder, 'nothing'), ARDUINO_CLI: join(folder, 'nothing'), SIMULATOR_DOWNLOADS: `http://127.0.0.1:${wrongFiles.address().port}/` });
 after(() => { wrongFiles.closeAllConnections(); wrongFiles.close(); });
@@ -185,7 +185,7 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   await t.test('the plotter draws, and a terminal gets text', async () => {
     await page.open('50-plotter'); await page.click('#run'); await page.click('#tab-plotter');
     await page.until(`document.querySelector('#status').textContent === 'Running'`, 90000);
-    await page.until(`document.querySelectorAll('#legend button').length === 2 && document.querySelector('#legend').textContent.includes('0.99')`);
+    await page.until(`document.querySelectorAll('#legend button').length === 2 && document.querySelector('#legend').textContent.includes('0.85')`);
     const drawn = `(() => { const c = document.querySelector('#plot canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 220 && d[i] < 70) n++; return n; })()`;
     await page.until(`${drawn} > 300`);
     await page.move({ x: (await page.at('#plot')).x + 330, y: (await page.at('#plot')).y }); await page.until(`!document.querySelector('#tip').hidden && document.querySelector('#tip').textContent.includes('slider')`);

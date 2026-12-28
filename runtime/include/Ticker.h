@@ -27,6 +27,8 @@ class Ticker {
   template <typename T> void once_ms(uint64_t ms, void (*f)(T), T value) { once_ms(ms, [f, value] { f(value); }); }
 
   void detach();
+  void restart_ms(uint64_t ms) { restart_us(ms * 1000); }   // the same function again, with a new time
+  void restart_us(uint64_t us);
   bool active() const;
 
  private:

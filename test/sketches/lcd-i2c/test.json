@@ -1,7 +1,7 @@
 {
   "libraries": ["LiquidCrystal I2C"],
   "steps": [
-    { "wait": "Ready" },
+    { "wait": "Ready", "within": 12000 },
     { "part": "lcd1.text", "is": ["Hello           ", "    2 tests     "] },
     { "part": "lcd1.light", "is": 1 },
     { "part": "lcd1.text", "is": ["                ", "                "], "within": 3000 },

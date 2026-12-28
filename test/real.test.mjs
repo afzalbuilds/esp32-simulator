@@ -97,7 +97,7 @@ test('one file out of an archive', () => {
 });
 test('the list of downloads has everything for every computer', () => {
   const list = JSON.parse(readFileSync(new URL('../server/real/downloads.json', import.meta.url)));
-  for (const piece of [list.chip, list['chip-2'], list.rom, list.cli, list.package, ...list.package.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
+  for (const piece of [list.chip, list['chip-3'], list.rom, list.cli, list.package, ...list.package.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
     const f = piece.files[system] || piece.files.all;
     assert.match(f.url, /^https:\/\/github\.com\//); assert.match(f.sha256, /^[\da-f]{64}$/); assert.ok(f.size > 0 && f.url.endsWith(f.name), f.name);
   }

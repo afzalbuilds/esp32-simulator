@@ -48,7 +48,9 @@ void SPIClass::exchange(const uint8_t *data, uint8_t *out, size_t size) {
     for (size_t i = 0; i < size; i++) out[i] = i >= answer.size() ? 0 : mirrored ? mirror(static_cast<uint8_t>(answer[i])) : static_cast<uint8_t>(answer[i]);
   } else {
     simSpiBytes(bus, bytes, size);
-    if (out) memset(out, 0, size);
+    bool pulledUp = false;   // nobody answers: the pin reads what its own resistor says
+    if (out && miso_ >= 0 && pins[miso_].mode & PULLUP & ~INPUT) { sync(); pulledUp = pins[miso_].input == kHigh; }
+    if (out) memset(out, pulledUp ? 0xFF : 0, size);
   }
   busy_ += size * 8000000ULL / settings_._clock + 1;
   if (busy_ > realMicros() + 300) waitUntil(busy_);

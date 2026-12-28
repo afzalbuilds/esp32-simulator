@@ -2,6 +2,15 @@
 // On the board, strstr() and its relatives return "char *". The libraries of macOS, Linux and Windows return
 // "const char *" for a constant text, and then some Arduino libraries do not compile. So they get these instead.
 #pragma once
+// The clock of a board starts in 1970, until configTime() or settimeofday() sets it. So a sketch gets the clock of the board, not the one of the computer.
+// It must be here, in front of <time.h>. The functions are in core.cpp. On Windows time() is a part of the header itself, and stays as it is.
+#if defined(__APPLE__) && defined(__clang__)   // here the name needs the underscore that macOS puts in front of every name
+#pragma redefine_extname time _simTime
+#pragma redefine_extname gettimeofday _simGetTimeOfDay
+#elif !defined(_WIN32)
+#pragma redefine_extname time simTime
+#pragma redefine_extname gettimeofday simGetTimeOfDay
+#endif
 #include <cstring>
 #include <string>
 #include <string.h>

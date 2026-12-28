@@ -41,7 +41,7 @@ class NetworkClient : public Client {
 
  protected:
   virtual std::string request(const char *host, uint16_t port);
-  int32_t connectMs_ = 10000;
+  int32_t connectMs_ = 3000;
 
  private:
   struct Socket { int fd; IPAddress ip; uint16_t port = 0; explicit Socket(int f) : fd(f) {} ~Socket(); Socket(const Socket &) = delete; Socket &operator=(const Socket &) = delete; };

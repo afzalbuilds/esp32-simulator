@@ -26,10 +26,10 @@ const hex = data => Buffer.from(data.buffer, data.byteOffset, data.byteLength).t
 
 const newCount = t => ({ from: t, changes: 0, turns: 0, high: 0, time: 0, short: Infinity, long: 0 });
 const pins = Array.from({ length: 40 }, (_, n) => PINS.includes(n) ? { n, out: false, level: 0, low: false, mode: 0, wanted: NOBODY, told: NOBODY, mv: -1, toldMv: null, touch: false, toldTouch: false,
-  exact: false, sensor: null, quiet: 0, played: 0, up: 0, down: 0, last: 0, fast: '', pwm: false, count: newCount(0) } : null);
+  exact: false, sensor: null, quiet: 0, played: 0, up: 0, down: 0, last: 0, said: 0, fast: '', pwm: false, count: newCount(0) } : null);
 const all = pins.filter(Boolean);
 const uarts = new Map(), answers = new Map(), cards = new Map(), models = new Map(), sonars = new Map(), later = [];
-let now = 0, going = false, moved = true, fresh = false, order = 0, answered = 0, questions = 0, spiAnswers = false, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, log = [], waited = 0, asleep = false, dipped = false, exact = 0;
+let now = 0, going = false, moved = true, fresh = false, silent = false, order = 0, answered = 0, questions = 0, spiAnswers = false, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, log = [], waited = 0, asleep = false, dipped = false, exact = 0;
 
 // ---------- messages ----------
 const hinted = new Set();
@@ -76,7 +76,7 @@ function heard(line) {
   else if (kind === 'C' && p) { p.touch = +b >= 0 && +b < 30; moved = true; }
   else if (kind === 'K') answered = +a;
   else if (kind === 'J') answers.set(+a, line.split(' ').slice(2));
-  else if (kind === 'E' && p) p.exact = b === '1';
+  else if (kind === 'E' && p) { p.exact = b === '1'; if (p.exact && p.out && p.level !== p.said) tell(p); }
   else if (kind === 'Y') spiAnswers = a === '1';
   else if (kind === 'T' && p) { if (p.sensor instanceof Dht) p.sensor.set(+b, +c, d === '11'); else p.sensor = new Dht(p, wave, +b, +c, d === '11'); }
   else if (kind === 'U' && p) { if (p.sensor instanceof Dht) p.sensor = null; }
@@ -136,12 +136,21 @@ const bit = ([low, high], n) => (n < 32 ? low >>> n : high >>> (n - 32)) & 1;
 function modes(t) {
   for (const p of all) {
     const out = !!bit(enabled, p.n), mode = (out ? OUTPUT : INPUT) | (bit(pulls, p.n) ? PULLUP : 0) | (bit([pulls[2], pulls[3]], p.n) ? PULLDOWN : 0);
-    if (out !== p.out) { p.out = out; moved = true; lines(p, t); }
+    if (out !== p.out) {
+      p.out = out; moved = true;
+      if (out && p.told !== NOBODY && t > p.quiet) put(t, p.n, p.told = NOBODY);   // at once: until the next news, interrupts and counters would not see what the sketch writes
+      lines(p, t);
+      if (out && p.level !== p.said) silent = true;
+    }
     if (mode !== p.mode) { p.mode = mode; if (!(p.sensor instanceof OneWire)) { say(`M ${p.n} ${mode} ${Math.round(t / US)}`); fresh = true; } }
   }
 }
 /** Sensors on one line see only if the chip pulls it LOW. */
 function lines(p, t) { const low = p.out && !p.level; if (low === p.low) return; p.low = low; if (p.sensor) { p.sensor.line(t, low); exact = t + 30 * MS; } }
+/** The server hears the level of an output. */
+function tell(p) { say(`W ${p.n} ${p.said = p.level}`); fresh = true; }
+/** An output can start with a level that it had already as an input. Then nothing changes, and the server does not know it yet. */
+function first() { silent = false; for (const p of all) if (p.out && p.level !== p.said && !p.exact && !p.fast && !p.pwm && !(p.sensor instanceof OneWire)) tell(p); }
 /** Slow changes go to the server at once, fast ones are counted. One turn is the time from one rise to the next one. */
 function changed(p, t) {
   const c = p.count;
@@ -150,21 +159,21 @@ function changed(p, t) {
     if (p.down > p.up && p.up) { const time = t - p.up; c.turns++; c.time += time; c.high += p.down - p.up; c.short = Math.min(c.short, time); c.long = Math.max(c.long, time); }
     p.up = t;
   } else p.down = t;
-  if (++c.changes < MANY && !p.fast && !p.pwm) { say(`W ${p.n} ${p.level}`); fresh = true; }
+  if (++c.changes < MANY && !p.fast && !p.pwm) tell(p);
 }
 /** Once per picture. A steady rhythm is PWM (P), other fast changes have a share of HIGH (F). */
 function report(p, t) {
   const c = p.count, hertz = c.turns * 1000 * MS / c.time, share = (c.high / c.time).toFixed(4);
   if (c.turns > 2 && hertz > 30) {
     const steady = c.long - c.short <= Math.max(2 * US, c.short * 0.02), next = steady ? `P ${p.n} ${share} ${Math.round(hertz)}` : `F ${p.n} ${share} ${hertz.toFixed(1)}`;
-    if (p.fast && p.fast[0] !== next[0]) say(p.fast[0] === 'P' ? `W ${p.n} ${p.level}` : `F ${p.n}`);
+    if (p.fast && p.fast[0] !== next[0]) { if (p.fast[0] === 'P') tell(p); else say(`F ${p.n}`); }
     if (next !== p.fast) say(p.fast = next);
   } else if (p.fast) {
     if (t - p.last < 2 * PICTURE) return;   // slow PWM: wait for more turns
     if (p.fast[0] === 'F') say(`F ${p.n}`);
-    say(`W ${p.n} ${p.level}`);
+    tell(p);
     p.fast = ''; p.up = 0;
-  } else if (c.changes >= MANY) say(`W ${p.n} ${p.level}`);
+  } else if (c.changes >= MANY) tell(p);
   else if (c.turns && t - c.from < 4 * PICTURE) return;
   p.count = newCount(t);
 }
@@ -172,7 +181,7 @@ function report(p, t) {
 function pwm(p, share, hz) {
   if (!p) return;
   p.pwm = hz > 0; p.count = newCount(p.last); p.fast = '';
-  say(p.pwm ? `P ${p.n} ${(share / 65535).toFixed(4)} ${Math.round(hz)}` : `W ${p.n} ${p.level}`);
+  if (p.pwm) say(`P ${p.n} ${(share / 65535).toFixed(4)} ${Math.round(hz)}`); else tell(p);
   fresh = true;
 }
 const pinOr = n => n === 255 ? -1 : n;
@@ -230,16 +239,17 @@ const event = {
   5: (t, route, count, low, high, data) => { const back = spi(route, count, [low, high], data); if (back) u8.set(back, reply); return back ? back.length : 0; },
   6: (t, route, address, count, some, data) => i2c(t, route, address, count, some ? data : null),
   7: (t, state) => radio.station(state),
-  8: () => { starting = RESET; pulls = [0, 0, 0, 0]; if (dipped) lost(); off(); uarts.clear(); if (asleep) say('z 0'); asleep = false; },
-  9: (t, ticks) => { off(); asleep = true; say(`z 1 ${ticks === 0xffffffff ? '-' : (ticks / 150000).toFixed(3)}`); },   // deep sleep. The pull resistors go on working
+  8: (t, cause, low, high) => { starting = RESET; pulls = [0, 0, 0, 0]; if (dipped) lost(); off([low, high]); uarts.clear(); if (asleep) say('z 0'); asleep = false; },
+  9: (t, ticks, low, high) => { off([low, high]); asleep = true; say(`z 1 ${ticks === 0xffffffff ? '-' : (ticks / 150000).toFixed(3)}`); },   // deep sleep. The pull resistors go on working
   10: (t, a, b, c, d, frame) => radio.air(t, frame),
-  11: (t, id, a, b, c, data) => { if (id === SECRET) bluetooth.secret(a, b); else radio.called(id, a, data); },
+  11: (t, id, a, b, c, data) => { if (id === SECRET) bluetooth.secret(a, b); else radio.called(t, id, a, data); },
   12: (t, a, b, c, d, packet) => bluetooth?.packet(Buffer.from(packet))
 };
 /** The voltage was too low, and the chip starts again because of that. The parts have no memory of the time before, so the server says everything again. */
-function lost() { dipped = false; say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; } }
+function lost() { dipped = false; say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; p.said = 0; } }
 /** The outputs and the radio are off. */
-function off() { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = [0, 0]; modes(now); say('L 254'); radio.reset(); bluetooth?.stop(); }
+/** held: outputs that the sketch keeps through a sleep or a restart, with gpio_hold_en(). */
+function off(held = [0, 0]) { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = held; modes(now); say('L 254'); radio.reset(); bluetooth?.stop(); }
 const refresh = () => { const b = x.memory.buffer; if (u8?.buffer === b) return; u8 = new Uint8Array(b); u32 = new Uint32Array(b); f64 = new Float64Array(b); };
 const host = {
   host_log: (ptr, len) => { refresh(); log.push(Buffer.from(u8.subarray(ptr, ptr + len)).toString()); if (log.length > 50) log.shift(); if (job.log) writeSync(2, `${log.at(-1)}\n`); },
@@ -250,11 +260,11 @@ const host = {
     p.level = level;
     lines(p, t); if (sonars.has(p)) { sonars.get(p).trigger(t, level); exact = t + 30 * MS; }
     if (!level) { p.down = t; cards.get(n)?.model.select(); }
-    if (p.exact) { say(`w ${n} ${level} ${Math.round(t / US)}`); fresh = true; } else if (!(p.sensor instanceof OneWire)) changed(p, t);
+    if (p.exact) { say(`w ${n} ${p.said = level} ${Math.round(t / US)}`); fresh = true; } else if (p.out && !(p.sensor instanceof OneWire)) changed(p, t);   // a pin that the chip lets go has a new level, too, but that is no pulse
     return taken();
   },
   host_modes: (t, outLow, outHigh, ...pull) => { refresh(); now = t; enabled = [outLow, outHigh]; pulls = pull; modes(t); return taken(); },
-  host_sync: t => { refresh(); now = t; if (fresh) settle(); return news(); },
+  host_sync: t => { refresh(); now = t; if (silent) first(); if (fresh) settle(); return news(); },
   host_event: (kind, t, a, b, c, d, ptr, len) => { refresh(); now = t; const back = event[kind]?.(t, a >>> 0, b >>> 0, c >>> 0, d >>> 0, u8.slice(ptr, ptr + len)); return kind === 5 || kind === 6 || kind === 10 ? back || 0 : taken(); },
   host_jit_compile: () => -1, host_jit_release: () => {}
 };
@@ -328,7 +338,7 @@ x.chip_boot();
 // needs. cpi: what the chip has now. It gets less while a sensor with exact times is asked or while the interrupts are off: a slow chip would
 // read wrong values then, or its watchdog would bite. For this moment, the clock may be late. It also gets late on a computer that needs more than
 // SLOWEST. The calculation for a Wi-Fi with a password has 24 million instructions. With 64 cycles for each, the watchdog restarted the board.
-// While the chip waits for an upload, only the clock may be late: a slow chip would lose bytes of the new program.
+// While the chip waits for an upload, only the clock may be late: a slow chip would lose bytes of the new program. When it joins a Wi-Fi, too: radio.mjs, "hurry".
 const masked = [0, 0], SLOWEST = 32;
 let began = performance.now(), need = 1, cpi = 1, work = 0, time = 0, code = 0;
 while (!code) {
@@ -342,7 +352,7 @@ while (!code) {
   }
   const some = news();
   if (some) x.chip_news(some);
-  const use = job.port ? 1 : now < exact || Math.max(...masked) >= 4 ? Math.min(need, 4) : need, slice = sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
+  const use = job.port ? 1 : now < radio.hurry ? Math.min(need, 2) : now < exact || Math.max(...masked) >= 4 ? Math.min(need, 4) : need, slice = sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
   if (use !== cpi) x.chip_speed(cpi = use, 64);
   const from = performance.now();
   waited = 0;
@@ -352,6 +362,7 @@ while (!code) {
   refresh();
   now = x.chip_time();
   if (now - counted > PICTURE) { counted = now; for (const p of all) if (!p.pwm && (p.count.changes || p.fast)) report(p, now); }
+  if (silent) first();
   radio.after(now); bluetooth?.after(now);
   if (entries) x.chip_news(taken());
   if (starting) look();

@@ -85,7 +85,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "visit": "/led?on=1", "has": "The light is on" }` | Opens a web page of the board. Also with `"form": { … }` or `"status": 404` |
 | `{ "socket": "/ws", "send": "on", "has": "ok" }` | Opens a WebSocket of the board |
 | `{ "hint": "INPUT_PULLUP" }` | A hint of the simulator, as in the yellow bar of the page |
-| `{ "pause": 500 }` | Just waits |
+| `{ "pause": 500 }` | Just waits. On a busy computer it takes a little longer, so that the sketch gets its time |
 
 **Do something**
 

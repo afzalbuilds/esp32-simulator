@@ -12,14 +12,42 @@
 - A board can get a new firmware over its own web page (`Update`), restart, and run it.
 - **Arduino Cloud can send new sketches to the simulated board over the air**, as to a real board. You need no port and no Arduino program for that, but a plan of Arduino Cloud with updates over the air. Tested with the real Arduino Cloud, on a Mac with an Apple chip. See [docs/UPLOAD.md](docs/UPLOAD.md#with-arduino-cloud).
 - Several `.ino` files are put together, as in the Arduino IDE.
-- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows, Intel computers, and the same sketch on a real board side by side.
+- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows and Intel computers.
 - **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.
 - For developers: `node test/run.mjs --real` runs all examples in this mode.
 
+**Compared with a real ESP32.** The same firmware ran on a real board and on the emulated chip, and more than 800 answers were compared, also with a real Wi-Fi router. See [Compared with a real board](docs/REAL-HARDWARE.md#compared-with-a-real-board).
+
+In real hardware mode:
+
+- PWM starts, stops and changes exactly as on the chip, and a pin can read its own PWM.
+- Serial, SPI, I2C and analog inputs take the time that they take on the board.
+- `gpio_hold_en` holds a pin, also during a restart and in deep sleep.
+- A pin with nothing connected reads LOW, as on the board.
+- On a slow or busy computer, the first try to join the Wi-Fi does not fail any more.
+- Interrupts and the pulse counter do not miss the first pulses any more after a pin became an output.
+- A keypad works with every way to scan it, also when the columns are always outputs. The same for a keypad made of single buttons.
+
+In the usual way:
+
+- `analogRead` has the curve of a real converter: 0 below about 0.14 V, 4095 from about 3.1 V.
+- A division by zero, and a call of a function that is not there, stop the sketch as on the board. Before, a Mac with an Apple chip went on.
+- When a sketch works too long without interrupts, the interrupt watchdog restarts the board.
+- `Preferences`: a key or a name can be empty or have spaces, and a too long one behaves as on the board.
+- The clock starts in 1970 and gets its time after `configTime`, as on the board.
+- **`WiFi.status()` gives the numbers of the board**, measured with a real router and version 3.3.7 of the ESP32 core. After `WiFi.begin()` it is 6, then 0 when the router has accepted the board, and 3 one second later, with the address. With a wrong password it stays 6, not 4. With a wrong name it is 6, too, and only for some milliseconds after each try 1. The page still says what is wrong.
+- `WiFi.begin()` leaves the network and joins it again, also with the same name and password. The events `WIFI_READY` and `WIFI_OFF` come, and `STA_LOST_IP` comes two minutes after the connection was lost, not at once.
+- A server that does not answer is given up after 3 seconds, as on the board. Before, it took 10. `WiFi.hostByName()` returns -54 for an unknown name and empties the address.
+- `HTTPClient.getSize()` keeps the size after the page was read.
+- `LittleFS.usedBytes()`, `Serial.baudRate()`, the reasons for a lost Wi-Fi connection and the limits of timers and ESP-NOW are the ones of the board.
+- The pulse counter counts pulses that the sketch makes itself, and `pulseIn()` measures them.
+- `ledcFade` gives a hint: it stops a real board with version 3.3.7 of the ESP32 core.
+
 Also new, in both modes:
 
-- Your keys are covered better: also a key that has another key in it, and keys in the errors of the compiler.
 - Other boards see a board under the Bluetooth address that it prints itself. Before, the two were different.
+- Tests: on a busy computer, `pause` could be over before the sketch had worked. Then a key press got lost. Now that time does not count.
+- Your keys are covered better: also a key that has another key in it, and keys in the errors of the compiler.
 
 ## 0.2.0 (28 December 2026)
 

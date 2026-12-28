@@ -60,7 +60,7 @@ They are separate programs that come together in one image. The license of one d
 
 | What | License |
 |---|---|
-| [esp32sim](https://github.com/mikroverk/esp32sim) 0.5.0, the emulated chip | MIT. The file that you download is made from its source with additions of this project, for example for the parts of the circuit and for Bluetooth. It comes from the release `chip-2` of this repository, together with the license and all our changes |
+| [esp32sim](https://github.com/mikroverk/esp32sim) 0.5.0, the emulated chip | MIT. The file that you download is made from its source with additions of this project, for example for the parts of the circuit and for Bluetooth. It comes from the release `chip-3` of this repository, together with the license and all our changes |
 | [ROM of the ESP32](https://github.com/espressif/esp-rom-elfs), the program that is built into the chip | Apache-2.0 |
 | [arduino-cli](https://github.com/arduino/arduino-cli) | GPL-3.0. It runs as a separate program |
 | [ESP32 package for Arduino](https://github.com/espressif/arduino-esp32) | LGPL-2.1 |

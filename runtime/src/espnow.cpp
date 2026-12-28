@@ -114,7 +114,7 @@ static esp_err_t sendTo(const esp_now_peer_info_t &peer, const uint8_t *data, si
 esp_err_t esp_now_send(const uint8_t *address, const uint8_t *data, size_t length) {
   Lock lock(m);
   if (!on) { hint("esp_now_send needs esp_now_init() first."); return ESP_ERR_ESPNOW_NOT_INIT; }
-  if (!data || !length || length > ESP_NOW_MAX_DATA_LEN) { hint("An ESP-NOW message can have 1 to 250 bytes. This one has %u.", static_cast<unsigned>(length)); return ESP_ERR_ESPNOW_ARG; }
+  if (!data || !length || length > ESP_NOW_MAX_DATA_LEN_V2) { hint("An ESP-NOW message can have 1 to 1470 bytes (250 when a board with an older version listens). This one has %u.", static_cast<unsigned>(length)); return ESP_ERR_ESPNOW_ARG; }
   if (!address) { if (peers.empty()) return ESP_ERR_ESPNOW_NOT_FOUND; for (auto &p : peers) sendTo(p, data, length); return ESP_OK; }   // without an address: to all boards that were added
   auto p = find(address);
   if (p == peers.end()) { hint("esp_now_send: this address is not known. Call esp_now_add_peer() with it first."); return ESP_ERR_ESPNOW_NOT_FOUND; }

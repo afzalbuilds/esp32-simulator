@@ -70,7 +70,7 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
 | Upload from the Arduino IDE | Not possible | Works, with [the port of the board](UPLOAD.md) |
 | Upload from Arduino Cloud | Not possible | Works [over the air](UPLOAD.md#with-arduino-cloud) |
-| Analog inputs | Clean and linear | Bent like the real ones: nothing under 0.14 V, and less exact near 3.3 V |
+| Analog inputs | The curve of the real converter, calculated | The real functions of Espressif, with the same curve |
 | Several `.ino` files | Each one is compiled for itself | Put together, as in the Arduino IDE: first `sketch.ino`, or the one with `setup()`, then the others |
 | A file that you add or delete in the tab **Files** | The sketch sees it at once | The sketch sees it after the next start of the board. Press **EN** |
 | The same project in two windows | Both boards share their files | Every board has a flash memory and files of its own |
@@ -107,9 +107,31 @@ Arduino Cloud was tested by hand, with the real one: the login, and [new sketche
 
 A board in real hardware mode can talk with a board in the usual way, for example with ESP-NOW or Bluetooth.
 
+### Compared with a real board
+
+On 28 December 2026, the same firmware ran on a real ESP32 DevKit V1 (chip ESP32-D0WD-V3) and on the emulated chip. 25 small programs asked both more than 800 questions: pins, PWM, timers, interrupts, the pulse counter, tasks, analog inputs, three serial ports, I2C, SPI, settings, files, Wi-Fi, Bluetooth, sleep, restarts and 14 kinds of crashes. Where the answers were different, we changed the emulated chip, and in many places the usual way, too. After that, 50 examples of the simulator also ran on both, with nothing connected, and their texts in the Serial Monitor were compared. Only the example for Arduino Cloud was left out.
+
+These differences are left, and we know them:
+
+- The speed of the code, see [below](#it-is-still-not-a-real-board).
+- A pin with nothing connected keeps its last voltage for some milliseconds on a real board. Here it is LOW at once.
+- The first `touchRead()` of a pin takes 20 to 130 ms on the board. Here it is fast. What a finger does was not measured.
+- The analog value jumps a little on the board. Here it is steady.
+- When a task uses too much stack, the board notices it at another place than the emulated chip. Both restart.
+- A search for Wi-Fi networks and the start of Bluetooth take less time here.
+- The Wi-Fi was compared with one real router: a wrong password, a wrong name, joining, leaving, joining again, web pages, encrypted connections. The numbers of `WiFi.status()`, the events and their reasons are the same. The times are not exactly the same, because they depend on the router, its channel and the internet.
+- After `WiFi.disconnect(true)`, `WiFi.status()` is 254, on the board and here. But in real hardware mode it stays 6 when your function for Wi-Fi events needs more than about 7 ms, for example because it prints a lot. That comes from the real firmware. We did not measure it on the board.
+- What happens when the router itself is switched off was not measured with a real router. In real hardware mode it is the real firmware that notices it.
+- The time from the internet could not be compared: the network of our test blocks time servers.
+- With nothing connected to its RX pin, the board gets one empty byte when `Serial2` starts. Here nothing comes.
+
+Two surprises are the same on both, so they are no mistakes of the simulator. With version 3.3.7 of the ESP32 core, `ledcFade()` never comes back. And on our board, a pin with nothing connected reads LOW, not a random value.
+
+You can repeat it with your board, see [test/board](../test/board/README.md). **This replaces the program on the board.**
+
 **Not tested yet:**
 
-- **The same sketch on a real board, side by side.** We compared with the documents of the chip, not with a board
+- Parts on a real board, side by side. Nothing was connected to the board in our comparison
 - Windows, a Mac with an Intel chip, and Linux on Intel or AMD. The chip program is the same file for all of them, and the other programs come from Arduino and Espressif, but nobody has tried it
 - Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one. Only small sketches from Arduino Cloud were tried, which were compiled there with version 2.0.17. They work
 
