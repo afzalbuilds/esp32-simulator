@@ -12,7 +12,7 @@ const REFUSED = 1, UNREACHABLE = 2, OFFLINE = 4;
 
 export class Sockets {
   /** port and token: the bridge. tell(event): to the chip. say(line): to the simulator. names: names of servers that exist only in a test. */
-  constructor({ port, token, tell, say = () => {}, names = [] }) { Object.assign(this, { port, token, tell, say, flows: new Map(), names: new Map(names.map((n, i) => [n, `10.0.2.${100 + i}`])) }); }
+  constructor({ port, token, tell, say = () => {}, names = [] }) { Object.assign(this, { port, token, tell, say, flows: new Map(), boards: new Set(), names: new Map(names.map((n, i) => [n, `10.0.2.${100 + i}`])) }); }
 
   /** Records of the chip: kind, flags, port, number, length, bytes. They are explained in esp-soc/src/nat/queue.rs of the chip. */
   take(ops) {
@@ -25,7 +25,7 @@ export class Sockets {
       else if (kind === 3) flow?.end();
       else if (kind === 4) { this.flows.delete(id); if (flow) { flow.gone = true; if (flags & 1) flow.destroy(); else flow.destroySoon(); } }
       else if (kind === 5) this.openUdp(id, [...data].join('.'), port);
-      else if (kind === 6) flow?.packet(data);
+      else if (kind === 6) flow?.packet(data, port);
       else if (kind === 7) { this.flows.delete(id); flow?.close(); }
       else if (kind === 8) this.find(id, port, data.toString());
     }
@@ -67,13 +67,23 @@ export class Sockets {
   openUdp(id, address, port) {
     // The board says its name to its network. The real network of this computer must not hear it: there is no board. So the simulator hears it, see names.mjs.
     if (port === 5353 && (address === NAMES || address.startsWith('192.168.1.'))) return void this.flows.set(id, { packet: d => this.say(`y ${id} ${Buffer.from(d).toString('hex')}`), names: true, close() {} });
-    if (+address.split('.')[0] >= 224) return void this.flows.set(id, { packet() {}, close() {} });   // other messages to a group, or to everybody: also not for the real network
-    const s = dgram.createSocket('udp4');
-    s.on('message', d => this.tell([PACKET, id, 0, d])); s.on('error', () => {});
-    this.flows.set(id, { packet: d => s.send(Buffer.from(d), port, address, () => {}), close: () => s.close() });
+    // Messages to other boards, to a group or to everybody go through the simulator, too: see datagrams.mjs
+    const near = () => +address.split('.')[0] >= 224 || /^192\.168\.1\.(2|255)$/.test(address) || this.boards.has(address);
+    let s;
+    const real = () => { s = dgram.createSocket('udp4'); s.on('message', d => this.tell([PACKET, id, 0, d])); s.on('error', () => {}); return s; };
+    this.flows.set(id, { packet: (d, from) => { if (near()) this.send(from, address, port, d); else (s || real()).send(Buffer.from(d), port, address, () => {}); }, close: () => s?.close() });
   }
   /** A message of the other boards: "y flow bytes". Flow 0: nobody asked for it. */
   neighbour(line) { const [, id, data] = line.split(' '); for (const [n, f] of this.flows) if (f.names && (!+id || n === +id)) this.tell([PACKET, n, 0, Buffer.from(data, 'hex')]); }
+  send(from, address, port, data) { this.say(`d ${from} ${address} ${port} ${Buffer.from(data).toString('hex')}`); }
+  /** "d port address port group data": another board sends this. It goes to the chip, see radio.mjs. "d = address,address": all other boards. */
+  datagram(line) {
+    const [, port, address, from, , data] = line.split(' ');
+    if (port === '=') this.boards = new Set(address.split(','));
+    else return { port: +port, address, from: +from, data: Buffer.from(data || '', 'hex') };
+  }
+  /** The chip has this message. Its answer has the number id. */
+  told({ told: id, port, address, from }) { this.flows.set(id, { packet: d => this.send(port, address, from, d), close() {} }); }
   /** The phone asked the DNS server of the sketch. */
   asked(id) { this.flows.set(id, { packet: d => this.say(`g ${Buffer.from(d).toString('hex')}`), close() {} }); }
   async find(id, type, name) {

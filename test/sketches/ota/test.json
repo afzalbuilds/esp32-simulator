@@ -1,0 +1,27 @@
+{
+  "steps": [
+    { "wait": "I run in app0." },
+    { "wait": "I am desk", "within": 15000 },
+    { "ota": true, "has": "wants a password", "within": 8000 },
+    { "ota": true, "password": "wrong", "has": "The password is wrong", "within": 8000 },
+    { "wait": "error 0" },
+    { "ota": true, "password": "open sesame", "within": 8000 },
+    { "wait": "start 0" },
+    { "wait": "part 0" },
+    { "wait": "part 2" },
+    { "wait": "part 4" },
+    { "wait": "end" },
+    { "wait": "I run in app1." },
+    { "wait": "I am desk", "within": 15000 },
+    { "type": "d" },
+    { "wait": "deaf 1" },
+    { "ota": true, "has": "does not answer", "within": 8000 },
+    { "type": "d" },
+    { "wait": "deaf 0" },
+    { "router": { "internet": false } },
+    { "ota": "update", "password": "open sesame", "within": 8000 },
+    { "wait": "end" },
+    { "wait": "The firmware runs in app0." },
+    { "hint": "The board runs another firmware now", "real": true }
+  ]
+}

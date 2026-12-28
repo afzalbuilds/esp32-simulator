@@ -59,9 +59,12 @@ const same = (a, b) => a.toLowerCase() === b.toLowerCase(), bare = name => name.
 const homeOf = board => { let h = homes.get(board); if (!h) homes.set(board, h = { ip: '', host: '', services: [], records: new Map() }); return h; };
 const others = board => [...homes].filter(([b, h]) => b !== board && h.ip);
 /** The board starts again, or stops. */
-export const forget = board => homes.delete(board);
+export function forget(board) { if (homes.delete(board)) moved(); }
 /** The router gave an address to the board, or the board is not in this network any more. */
-export function live(board, ip) { homeOf(board).ip = ip; settle(board); }
+export function live(board, ip) { const h = homeOf(board), was = h.ip; h.ip = ip; settle(board); if (ip !== was) moved(); }
+/** All other boards in the network: [{ board, ip }]. */
+export const network = board => others(board).map(([b, h]) => ({ board: b, ip: h.ip }));
+const moved = () => { for (const [b] of homes) b.neighbours?.(network(b).map(n => n.ip)); };
 /** The name of the board, for example "esp32", or ''. */
 export const nameOf = board => homes.get(board)?.host || '';
 export const addressOf = board => homes.get(board)?.ip || '';
@@ -97,6 +100,8 @@ export function find(board, name) {
   return found ? { board: found[0], ip: found[1].ip } : null;
 }
 /** All services of other boards with this type, for example "_http._tcp". */
+/** The same from outside: all boards that have a service with this type. */
+export const offers = type => [...homes].flatMap(([board, h]) => h.ip && h.host ? h.services.filter(s => same(s.type, type)).map(s => ({ board, host: h.host, ip: h.ip, port: s.port, text: Object.fromEntries(s.text) })) : []);
 export const services = (board, type) => others(board).flatMap(([, h]) => h.host ? h.services.filter(s => same(s.type, type)).map(s => ({ ...s, name: s.name || h.host, host: h.host, ip: h.ip })) : []);
 
 // ---------- real firmware ----------

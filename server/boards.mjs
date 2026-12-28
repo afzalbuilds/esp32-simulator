@@ -13,7 +13,7 @@ export function tableOf(board, scheme) {
   const files = filesOf(board, scheme), { chip, names, rgb, trio, numbers } = board, lights = trio ? [trio.red, trio.green, trio.blue] : [], { wake, slow = {}, spi } = chip, spiPins = [names.SCK, names.MISO, names.MOSI, names.SS];
   return `#include "board.h"
 const sim::Board sim::board = {
-  ${[board.name, chip.name, chip.model].map(text).join(', ')}, ${chip.revision}, ${chip.cores}, ${`{${[...chip.mhz, 0].join(', ')}}`}, ${chip.apb}, ${board.flash * 1024 * 1024}, {${chip.heap.join(', ')}}, {${(board.psramOn ? [1, 0.9997, 0.9996, 0.9843] : [0, 0, 0, 0]).map(share => Math.round(board.psram * share * 1024 * 1024) || 0).join(', ')}}, ${files.bytes}, ${!!board.slowFlash},
+  ${[board.name, chip.name, chip.model].map(text).join(', ')}, ${chip.revision}, ${chip.cores}, ${`{${[...chip.mhz, 0].join(', ')}}`}, ${chip.apb}, ${board.flash * 1024 * 1024}, {${chip.heap.join(', ')}}, {${(board.psramOn ? [1, 0.9997, 0.9996, 0.9843] : [0, 0, 0, 0]).map(share => Math.round(board.psram * share * 1024 * 1024) || 0).join(', ')}}, ${files.bytes}, ${files.program}, ${files.two}, ${!!board.slowFlash},
   ${[chip.gpio, chip.readOnly, chip.flash, board.usb ? chip.usb : '', trio?.ready ? '' : lights, trio?.ready ? lights : '', chip.open, chip.up].map(mask).join(', ')}, ${numbers?.length ?? 0}, ${list(numbers || [], 32)},
   ${[chip.adc1, chip.adc2?.pins, wake.ext0, wake.ext1, wake.gpio].map(mask).join(', ')},
   ${[chip.adc2?.why === 'never', chip.touchUp, wake.touch, wake.ext1Low === 'any', wake.ext1Each, board.usb, files.fat].map(Boolean).join(', ')},

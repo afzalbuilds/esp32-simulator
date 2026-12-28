@@ -154,6 +154,7 @@ static void received(const std::string &text) {
   if (line[0] == 'I' || line[0] == 'i') { pulsesLine(line + 1, line[0] == 'i'); return; }
   if (line[0] == 'M') { microphone(line + 1); return; }
   if (line[0] == 'j') { phoneJoins(); return; }
+  if (line[0] == 'd') { datagram(line + 1); return; }
   if (line[0] == 'g') { phoneAsks(unhex(line + 2)); return; }
   if (line[0] == 'J') {
     unsigned id = 0;

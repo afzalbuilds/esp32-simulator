@@ -13,7 +13,7 @@
     <label class="picker"><span class="hidden">Project</span><select id="project"></select></label>
     <button id="save" class="quiet" title="Ctrl+S">Save as…</button>
     <div class="menu"><button id="more" class="quiet" aria-expanded="false" aria-controls="more-list">More</button>
-      <div id="more-list" class="drop" hidden><button id="download">Download as a ZIP file</button><button id="open-file">Open a ZIP or .ino file…</button><button id="delete-project" class="bad">Delete this project…</button></div>
+      <div id="more-list" class="drop" hidden><button id="download">Download as a ZIP file</button><button id="program" title="For an upload over Wi-Fi. The Arduino IDE calls it: Export Compiled Binary">Save the program (.bin)</button><button id="send" title="To a board whose sketch uses ArduinoOTA. In the Arduino IDE it is a network port">Send the sketch over Wi-Fi…</button><button id="open-file">Open a ZIP or .ino file…</button><button id="delete-project" class="bad">Delete this project…</button></div>
       <input type="file" id="file" accept=".zip,.ino" hidden></div>
     <p id="about"></p>
     <p id="status" role="status"><i></i><span>Stopped</span></p>
@@ -84,6 +84,13 @@
     <progress id="real-bar" max="1" value="0" aria-label="Progress" hidden></progress>
     <p id="real-text" role="status"></p>
     <div class="buttons"><button id="real-close" class="quiet">Not now</button><button id="real-get" class="go" autofocus></button></div>
+  </dialog>
+  <dialog id="send-window" aria-labelledby="send-title">
+    <h2 id="send-title">Send the sketch over Wi-Fi</h2>
+    <p>The sketch in this window goes to a board that runs already, without a cable. The sketch on that board must use <b>ArduinoOTA</b>. On your desk, the Arduino IDE does the same with a network port.</p>
+    <form id="send-form" class="port"><label>Board <select id="send-to" autofocus></select></label><label id="send-key">Password <input id="send-password" type="password" autocomplete="off"></label></form>
+    <p id="send-text" role="status"></p>
+    <div class="buttons"><button id="send-close" class="quiet">Close</button><button id="send-go" class="go">Send</button></div>
   </dialog>
   <dialog id="port-window" aria-labelledby="port-title">
     <h2 id="port-title">Port of the board</h2>

@@ -21,6 +21,7 @@
 #include "../include/BluetoothSerial.h"
 #include "../include/esp_mac.h"
 #include "../include/freertos/queue.h"
+#include "board.h"
 #include "sim.h"
 #include "tasks.h"
 
@@ -47,7 +48,7 @@ void sim::radio(int which) {
   int before = used.fetch_or(which), fresh = which & ~before;   // measured on a board
   if (fresh & 1) radioTakes(103900);
   if (fresh & 2) radioTakes(87200);
-  if ((before | which) == 3 && fresh) hint("Wi-Fi and Bluetooth together are too big for the usual setting of the real board. In the Arduino IDE choose Tools > Partition Scheme > Huge APP.");
+  if ((before | which) == 3 && fresh && board.app <= 1310720) hint("Wi-Fi and Bluetooth together are too big for the usual setting of the real board. In the Arduino IDE choose Tools > Partition Scheme > Huge APP.");
 }
 
 // ---------- Bluetooth Serial ----------

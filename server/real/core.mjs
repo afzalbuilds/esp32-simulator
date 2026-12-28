@@ -362,7 +362,7 @@ function look() {
   const same = !!own?.equals(u8.subarray(flashAt + at + 0x90, flashAt + at + 0xb0));
   if (same !== ours) port.postMessage({ ours: ours = same });
   radio.firmware(ours ? job.symbols : {});
-  if (!ours) return hint('The board runs another firmware now: the one that it got over Wi-Fi or through its port. The simulator did not build it, so it does not know where its functions are. Bluetooth does not work in it, and a crash has no line numbers. Press Start to bring your own sketch back.');
+  if (!ours) return hint('The board runs another firmware now: the one that it got over Wi-Fi or through its port. The simulator knows the functions of the firmware that Start has built, and not of this one. So Bluetooth does not work in it, and a crash has no line numbers. Press Start to bring the sketch of this window back.');
   if (job.keepsText) x.chip_watch(job.keepsText, KEPT);
   if (!bluetooth) return;
   if (give(Buffer.from(job.bluetooth), (at_, n) => x.chip_bluetooth(at_, n))) hint(`Bluetooth does not work here: ${log.at(-1)}`);

@@ -1,7 +1,7 @@
 // One board: builds the sketch, runs it, and connects it with its circuit. Each browser window has its own.
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
@@ -13,9 +13,11 @@ import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
 import { eraseFiles, flash, folderOf, uploadFiles } from './files.mjs';
 import { Logic, oneBus } from './logic.mjs';
+import * as datagrams from './datagrams.mjs';
 import { dial, openBridge, openDoor } from './netbridge.mjs';
 import * as names from './names.mjs';
 import { Phone } from './phone.mjs';
+import { pack, take } from './programs.mjs';
 import { buildFirmware } from './real/firmware.mjs';
 import { FlashFiles } from './real/flashfs.mjs';
 import { find } from './real/install.mjs';
@@ -151,6 +153,7 @@ export class Session extends EventEmitter {
     this.say('build', { ok: result.ok, same: !!result.same, seconds: result.seconds, errors: result.errors, warnings: result.warnings || [], libraries: result.libraries, sizes: result.sizes });
     if (!result.ok) { this.setStatus('error'); return result; }
     this.binary = result.binary; this.job = real ? result.job : null; this.newProgram = real;
+    this.programs = [{ binary: result.binary }, null]; this.boot = 0;   // the two places for a program, and which one starts next. In real hardware mode they are in the flash memory
     await this.upload();
     if (turn !== this.turn) return { ok: false, cancelled: true };
     if (start) await this.start('power'); else this.setStatus('stopped');
@@ -183,11 +186,12 @@ export class Session extends EventEmitter {
     this.bridge = bridge;
     const job = this.job && { ...this.job, flash: join(flash, `${this.store}.bin`), files: folderOf(this.store), number: this.number, upload: reason === 'power' || this.newProgram, names: Object.keys(this.servers).map(n => n.split(':')[0]), log: !!process.env.SIM_CHIP_LOG, slower: +process.env.SIM_CHIP_SLOWER || 1,
       ...(reason === 'upload' ? { port: true, upload: false, use: null } : {}) };   // a program at the port writes into the flash memory now, and nobody else
-    try { child = spawn(job ? process.execPath : this.binary, job ? [chip] : [], { stdio: 'pipe', cwd: this.dir, windowsHide: true,
-      env: { PATH: process.env.PATH, HOME: this.dir, SIM_PORT: String(bridge.port), SIM_TOKEN: bridge.token, SIM_NVS: relative(this.dir, join(flash, `${this.store}.txt`)), SIM_FILES: relative(this.dir, folderOf(this.store)), SIM_RESET_REASON: String(reasons[reason] || 0), SIM_RTC: 'rtc-memory', SIM_BOARD: String(this.number), ...wake, ...(job ? { SIM_CHIP: JSON.stringify(job) } : {}),
+    const program = !job && this.programs[this.boot];
+    try { child = spawn(job ? process.execPath : program.binary, job ? [chip] : [], { stdio: 'pipe', cwd: this.dir, windowsHide: true,
+      env: { PATH: process.env.PATH, HOME: this.dir, SIM_PORT: String(bridge.port), SIM_TOKEN: bridge.token, SIM_NVS: relative(this.dir, join(flash, `${this.store}.txt`)), SIM_FILES: relative(this.dir, folderOf(this.store)), SIM_RESET_REASON: String(reasons[reason] || 0), SIM_RTC: 'rtc-memory', SIM_BOARD: String(this.number), SIM_APP: String(this.boot), ...(this.programs[1 - this.boot] ? { SIM_APP_OTHER: '1' } : {}), ...wake, ...(job ? { SIM_CHIP: JSON.stringify(job) } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}), ...(process.env.TZ ? { TZ: process.env.TZ } : {}), ...(process.env.SIMULATOR_CHECK ? checks(this.project) : {}) } }); } catch (e) { return this.refused(e); }
     this.child = child; this.port?.started();
-    this.startedAt = Date.now();
+    this.startedAt = Date.now(); this.running = this.boot;
     const decoder = new StringDecoder('utf8');
     child.stdout.on('data', d => { if (this.child !== child) return; const seen = this.port ? this.port.hear(d) : d; if (seen) this.serialOut(decoder.write(seen)); });
     child.stderr.on('data', d => { if (this.child === child) this.hint(`The sketch stopped with a message: ${String(d).slice(0, 300)}`); });
@@ -205,7 +209,7 @@ export class Session extends EventEmitter {
     }));
     if (job?.use) this.ended = this.ended.then(() => new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint() {} }).after()).catch(() => {});   // the next start says what is wrong
     this.setStatus('running', { reason });
-    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n`, true);
+    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n${program?.name ? `--- It runs the program "${program.name}", which it got as a .bin file. Start brings back the sketch of this window. ---\n` : ''}`, true);
     clearInterval(this.ticker);
     this.ticker = setInterval(() => { this.logic.tick(); this.sound.check(); }, 50);
   }
@@ -372,6 +376,7 @@ export class Session extends EventEmitter {
     else if (kind === 'f') this.newProgram = false;
     else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); if (n === 254 && this.job) names.forget(this); if (n !== 3 || b) names.live(this, n === 3 ? b : ''); this.changed(); }   // visitors of the own network stay
     else if (kind === 'b') this.phone.line(line.slice(2));
+    else if (kind === 'd') datagrams.send(this, n, b, +line.split(' ')[3], Buffer.from(line.split(' ')[4] || '', 'hex'));
     else if (kind === 'm') { names.told(this, line.split(' ').slice(1)); this.show(); }
     else if (kind === 'y') { const { child } = this; names.heard(this, Buffer.from(b || '', 'hex')).then(answer => { if (answer && this.child === child) this.toSketch(`y ${a} ${answer.toString('hex')}`); this.show(); }); }   // real firmware talks to everybody in the network
     else if (kind === 'g' || kind === 'j') this.phone.heard(kind, a);
@@ -402,6 +407,8 @@ export class Session extends EventEmitter {
   }
   /** Another board that the sketch wants to talk to: by its name in the network ("lamp.local"), or by its address. */
   near(name, port) {
+    const local = datagrams.offered(this, name, port);
+    if (local) return { local };
     const other = this.wifi === 'connected' && names.find(this, name);
     if (!other) return null;
     const { bridge, child, doors } = other.board;
@@ -411,12 +418,27 @@ export class Session extends EventEmitter {
   /** Two boards have the same name, see names.mjs. */
   renamed(to) { this.hint(`Another board has the same name, so this board is ${to}.local now. The board with the higher address keeps the name. Real boards do the same, and they do not say it.`); this.show(); }
   hears(message) { if (this.child) this.toSketch(`y 0 ${message.toString('hex')}`); }
+  /** A message with UDP for this port of the sketch. group: it went to all that joined this group, or "-". */
+  gets(port, ip, from, group, data) { if (this.child) this.toSketch(`d ${port} ${ip} ${from} ${group} ${data.toString('hex')}`); }
+  /** The other boards in the network. The emulated chip needs to know which addresses are real devices. */
+  neighbours(list) { if (this.child && this.job) this.toSketch(`d = ${list.join(',')}`); }
   /** Questions of the sketch that need an answer from a part, or from another board. */
+  /** The program as a file, for an upload over Wi-Fi. */
+  async image() { return this.job ? readFile(`${this.binary}.bin`) : pack(this.binary, { chip: this.circuit.model.chipId, name: this.keys || this.project }); }
+
   answer(kind, words) {
+    if (kind === 'program') {   // a new one is there: its first bytes, its size
+      const found = take(Buffer.from(words[0], 'hex'), +words[1], this.circuit.model.chipId), other = 1 - this.running;
+      if (found.why) { this.hint(found.why); return ''; }
+      this.programs[other] = found; this.boot = other;
+      return 'ok';
+    }
+    if (kind === 'boot') { if (!this.programs[+words[0]]) return ''; this.boot = +words[0]; return 'ok'; }
+    if (kind === 'udp') return datagrams.known(this, words[0]) ? '1' : '';
     if (kind === 'mdns') {   // mdns name in hex, or mdns service in hex and "s"
       const text = Buffer.from(words[0] || '', 'hex').toString();
       if (this.wifi !== 'connected') return '';
-      if (words[1] !== 's') return names.find(this, text)?.ip || '';
+      if (words[1] !== 's') return text === datagrams.computer(this) ? text : names.find(this, text)?.ip || '';
       return names.services(this, text).slice(0, 20).map(s => [hex(s.name), hex(s.host), s.ip, s.port, hex(s.text.flat().map(t => `${t}\0`).join('')) || '-'].join(',')).join(' ');
     }
     if (kind === 'i2c') {   // sda scl clock address data|- count

@@ -16,7 +16,8 @@ const channel = connect(server, '127.0.0.1', () => channel.write(`${token} chann
 let rest = '';
 channel.setNoDelay(true);
 channel.setEncoding('utf8');
-channel.on('data', d => { const end = d.lastIndexOf('\n'); if (end < 0) { rest += d; return; } let lines = rest + d.slice(0, end); rest = d.slice(end + 1); if (/^y /m.test(lines)) lines = lines.split('\n').filter(l => l[0] !== 'y' || void sockets.neighbour(l)).join('\n'); if (lines) tell({ lines }); });
+channel.on('data', d => { const end = d.lastIndexOf('\n'); if (end < 0) { rest += d; return; } let lines = rest + d.slice(0, end); rest = d.slice(end + 1); if (/^[yd] /m.test(lines)) lines = lines.split('\n').filter(l => l[0] === 'y' ? void sockets.neighbour(l) : l[0] === 'd' ? void message(l) : true).join('\n'); if (lines) tell({ lines }); });
+const message = line => { const datagram = sockets.datagram(line); if (datagram) tell({ datagram }); };
 channel.on('error', () => {});
 channel.on('close', () => process.exit(0));   // Stop, or the simulator is gone. The flash memory is already in its file
 
@@ -40,6 +41,7 @@ chip.on('message', m => {
   else if (m.took) sockets.took(m);
   else if (m.visit) sockets.visit(m);
   else if (m.asked) sockets.asked(m.asked);
+  else if (m.told) sockets.told(m);
   else if (m.flash) files?.changed(...m.flash);
   else if (m.ours !== undefined) crashes.addr2line = m.ours ? job.addr2line : '';   // another firmware has other lines
   else if (m.end) channel.end(() => process.exit(1));

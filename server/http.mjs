@@ -3,10 +3,11 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, posix } from 'node:path';
-import { noPort } from '../parts/boards/index.mjs';
+import { boardIn, noPort, sameBoard } from '../parts/boards/index.mjs';
 import { cache, home, root } from './build.mjs';
 import { deleteFile, getFile, listFiles, putFile, walk } from './files.mjs';
 import { install, installed, remove, search } from './libraries.mjs';
+import * as ota from './ota.mjs';
 import * as real from './real/install.mjs';
 import * as platform from './real/platform.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
@@ -59,6 +60,12 @@ async function pack({ name, files, circuit, folder }) {
   return writeZip(out);
 }
 /** Opens a ZIP file of this program, a ZIP file of an Arduino sketch, or a single .ino file. */
+/** Builds a sketch and returns it as a .bin file, for an upload over Wi-Fi. The boards of the windows do not notice it. { image } or { errors } */
+export async function programOf({ name, files, circuit, real: chip }) {
+  const s = new Session(`program-${name}`, `program-${name}`);
+  s.keys = name; s.real = !!chip; s.setCircuit(circuit);
+  try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image() } : { errors: r.errors }; } finally { s.close(); }
+}
 async function unpack(file, data) {
   let all = /\.ino$/i.test(file) ? [{ name: 'sketch.ino', data: () => data }] : readZip(data, { most: 2000, size: 40e6 });
   const main = all.filter(f => f.name.endsWith('.ino') && !f.name.startsWith('__MACOSX')).sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0];
@@ -106,6 +113,18 @@ const actions = {
   deleteProject: async (s, m) => { const name = cleanName(m.name); if (!name) throw new Error('Which project?'); s.stop(); await rm(join(base('projects'), name), { recursive: true, force: true }); },
   deleteFile: async (s, m) => { await settled(m.session); await deleteFile(memory(m.session, cleanName(m.project) || 'sketch'), m.place, m.path); told(m.session, m.place); },
   install: async (s, m) => ({ done: await install(m.name, text => s.say('library', { text })) }), remove: (s, m) => remove(m.name),
+  /** Boards whose sketch waits for a new one over Wi-Fi (ArduinoOTA), in all windows. own: the board of this window. */
+  waiting: s => ({ boards: ota.waiting().map(({ board, ...o }) => ({ ...o, own: board === s })) }),
+  async sendSketch(s, m) {
+    const to = ota.waiting().find(o => o.ip === m.ip);
+    if (!to) throw new Error('This board does not wait for a sketch any more.');
+    const wanted = boardIn(m.circuit), has = to.board.circuit.model;
+    if (!sameBoard(wanted, has)) throw new Error(`This sketch is for the ${wanted.name}, but ${to.host}.local is the ${has.name}. Choose the same board here, then the sketch fits.`);
+    const r = await programOf({ name: m.name, files: m.files, circuit: m.circuit, real: !!to.board.job });
+    if (!r.image) return { errors: r.errors };
+    await ota.send(to, r.image, m.password);
+    return { ok: true };
+  },
   /** Real hardware mode: the port of the board, for upload programs. */
   port: async (s, m) => {
     if (!m.on) return s.closePort();
@@ -163,13 +182,14 @@ export async function serve(port) {
         if (!action) return reply(400, { error: 'Unknown action' });
         return reply(200, await action(session(m.session, m.project), m) || { ok: true });
       }
-      if (req.method === 'POST' && ['/api/file', '/api/import', '/api/export'].includes(url.pathname)) {
+      if (req.method === 'POST' && ['/api/file', '/api/import', '/api/export', '/api/program'].includes(url.pathname)) {
         const parts = [];
         let size = 0;
         for await (const c of req) { parts.push(c); size += c.length; if (size > 30e6) return reply(413, { error: 'This file is too big.' }); }
         const data = Buffer.concat(parts);
         if (url.pathname === '/api/import') return reply(200, await unpack(q.get('name') || 'project.zip', data));
         if (url.pathname === '/api/export') return reply(200, await pack(JSON.parse(data)), 'application/zip');
+        if (url.pathname === '/api/program') { const r = await programOf(JSON.parse(data)); return r.image ? reply(200, r.image, 'application/octet-stream') : reply(400, { error: 'The sketch has an error.', errors: r.errors }); }
         await settled(q.get('session'));
         await putFile(memory(q.get('session'), project(q)), q.get('place'), q.get('path'), data);
         told(q.get('session'), q.get('place'));

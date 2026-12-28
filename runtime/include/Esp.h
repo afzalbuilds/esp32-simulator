@@ -33,7 +33,7 @@ class EspClass {
   uint32_t getMaxAllocPsram();
   uint32_t getSketchSize() { return 1000000; }
   String getSketchMD5() { return "00000000000000000000000000000000"; }
-  uint32_t getFreeSketchSpace() { return 1310720; }
+  uint32_t getFreeSketchSpace();
   bool flashRead(uint32_t, uint32_t *, size_t) { return false; }   // there is no flash memory with a program in it
   uint64_t getEfuseMac();
 };

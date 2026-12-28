@@ -8,6 +8,7 @@ import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
 import { makePort } from '/web/port.mjs';
 import { makeReal } from '/web/real.mjs';
+import { makeSend } from '/web/send.mjs';
 
 const $ = s => document.querySelector(s), svg = $('#circuit');
 // With "?board=…" the page watches the board of an AI agent, see docs/MCP.md. Then the project comes from there, and the page never sends its own.
@@ -26,6 +27,7 @@ const isOn = () => status === 'running' || status === 'sleeping', isBusy = () =>
 const panels = makePanels({ api, quiet, hint, session, project: () => project, running: isOn, cards: () => { const b = boardPart(); return [...items.values()].filter(i => i.part.type === 'sd').map(i => i.part.id).concat((boardOf(b).carries || []).filter(c => c.type === 'sd').map(c => `${b?.id}-${c.id}`)); } }), { print } = panels;
 const real = makeReal({ api, hint, changed: () => { address(); inspect(); hasPort(); }, board: () => boardOf(boardPart()), refuse: () => watching ? '' : notReal(boardOf(boardPart())) });
 const port = makePort({ api, hint, over: text => hintAt(text)?.remove(), folder: () => project.folder, changed: () => { $('#status span').textContent = words(); } });
+const openSend = makeSend({ api, sketch: () => ({ name: project.name, files: project.files, circuit: circuit() }), problems: list => problems(list, 'bad') });
 const hasPort = () => port.mode(real.on() && !watching && !noPort(boardOf(boardPart())));
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
@@ -568,8 +570,19 @@ $('#download').addEventListener('click', async () => {
   more(false);
   const r = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ name: project.name, folder: project.folder, files: project.files, circuit: circuit() }) }).catch(() => null);
   if (!r?.ok) return hint((await r?.json().catch(() => null))?.error || 'The simulator does not answer.');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `${project.name}.zip`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+  give(await r.blob(), `${project.name}.zip`);
 });
+function give(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+/** The program as a file, for an upload over Wi-Fi. The board goes on with its own program. */
+$('#program').addEventListener('click', async () => {
+  more(false);
+  print('--- Building the program for the file… ---\n');
+  const real_ = real.on(), r = await fetch('/api/program', { method: 'POST', body: JSON.stringify({ name: project.name, files: project.files, circuit: circuit(), real: real_ }) }).catch(() => null);
+  if (!r?.ok) { const e = await r?.json().catch(() => null); if (e?.errors) problems(e.errors, 'bad'); print('--- There is no file. ---\n'); return hint(e?.error || 'The simulator does not answer.'); }
+  give(await r.blob(), `${project.name}.bin`);
+  print(`--- ${project.name}.bin is in your downloads. ${real_ ? 'It is the real firmware. Your keys and passwords are in it, so do not give it to anybody.' : 'It works in this simulator on this computer, not on a real board.'} ---\n`);
+});
+$('#send').addEventListener('click', () => { more(false); openSend(); });
 async function openFile(file) {
   if (!file || !leave()) return;
   const r = await fetch(`/api/import?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }).catch(() => null), body = await r?.json().catch(() => null);

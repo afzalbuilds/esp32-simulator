@@ -8,12 +8,10 @@
 #include <vector>
 
 #include "../include/Arduino.h"
-#include "../include/ArduinoOTA.h"
 #include "../include/DNSServer.h"
 #include "../include/ESPmDNS.h"
 #include "../include/Network.h"
 #include "../include/Preferences.h"
-#include "../include/Update.h"
 #include "../include/WiFi.h"
 #include "../include/WiFiClientSecure.h"
 #include "../include/WiFiMulti.h"
@@ -506,11 +504,6 @@ std::string DNSServer::simAnswer(const std::string &q) const {
 }
 void sim::phoneAsks(const std::string &question) { Lock lock(m); for (auto *s : dnsServers) if (ap.on && s->simAt(53)) { std::string a = s->simAnswer(question); if (!a.empty()) sim::send("g %s", sim::hex(a).c_str()); } }
 
-UpdateClass Update;
-bool UpdateClass::begin(size_t, int, int, uint8_t, const char *) { hint("Updates over Wi-Fi are not simulated. Use the button Run."); return false; }
-ArduinoOTAClass ArduinoOTA;
-void ArduinoOTAClass::begin() { hint("Updates over Wi-Fi (ArduinoOTA) are not simulated. The button Run is the upload. Everything else in the sketch works."); }
-
 // ---------- the driver under the class WiFi ----------
 extern "C" {
 esp_err_t esp_wifi_init(const wifi_init_config_t *) { return ESP_OK; }
@@ -714,10 +707,49 @@ NetworkClient NetworkServer::accept() {
 void NetworkServer::end() { if (!open_) return; open_ = false; Lock lock(m); doors.erase(port_); sim::send("o %u", port_); }
 
 // ---------- UDP ----------
-// The port number of the sketch is not used: nobody outside could reach the simulated address anyway.
-uint8_t NetworkUDP::begin(uint16_t) { stop(); fd_ = port::udpSocket(); return fd_ >= 0; }
-void NetworkUDP::stop() { if (fd_ >= 0) port::closeSocket(fd_); fd_ = -1; in_.clear(); out_.clear(); time_.clear(); at_ = 0; }
-int NetworkUDP::beginPacket(IPAddress ip, uint16_t port) { if (fd_ < 0 && !begin(0)) return 0; toIp_ = ip; toPort_ = port; out_.clear(); return reachable(); }
+// Between the boards of all windows, the messages go through the simulator, see server/datagrams.mjs. Messages to the internet and to real devices
+// leave through a normal socket of this computer. Nobody there can call the simulated address, so only answers come back this way.
+struct SimPort { uint16_t port; IPAddress group; struct Message { IPAddress from; uint16_t port; std::string data; }; std::deque<Message> waiting; };
+static std::vector<std::shared_ptr<SimPort>> udpPorts;
+/** "d port address port data group": a message from another board. A board keeps only six that nobody has read (CONFIG_LWIP_UDP_RECVMBOX_SIZE). */
+void sim::datagram(const char *line) {
+  unsigned port, fromPort; int used = 0; char ip[40], group[40] = "-";
+  if (sscanf(line, " %u %39s %u %39s %n", &port, ip, &fromPort, group, &used) < 4) return;
+  IPAddress from, to;
+  from.fromString(ip);
+  const bool toGroup = to.fromString(group);
+  Lock lock(m);
+  for (auto p = udpPorts.rbegin(); p != udpPorts.rend(); ++p) {
+    if ((*p)->port != port || (toGroup && (*p)->group != to)) continue;
+    if ((*p)->waiting.size() < 6) (*p)->waiting.push_back({from, static_cast<uint16_t>(fromPort), unhex(line + used).substr(0, 1460)});
+    return;
+  }
+}
+static bool toEverybody(IPAddress ip) { return ip[0] >= 224 || (ip[0] == 192 && ip[1] == 168 && ip[3] == 255); }
+uint8_t NetworkUDP::begin(uint16_t port) {
+  static uint16_t next = 49152;
+  stop();
+  fd_ = port::udpSocket();
+  if (fd_ < 0) return 0;
+  Lock lock(m);
+  port_ = port ? port : next++;
+  if (!next) next = 49152;
+  udpPorts.push_back(open_ = std::make_shared<SimPort>(SimPort{port_, IPAddress(), {}}));
+  return 1;
+}
+uint8_t NetworkUDP::beginMulticast(IPAddress group, uint16_t port) {
+  if (!begin(port)) return 0;
+  if (group[0] >> 4 != 14) { stop(); return 0; }
+  Lock lock(m);
+  open_->group = group_ = group;
+  return 1;
+}
+void NetworkUDP::stop() {
+  if (fd_ >= 0) port::closeSocket(fd_);
+  { Lock lock(m); for (size_t i = 0; i < udpPorts.size(); i++) if (udpPorts[i] == open_) { udpPorts.erase(udpPorts.begin() + static_cast<long>(i)); break; } open_.reset(); }
+  fd_ = -1; in_.clear(); out_.clear(); time_.clear(); at_ = 0; group_ = IPAddress();
+}
+int NetworkUDP::beginPacket(IPAddress ip, uint16_t port) { if (fd_ < 0 && !begin(0)) return 0; toIp_ = ip; toPort_ = port; out_.clear(); return WiFi.status() == WL_CONNECTED; }
 /** The simulator answers for a time server itself, so the well-known ones need no address, and the time also works without the internet. */
 static bool timeServer(const char *host, uint16_t port) {
   if (port != 123 || !host || !reachable()) return false;
@@ -741,12 +773,28 @@ static std::string timeAnswer(const std::string &question) {
   return a;
 }
 int NetworkUDP::endPacket() {
-  if (fd_ < 0 || !reachable()) return 0;
+  if (fd_ < 0 || WiFi.status() != WL_CONNECTED) return 0;
+  const std::string ip = toIp_.toString().c_str();
+  if (toEverybody(toIp_)) board_ = true;
+  else if (toIp_[0] != 192 || toIp_[1] != 168) board_ = false;
+  else if (known_ != toIp_ || millis() - knownAt_ > 2000) { board_ = sim::ask("udp " + ip) == "1"; known_ = toIp_; knownAt_ = millis(); }
+  if (board_) { sim::queue("d " + std::to_string(port_) + " " + ip + " " + std::to_string(toPort_) + " " + hex(out_)); sim::flushQueue(); return 1; }
+  if (!reachable()) return 0;
   if (toPort_ == 123 && out_.size() >= 48) { time_ = timeAnswer(out_); return 1; }
   return port::sendTo(fd_, static_cast<uint32_t>(toIp_), toPort_, out_.data(), out_.size());
 }
 int NetworkUDP::parsePacket() {
   if (fd_ < 0) return 0;
+  {
+    Lock lock(m);
+    if (!open_->waiting.empty()) {
+      if (available()) { hint("parsePacket() says 0 as long as the sketch has not read all bytes of the message before. Read them all, or call clear()."); return 0; }
+      auto &next = open_->waiting.front();
+      in_ = next.data; at_ = 0; fromIp_ = next.from; fromPort_ = next.port;
+      open_->waiting.pop_front();
+      return static_cast<int>(in_.size());
+    }
+  }
   if (!time_.empty()) {
     in_.swap(time_); time_.clear();
     at_ = 0; fromIp_ = toIp_; fromPort_ = 123;

@@ -6,6 +6,7 @@ import { behind, gpioOf } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { ways } from './faults.mjs';
 import { getFile } from './files.mjs';
+import { send, waiting } from './ota.mjs';
 import { Session } from './session.mjs';
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -54,11 +55,14 @@ export class Board {
   async until(ok, ms, say) { for (const end = Date.now() + ms * this.patience; !await ok();) { this.look(true, say); if (Date.now() > end) throw new Error(say()); await pause(10); } }
 }
 
-/** A server of the internet, played by the test: { "api.example.com:80": { "text": "the answer" } } */
+/** A server of the internet, played by the test: { "api.example.com:80": { "text": "the answer" } }. Also with "status", and with "pages": { "/news": { "text": "…" } }: then all other pages are 404. */
 export async function answers(list, servers) {
   const open = [];
-  for (const [name, { text }] of Object.entries(list || {})) {
-    const server = createServer((req, res) => res.writeHead(200, { 'Content-Type': 'application/json', Connection: 'close' }).end(text)).listen(0, '127.0.0.1');
+  for (const [name, site] of Object.entries(list || {})) {
+    const server = createServer((req, res) => {
+      const path = req.url.split('?')[0], { text = '', status = 200, headers } = !site.pages ? site : Object.hasOwn(site.pages, path) ? site.pages[path] : { status: 404 };
+      res.writeHead(status, { 'Content-Type': 'application/json', Connection: 'close', 'Content-Length': Buffer.byteLength(text), ...headers }).end(text);
+    }).listen(0, '127.0.0.1');
     await new Promise(r => server.once('listening', r));
     servers[name] = { host: '127.0.0.1', port: server.address().port }; open.push(server);
   }
@@ -139,12 +143,19 @@ export const kinds = {
     if (phone.what === 'join' || phone.what === 'open') await b.until(() => b.s.phone.view.web.own || b.s.phone.view.web.at, within, () => phone.what === 'join' ? 'the board has no Wi-Fi of its own' : 'the board is in no network');
     b.s.phone.do(phone);
   },
+  /** The computer sends the program over Wi-Fi to a sketch with ArduinoOTA: { "ota": true, "password": "secret" }. has: a part of the error that must come. */
+  async ota(b, step, within) {
+    const find = () => waiting().find(o => o.board === b.s);
+    await b.until(find, within, () => 'the sketch does not wait for a new one. It needs ArduinoOTA.begin() and Wi-Fi');
+    const problem = await send(find(), step.image || await b.s.image(), step.password, b.patience).then(() => '', e => e.message);
+    if (step.has ? !problem.includes(step.has) : problem) throw new Error(problem || 'the board took the sketch, but it must not');
+  },
   /** Somebody opens the web page of the board, or sends it a form or a file. */
   async visit(b, step, within) {
     if (!String(step.visit).startsWith('/')) throw new Error('visit needs a path on the board, for example "/" or "/data"');
     const door = await openedDoor(b, step, within), file = step.upload && new FormData();
-    file?.append('file', new Blob([step.upload.text]), step.upload.name);
-    const seen = await fetch(`http://127.0.0.1:${door.address}${step.visit}`, { ...(step.form || file ? { method: 'POST', body: file || new URLSearchParams(step.form) } : {}), headers: { ...(step.user ? { Authorization: `Basic ${btoa(step.user)}` } : {}), ...(step.browser ? { Accept: 'text/html,*/*' } : {}) }, signal: AbortSignal.timeout(within * b.patience) }).then(async r => ({ status: r.status, text: await r.text() }), e => ({ status: 0, text: e.message }));
+    file?.append(step.upload.field || 'file', new Blob([step.upload.firmware === true ? await b.s.image() : step.upload.text]), step.upload.name);
+    const seen = await fetch(`http://127.0.0.1:${door.address}${step.visit}`, { ...(step.form || file ? { method: 'POST', body: file || new URLSearchParams(step.form) } : {}), headers: { ...(step.form || file ? { Origin: `http://127.0.0.1:${door.address}` } : {}), ...(step.user ? { Authorization: `Basic ${btoa(step.user)}` } : {}), ...(step.browser ? { Accept: 'text/html,*/*' } : {}) }, signal: AbortSignal.timeout(within * b.patience) }).then(async r => ({ status: r.status, text: await r.text() }), e => ({ status: 0, text: e.message }));
     if (seen.status !== (step.status || 200) || (step.has && !seen.text.includes(step.has))) throw new Error(`${step.visit} answered ${seen.status}: ${seen.text.slice(0, 200)}`);
     return seen.text;
   },
@@ -176,7 +187,7 @@ async function openedDoor(b, step, within) {
 }
 
 /** The words that can stand next to the name of a step. */
-const details = new Set(['within', 'for', 'after', 'is', 'above', 'below', 'to', 'keep', 'area', 'at', 'led', 'has', 'status', 'form', 'upload', 'user', 'browser', 'port', 'protocol', 'send', 'board', 'how', 'by', 'real']), times = ['within', 'for', 'after', 'pause'];
+const details = new Set(['within', 'for', 'after', 'is', 'above', 'below', 'to', 'keep', 'area', 'at', 'led', 'has', 'status', 'form', 'upload', 'user', 'password', 'browser', 'port', 'protocol', 'send', 'board', 'how', 'by', 'real']), times = ['within', 'for', 'after', 'pause'];
 /** What is wrong with the form of a step, or ''. longest: the most milliseconds that one step may take. */
 export function badStep(step, { more = [], longest = 6e5 } = {}) {
   const all = [...Object.keys(kinds), ...more];

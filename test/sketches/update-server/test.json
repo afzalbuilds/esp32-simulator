@@ -1,0 +1,32 @@
+{
+  "answers": { "updates.example:80": { "pages": { "/new.bin": { "firmware": "update" } } } },
+  "steps": [
+    { "wait": "I run in app0." },
+    { "wait": "Ready", "within": 15000 },
+    { "visit": "/update", "has": "Update Firmware" },
+    { "visit": "/locked", "status": 401 },
+    { "visit": "/locked", "user": "me:secret", "has": "Update Firmware" },
+    { "visit": "/locked", "status": 401, "upload": { "name": "new.bin", "field": "firmware", "text": "no" } },
+    { "visit": "/update", "upload": { "name": "new.bin", "field": "firmware", "text": "This is no program" }, "has": "Update error" },
+    { "wait": "Update: new.bin" },
+    { "wait": "Flash Read Failed" },
+    { "hint": "This file is not a program: a .bin file", "real": false },
+    { "visit": "/update", "upload": { "name": "new.bin", "field": "firmware", "firmware": true }, "has": "Update Success! Rebooting...", "within": 40000 },
+    { "wait": "Update Success: " },
+    { "wait": "Rebooting..." },
+    { "wait": "I run in app1." },
+    { "wait": "Ready", "within": 15000 },
+    { "type": "b" },
+    { "wait": "back: 1" },
+    { "type": "r" },
+    { "wait": "I run in app0." },
+    { "wait": "Ready", "within": 15000 },
+    { "type": "g" },
+    { "wait": "It begins.", "within": 10000 },
+    { "wait": "All many bytes.", "within": 40000 },
+    { "wait": "It is complete." },
+    { "wait": "The firmware runs in app1.", "within": 10000 },
+    { "hint": "The board runs another firmware now", "real": true },
+    { "wait": "Ready", "within": 15000 }
+  ]
+}

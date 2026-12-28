@@ -11,7 +11,7 @@ import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
 import { changeBoard } from '../parts/boards/change.mjs';
 import { home, root } from '../server/build.mjs';
-import { open } from '../server/http.mjs';
+import { open, programOf } from '../server/http.mjs';
 import { prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
 import { casesOf, kinds, runTest } from '../server/steps.mjs';
@@ -29,9 +29,15 @@ await prepareSecrets();
 const sayWarning = w => `${w.file}:${w.line} ${w.text}`;
 /** The finished firmware of another example or test sketch. */
 async function firmwareOf(name) {
-  const project = await load(name), s = new Session(`other-${name}`, `test-${name}`);
-  s.real = true; s.setCircuit(project.circuit);
-  try { return readFileSync(`${(await s.run(project.files, { start: false })).binary}.bin`); } finally { s.close(); }
+  const { image, errors } = await programOf({ name, real, ...await load(name) });
+  if (!image) throw new Error(`${name} does not compile: ${JSON.stringify(errors)}`);
+  return image;
+}
+/** Pages of a stand-in for the internet can be the finished program of another sketch: { "firmware": "blink" }. */
+async function withFirmware(test) {
+  const pages = Object.values(test.answers || {}).flatMap(site => Object.values(site.pages || {}));
+  for (const page of pages) if (page.firmware) page.text = await firmwareOf(page.firmware);
+  return test;
 }
 /** Another choice for a setting of the board, see parts/board.mjs. */
 const setting = key => (b, step) => { const c = b.project.circuit; b.project.circuit = { ...c, parts: c.parts.map(p => p.type === 'board' ? { ...p, props: { ...p.props, [key]: step[key] } } : p) }; b.s.setCircuit(b.project.circuit); };
@@ -46,10 +52,12 @@ const moreSteps = {
   warns(b, step) { const all = b.built.warnings.map(sayWarning); if (!all.some(w => w.includes(step.warns))) throw new Error(`the compiler warns of ${all.join(' | ') || 'nothing'}`); },
   /** How the flash memory is shared, for real hardware mode. And what a number in the sketch means, for an Arduino Nano ESP32. */
   scheme: setting('scheme'), numbering: setting('numbering'),
-  /** { "firmware": true } sends the finished firmware of this sketch to the page of the board, a name the one of another sketch. */
+  /** { "ota": "blink" } sends the program of another sketch. */
+  ota: async (b, step, within) => kinds.ota(b, typeof step.ota === 'string' ? { ...step, image: await firmwareOf(step.ota) } : step, within),
+  /** { "firmware": "blink" } sends the finished program of another sketch to the page of the board. */
   async visit(b, step, within) {
     const { firmware } = step.upload || {};
-    return kinds.visit(b, firmware ? { ...step, upload: { ...step.upload, text: firmware === true ? readFileSync(`${b.s.binary}.bin`) : await firmwareOf(firmware) } } : step, within);
+    return kinds.visit(b, typeof firmware === 'string' ? { ...step, upload: { ...step.upload, firmware: false, text: await firmwareOf(firmware) } } : step, within);
   }
 };
 /** For the examples with Arduino Cloud: a value that came to the stand-in for it, or that somebody changes there. See test/cloud.mjs. */
@@ -78,7 +86,7 @@ async function check(name) {
     const hint = boards.flatMap(b => b.s.hints).find(h => !all.some(s => s.hint && h.includes(s.hint)));
     if (hint) throw new Error(`a hint that no step waits for: "${hint}"`);
   };
-  const cases = casesOf(test);
+  const cases = casesOf(await withFirmware(test));
   let steps = 0;
   try {
     for (const one of cases) {

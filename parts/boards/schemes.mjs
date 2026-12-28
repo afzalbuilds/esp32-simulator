@@ -17,6 +17,6 @@ const all = {
 };
 /** For a board: { words: [table, bytes for the program, flash, bytes for files] }. The first one is what the Arduino IDE takes without a choice, the last one has the most room for the program. */
 export const schemesOf = board => Object.fromEntries(board.schemes.split(' ').map(name => { const [words, bytes, files, flash, table = name] = all[name]; return [words, [table, bytes, flash, files]]; }));
-/** The room for files with this choice: { bytes, fat: it is for FFat, and not for LittleFS and SPIFFS }. */
-export const filesOf = (board, scheme) => { const own = schemesOf(board), [table, , , bytes] = Object.hasOwn(own, scheme || '') ? own[scheme] : Object.values(own)[0]; return { bytes, fat: table.includes('fat') }; };
+/** The room with this choice: { bytes: for files, fat: that is for FFat, and not for LittleFS and SPIFFS, program: for the program, two: there is room for a second program, which comes over Wi-Fi }. */
+export const filesOf = (board, scheme) => { const own = schemesOf(board), [table, program, , bytes] = Object.hasOwn(own, scheme || '') ? own[scheme] : Object.values(own)[0]; return { bytes, fat: table.includes('fat'), program, two: !/^(no_ota|huge_app|max_app)/.test(table) }; };
 export const everyScheme = Object.values(all).map(([words]) => words);

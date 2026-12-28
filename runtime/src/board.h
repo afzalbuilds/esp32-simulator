@@ -9,6 +9,7 @@ struct Board {
   const char *name, *chip, *model;                  // "XIAO ESP32C3", "ESP32-C3", and the answer of ESP.getChipModel()
   int revision, cores, mhz[8], apb;                 // mhz: the usual speed first, 0 at the end. apb: MHz of the clock for the parts of the chip
   uint32_t flash, heap[4], psram[4], files;         // bytes. heap, psram: all of it, free, least free, the biggest piece. psram is 0 when the board has none, or when it is off. files: the part of the flash memory for files
+  uint32_t app; bool ota;                           // app: the most bytes for a program. ota: there are two places for a program, so a new one can come over Wi-Fi
   bool slowFlash;                                   // the program is read through two wires (DIO) and not through four (QIO)
   uint64_t gpio, readOnly, memoryPins, usbPins, high, outputs, open, up;   // a bit for each GPIO. high: before setup(), the ESP32 package leaves these pins with PWM at 100 %. outputs: it has made them outputs at HIGH. open: these pins can be read without pinMode(). 0: not known for this chip. up: they read HIGH then
   int numbers; int8_t gpios[32];                    // 0: a number in the sketch is a GPIO. On some boards it is the number of a pin: so many pins have one, and gpios has the GPIO of each

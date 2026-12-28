@@ -1,5 +1,4 @@
 {
-  "onlyReal": "the usual way has no firmware",
   "steps": [
     { "wait": "My own sketch runs in app0." },
     { "wait": "My page is ready.", "within": 10000 },
@@ -7,7 +6,7 @@
     { "visit": "/update", "upload": { "name": "new.bin", "firmware": "update" }, "has": "OK", "within": 40000 },
     { "wait": "The other firmware is complete." },
     { "wait": "The firmware runs in app1." },
-    { "hint": "The board runs another firmware now" },
+    { "hint": "The board runs another firmware now", "real": true },
     { "wait": "Ready", "within": 10000 },
     { "visit": "/update", "upload": { "name": "old.bin", "firmware": true }, "has": "OK", "within": 40000 },
     { "wait": "The new firmware is complete." },

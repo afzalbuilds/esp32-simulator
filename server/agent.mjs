@@ -150,7 +150,7 @@ const STEPS = `Look and wait:
 part, pin, lit, pixel and colors compare with is, above or below. Without them the value comes back in "values".
 {"lit":"oled1","area":[x,y,w,h]} points that are on · {"pixel":"tft1","at":[x,y]} · {"colors":"strip1","led":0} · {"file":"littlefs/log.txt","has":"text"} · {"phone":"text"} the phone shows this text
 Do something:
-{"press":"button1.pressed","for":150} press and let go, a key with "to":"5" · {"set":"dht1.celsius","to":30} · {"pulse":"pir1.motion"} · {"type":"on\\n"} into the Serial Monitor · {"visit":"/led?on=1","has":"text"} open the web page of the board (also "form":{}, "status":404) · {"socket":"/ws","send":"text","has":"text"}
+{"press":"button1.pressed","for":150} press and let go, a key with "to":"5" · {"set":"dht1.celsius","to":30} · {"pulse":"pir1.motion"} · {"type":"on\\n"} into the Serial Monitor · {"visit":"/led?on=1","has":"text"} open the web page of the board (also "form":{}, "status":404, and "upload":{"name":"a.bin","field":"update","firmware":true} the program of this project as a file) · {"ota":true} send the program to a sketch with ArduinoOTA (also "password") · {"socket":"/ws","send":"text","has":"text"}
 {"router":{"on":false}} the Wi-Fi (also "internet":false, "rssi":-85, "ssid", "password") · {"cut":"led1.anode"} take off the wires of a pin until the next start · {"restart":true} the EN button · {"erase":true} stop and delete the flash memory · {"baud":9600} speed of the Serial Monitor · {"phone":{"what":"connect","kind":"ble"}} also say, read, write, listen, disconnect; for Wi-Fi {"what":"join"} the own network of the board, {"what":"open","value":"http://esp32.local"}
 Break something, to see how the sketch deals with it:
 {"break":"dht1","how":"silent"} a part: silent (no answer), loose (comes and goes), stuck (keeps its value), noisy (jumps, "by":5) · {"break":"wifi","how":"off"} also drops (again and again), "no internet", slow ("by" milliseconds) · {"break":"power","how":"dip"} the board restarts, or low ("by":2.8 volts) · {"repair":"dht1"} or "all". With "for":2000 it repairs itself after that time
@@ -281,7 +281,7 @@ export const tools = {
         if (!await b.ready()) return { failed: true, data: { ...b.news(call), next: 'The board is still building. Call again.' } };
         steps.forEach((s, i) => checkStep(b, s, i + 1));
         // After something was done, only new text is an answer to it.
-        if (['press', 'set', 'pulse', 'type', 'visit', 'socket', 'router', 'cut', 'restart', 'erase', 'baud', 'break', 'repair'].some(k => k in steps[0])) b.from = b.end;
+        if (['press', 'set', 'pulse', 'type', 'visit', 'ota', 'socket', 'router', 'cut', 'restart', 'erase', 'baud', 'break', 'repair'].some(k => k in steps[0])) b.from = b.end;
         const began = b.end, values = [];
         let failed;
         try { await runSteps([b], steps, { read: (step, s, value) => { if (!('is' in s || 'above' in s || 'below' in s)) values.push({ step, value: typeof value === 'string' ? cut(call.mask(value), 3000) : value }); } }); }

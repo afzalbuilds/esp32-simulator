@@ -15,7 +15,7 @@ export class Radio {
   /** chip: x (its functions), give, say, hint, post (to the other thread), peek, buffer, flash, flush, until, later */
   constructor(chip) { Object.assign(this, chip, { symbols: {}, flows: new Map(), looked: 0, addresses: [], number: 0, network: null, before: new Set([80]) }); this.forget(); }
   /** What does not live longer than one start of the chip. */
-  forget() { Object.assign(this, { ports: new Set(), joined: false, channel: 1, home: 0, own: null, guest: '', visits: [], asks: [], joining: 0, ap: null, wanted: null, last: null, key: true, hurry: 0 }); }
+  forget() { Object.assign(this, { ports: new Set(), joined: false, channel: 1, home: 0, own: null, guest: '', visits: [], asks: [], datagrams: [], joining: 0, ap: null, wanted: null, last: null, key: true, hurry: 0 }); }
   start(router) {
     if (this.give(Buffer.from('ssid=router,psk=12345678'), (at, n) => this.x.chip_wifi(at, n))) this.say('H The emulated Wi-Fi did not start.');
     this.router(router);
@@ -33,6 +33,7 @@ export class Radio {
     else if (m.visit) this.visits.push({ ...m.visit, until: Date.now() + 15000 });
     else if (m.join) this.joining = Date.now() + 15000;
     else if (m.ask) this.asks.push(m.ask);
+    else if (m.datagram) this.datagrams.push(m.datagram);
     else if (m.frame) this.give(m.frame, (at, n) => this.x.chip_hear(m.channel, -45, at, n));
   }
   tell([kind, id, number = 0, data = Buffer.alloc(0)]) { return this.give(data, (at, n) => this.x.chip_net_event(kind, id, number, at, n)); }
@@ -56,6 +57,7 @@ export class Radio {
     for (const [id, list] of this.flows) this.move(id, list);
     if (this.visits.length) this.visitors();
     if (this.joining || this.asks.length) this.phone();
+    if (this.datagrams.length) this.neighbours();
     if (now - this.looked < 100 * MS && this.addresses.length) return;   // as soon as the radio is on, other boards may send something
     const at = this.x.chip_addresses(), b = this.buffer();
     this.addresses = [hex(b.subarray(at, at + 6)), hex(b.subarray(at + 6, at + 12))].filter(a => +`0x${a}`);
@@ -94,6 +96,11 @@ export class Radio {
       const home = this.enter();
       if (home) go(v, 1, home); else this.visits.push(v);
     }
+  }
+  /** Messages with UDP from other boards. */
+  neighbours() {
+    const list = this.datagrams.splice(0), home = this.joined && this.address();
+    if (home) for (const { port, address, from, data } of list) this.post({ told: this.give(Buffer.from(data), (at, n) => this.x.chip_net_tell(port, home, address.split('.').reduce((n, b) => n * 256 + +b, 0) >>> 0, from, at, n)), port, address, from });
   }
   /** The phone joins the own network of the board. Returns the address of the board there, or 0: it needs a moment. */
   enter() {

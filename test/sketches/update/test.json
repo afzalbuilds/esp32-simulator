@@ -1,5 +1,4 @@
 {
-  "onlyReal": "the usual way has no firmware",
   "steps": [
     { "wait": "The firmware runs in app0." },
     { "wait": "Ready", "within": 10000 },

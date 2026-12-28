@@ -75,7 +75,7 @@ export function openBridge(online, channel, elsewhere = () => null, cover = null
       if (board && kind !== 'tcp') return no('the other board has no encryption. Between boards, use http:// and WiFiClient');
       if (!board && !online()) return no('the board has no internet');
       const other = elsewhere(name, +port), options = { host: name, port: +port, ...other };
-      const remote = board ? dial(board, +port, board.from) : kind === 'tcp' ? net.connect(options) : tls.connect({ ...options, servername: net.isIP(name) ? undefined : name, minVersion: 'TLSv1.2', allowPartialTrustChain: true,
+      const remote = board?.local ? net.connect(board.local, '127.0.0.1') : board ? dial(board, +port, board.from) : kind === 'tcp' ? net.connect(options) : tls.connect({ ...options, servername: net.isIP(name) ? undefined : name, minVersion: 'TLSv1.2', allowPartialTrustChain: true,
         rejectUnauthorized: kind !== 'tls-insecure', ...(ca && ca !== '-' ? { ca: Buffer.from(ca, 'hex').toString() } : {}), ...(key ? { cert: Buffer.from(cert, 'hex').toString(), key: Buffer.from(key, 'hex').toString() } : {}), ...other });
       let ready = false, timer, answers;
       const limit = ms => { clearTimeout(timer); if (ms > 0 && ms < 2 ** 31) timer = setTimeout(() => remote.destroy(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' })), ms); };

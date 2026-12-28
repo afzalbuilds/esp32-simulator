@@ -18,6 +18,7 @@
 //                     R: it is ready, so the server says everything       z 1 seconds, z 0: deep sleep, only in real hardware mode
 //                     m name instance type:port:texts ...: MDNS.begin() and MDNS.addService(), m: MDNS.end(). texts: key, 0, value, 0 ... Q id mdns name, Q id mdns type s: questions about other boards
 //                     y flow data: real firmware sends a message to all in the network (mDNS). The answer has the same letter
+//                     d port address port data: a message with UDP to another board, or to all of them. The first port is that of the sketch
 //                     j address: the phone is in the own network of the board     g data: the answer of the DNS server in the sketch
 //                     v 1|0: the answer to v, the chip starts again, or it did not notice it. Only in real hardware mode
 //                     f: the flash memory has the new program and the new files. Only in real hardware mode
@@ -28,6 +29,7 @@
 //                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first. i: HIGH first
 //                     V number data: serial ports at pins               C port id: somebody wants to talk to a server of the sketch (sent as "c"). C port id address: it is another board, or the phone
 //                     j: the phone of the page joins the own network of the board      g data: it asks the DNS server in the sketch
+//                     d port address port group|- data: a message with UDP from another board. The first port is that of the sketch. d = address,address ...: all other boards, only for real hardware mode
 //                     M data side clk ws pdm dB hertz offset claps: a microphone with I2S, or with PDM. M data side: not any more
 //                     s cs,sck,name,gigabytes ...: memory cards, v: the voltage falls for a moment. Only for real hardware mode, see server/real/core.mjs
 // Data is always written in hex.
@@ -130,6 +132,7 @@ void boardLine(const char *line);
 void boardTick();
 void uartReceived(int number, const std::string &data);
 void visitor(int port, const std::string &id);
+void datagram(const char *line);                    // a message with UDP
 void phoneJoins();
 void phoneAsks(const std::string &question);        // the DNS server of the sketch
 
