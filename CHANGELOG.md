@@ -4,6 +4,18 @@
 
 - **New name: Tuts ESP32 Simulator.** The project was called "ESP32 Simulator" before. The old address on GitHub still leads here.
 
+**More boards: XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.**
+
+- Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).
+- Each board has the limits of its chip: the analog and touch pins, the number of cores and buses, the ways out of deep sleep, `Serial` over USB, and the light that is on at LOW. A sketch for another chip gets a message that says what to write.
+- Tests and AI agents can choose the board, too: `"model"` in `circuit.json` and in `test.json`.
+- The XIAO ESP32S3 Sense has its slot for a memory card. Its camera and its microphone are not simulated.
+- Four new examples, one for each new board.
+- The new boards work only in the usual way so far, not in real hardware mode. Nobody has compared them with a real board yet.
+- The settings of the board have a new box **About** with the most important facts. The faults for the voltage and the Wi-Fi moved into the box **Faults** next to it.
+- **Repaired:** a sketch that read only the temperature or only the humidity of a BME280 saw the first value forever. The same with a sketch that read only the turning of an MPU-6050.
+- The ESP32 has four hardware timers, 16 PWM channels and eight RMT channels. One more is now an error, as on the real board. Before, the simulator had as many as you wanted. A task for a core that the chip does not have stops the board, as on the real one.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

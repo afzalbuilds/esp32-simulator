@@ -11,7 +11,7 @@ It is recorded at 1920x1080 and often watched on a phone or in a small window. R
 ## Look
 - Own look: do not imitate another simulator. No logos of Arduino or Espressif.
 - One accent color for "running". Red only for errors. Color is never the only signal: an LED also shows "on" in its label.
-- Wires: red for 3V3 and VIN, black for GND, other colors for signals. A wire must not hide a pin label.
+- Wires: red for 3V3, VIN and 5V, black for GND, other colors for signals. A wire must not hide a pin label.
 - No motion that does not carry meaning. Respect `prefers-reduced-motion`.
 
 ## Behaviour

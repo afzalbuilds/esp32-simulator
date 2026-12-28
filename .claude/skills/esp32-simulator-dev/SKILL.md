@@ -1,6 +1,6 @@
 ---
 name: esp32-simulator-dev
-description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual ESP32 DevKit V1 with parts in the browser. Use it before writing or changing anything in this repository, such as adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
+description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual board (ESP32 DevKit V1 or a XIAO) with parts in the browser. Use it before writing or changing anything in this repository, such as adding a board, adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
 license: MIT
 ---
 
@@ -30,6 +30,7 @@ This usual way is **not** an emulator: the machine code is not ESP32 code. Say s
 | `runtime/` | C++ headers and sources that replace the ESP32 core. `runtime/compat/<library>.h` is read before the files of that library, for the few that need help |
 | `server/real/` | Real hardware mode: installation, firmware, the emulated chip, and its own models of sensors, memory card and phone. `docs/REAL-HARDWARE.md` lists the files |
 | `parts/` | One file per part: electrical model and drawing together |
+| `parts/boards/` | One file of data per board. `chips.mjs` has what the chips can do, `index.mjs` explains each field, `change.mjs` moves the wires to another board |
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
 | `server/faults.mjs`, `inputs.mjs` | Faults on purpose: what can break and how, and what a hand can set. The steps, the page and AI agents use them |
 | `server/testing.mjs`, `action.yml` | The command `--test` with its reports, and the GitHub Action around it. See `docs/TESTING.md` |
@@ -83,6 +84,15 @@ A green test shows that the logic works. It does not show that a wire ends on th
 5. The files in `parts/` also run in the browser. No `Buffer` and no Node module at the top level.
 6. Everything the user can operate needs a mouse action, a keyboard action and an `aria-label`.
 7. Add an example and a row in `docs/PARTS.md`.
+
+### Add a board
+
+1. Copy the closest file in `parts/boards/` and add it to the list in `index.mjs`. The comment there explains each field. A new chip also needs a row in `chips.mjs` and its part in `runtime/include/sdkconfig.h`. `test/boards.test.mjs` compares the two.
+2. Take the pins from the pin map of the maker, and compare them with the ESP32 package. Take what the chip can do from Espressif's documents. Never from memory. Write the addresses into the file.
+3. Give the pins the names printed on the board, at their real places. Draw it yourself, without logos.
+4. The runtime is compiled once for all boards. It asks `board` (`runtime/src/board.h`) for the numbers. No `#if` for a chip around a virtual function or a member of a class: the sketch and the runtime would not fit together.
+5. Add an example, the board to `test/sketches/boards/test.json`, and its rows in `docs/BOARDS.md`. Compile the example with `npm run check-real`.
+6. Say in `docs/BOARDS.md` what is not exact, and that nobody compared it with a real board, until somebody did.
 
 ### Add an Arduino or ESP32 function
 

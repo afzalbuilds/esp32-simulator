@@ -5,7 +5,8 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 ![A door lock with a code: the sketch, a keypad, the board, a servo motor and the Serial Monitor](docs/screenshot.png)
 
 - Write a sketch, press **Start**, and watch the parts react.
-- **53 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **51 examples** show how to use them.
+- **Five boards:** the ESP32 DevKit V1, and the small boards XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6. [See them all](docs/BOARDS.md).
+- **53 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **55 examples** show how to use them.
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
@@ -78,8 +79,9 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Internet | Wi-Fi · Encrypted login (is refused) · Weather from the internet · Clock from the internet · A web page on the board · A network of its own · Arduino Cloud |
 | Bluetooth and two boards | Bluetooth Serial · Bluetooth LE thermometer · Two boards talk · Two boards with ESP-NOW |
 | Inside of the board | Settings that stay · Files on the board · Data logger · Deep sleep · Watchdog · Two tasks at once · When things break |
+| Small boards | XIAO ESP32C3: doorbell · XIAO ESP32S3: touch lamp · XIAO ESP32S3 Sense: logger · XIAO ESP32C6: weather display |
 
-All parts are listed in [docs/PARTS.md](docs/PARTS.md).
+All parts are listed in [docs/PARTS.md](docs/PARTS.md), and all boards in [docs/BOARDS.md](docs/BOARDS.md).
 
 ## Is it safe?
 
@@ -109,4 +111,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). [DECISION.md](DECISION.md) explains why 
 
 [MIT](LICENSE). You may use it for free, also in paid courses and videos. The Arduino libraries have their own licenses, see [THIRD-PARTY.md](THIRD-PARTY.md).
 
-This project is not made or supported by Arduino or Espressif. Arduino® is a trademark of Arduino SA. ESP32 is a trademark of Espressif Systems.
+This project is not made or supported by Arduino, Espressif or Seeed Studio. Arduino® is a trademark of Arduino SA. ESP32 is a trademark of Espressif Systems. XIAO is the name of a family of boards by Seeed Studio. We use these names only to say which board is meant.

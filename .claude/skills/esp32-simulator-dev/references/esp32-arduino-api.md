@@ -10,6 +10,8 @@ Sources: [Espressif's Arduino-ESP32 documentation](https://github.com/espressif/
 - Types
 - Saved settings, reset and watchdog
 
+The other boards and chips are in `parts/boards/`. Only facts of the usual board are here.
+
 ## Board: DOIT ESP32 DEVKIT V1
 
 FQBN `esp32:esp32:esp32doit-devkit-v1`, defines `ARDUINO_ESP32_DEV` and `ARDUINO_ARCH_ESP32`. `LED_BUILTIN` is GPIO 2. I2C is SDA 21 and SCL 22. SPI is SCK 18, MISO 19, MOSI 23, SS 5. Serial is TX 1 and RX 3.

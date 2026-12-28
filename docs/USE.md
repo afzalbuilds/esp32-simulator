@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 51 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 55 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 ## Your own circuit
 
@@ -36,6 +36,12 @@ The colors of the pins show what happens: red is HIGH, gray is LOW, orange is PW
 | Use a part without a mouse | Go to it with the Tab key, then use the arrow keys or the space bar |
 
 On a Mac, use Command instead of Ctrl.
+
+## Another board
+
+The usual board is the ESP32 DevKit V1. Do you have a small **XIAO** board? Press **Add part** and choose it at the top of the list. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
+
+[BOARDS.md](BOARDS.md) has the pins of all boards, and the surprises that a sketch for another ESP32 can bring.
 
 ## Your own sketch
 
@@ -191,8 +197,8 @@ The first time, it needs a big download. The page shows how big it is, and asks 
 | To do this | Do that |
 |---|---|
 | Start and stop | Ctrl+Enter |
-| Restart the board | Press **EN** on the board, or **Restart** |
-| Use the button on the board | Hold **BOOT**. It pulls GPIO 0 to LOW |
+| Restart the board | Press **EN** on the board (**R** on a XIAO), or **Restart** |
+| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
 | Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash** |
 | Get more room for a big sketch, only in real hardware mode | Click the board, then choose a **Partition Scheme** |

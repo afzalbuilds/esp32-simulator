@@ -9,7 +9,8 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Topic | What you can use |
 |---|---|
 | The language | Everything of Arduino C++: `String`, `Serial.printf`, your own files, `Ticker`, timers, interrupts |
-| Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
+| Boards | The ESP32 DevKit V1 and four small XIAO boards, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6. See [BOARDS.md](BOARDS.md), also for what is not exact there |
+| Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Parts | 53 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
@@ -24,19 +25,19 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 51 examples for these things.
+There are 55 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 51 examples also compile with the original tools for the real ESP32 (core 3.3.7), without an error.
+- All 55 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
 ### Not tested yet
 
 - **A Windows or Linux computer at home.** The tests on GitHub's computers do not show what a virus scanner does with a freshly built sketch
-- The examples of the simulator next to the same circuit on a real board, one by one
+- The examples of the simulator next to the same circuit on a real board, one by one. No XIAO board was compared with a real one
 - Windows 10, and Linux systems other than Ubuntu and Debian
 - Safari and Firefox
 - Windows 11 with **Smart App Control** switched on. It blocks programs without a signature, and a freshly built sketch has none. Use [Docker](DOCKER.md) there: the sketches then run inside of the container
@@ -80,8 +81,8 @@ You then see an error of the compiler, not a sketch that does strange things.
 ## Does not work
 
 - **MicroPython.** The simulator only runs Arduino sketches in C++
-- **Other boards**, for example ESP32-S3, ESP32-C3 or Arduino Uno. The board here is an ESP32 DevKit V1 with 30 pins
-- Camera, I2S sound, Ethernet, USB, Matter, Zigbee
+- **Boards that are not in [the list](BOARDS.md)**, for example Arduino Uno or ESP32-S2
+- Camera, I2S sound, Ethernet, a USB keyboard or mouse, Matter, Zigbee
 - Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` works too
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
 - Counting the board's own pulses: the pulse counter only counts pulses that come from a part
@@ -98,22 +99,22 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 
 | Topic | Here | Real board |
 |---|---|---|
-| Speed | The sketch runs as fast as your computer, but a `loop()` that switches no pin runs at most about 8000 times per second | 240 MHz, a short `loop()` runs much more often |
-| Memory | As much as your computer has. `ESP.getFreeHeap()` gives an invented number | About 300 KB. Big sketches can fail there |
+| Speed | The sketch runs as fast as your computer, but a `loop()` that switches no pin runs at most about 8000 times per second | 160 or 240 MHz, a short `loop()` runs much more often |
+| Memory | As much as your computer has. `ESP.getFreeHeap()` gives an invented number | 300 to 400 KB. Big sketches can fail there |
 | Size of the sketch | No limit | About 1.3 MB with the usual setting. Wi-Fi together with Bluetooth needs **Huge APP** in the menu **Tools > Partition Scheme** |
 | Exact timing | Not exact below about one millisecond. Pulses for the parts of this simulator are exact | Exact to microseconds |
-| Tasks | All tasks run at the same time, on the cores of your computer. The priority changes nothing. A deleted or suspended task stops when it waits, reads or writes the next time | Two cores. The task with the higher priority goes first |
+| Tasks | All tasks run at the same time, on the cores of your computer. The priority changes nothing. A deleted or suspended task stops when it waits, reads or writes the next time | Two cores, or one on the C3 and the C6. The task with the higher priority goes first |
 | Stack of a task | Always big enough | Too small a number is a crash |
 | A pin that switches very fast | The page draws about 30 pictures a second and shows the average, so an LED is weaker. In a `loop()` without any delay the brightness is only an estimate | The eye sees the average too |
 | Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V |
-| Touch pins | About 70 without a finger, about 12 with a finger | The numbers depend on your wires and on the version of the ESP32 core. Newer versions give much bigger numbers. Print them first, then choose your limit |
+| Touch pins | ESP32: about 78 without a finger, about 12 with a finger. S3: about 30,000, and about 130,000 with a finger | The numbers depend on your wires and on the version of the ESP32 core. Newer versions give much bigger numbers. Print them first, then choose your limit |
 | Electricity | The page calculates voltage and current and tells you about usual mistakes. Nothing breaks, and nothing gets hot | A wrong wire can destroy a part. Check the voltages, for example of a 5 V sensor at a pin for 3.3 V |
 | Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |
 | Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
 | Wi-Fi | One simulated router, 2.4 GHz | Your router |
 | The web page of the board | The address is `localhost` with a number, for example `http://localhost:8080`. The sketch does not notice it. For that, the simulator adds one line of JavaScript to the page, which leads the addresses of the board to this door | The address that the board prints, for example `http://192.168.1.50` |
 | Router without internet | Each connection fails after seven seconds. `loop()` waits so long | The same, but it can also take much longer. It depends on your router |
-| ADC2 pins (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
+| ADC2 pins of the ESP32 (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
 | `HTTPClient` | Keeps no cookies | Can keep cookies |
 | Files | The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
 | Deep sleep | Outputs switch off. `gpio_hold_en` does not hold them | Can hold them |

@@ -4,11 +4,12 @@ An AI agent, such as Claude Code, Codex or Cursor, can use the simulator by itse
 
 This works with **MCP** (Model Context Protocol), a common language between agents and tools. The program that you use for the agent is called the **client**.
 
-Four things that you can ask for:
+Five things that you can ask for:
 
 - *"Make a project for the ESP32: a DHT22 sensor and an OLED display that shows the temperature. Above 30 degrees a red LED blinks. Test it in the simulator."*
 - *"My project `door-lock` restarts when I press the star key. Find out why."*
 - *"Write a test for my project `weather`, also for a wrong Wi-Fi password."*
+- *"Change my project `door-lock` for the small board XIAO ESP32C3, and test it again."*
 - *"What does my project `weather` do when the sensor breaks or the Wi-Fi goes away? Test it, and make the sketch better."*
 
 ## Connect it
@@ -163,7 +164,7 @@ The projects of the agent are normal projects. You find them in the page under *
 | `list_projects` | Lists the examples and your projects, also by a word such as "oled" |
 | `read_project` | Shows the files of a project |
 | `write_project` | Makes a project or changes one: the sketch, the circuit, the test |
-| `describe_parts` | Tells how a part is wired, what can be set, and shows a tested example |
+| `describe_parts` | Tells how a part is wired, what can be set, and shows a tested example. For `board`, it lists [the boards](BOARDS.md) with their pins |
 | `check_project` | Checks the wires and compiles the sketch, with file and line of each error |
 | `start_board` | Builds a project and runs it |
 | `run_steps` | Waits for a text, presses a button, sets a sensor, looks at a pin or a light, changes the Wi-Fi, breaks a part on purpose, opens a web page of the board, and more |

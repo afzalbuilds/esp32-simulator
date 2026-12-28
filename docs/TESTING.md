@@ -66,6 +66,29 @@ Each test gets a name. Each one starts with a new board: the flash memory and th
 }
 ```
 
+### On another board
+
+A test uses the board of the project. With `"model"`, it takes [another one](BOARDS.md), and the wires go to the pins of that board. So one sketch can be tested on several boards:
+
+```json
+{
+  "tests": [
+    { "name": "on the DevKit", "steps": [{ "wait": "Ready" }] },
+    { "name": "on the small board", "model": "XIAO ESP32C3", "steps": [{ "wait": "Ready" }] }
+  ]
+}
+```
+
+The sketch must know the pins of both boards. The page shows them when you change the board there. In the sketch, `#if CONFIG_IDF_TARGET_ESP32C3` is only true for the chip ESP32-C3:
+
+```cpp
+#if CONFIG_IDF_TARGET_ESP32C3
+const int BUTTON = D3;
+#else
+const int BUTTON = 18;
+#endif
+```
+
 ## All steps
 
 The steps run one after the other. When a step fails, the test ends. A step waits until it is true: for a text at most 4 seconds, for a value 0.4 seconds. `"within": 10000` makes that longer. All times are in milliseconds.
@@ -135,7 +158,7 @@ The examples have a `test.json` for every part of the simulator. They are a good
 - `{ "repair": "all" }` ends all faults.
 - The faults always come in the same rhythm. So a test that passed once also passes the next time.
 
-**In the page** you find the same faults: click on a part and choose a **Fault**. For the voltage and the Wi-Fi, click on the board.
+**In the page** you find the same faults: click on a part and choose a **Fault**. For the voltage and the Wi-Fi, click on the board and open **Faults**.
 
 The example **When things break** (`51-when-things-break`) shows a sketch that lives through a broken sensor, a lost Wi-Fi and a weak battery, with three tests.
 
