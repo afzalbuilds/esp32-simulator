@@ -85,8 +85,8 @@ test('two simulators do not install at the same time', async () => {
   assert.ok(!existsSync(path));
 });
 test('Windows does not open files with very long paths', () => {
-  assert.ok(roomy('C:\\Users\\Somebody\\Downloads\\esp32-simulator-main\\engine\\arduino', 'win32'));
-  assert.ok(!roomy('C:\\Users\\Firstname Lastname\\Downloads\\esp32-simulator-main\\esp32-simulator-main\\engine\\arduino', 'win32'));
+  assert.ok(roomy('C:\\Users\\Somebody\\Downloads\\tuts-esp32-simulator-main\\engine\\arduino', 'win32'));
+  assert.ok(!roomy('C:\\Users\\Firstname Lastname\\Downloads\\tuts-esp32-simulator-main\\tuts-esp32-simulator-main\\engine\\arduino', 'win32'));
   assert.ok(roomy(`/${'long/'.repeat(100)}`, 'linux'));
 });
 test('one file out of an archive', () => {

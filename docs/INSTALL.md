@@ -246,7 +246,7 @@ node simulator.mjs --install real
 
 Copy the folder `projects` to another place if you want to keep your work. Then delete the folder of the simulator. Your keys are in it too, in `secrets`, so also empty the trash.
 
-Did you use real hardware mode on Windows? Then there can also be a folder `esp32-simulator` in `AppData\Local`. Delete it too.
+Did you use real hardware mode on Windows? Then there can also be a folder `tuts-esp32-simulator` in `AppData\Local`. Delete it too.
 
 Remove the two programs only if you do not need them for something else. Windows:
 

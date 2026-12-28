@@ -16,7 +16,7 @@ import { readZip } from '../zip.mjs';
 const list = JSON.parse(readFileSync(new URL('./downloads.json', import.meta.url))), windows = process.platform === 'win32', exe = windows ? '.exe' : '';
 export const engine = process.env.SIMULATOR_ENGINE || join(home, 'engine');   // the downloads. The folder can be moved to a newer copy of the simulator
 /** The usual place of this system for files that a program can make again. */
-const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: process.env.LOCALAPPDATA }[process.platform] || join(homedir(), '.cache'), 'esp32-simulator');
+const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: process.env.LOCALAPPDATA }[process.platform] || join(homedir(), '.cache'), 'tuts-esp32-simulator');
 /** Windows allows 259 characters for a path, and the compiler opens files that are 168 characters below its Arduino folder. */
 export const roomy = (folder, platform = process.platform) => platform !== 'win32' || folder.length <= 90;
 /** A small Arduino folder of its own, so that nothing changes in the one of the Arduino IDE. */
