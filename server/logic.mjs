@@ -12,14 +12,14 @@
 //   colors(p, data, api)              a chain of NeoPixels at the pin din. Returns the colors for the next one, at dout
 //   tick(p, api)                      about 20 times a second
 //   onInput(p, key, api)              the user changed p.input[key]
-// The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), hint(text), changed(), uart(bytes),
+// The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), exact (true: it is the time of a chip, false: of a busy computer), hint(text), changed(), uart(bytes),
 // pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before
 import { performance } from 'node:perf_hooks';
 import { gpioOf } from '../parts/boards/index.mjs';
 import { parts, pinsOf } from '../parts/index.mjs';
 
 export class Logic {
-  /** board: { send(line), level(gpio, level), changed(), hint(text), ports } */
+  /** board: { send(line), level(gpio, level), changed(), hint(text), ports, exact() } */
   constructor(circuit, board) {
     this.circuit = circuit; this.board = board; this.time = 0;
     this.nets = new Map();
@@ -43,7 +43,7 @@ export class Logic {
         level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), show: () => board.show(),
         uart: bytes => this.fromUart(c, bytes), pulses: rows => { const all = Object.entries(rows).flatMap(([pin, times]) => (net[pin]?.gpios || []).map(n => [n, ...times].join(' '))); if (all.length) board.send(`I ${all.join(';')}`); }
       };
-      Object.defineProperty(c.api, 'time', { get: () => this.time });
+      Object.defineProperties(c.api, { time: { get: () => this.time }, exact: { get: () => !!board.exact?.() } });
       p.mem.out ||= {};
     }
     const rest = circuit.atRest();

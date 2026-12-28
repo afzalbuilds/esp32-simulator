@@ -33,7 +33,7 @@ export const ds18b20 = {
 
 /** Two legs, and a resistance that depends on something. */
 const resistive = ({ type, label, face, key, start, range, ohms, value }) => ({
-  type, label, group: 'Sensors', size: [196, 118], pins: row({ a: '', b: '' }, 'bottom', 24, 112, 40), props: {}, input: { [key]: start },
+  type, label, group: 'Sensors', size: [196, 118], pins: row({ a: '', b: '' }, 'bottom', 24, 112, 40), analog: ['a', 'b'], props: {}, input: { [key]: start },
   solve(c, p) { c.resistor('a', 'b', ohms(p.input[key])); },
   measure: () => ({}), view: () => ({}),
   draw: () => `${legs(row({ a: '', b: '' }, 'bottom', 24, 112, 40), 60)}<g transform="translate(-31 4)">${face}</g>${slider(key, { ...range, x: 90, y: 66, w: 92, label })}${text(136, 40, '', { class: 'part-text strong', id: 'value' })}`,
@@ -50,7 +50,7 @@ export const ntc = resistive({ type: 'ntc', label: 'Thermistor 10 kΩ (NTC)', ke
 
 /** Boards with an analog output (AO), and a digital one (DO) that changes at a limit. Its small screw is the setting "Limit". */
 const board = ({ type, label, color, face, start, least, volts, over, value, name }) => ({
-  type, label, group: 'Sensors', size: [210, 156], pins: row({ vcc: 'VCC', gnd: 'GND', do: 'DO', ao: 'AO' }, 'bottom', 45, 148, 40),
+  type, label, group: 'Sensors', size: [210, 156], pins: row({ vcc: 'VCC', gnd: 'GND', do: 'DO', ao: 'AO' }, 'bottom', 45, 148, 40), analog: ['ao'],
   props: { limit: { label: 'Limit in %', value: 50 } }, input: { value: start },
   solve(c, p) { c.resistor('vcc', 'gnd', least > 4 ? 40 : 1500); if (p.mem.on) { c.source('ao', 'gnd', volts(p.input.value) * p.mem.volts, 2000); c.source('do', 'gnd', over(p.input.value, p.props.limit) ? 0 : p.mem.volts, 2000); } },
   after: (c, p) => power(c, p, least),
@@ -66,16 +66,20 @@ export const gas = board({ type: 'gas', label: 'Gas and smoke sensor (MQ-2)', co
   volts: v => 0.04 + 0.6 * (v / 100) ** 0.6, over: (v, limit) => v > limit, value: v => `Gas ${v} %`,
   face: '<circle cx="54" cy="46" r="34" fill="#c5ccce"/><circle cx="54" cy="46" r="25" fill="#9aa5a8"/><path d="M34 34l40 24M34 58l40-24M54 22v48M30 46h48" stroke="#6c787c" stroke-width="2"/>' });
 
-/** A scale: a bar of metal that bends a little, and the chip HX711 that measures it. 24 clocks bring the 24 bits of one value. */
+/** A scale: a bar of metal that bends a little, and the chip HX711 that measures it. 24 clocks bring the 24 bits of one value. The chip sleeps while
+ *  its clock stays HIGH for more than 60 microseconds. After that, and after power on, the first value needs 400 ms, and DT is HIGH until then.
+ *  A busy computer can make a short pulse of the sketch longer. So in the usual way only 50 ms are a sleep. */
 const hxPins = row({ gnd: 'GND', dt: 'DT', sck: 'SCK', vcc: 'VCC' }, 'left', 8, 34, 28);
 export const hx711 = {
   type: 'hx711', label: 'Scale (load cell with HX711)', group: 'Sensors', size: [300, 158], pins: hxPins,
   props: { counts: { label: 'Counts for 1 g', value: 420 }, zero: { label: 'Counts when empty', value: 8000 } }, input: { grams: 0 },
   solve(c, p) { c.resistor('vcc', 'gnd', 2200); if (p.mem.out?.dt != null) c.source('dt', 'gnd', p.mem.out.dt ? p.mem.volts : 0, 100); },
-  after: (c, p) => power(c, p, 2.7),
+  after(c, p) { const changed = power(c, p, 2.7); if (changed && p.mem.on) { p.mem.out = { dt: 1 }; p.mem.next = Date.now() + 400; } return changed; },
   listens: ['sck'], outputs: ['dt'],
   edge(p, pin, level, api) {
     const m = p.mem;
+    if (level === 1) m.high = api.time;
+    else if (m.on && api.time - m.high > (api.exact ? 60 : 50000)) { m.ready = false; m.next = Date.now() + 400; api.out('dt', 1); }
     if (!m.on || level !== 1 || !m.ready) return;
     if (m.left > 0) { m.left--; api.out('dt', m.raw >> m.left & 1); } else { m.ready = false; m.next = Date.now() + 100; api.out('dt', 1); }
   },

@@ -73,7 +73,7 @@ export class Session extends EventEmitter {
     this.changed();
   }
   connectLogic() {
-    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), show: () => this.show(), ports: () => this.uarts.values(),
+    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), show: () => this.show(), ports: () => this.uarts.values(), exact: () => this.real,
       level: (n, level) => { if (this.sent[n]?.level !== level) { this.toSketch(`D ${n} ${level}`); this.sent[n] = { ...this.sent[n], level }; } } });
     if (this.child) this.tellExact();
   }

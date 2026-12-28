@@ -1,0 +1,7 @@
+{
+  "libraries": ["HX711"],
+  "tests": [
+    { "name": "ESP32 DevKit V1", "steps": [{ "wait": "First 500 g" }, { "wait": "Again 500 g" }, { "never": "Again 1", "for": 2000 }] },
+    { "name": "XIAO ESP32C6, where the clock pin is HIGH before the sketch begins", "model": "XIAO ESP32C6", "steps": [{ "wait": "First 500 g" }, { "wait": "Again 500 g" }, { "never": "Again 1", "for": 2000 }] }
+  ]
+}
