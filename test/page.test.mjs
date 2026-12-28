@@ -115,6 +115,18 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.open('54-xiao-esp32s3-sense'); await page.click('#tab-files'); await page.until(`document.querySelector('[data-place="sd-board-card"] h3')?.textContent.includes('on the board')`); await page.click('#tab-serial');
   });
 
+  await t.test('the list of parts and the facts of every board fit into the smallest window', async () => {
+    await page.width(1280, 720); await page.open('02-button');
+    const fits = async (box, what) => { const r = await page.js(`(() => { const r = document.querySelector('${box}').getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, high: r.height }; })()`); assert.ok(r.left >= 0 && r.right >= 0 && r.bottom >= 0 && r.high > 50, `${what}: ${JSON.stringify(r)}`); };
+    await page.click('#add'); await fits('#parts', 'the list of parts');
+    assert.deepEqual(await page.js(`[...document.querySelectorAll('#part-list h3')].map(h => h.textContent).filter(t => t.startsWith('Board'))`), ['Board: many makers', 'Board: Espressif', 'Board: Seeed Studio']);
+    // The last part of the list can be reached with the wheel of the mouse.
+    await page.wheel('#part-box', 3000); await page.until(`(() => { const b = [...document.querySelectorAll('#part-list button')].map(e => [e, e.getBoundingClientRect()]).sort((x, y) => y[1].bottom - x[1].bottom)[0], r = b[1]; return document.elementFromPoint(r.x + 10, r.y + r.height / 2) === b[0]; })()`);
+    await page.type('s3-devkit'); await page.key('Enter'); await page.until(`document.querySelector('[data-part=board]').textContent.includes('S3 DevKitC-1')`);
+    await page.click('[data-part=board] .board-name'); const names = await page.js(`[...document.querySelectorAll('[data-prop=model] option')].map(o => o.textContent)`); assert.ok(names.length > 10);
+    for (const name of names) { await takeBoard(name); await page.until(`document.querySelector('#inspector .facts h3')?.textContent === '${name}'`); await page.js(`document.querySelector('#inspector .facts').closest('details').open = true`); await fits('#inspector .facts', name); }
+  });
+
   await t.test('pulling a wire or a part works, and marks no text', async () => {
     await page.width(1512, 787); await page.open('01-blink');
     const wires = () => page.js(`document.querySelectorAll('#layer-wires [data-wire]').length`), before = await wires();

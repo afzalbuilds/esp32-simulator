@@ -1,5 +1,5 @@
 import { changeBoard, changeInWords } from '/parts/boards/change.mjs';
-import { boardOf, factsOf, notReal } from '/parts/boards/index.mjs';
+import { boardOf, factsOf, makers, notReal } from '/parts/boards/index.mjs';
 import { schemesOf } from '/parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
@@ -169,10 +169,10 @@ function inspect() {
   const box = $('#inspector'), it = selected?.part && items.get(selected.part);
   for (const e of svg.querySelectorAll('.part')) e.classList.toggle('selected', e.dataset.part === selected?.part);
   if (it?.part.type === 'board') {
-    const board = boardOf(it.part), choice = (key, now, options = parts.board.props[key].options) => { const { label } = parts.board.props[key]; return `<label>${esc(label)}<select data-prop="${key}">${options.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`; };
+    const board = boardOf(it.part), list = (names, now) => names.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join(''), choice = (key, inside) => `<label>${esc(parts.board.props[key].label)}<select data-prop="${key}">${inside}</select></label>`;
     const erase = '<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>';
     const box_ = (name, inside, kind = '') => `<details class="menu" name="board"><summary>${name}</summary><div class="drop ${kind}">${inside}</div></details>`;
-    box.innerHTML = `${choice('model', board.name)}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() ? box_('Flash memory', choice('scheme', it.part.props.scheme, Object.keys(schemesOf(board))) + erase, 'flash') : erase}`
+    box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() ? box_('Flash memory', choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme)) + erase, 'flash') : erase}`
       + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}`, 'faults');
   } else if (it) {
     const kind = parts[it.part.type];
@@ -351,7 +351,7 @@ document.addEventListener('keydown', e => {
 
 // ---------- parts menu ----------
 const groups = Map.groupBy(Object.values(parts).filter(p => p.group), p => p.group);
-$('#part-list').innerHTML = `<div><h3>Board</h3>${parts.board.props.model.options.map(m => `<button data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>` + [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('');
+$('#part-list').innerHTML = [...makers].map(([maker, all]) => `<div><h3>Board: ${esc(maker)}</h3>${all.map(m => `<button data-model="${esc(m)}">${esc(m)}</button>`).join('')}</div>`).join('') + [...groups].map(([g, list]) => `<div><h3>${esc(g)}</h3>${list.map(p => `<button data-type="${p.type}">${esc(p.label)}</button>`).join('')}</div>`).join('');
 /** A button that opens a small window below it. */
 function drop(button, box, opened = () => {}) {
   const set = open => { box.hidden = !open; button.setAttribute('aria-expanded', open); if (open) opened(); };
