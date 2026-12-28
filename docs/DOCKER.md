@@ -10,7 +10,7 @@ This is the easiest way on Windows and Linux. It also works when Windows blocks 
 2. Open a terminal and run this command. It is one line:
 
    ```bash
-   docker run -d --name tuts-esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v tuts-esp32-simulator:/data afzalbuilds/tuts-esp32-simulator
+   docker run -d --name tuts-esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v tuts-esp32-simulator:/data mafzal9/tuts-esp32-simulator
    ```
 
 3. Open <http://localhost:8032> in your browser.
@@ -51,7 +51,7 @@ One command tests all projects in the folder where you are, without a page. **[T
 Your projects stay, because they are not in the container but in `tuts-esp32-simulator:/data`.
 
 ```bash
-docker pull afzalbuilds/tuts-esp32-simulator
+docker pull mafzal9/tuts-esp32-simulator
 ```
 
 ```bash
@@ -121,7 +121,7 @@ The simulator compiles and runs programs. Somebody who can open the page can run
 Do you want to open it from another device, in a network that you trust? Then say which name or address may be used, for example for a computer with the address `192.168.1.20`:
 
 ```bash
-docker run -d --name tuts-esp32-simulator -p 8032:8032 -p 8080-8089:8080-8089 -e SIMULATOR_NAMES=192.168.1.20 -v tuts-esp32-simulator:/data afzalbuilds/tuts-esp32-simulator
+docker run -d --name tuts-esp32-simulator -p 8032:8032 -p 8080-8089:8080-8089 -e SIMULATOR_NAMES=192.168.1.20 -v tuts-esp32-simulator:/data mafzal9/tuts-esp32-simulator
 ```
 
 Then open `http://192.168.1.20:8032` there. Everybody in this network can do the same.
@@ -131,7 +131,7 @@ Then open `http://192.168.1.20:8032` there. Everybody in this network can do the
 This command builds all examples in a new container, presses their buttons and checks what they do. At the end it says `Everything that ran passed.` A few tests are left out: they need the internet, Chrome, or a library that is not in the image.
 
 ```bash
-docker run --rm afzalbuilds/tuts-esp32-simulator node test/run.mjs --offline
+docker run --rm mafzal9/tuts-esp32-simulator node test/run.mjs --offline
 ```
 
 ## Make the image yourself
@@ -139,7 +139,7 @@ docker run --rm afzalbuilds/tuts-esp32-simulator node test/run.mjs --offline
 In the folder of the simulator:
 
 ```bash
-docker build -t afzalbuilds/tuts-esp32-simulator .
+docker build -t mafzal9/tuts-esp32-simulator .
 ```
 
 It downloads Debian, Node.js, the compiler and the libraries, and compiles all examples once. That needs a few minutes.
@@ -161,7 +161,7 @@ docker rm -f tuts-esp32-simulator
 ```
 
 ```bash
-docker rmi afzalbuilds/tuts-esp32-simulator
+docker rmi mafzal9/tuts-esp32-simulator
 ```
 
 The next command deletes **your projects and keys** too. It cannot be undone:
