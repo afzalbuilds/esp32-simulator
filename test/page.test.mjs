@@ -273,11 +273,11 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     for (const font of Object.keys(fonts)) for (const width of [1280, 1366, 1512, 1920]) {
       await write(font); await page.width(width, 720);
       const r = await page.js(`(() => {
-        const word = document.querySelector('#status span'), all = {}, save = new Set(), at = e => e.getBoundingClientRect(), before = word.textContent;
-        for (const t of ['Stopped', 'Building… 100 s', 'Upload…', 'Deep sleep']) { word.textContent = t; all[t] = Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('header > *, header .run > *')].filter(e => e.getClientRects().length).map(e => at(e).right)); save.add(Math.round(at(document.querySelector('#save')).left)); }
-        word.textContent = before; return { all, save: save.size, high: document.querySelector('header').scrollHeight, bar: document.querySelector('header').clientHeight };
+        const word = document.querySelector('#status span'), all = {}, save = new Set(), tall = new Set(), at = e => e.getBoundingClientRect(), before = word.textContent;
+        for (const t of ['Stopped', 'Building… 100 s', 'Upload…', 'Deep sleep']) { word.textContent = t; all[t] = Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('header > *, header .run > *')].filter(e => e.getClientRects().length).map(e => at(e).right)); save.add(Math.round(at(document.querySelector('#save')).left)); for (const b of ['#save', '#more', '#port']) tall.add(Math.round(at(document.querySelector(b)).height)); }
+        word.textContent = before; return { all, save: save.size, tall: [...tall], high: document.querySelector('header').scrollHeight, bar: document.querySelector('header').clientHeight };
       })()`);
-      assert.ok(Object.values(r.all).every(x => x <= width) && r.high <= r.bar && (font === 'wide font' || r.save === 1), `the header does not fit, or something moves, ${font}, ${width}: ${JSON.stringify(r)}`);
+      assert.ok(Object.values(r.all).every(x => x <= width) && r.high <= r.bar && r.tall.every(h => h < 45) && (font === 'wide font' || r.save === 1), `the header does not fit, a button has two lines, or something moves, ${font}, ${width}: ${JSON.stringify(r)}`);
       await page.click('#port'); await page.until(`document.querySelector('#port-window').open && !!document.querySelector('#port-ide').textContent`);
       assert.ok(await page.js(`(() => { const r = document.querySelector('#port-window').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })()`), `the window does not fit, ${font}, ${width}`);
       await page.key('Escape'); await page.until(`!document.querySelector('#port-window').open`);

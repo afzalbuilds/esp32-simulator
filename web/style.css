@@ -23,7 +23,7 @@ input[type=range] { accent-color: var(--ink); width: 110px; vertical-align: midd
 
 header { display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--paper); border-bottom: 1px solid var(--line); }
 h1 { font-size: 22px; font-weight: 700; margin-right: 10px; white-space: nowrap; }
-.picker { flex: 0 100000 auto; min-width: 110px; }   /* when there is no room, the list of projects gets smaller first */
+.picker { flex: 0 100000 auto; min-width: 90px; }   /* when there is no room, the list of projects gets smaller first */
 .picker select { width: 330px; max-width: 100%; font-weight: 600; }
 #about { flex: 1 1 0; min-width: 0; color: var(--soft); font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 #status { margin-left: auto; font-weight: 600; display: flex; align-items: center; gap: 9px; white-space: nowrap; }
