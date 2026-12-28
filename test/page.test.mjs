@@ -316,6 +316,18 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.equal(await page.js(`!!document.querySelector('option[value="projects/my-files"]')`), false);
   });
 
+  await t.test('a sketch over Wi-Fi: the window finds the board, sends the changed sketch, and the field for the Serial Monitor still works', async () => {
+    assert.deepEqual(await page.js(`[...document.querySelectorAll('[id]')].map(e => e.id).filter((id, i, all) => all.indexOf(id) !== i)`), [], 'no name twice');
+    await page.open('04-serial'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Type on or off')`, 90000);
+    await page.js(`document.querySelector('#line').value = 'on'; document.querySelector('#line').form.requestSubmit()`); await page.until(`document.querySelector('#line').value === '' && document.querySelector('#log').textContent.includes('The light is on')`);
+    await page.open('75-sketch-over-wifi'); await page.click('#more'); await page.click('#send-sketch'); await page.until(`document.querySelector('#send-text').textContent.includes('Start a sketch with ArduinoOTA first')`);
+    assert.equal(await page.js(`document.querySelector('#send-go').disabled`), true); await page.click('#send-close'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Version 1 waits')`, 90000);
+    await page.js(`(() => { const t = document.querySelector('#text'); t.value = t.value.replace('VERSION = 1', 'VERSION = 2'); t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await page.click('#more'); await page.click('#send-sketch'); await page.until(`!document.querySelector('#send-go').disabled`); assert.match(await page.text('#send-to'), /^my-board \(192\.168\.4\.\d+\), this window/);
+    await page.click('#send-go'); await page.until(`document.querySelector('#send-text').textContent.includes('has the new sketch')`, 90000); await page.until(`document.querySelector('#log').textContent.includes('Version 2 waits')`, 20000);
+    await page.click('#send-close');
+  });
+
   await t.test('real hardware mode: the page says what is missing, and does not use a wrong file', { skip: process.env.SIMULATOR_ADDRESS ? 'only with a simulator of its own' : false }, async () => {
     await page.open('01-blink');
     await page.click('.real');

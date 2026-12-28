@@ -582,7 +582,7 @@ $('#program').addEventListener('click', async () => {
   give(await r.blob(), `${project.name}.bin`);
   print(`--- ${project.name}.bin is in your downloads. ${real_ ? 'It is the real firmware. Your keys and passwords are in it, so do not give it to anybody.' : 'It works in this simulator on this computer, not on a real board.'} ---\n`);
 });
-$('#send').addEventListener('click', () => { more(false); openSend(); });
+$('#send-sketch').addEventListener('click', () => { more(false); openSend(); });
 async function openFile(file) {
   if (!file || !leave()) return;
   const r = await fetch(`/api/import?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }).catch(() => null), body = await r?.json().catch(() => null);
