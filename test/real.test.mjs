@@ -133,7 +133,7 @@ test('the parts for more chips come to a package that is there already', async t
   assert.equal(await put('esp32s3'), 'true');
   assert.deepEqual(readdirSync(tools).sort(), ['esp-rv32', 'esp-x32', 'esp32-libs', 'esp32c3-libs', 'esp32s3-libs', 'esptool_py', 'mklittlefs', 'mkspiffs']);
   assert.deepEqual(readdirSync(join(engine, 'arduino/packages/esp32/hardware')), ['esp32']);
-  assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')).sort(), [`chip-${list['chip-4'].version}.wasm`, ...['esp32c3', 'esp32s3'].map(c => `chip-${list.chips[c].version}-${c}.wasm`)]);
+  assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')).sort(), [`chip-${list['chip-4'].version}.wasm`, ...['esp32c3', 'esp32s3'].map(c => `chip-${list.chips[c].version}-${c}.wasm`)].sort());
 });
 // The checksums are those of the files that the program of Espressif makes from the same lines.
 test('the partition table is the one that a real board gets', () => {
