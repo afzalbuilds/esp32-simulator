@@ -1,0 +1,16 @@
+{
+  "libraries": ["LiquidCrystal_PCF8574"],
+  "steps": [
+    { "wait": "Join the network Messages" },
+    { "phone": { "what": "join" } },
+    { "phone": "so the phone opened it", "within": 20000 },
+    { "phone": "\"text\":\"http://192.168.4.1/\"" },
+    { "visit": "/", "browser": true, "has": "Your message for the display" },
+    { "visit": "/show", "form": { "text": "Good morning" }, "has": "Hello!" },
+    { "wait": "New message: Good morning" },
+    { "part": "lcd1.text", "is": ["Wi-Fi: Messages ", "Good morning    "], "within": 800 },
+    { "visit": "/generate_204", "has": "Hello!" },
+    { "phone": { "what": "open", "value": "http://example.com/" } },
+    { "phone": "\"text\":\"http://example.com/\"" }
+  ]
+}

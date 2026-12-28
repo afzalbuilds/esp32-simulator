@@ -3,6 +3,8 @@
     { "erase": true },
     { "run": true },
     { "wait": "StartAP with SSID" },
+    { "phone": { "what": "join" } },
+    { "phone": "so the phone opened it", "within": 20000 },
     { "visit": "/", "browser": true, "has": "Configure WiFi" },
     { "visit": "/wifi?", "has": "Simulator-WiFi" },
     { "visit": "/wifisave", "form": {"s": "Simulator-WiFi", "p": "12345678"}, "has": "Saving Credentials" },

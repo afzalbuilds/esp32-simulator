@@ -1,0 +1,25 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "I am ready at", "within": 8000 },
+    { "board": 2, "wait": "I am ready at", "within": 8000 },
+    { "hint": "this board is lamp-2.local now", "real": false },
+    { "phone": "\"address\":\"http://lamp-2.local\"", "within": 8000 },
+    { "board": 2, "phone": { "what": "open", "value": "http://lamp.local" } },
+    { "board": 2, "phone": "\"text\":\"http://lamp.local/\"" },
+    { "board": 2, "visit": "/", "browser": true, "has": "The lamp is off" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "lamp.local is at 192.168.", "within": 5000 },
+    { "board": 2, "wait": "My lamp is on", "within": 5000 },
+    { "board": 2, "part": "led1.light", "above": 0.4, "within": 800 },
+    { "wait": "The other board answers 303", "within": 5000 },
+    { "part": "led1.light", "is": 0 },
+    { "set": "button1.pressed", "to": false },
+    { "board": 2, "set": "button1.pressed", "to": true },
+    { "board": 2, "wait": "I found no other board with this name", "within": 5000 },
+    { "phone": { "what": "open", "value": "http://nobody.local" } },
+    { "phone": "Nobody here has the name nobody.local. This board is lamp-2.local." },
+    { "phone": { "what": "open", "value": "http://lamp.local" } },
+    { "phone": "\"text\":\"http://lamp.local/\"" }
+  ]
+}

@@ -277,9 +277,23 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     const address = await page.js(`document.querySelector('#wifi-now a').href`), visit = async path => (await fetch(new URL(path, address), { signal: AbortSignal.timeout(8000) })).text();
     assert.match(await visit('/'), /The lamp is off/); assert.match(await visit('/on'), /The lamp is on/);
     await page.until(`+document.querySelector('[data-part^=led] [data-id=glow]').style.opacity > 0.2`);
-    // This computer cannot reach 192.168.4.20. A page of the board may use this address all the same.
+    // This computer cannot reach the address that the board prints, for example 192.168.4.20. A page of the board may use it all the same.
+    const own = await page.js(`document.querySelector('#log').textContent.match(/http:\\/\\/192\\.168\\.4\\.\\d+/)[0]`);
     await page.go(address); await page.until(`document.body?.textContent.includes('The lamp is')`);
-    assert.match(await page.js(`fetch('http://192.168.4.20/off').then(r => r.text())`), /The lamp is off/);
+    assert.match(await page.js(`fetch('${own}/off').then(r => r.text())`), /The lamp is off/);
+  });
+
+  await t.test('the phone joins the Wi-Fi of the board, and the page of the board opens by itself', async () => {
+    await page.open('72-message-board'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Join the network')`, 90000);
+    await page.click('#tab-phone'); await page.until(`document.querySelector('[data-join] button')`); await page.click('[data-join] button');
+    await page.until(`document.querySelector('#phone-screen').open`, 30000);
+    assert.equal(await page.js(`document.querySelector('#phone-address').value`), 'http://192.168.4.1/');
+    assert.match(await page.js(`document.querySelector('#phone-page').src`), /^http:\/\/[\w.]+:80[89]\d\/$/);
+    await page.js(`document.querySelector('#phone-address').value = 'http://nobody.local'`); await page.click('#phone-go button');
+    await page.until(`!document.querySelector('#phone-screen').open && document.querySelector('#view-phone').textContent.includes('Nobody here has the name nobody.local')`);
+    await page.js(`document.querySelector('#view-phone [name=address]').value = 'http://192.168.4.1'`); await page.click('[data-open] button'); await page.until(`document.querySelector('#phone-screen').open`);
+    await page.click('#phone-close'); await page.until(`!document.querySelector('#phone-screen').open`);
+    assert.equal(await page.js(`document.activeElement.id`), 'tab-phone');
   });
 
   await t.test('files: look, add, download and delete', async () => {
