@@ -11,7 +11,7 @@ import { Phone } from '../server/phone.mjs';
 import { loadSecrets, prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
 import { findFunctions, toCpp } from '../server/sketch.mjs';
-import { Board } from '../server/steps.mjs';
+import { Board, runSteps } from '../server/steps.mjs';
 
 await prepareSecrets();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -761,4 +761,19 @@ test('the text of the sketch does not overtake the message about its speed', asy
   await b.until(() => b.all.log.replace(/---.*---/, '').trim().length > 5);
   assert.ok(!b.all.log.includes('Hello'), b.all.log);
   b.s.close();
+});
+
+test('three presses in a row are three presses, as from a hand', async () => {
+  const sketch = `int count = 0, last = HIGH, steady = HIGH; unsigned long since = 0;
+    void setup() { Serial.begin(115200); pinMode(18, INPUT_PULLUP); Serial.println("Ready"); }
+    void loop() {   // a new level counts after 40 ms, as in most sketches with a button
+      int now = digitalRead(18);
+      if (now != last) { last = now; since = millis(); }
+      if (now != steady && millis() - since > 40) { steady = now; if (now == LOW) Serial.printf("press %d.\\n", ++count); }
+      delay(2);
+    }`;
+  const circuit = { parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'button1', type: 'button', x: 400, y: 0 }], wires: [{ from: 'board.D18', to: 'button1.1a' }, { from: 'button1.2a', to: 'board.GND.2' }] };
+  const b = new Board('t-presses', { name: 't-presses', files: { 'sketch.ino': sketch }, circuit });
+  open.push(b.s); await b.start();
+  await runSteps([b], [{ wait: 'Ready' }, { press: 'button1.pressed' }, { press: 'button1.pressed' }, { press: 'button1.pressed' }, { wait: 'press 3.', within: 2000 }]);
 });
