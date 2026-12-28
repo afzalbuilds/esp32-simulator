@@ -1,6 +1,6 @@
 import { changeBoard, changeInWords } from '/parts/boards/change.mjs';
 import { boardOf, factsOf, makers, notReal, numberingOf, numberings } from '/parts/boards/index.mjs';
-import { schemesOf } from '/parts/boards/schemes.mjs';
+import { filesOf, schemesOf } from '/parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { curve } from '/parts/wires.mjs';
@@ -172,7 +172,7 @@ function inspect() {
     const board = boardOf(it.part), list = (names, now) => names.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join(''), choice = (key, inside) => `<label>${esc(parts.board.props[key].label)}<select data-prop="${key}">${inside}</select></label>`;
     const erase = '<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>';
     const box_ = (name, inside, kind = '') => `<details class="menu" name="board"><summary>${name}</summary><div class="drop ${kind}">${inside}</div></details>`;
-    box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() ? box_('Flash memory', choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme)) + erase, 'flash') : erase}${numberingOf(board) ? box_('Pin Numbering', `<p>${esc(numberingOf(board))}</p>${choice('numbering', list(numberings, it.part.props.numbering))}`, 'numbering') : ''}`
+    box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() || it.part.props.scheme || filesOf(board).fat ? box_('Flash memory', choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme)) + erase, 'flash') : erase}${numberingOf(board) ? box_('Pin Numbering', `<p>${esc(numberingOf(board))}</p>${choice('numbering', list(numberings, it.part.props.numbering))}`, 'numbering') : ''}`
       + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}`, 'faults');
   } else if (it) {
     const kind = parts[it.part.type];

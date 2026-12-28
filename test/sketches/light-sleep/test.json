@@ -9,6 +9,9 @@
     { "name": "XIAO ESP32S3", "model": "XIAO ESP32S3", "steps": [
       { "wait": "Sleep: timer" }, { "never": "Awake", "for": 1200 }, { "wait": "Awake: ESP_OK, timer", "within": 1500 }, { "wait": "millis() went on" }, { "wait": "Sleep: gpio" }, { "never": "Awake", "for": 1200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Awake: ESP_OK, gpio" }, { "wait": "Sleep: ext1" }, { "never": "Awake", "for": 1200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Awake: ESP_OK, ext1" }, { "wait": "End" }
     ] },
+    { "name": "Arduino Nano ESP32", "model": "Arduino Nano ESP32", "steps": [
+      { "wait": "Sleep: timer" }, { "never": "Awake", "for": 1200 }, { "wait": "Awake: ESP_OK, timer", "within": 1500 }, { "wait": "millis() went on" }, { "wait": "Sleep: gpio" }, { "never": "Awake", "for": 1200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Awake: ESP_OK, gpio" }, { "wait": "Sleep: ext1" }, { "never": "Awake", "for": 1200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Awake: ESP_OK, ext1" }, { "wait": "End" }
+    ] },
     { "name": "XIAO ESP32C6", "model": "XIAO ESP32C6", "steps": [
       { "wait": "Sleep: timer" }, { "never": "Awake", "for": 1200 }, { "wait": "Awake: ESP_OK, timer", "within": 1500 }, { "wait": "millis() went on" }, { "wait": "Sleep: gpio" }, { "never": "Awake", "for": 1200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Awake: ESP_OK, gpio" }, { "wait": "Sleep: ext1" }, { "never": "Awake", "for": 1200 }, { "press": "low1.pressed", "for": 150 }, { "wait": "Awake: ESP_OK, ext1" }, { "wait": "End" }
     ] }

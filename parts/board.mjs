@@ -6,6 +6,8 @@ import { text } from './shared.mjs';
 const three = ['red', 'green', 'blue'];
 /** The light behind a transistor is on while its pin is HIGH, whoever makes it HIGH. The pull-down resistor there is so weak that nobody else feels it. */
 const weak = 976000;
+/** What a pin adds to the resistor behind it, when it gives a level. */
+const inside = 25;
 
 export default {
   type: 'board', label: usual, group: null, size: p => boardOf(p).size, pins: p => boardOf(p).pins, title: p => boardOf(p).name,
@@ -22,7 +24,7 @@ export default {
       const n = b.gpio[name], io = n === null ? null : p.gpio[n];
       if (!io) continue;
       if (io.volts !== undefined) c.source(name, ground, io.volts, 50);
-      else if (io.drive !== null) c.source(name, ground, io.drive ? plus : 0, 25);
+      else if (io.drive !== null) c.source(name, ground, io.drive ? plus : 0, inside);
       else if (io.pull === 'up') c.source(name, ground, plus, 45000);
       else if (io.pull === 'down') c.resistor(name, ground, 45000);
       c.probe(name);
@@ -36,7 +38,7 @@ export default {
     return { led: led?.transistor ? io && c.volts(printed.get(led.gpio)) > 2 ? (3.3 - led.volts) * 1000 / led.ohms : 0 : io && io.drive !== null ? mA('led') : 0, ...(trio ? Object.fromEntries(three.map(color => [color, mA(color)])) : {}) };
   },
   view(m, p) {
-    const { led, trio } = boardOf(p), share = (color, i) => Math.round(255 * Math.min(1, Math.max(0, m[color] || 0) * trio.ohms / 920 / (3.3 - trio.volts[i])));
+    const { led, trio } = boardOf(p), share = (color, i) => Math.round(255 * Math.min(1, Math.max(0, m[color] || 0) * (trio.ohms + inside) / 995 / (3.3 - trio.volts[i])));
     return { ...(led ? { led: Math.min(1, Math.sqrt(Math.max(0, m.led) / (led.full ?? 920 * (3.3 - led.volts) / led.ohms))) } : {}), ...(p.rgb ? { colors: neopixel.view(null, p.rgb).colors } : trio ? { colors: three.map((color, i) => share(color, i).toString(16).padStart(2, '0')).join('') } : {}) };   // p.rgb: the light with a chip inside, see server/circuit.mjs
   },
   draw(p) {

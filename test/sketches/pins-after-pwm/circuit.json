@@ -1,0 +1,6 @@
+{
+  "title": "Who has the pin?",
+  "about": "PWM takes a pin away from digitalWrite(), and analogRead() takes its resistor. Only pinMode() brings them back.",
+  "parts": [{ "id": "board", "type": "board", "x": 330, "y": 60 }],
+  "wires": [{ "from": "board.D4", "to": "board.D5" }]
+}

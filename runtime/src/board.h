@@ -8,11 +8,11 @@ namespace sim {
 struct Board {
   const char *name, *chip, *model;                  // "XIAO ESP32C3", "ESP32-C3", and the answer of ESP.getChipModel()
   int revision, cores, mhz[8];                      // mhz: the usual speed first, 0 at the end
-  uint32_t flash, heap[4], psram[4];                // bytes. heap, psram: all of it, free, least free, the biggest piece. psram is 0 when the board has none, or when it is off
+  uint32_t flash, heap[4], psram[4], files;         // bytes. heap, psram: all of it, free, least free, the biggest piece. psram is 0 when the board has none, or when it is off. files: the part of the flash memory for files
   uint64_t gpio, readOnly, memoryPins, usbPins, high, open;   // a bit for each GPIO. high: before setup(), the ESP32 package leaves these pins with PWM at 100 %. open: these pins can be read without pinMode(). 0: not known for this chip
   int numbers; int8_t gpios[32];                    // 0: a number in the sketch is a GPIO. On some boards it is the number of a pin: so many pins have one, and gpios has the GPIO of each
   uint64_t adc1, adc2, ext0, ext1, wakePins;        // ext0, ext1, wakePins: they end a deep sleep, each in its own way
-  bool adc2Never, touchUp, touchWake, ext1Any, ext1Each, usb, fat;   // adc2Never: also without Wi-Fi. ext1Any: one LOW pin is enough. ext1Each: a mode for each pin. usb: Serial is the USB socket. fat: without a choice, the flash memory has room for files of FFat, and not of LittleFS and SPIFFS
+  bool adc2Never, touchUp, touchWake, ext1Any, ext1Each, usb, fat;   // adc2Never: also without Wi-Fi. ext1Any: one LOW pin is enough. ext1Each: a mode for each pin. usb: Serial is the USB socket. fat: the room for files is for FFat, and not for LittleFS and SPIFFS
   int8_t touch[16], dac[2];                         // pins of T0, T1 ... and of DAC1, DAC2. -1: there is none
   int uarts; int8_t rx[3], tx[3];
   int i2cs; int8_t sda, scl;                        // i2cs: how many I2C buses

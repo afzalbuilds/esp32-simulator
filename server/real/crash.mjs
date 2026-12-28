@@ -4,7 +4,8 @@
 // RISC-V core (C3, C6) have no "Backtrace:": they print their registers and a piece of the stack, and callers() finds the same places there.
 // This piece is often too short, so core.mjs sends more of the stack: `more`.
 import { execFile } from 'node:child_process';
-import { basename } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { callers } from './elf.mjs';
 
 const task = name => name === 'loopTask' ? 'loop()' : `the task "${name}"`;
@@ -34,11 +35,16 @@ const reasons = [
 ];
 /** Other texts of the system that need an answer. */
 const news = [
-  [/SPIFFS: mount failed/, 'SPIFFS'], [/esp_littlefs: mount failed/, 'LittleFS']
-].map(([sign, name]) => [sign, `${name}.begin() found no file system. A new board needs ${name}.begin(true) once: it formats the memory.`]);
+  [/SPIFFS: mount failed/, 'SPIFFS'], [/esp_littlefs: mount failed/, 'LittleFS'], [/SPIFFS: .*could not be found/, 'SPIFFS', true], [/esp_littlefs: partition .* could not be found/, 'LittleFS', true]
+].map(([sign, name, nowhere]) => [sign, nowhere ? `${name} needs a partition for it. Click the board, open "Flash memory" and choose a Partition Scheme with SPIFFS. In the Arduino IDE it is in Tools > Partition Scheme.`
+  : `${name}.begin() found no file system. A new board needs ${name}.begin(true) once: it formats the memory.`, nowhere ? '' : name]);
+/** Does the sketch write LittleFS.begin(true)? Then the text of the system is only the first look at an empty memory. */
+function formats(name, folder) {
+  try { return readdirSync(folder, { recursive: true }).some(f => /\.(ino|cpp|h)$/.test(f) && new RegExp(`\\b${name}\\s*\\.\\s*begin\\s*\\(\\s*true\\b`).test(readFileSync(join(folder, f), 'utf8'))); } catch { return false; }
+}
 /** The crash is over. Over USB the last words can be cut off, but then comes the first line of the next start. */
 const over = /^Reboot|^rst:0x/;
-const interesting = /panic'ed|^Backtrace:|^Reboot|^rst:0x|assert failed|^abort\(\)|stack overflow in task|Debug exception|CORRUPT HEAP|task_wdt|mount failed|^Detected in task|^MEPC|^ELF file|^[0-9a-f]{8}: 0x/;
+const interesting = /panic'ed|^Backtrace:|^Reboot|^rst:0x|assert failed|^abort\(\)|stack overflow in task|Debug exception|CORRUPT HEAP|task_wdt|mount failed|could not be found|^Detected in task|^MEPC|^ELF file|^[0-9a-f]{8}: 0x/;
 
 /** What the first line means, or ''. */
 export const reasonOf = line => { for (const [sign, say] of reasons) { const m = sign.exec(line); if (m) return say(...m.slice(1)); } return ''; };
@@ -60,7 +66,7 @@ export class CrashReader {
     for (const l of lines) if (interesting.test(l.trim())) this.line(l.trim());
   }
   line(l) {
-    for (const [sign, text] of news) if (sign.test(l)) return this.hint(text);
+    for (const [sign, text, name] of news) if (sign.test(l)) { if (!name || !formats(name, this.source)) this.hint(text); return; }
     if (this.core && (l.startsWith('ELF file') || over.test(l))) this.registers();
     if (over.test(l)) { const { reason } = this; if (reason && !this.told) this.after(() => this.tell('', reason)); this.reason = ''; this.told = false; return; }
     if (this.told) return;   // the place of the other processor core, and the end of the text

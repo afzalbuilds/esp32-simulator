@@ -3,12 +3,15 @@
 #include <driver/rtc_io.h>
 
 #if CONFIG_IDF_TARGET_ESP32        // the pin that parts/boards/change.mjs gives to the wire of circuit.json
-const gpio_num_t BUTTON = GPIO_NUM_33;
+const int PIN = 33;
 #elif CONFIG_IDF_TARGET_ESP32C3
-const gpio_num_t BUTTON = (gpio_num_t)D1;
+const int PIN = D1;
+#elif ARDUINO_NANO_ESP32
+const int PIN = A0;
 #else
-const gpio_num_t BUTTON = (gpio_num_t)D0;
+const int PIN = D0;
 #endif
+const gpio_num_t BUTTON = (gpio_num_t)digitalPinToGPIONumber(PIN);   // the functions for the sleep want the GPIO. On most boards that is the same number
 
 void sleep(const char *how, esp_sleep_source_t reason) {
   Serial.printf("Sleep: %s\n", how);
@@ -20,14 +23,14 @@ void sleep(const char *how, esp_sleep_source_t reason) {
   Serial.printf("Awake: %s, %s, %lu ms\n", esp_err_to_name(answer), esp_sleep_get_wakeup_cause() == reason ? how : "another reason", (unsigned long)t);
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
 #if SOC_PM_SUPPORT_EXT1_WAKEUP
-  if (reason == ESP_SLEEP_WAKEUP_EXT1) { rtc_gpio_deinit(BUTTON); pinMode(BUTTON, INPUT_PULLUP); }   // the chip took the pin for the sleep, and digitalRead() gives LOW until it is back
+  if (reason == ESP_SLEEP_WAKEUP_EXT1) { rtc_gpio_deinit(BUTTON); pinMode(PIN, INPUT_PULLUP); }   // the chip took the pin for the sleep, and digitalRead() gives LOW until it is back
 #endif
-  while (digitalRead(BUTTON) == LOW) delay(5);
+  while (digitalRead(PIN) == LOW) delay(5);
 }
 
 void setup() {
   Serial.begin(115200);
-  pinMode(BUTTON, INPUT_PULLUP);
+  pinMode(PIN, INPUT_PULLUP);
   delay(200);
 
   esp_sleep_enable_timer_wakeup(1500000);   // longer than a second: ESP-IDF sets a watchdog to one second, and it must wait during the sleep

@@ -244,7 +244,7 @@ bool fs::SimFlashFS::begin(bool formatOnFail, const char *basePath, uint8_t maxO
   std::error_code e;
   std::string folder = flashFolder(p_->name);
   if (p_->name == "ffat" && !sim::board.fat) hint("FFat needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with FATFS.");
-  if (p_->name != "ffat" && sim::board.fat) hint("%s needs a partition for it, and the %s has one for FFat. In the Arduino IDE choose Tools > Partition Scheme > With SPIFFS partition (advanced), or use FFat.", p_->label.c_str(), sim::board.name);
+  if (p_->name != "ffat" && (sim::board.fat || !sim::board.files)) hint("%s needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with SPIFFS%s.", p_->label.c_str(), sim::board.fat ? ", or use FFat" : "");
   if (!disk::is_directory(folder, e)) {
     if (!formatOnFail) { hint("%s.begin() found no file system. A new board needs %s.begin(true) once: it formats the memory.", p_->label.c_str(), p_->label.c_str()); return false; }
     disk::create_directories(folder, e);
@@ -267,9 +267,13 @@ bool fs::SimFlashFS::format() {
 size_t fs::SimFlashFS::totalBytes() { return p_->folder.empty() ? 0 : static_cast<size_t>(p_->size); }
 size_t fs::SimFlashFS::usedBytes() { Lock lock(p_->m); return p_->folder.empty() ? 0 : static_cast<size_t>(p_->count()); }
 void fs::SimFlashFS::end() { p_->folder.clear(); }
-fs::LittleFSFS LittleFS("LittleFS", 1441792);
-fs::SPIFFSFS SPIFFS("SPIFFS", 1318001);
-fs::F_Fat FFat("FFat", 1028096);
+/** The room for files, as the board says it. Without a partition for it, a file system works here anyway, and a hint says so. Then it gets the usual size. */
+static size_t room(bool fat, size_t usual) { return sim::board.files && sim::board.fat == fat ? sim::board.files : usual; }
+/** SPIFFS keeps two blocks free, one of 16 pages in a block for its lists, and five bytes of each page. */
+static size_t spiffs(size_t bytes) { return ((bytes / 4096 - 2) * 15 + 1) * 251; }
+fs::LittleFSFS LittleFS("LittleFS", room(false, 0x160000));
+fs::SPIFFSFS SPIFFS("SPIFFS", spiffs(room(false, 0x160000)));
+fs::F_Fat FFat("FFat", room(true, 1028096));
 
 // ---------- memory card ----------
 static std::string cardQuestion;

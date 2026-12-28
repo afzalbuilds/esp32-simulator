@@ -8,17 +8,19 @@ import { join } from 'node:path';
 import test, { after } from 'node:test';
 import { changeBoard, changeInWords } from '../parts/boards/change.mjs';
 import { chips, range } from '../parts/boards/chips.mjs';
-import { boardOf, boards, factsOf, gpioOf, named, pinOf, pinsInWords, usual } from '../parts/boards/index.mjs';
+import { behind, boardOf, boards, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usual } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { hides } from '../parts/wires.mjs';
-import { everyScheme, schemesOf } from '../parts/boards/schemes.mjs';
+import { everyScheme, filesOf, schemesOf } from '../parts/boards/schemes.mjs';
 import { build, compiler, readErrors, root } from '../server/build.mjs';
 import { explainAll, knownTroubles } from '../server/explain.mjs';
 import { Circuit } from '../server/circuit.mjs';
 import { tidy } from '../server/projects.mjs';
 import { Session } from '../server/session.mjs';
+import { pinName } from '../server/steps.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'simulator-boards-')), c3 = boards.get('XIAO ESP32C3'), s3 = boards.get('XIAO ESP32S3'), c6 = boards.get('XIAO ESP32C6'), devkitC = boards.get('ESP32-DevKitC V4'), devkitS3 = boards.get('ESP32-S3-DevKitC-1'), devkitC3 = boards.get('ESP32-C3-DevKitM-1'), devkitC6 = boards.get('ESP32-C6-DevKitC-1'), mini = boards.get('ESP32-C3 SuperMini');
+const nano = boards.get('Arduino Nano ESP32'), byGpio = boardOf({ props: { model: nano.name, numbering: numberings[1] } });   // the second one: Pin Numbering "By GPIO number (legacy)"
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 for (const b of boards.values()) test(`${b.name}: its pins fit its chip and its picture`, () => {
@@ -28,9 +30,11 @@ for (const b of boards.values()) test(`${b.name}: its pins fit its chip and its 
   for (const [name, p] of shown) assert.equal(p.kind === 'memory', [...flash, ...range(b.memory)].includes(b.gpio[name]), `${name} is for the memory`);
   for (const [name] of shown) if (/^\d+$/.test(name)) assert.equal(b.gpio[name], +name); else if (b.gpio[name] === null && !name.startsWith('NC')) assert.notEqual(b.pins[name].kind, 'nothing', `${name} is not known`);
   assert.equal(new Set(numbers).size, numbers.length, 'two pins have the same GPIO');
+  assert.equal(`${b.left} ${b.right}`.trim().split(/\s+/).length, shown.length, 'two pins have the same name, so one of them is lost');
+  if (b.numbers) { assert.equal(new Set(b.numbers).size, b.numbers.length); for (const n of [...numbers, ...Object.values(b.names)]) assert.ok(b.numbers.includes(n), `no number of the sketch leads to GPIO ${n}`); }
   for (const [name, p] of shown) assert.ok(p.x > 0 && p.x < b.size[0] && p.y > 0 && p.y < b.size[1], `${name} is outside of the picture`);
   for (const [name] of shown) if (name in b.names) assert.equal(b.names[name], b.gpio[name], `${name} in a sketch is another pin than ${name} on the board`);
-  assert.ok(b.grounds.length && b.plus3.length && b.plus5.length && b.printed.has(b.boot) && (!b.led || b.printed.has(b.led.gpio)) && (!b.rgb || b.printed.has(b.rgb.gpio)));
+  assert.ok(b.grounds.length && b.plus3.length && b.plus5.length && (b.boot === null || b.printed.has(b.boot)) && (!b.led || b.printed.has(b.led.gpio)) && (!b.rgb || b.printed.has(b.rgb.gpio)) && Object.entries(b.trio || {}).every(([color, n]) => !/^(red|green|blue)$/.test(color) || b.printed.has(n)));
   for (const part of b.carries || []) for (const pin of Object.values(part.pins)) assert.ok(pin in b.pins, pin);
   assert.ok(factsOf(b).every(f => /^[A-Za-z].*\.$/.test(f) && !/undefined|null|NaN/.test(f)), factsOf(b).join('\n'));
   assert.ok(!/undefined|NaN/.test(b.draw()));
@@ -43,6 +47,36 @@ test('names of pins: numbers for the DevKit, printed names for the others', () =
   assert.equal(named('GPIO 6 has a short circuit', c3), 'D4 (GPIO 6) has a short circuit'); assert.equal(named('SDA (GPIO 6) is LOW', c3), 'SDA (D4, GPIO 6) is LOW');
   assert.equal(named('GPIO 4 has a short circuit', devkit), 'GPIO 4 has a short circuit'); assert.equal(named('GPIO 12 is free', c3), 'GPIO 12 is free');
   assert.equal(pinsInWords('0 2 4 12-15', devkit), 'GPIO 0, 2, 4 or 12 to 15'); assert.equal(pinsInWords('0-4', c3), 'D0 to D2'); assert.equal(pinsInWords('2 4 21', c3), 'D0, D2 or D6'); assert.equal(pinsInWords('12', c3), 'another pin');
+});
+
+test('Arduino Nano ESP32: the numbers of the sketch are not the numbers of the GPIOs', () => {
+  // The pin map of the maker, in the order of the numbers: https://docs.arduino.cc/hardware/nano-esp32/
+  const map = 'D0 44 D1 43 D2 5 D3 6 D4 7 D5 8 D6 9 D7 10 D8 17 D9 18 D10 21 D11 38 D12 47 D13 48 LED_RED 46 LED_GREEN 0 LED_BLUE 45 A0 1 A1 2 A2 3 A3 4 A4 11 A5 12 A6 13 A7 14'.match(/\S+ \d+/g).map(s => s.split(' '));
+  map.forEach(([name, gpio], number) => {
+    assert.deepEqual([nano.names[name], behind(number, nano), numberOf(+gpio, nano)], [+gpio, +gpio, number], name); assert.deepEqual([byGpio.names[name], behind(+gpio, byGpio), numberOf(+gpio, byGpio)], [+gpio, +gpio, +gpio], name);
+    if (name in nano.gpio) for (const b of [nano, byGpio]) assert.deepEqual([pinName(name, b), pinName(`GPIO ${gpio}`, b)], [name, name]);
+    if (name in nano.gpio) assert.deepEqual([pinName(number, nano), pinName(String(gpio), byGpio)], [name, name]);
+  });
+  assert.equal(map.length, nano.numbers.length); assert.equal(behind(map.length, nano), -1);
+  assert.deepEqual(['GPIO 7 has', 'GPIO 48 has', 'GPIO 46 has', 'GPIO 45 has', 'Call pinMode(4, OUTPUT)', 'Call pinMode(14, OUTPUT)'].map(t => named(t, nano)), ['D4 (GPIO 7) has', 'D13 (GPIO 48) has', 'LED_RED (B0, GPIO 46) has', 'LED_BLUE (GPIO 45) has', 'Call pinMode(D4, OUTPUT)', 'Call pinMode(LED_RED, OUTPUT)']);
+  assert.deepEqual(['Call pinMode(7, OUTPUT)', 'Call pinMode(46, OUTPUT)'].map(t => named(t, byGpio)), ['Call pinMode(D4, OUTPUT)', 'Call pinMode(LED_RED, OUTPUT)']);
+  assert.deepEqual([[s3, 'pinMode(21, OUTPUT)'], [s3, 'pinMode(5, OUTPUT)'], [mini, 'pinMode(8, OUTPUT)'], [boards.get(usual), 'pinMode(2, OUTPUT)']].map(([b, t]) => named(t, b)), ['pinMode(LED_BUILTIN, OUTPUT)', 'pinMode(D4, OUTPUT)', 'pinMode(8, OUTPUT)', 'pinMode(2, OUTPUT)']);
+  assert.match(numberingOf(nano), /not the GPIO: 5 is D5, and A0 to A7 are 17 to 24\.$/); assert.match(numberingOf(byGpio), /is a GPIO now: 5 is D2, and D5 is 8\.$/); assert.ok(factsOf(nano).includes(numberingOf(nano)) && factsOf(byGpio).includes(numberingOf(byGpio)));
+  for (const b of boards.values()) if (b !== nano) assert.equal(numberingOf(b), '', b.name);
+  assert.deepEqual([nano, byGpio].map(b => fqbnOf(b).split(':').slice(2).join(' ')), ['nano_nora USBMode=hwcdc', 'nano_nora USBMode=hwcdc,PinNumbers=byGPIONumber']);
+  const bad = props => tidy({ parts: [{ id: 'board', type: 'board', props }], wires: [] }).bad.join(' ');
+  assert.equal(bad({ model: nano.name, numbering: numberings[1] }), ''); assert.match(bad({ numbering: numberings[1] }), /"numbering" is only for these boards: Arduino Nano ESP32\./); assert.match(bad({ model: nano.name, numbering: 'GPIO' }), /"numbering" cannot be "GPIO"\. It can be: By Arduino pin \(default\), By GPIO number \(legacy\)/);
+  // With another board, a setting that it does not have goes away.
+  const old = { parts: [{ id: 'board', type: 'board', x: 0, y: 0, props: { model: nano.name, numbering: numberings[1], scheme: 'With SPIFFS partition (advanced)' } }], wires: [] };
+  assert.deepEqual(changeBoard(old, s3.name).circuit.parts[0].props, { model: s3.name }); assert.equal(changeBoard(old, usual).circuit.parts[0].props, undefined);
+});
+test('a library that wants the GPIO, on a board with numbers of its own: the page says what to choose', () => {
+  const say = (board, name, version = '1.0', code = '') => knownTroubles([{ name, version }], { 'sketch.ino': code }, board).map(w => w.text).join(' ');
+  assert.match(say(nano, 'Adafruit NeoPixel', '1.16.0'), /^Adafruit NeoPixel 1\.16\.0 cannot be built for a real Arduino Nano ESP32 with the usual setting\. Choose the Pin Numbering "By GPIO number \(legacy\)", and write names in the sketch: D4 and not 4\.$/);
+  for (const [name, version, next] of [['OneWire', '2.3.8', '2.3.9'], ['ESP32Servo', '6.0.0', '6.0.1'], ['Adafruit NeoPixel', '1.16.0', '1.16.1']]) { assert.match(say(nano, name, version), /Choose the Pin Numbering "By GPIO/); for (const [b, v] of [[byGpio, version], [s3, version], [nano, next]]) assert.equal(say(b, name, v), '', `${name} ${v} on the ${b.name}`); }
+  const write = code => say(nano, 'Wire', '3.3.7', code);
+  assert.match(write('shiftOut(D2, D3, MSBFIRST, 1);'), /^shiftOut\(\) wants the GPIO, and not the number of the pin\./); assert.match(write('int x = shiftIn(D2, D3, MSBFIRST);'), /^shiftIn\(\) wants/);
+  assert.equal(write('shiftOut(digitalPinToGPIONumber(D2), digitalPinToGPIONumber(D3), MSBFIRST, 1);'), ''); assert.equal(write('// shiftOut(D2, D3, MSBFIRST, 1);'), ''); assert.equal(say(byGpio, 'Wire', '3.3.7', 'shiftOut(D2, D3, MSBFIRST, 1);'), '');
 });
 
 // The same numbers stand in two places: a sketch and its libraries ask sdkconfig.h, and everything else asks chips.mjs.
@@ -126,8 +160,8 @@ for (const from of boards.values()) test(`from ${from.name} to every other board
       const [pin, end] = other(w), now = circuit.wires.filter(own).map(other).find(([, e]) => e === end)?.[0];
       if (now === undefined || typeof from.gpio[pin] !== 'number' || isBus(pin)) continue;
       const word = from.numbered ? String(from.gpio[pin]) : pin, said = next.get(word) ?? word;
-      assert.equal(/^\d/.test(said) ? +said : to.gpio[said], to.gpio[now], `${where}: ${end} is at ${now} now, but the sketch says ${said}`);
-      if (to.numbered) assert.match(said, /^\d+$/, `${where}: the ${to.name} has no names`);
+      assert.equal(/^\d/.test(said) ? behind(+said, to) : to.names[said] ?? to.gpio[said], to.gpio[now], `${where}: ${end} is at ${now} now, but the sketch says ${said}`);
+      if (to.numbered) assert.ok(/^\d+$/.test(said) || said in to.names, `${where}: the ${to.name} has no name ${said}`);
     }
   }
 });
@@ -163,7 +197,9 @@ const wrong = [
   [s3, 'SPIClass other(VSPI);', /Write FSPI, or use SPI/, '#include <SPI.h>\n'], [c6, 'pinMode(D12, OUTPUT);', /The XIAO ESP32C6 has these pins: D0 to D10\. Analog: A0, A1, A2/], [boards.get(usual), 'pinMode(D4, OUTPUT);', /names of pins are from another board/],
   [devkitC, 'digitalWrite(LED_BUILTIN, HIGH);', /has no LED for the sketch\. Connect one with a pin and use its number, for example 4/], [devkitC3, 'Serial2.begin(9600);', /has no Serial2\. For another device use Serial1\.begin\(9600, SERIAL_8N1, 18, 19\)/],
   [mini, 'Serial.begin(9600, SERIAL_8N1, 4, 5);', /Serial is the USB socket\. .*Serial1\.begin\(9600, SERIAL_8N1, 20, 21\)/], [mini, 'pinMode(D4, OUTPUT);', /names of pins are from another board\. For the ESP32 write the number of the GPIO/],
-  [devkitC6, 'esp_sleep_enable_ext0_wakeup(GPIO_NUM_3, 0);', /The ESP32-C6 cannot do that\. Write esp_sleep_enable_ext1_wakeup\(1ULL << 2,/]
+  [devkitC6, 'esp_sleep_enable_ext0_wakeup(GPIO_NUM_3, 0);', /The ESP32-C6 cannot do that\. Write esp_sleep_enable_ext1_wakeup\(1ULL << 2,/],
+  [nano, 'touchRead(T0);', /The Arduino Nano ESP32 has no names like T0 for touch pins\. Write touchRead\(A0\) for example\. The other pins for it: A0 to A7 or D2 to D7/], [nano, 'rgbLedWrite(RGB_BUILTIN, 9, 0, 0);', /RGB_BUILTIN/], [nano, 'pinMode(D14, OUTPUT);', /has these pins: D0 to D13\. Analog: A0/],
+  [nano, 'Lamp().digitalWrite(1);', /digitalWrite.*Pin Numbering "By GPIO number \(legacy\)"/, 'struct Lamp { void digitalWrite(int on) {} };\n'], [s3, 'digitalWrite(LED_RED, LOW);', /LED_RED/], [boards.get(usual), 'digitalWrite(LED_RED, LOW);', /LED_RED/]
 ];
 test('wrong for this board: the message says what to write instead', { skip: !compiler && 'no compiler' }, async () => {
   await Promise.all(wrong.map(async ([b, line, says, top = ''], i) => {
@@ -210,6 +246,11 @@ test('real hardware mode refuses a board whose chip it does not have', async () 
     const r = await s.run({ 'sketch.ino': 'void setup() {}\nvoid loop() {}\n' });
     assert.ok(!r.ok); assert.match(r.errors[0].text, new RegExp(`does not have the chip of the ${name} yet`));
   } finally { chip.real = real; s.close(); }
+});
+test('the room for files belongs to the Partition Scheme', () => {
+  const of = (b, scheme) => { const { bytes, fat } = filesOf(b, scheme); return `${fat ? 'FFat' : 'LittleFS'} ${bytes}`; }, big = 'Default 4MB with ffat (1.2MB APP/1.5MB FATFS)';
+  assert.deepEqual([of(boards.get(usual)), of(c3, big), of(s3), of(nano), of(nano, 'With SPIFFS partition (advanced)'), of(nano, big)], ['LittleFS 1441792', 'FFat 1388544', 'LittleFS 1572864', 'FFat 9711616', 'LittleFS 9830400', 'FFat 9711616']);   // a scheme of another board counts as no choice
+  for (const b of boards.values()) for (const scheme of Object.keys(schemesOf(b))) { const { bytes, fat } = filesOf(b, scheme); assert.equal(fat, /fat/i.test(scheme), scheme); assert.ok(bytes ? bytes < b.flash * 1048576 || schemesOf(b)[scheme][2] : /No FS/.test(scheme), `${b.name}: ${scheme}`); }
 });
 test('a board has only its own Partition Schemes', () => {
   const said = (model, scheme) => tidy({ parts: [{ id: 'board', type: 'board', props: { ...(model ? { model } : {}), scheme } }], wires: [] }).bad.join('\n');

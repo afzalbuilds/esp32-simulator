@@ -12,7 +12,8 @@ export default {
   prints: { D0: 'RX0', D1: 'TX1' }, hidden: { LED_BLUE: { gpio: 45, x: middle + 22, y: 104 } },
   numbers: '44 43 5 6 7 8 9 10 17 18 21 38 47 48 46 0 45 1 2 3 4 11 12 13 14',
   names: `D0=44 D1=43 D2=5 D3=6 D4=7 D5=8 D6=9 D7=10 D8=17 D9=18 D10=21 D11=38 D12=47 D13=48 A0=1 A1=2 A2=3 A3=4 A4=11 A5=12 A6=13 A7=14
-    LED_RED=46 LED_GREEN=0 LED_BLUE=45 LEDR=46 LEDG=0 LEDB=45 TX=43 RX=44 RTS=45 CTS=6 DTR=1 DSR=7 SS=21 MOSI=38 MISO=47 SCK=48 SDA=11 SCL=12`,
+    LED_RED=46 LED_GREEN=0 LED_BLUE=45 LEDR=46 LEDG=0 LEDB=45 TX=43 RX=44 RTS=45 CTS=6 DTR=1 DSR=7 SS=21 MOSI=38 MISO=47 SCK=48 SDA=11 SCL=12
+    PIN_I2S_SCK=10 PIN_I2S_FS=17 PIN_I2S_SD=18 PIN_I2S_SD_OUT=18 PIN_I2S_SD_IN=21 LED_BUILTIN=48`,   // LED_BUILTIN is only a name here. On the other boards, it is also a macro: #ifdef finds it
   led: { gpio: 48, on: 1, transistor: true, volts: 2.1, ohms: 499, colors: ['#5d5636', '#ffd94a'] }, trio: { red: 46, green: 0, blue: 45, volts: [1.8, 2.6, 2.7], ohms: 499 }, boot: null,
   width, height, top: 66,
   draw: () => `<rect x="6" y="12" width="${width - 12}" height="${height - 14}" rx="4" fill="#1b5a70"/>${hole(20, 27)}${hole(width - 20, 27)}${hole(20, height - 18)}${hole(width - 20, height - 18)}

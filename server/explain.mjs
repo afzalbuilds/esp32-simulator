@@ -2,6 +2,7 @@
 // only says that a name is unknown. These sentences say what to write instead. They are true for the Arduino IDE, too.
 import { range } from '../parts/boards/chips.mjs';
 import { pinOf, pinsInWords } from '../parts/boards/index.mjs';
+import { withPin } from './boards.mjs';
 import { blank } from './sketch.mjs';
 
 const since = 'since version 3 of the ESP32 package';
@@ -35,12 +36,14 @@ const onBoard = b => {
     !chip.counters && [/\bpcnt_\w+/, `The ${chip.name} has no pulse counter. Count with attachInterrupt().`],
     chip.i2c < 2 && [/\bWire1\b/, `The ${chip.name} has only one I2C bus: Wire.`],
     chip.name !== 'ESP32' && [/\bVSPI\b/, 'This chip has other names for SPI. Write FSPI, or use SPI.'],
-    b.numbers && [/'digitalPinToGPIONumber' is not a type|type name 'digitalPinToGPIONumber'/, `For the ${b.name}, the ESP32 package changes the words pinMode, digitalWrite, digitalRead and others of this kind. So a class cannot have a function with such a name, also not in a library. ${legacy}`],
+    b.numbers && [/'digitalPinToGPIONumber' (is not a type|has not been declared)|type name 'digitalPinToGPIONumber'|function-like macro invocation|\bmacro "\w+" (requires|passed) \d+ argument/, `For the ${b.name}, the ESP32 package changes the words pinMode, digitalWrite, digitalRead and others of this kind. So a class cannot have a function with such a name, also not in a library. ${legacy}`, changed],
     b.trio && [/\bRGB_BUILTIN\b/, `The ${b.name} has a light with three pins: LED_RED, LED_GREEN and LED_BLUE. LOW switches a color on: digitalWrite(LED_RED, LOW);`],
     !b.trio && [/\bLED_(RED|GREEN|BLUE)'/, `The ${b.name} does not have these names. They are for boards with three lights, for example the Arduino Nano ESP32.`],
     !b.numbered && [/\b(D\d+|A\d+)'/, `The ${b.name} has these pins: ${pinsInWords([...b.printed.keys()].filter(n => /^D\d/.test(b.printed.get(n))).join(' '), b)}. Analog: ${Object.keys(b.names).filter(n => /^A\d/.test(n)).join(', ')}.`]
   ].filter(Boolean);
 };
+/** A line with one of the functions that the ESP32 package changes for a board with numbers of its own. */
+const changed = new RegExp(`\\b(${Object.values(withPin).join(' ').replaceAll(' ', '|')})\\s*\\(`);
 /** The other way to count the pins, for a board with numbers of its own. */
 const legacy = 'Choose the Pin Numbering "By GPIO number (legacy)", and write names in the sketch: D4 and not 4.';
 /** What a message of the compiler means, or ''. line: this line of the sketch. Some rules have a second sign for it. */

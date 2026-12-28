@@ -147,10 +147,10 @@ async function headersOf(file, more, sketch) {
   return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)), own: listOf(r.stdout).filter(h => slash(dirname(h)) === slash(sketch)).map(h => basename(h)) };
 }
 
-/** files: { name: text }. options.model: the name of the board, see parts/boards. Returns { ok, binary, errors, libraries, seconds }. */
+/** files: { name: text }. options: the settings of the board, for example { model: "XIAO ESP32C3" }, see parts/board.mjs. Returns { ok, binary, errors, libraries, seconds }. */
 export async function build(files, dir, report = () => {}, options = {}) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], libraries: [], ...r });
-  const board = boardOf({ props: options }), table = tableOf(board), tableFile = join(cache, 'boards', `board-${hash(table)}.cpp`), macros = macrosOf(), macrosFile = join(cache, 'boards', `numbers-${hash(macros)}.h`), words = definesOf(board, slash(macrosFile));
+  const board = boardOf({ props: options }), table = tableOf(board, options.scheme), tableFile = join(cache, 'boards', `board-${hash(table)}.cpp`), macros = macrosOf(), macrosFile = join(cache, 'boards', `numbers-${hash(macros)}.h`), words = definesOf(board, slash(macrosFile));
   for (const folder of [join(dir, 'src'), join(cache, 'obj'), join(cache, 'boards')]) await mkdir(folder, { recursive: true });
   if (!existsSync(tableFile)) await writeFile(tableFile, table);
   if (board.numbers && !existsSync(macrosFile)) await writeFile(macrosFile, macros);

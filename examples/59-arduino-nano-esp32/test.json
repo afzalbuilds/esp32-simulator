@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "Mix a color, then press the button" },
+    { "colors": "board", "led": 0, "is": "#ff6700", "real": { "is": "#ff6400" } },
+    { "press": "button1.pressed", "for": 100 },
+    { "wait": "The code of this color for a web page: #FF6600", "real": { "wait": "The code of this color for a web page: #FF6300" } },
+    { "set": "red1.value", "to": 0 },
+    { "set": "green1.value", "to": 0 },
+    { "set": "blue1.value", "to": 100 },
+    { "colors": "board", "led": 0, "is": "#0000ff" },
+    { "press": "button1.pressed", "for": 100 },
+    { "wait": "#0000FF" },
+    { "set": "blue1.value", "to": 0 },
+    { "colors": "board", "led": 0, "is": "#000000" }
+  ]
+}

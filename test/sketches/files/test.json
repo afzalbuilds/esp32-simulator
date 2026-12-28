@@ -13,7 +13,7 @@
     { "wait": "changed: Line" },
     { "wait": "SPIFFS without formatting: 0" },
     { "file": "littlefs/moved.csv", "has": "4,5,6" },
-    { "hint": "LittleFS.begin(true)" },
+    { "hint": "LittleFS.begin(true)", "real": false },
     { "hint": "SPIFFS.begin(true)" }
   ]
 }

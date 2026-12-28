@@ -13,6 +13,11 @@
       { "wait": "LED_BUILTIN 8" }, { "wait": "14 bits works, with 16 bits does not work" }, { "hint": "PWM needs a frequency above 0 and a resolution of 1 to 14 bits.", "real": false }, { "wait": "Slider 7", "real": { "wait": "Slider 8" } }, { "wait": "No touch" }, { "wait": "I2C works" },
       { "set": "board.boot", "to": true }, { "wait": "BOOT_PIN 9 is LOW" }, { "set": "board.boot", "to": false }, { "wait": "BOOT_PIN 9 is HIGH" }
     ] },
+    { "name": "Arduino Nano ESP32", "model": "Arduino Nano ESP32", "steps": [
+      { "wait": "Chip ESP32-S3, 2 core(s), 240 MHz, 16 MB flash, target esp32s3, board NANO_ESP32" },
+      { "wait": "Pins SDA 21 SCL 22, SCK 13 MISO 12 MOSI 11 SS 10, TX 1 RX 0, A0 17, loop on core 1" },
+      { "wait": "LED_BUILTIN 13, and it is no macro" }, { "wait": "D0 0 D3 3 D6 6 D7 7 D10 10" }, { "wait": "14 bits works, with 16 bits does not work" }, { "wait": "Slider 7" }, { "wait": "big numbers" }, { "wait": "I2C works" }, { "part": "board.led", "is": 0 }
+    ] },
     { "name": "ESP32-DevKitC V4", "model": "ESP32-DevKitC V4", "steps": [
       { "wait": "Chip ESP32 (simulated), 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV", "real": { "wait": "Chip ESP32-D0WDQ6-V3, 2 core(s), 240 MHz, 4 MB flash, target esp32, board ESP32_DEV" } },
       { "wait": "Pins SDA 21 SCL 22, SCK 18 MISO 19 MOSI 23 SS 5, TX 1 RX 3, A0 36, loop on core 1" },

@@ -2,7 +2,7 @@
 import { parts, pinsOf, sizeOf } from '../index.mjs';
 import { hides, layWires } from '../wires.mjs';
 import { range } from './chips.mjs';
-import { behind, boardOf, boards, numberOf, pinOf, usual } from './index.mjs';
+import { behind, boardOf, boards, pinOf, usual } from './index.mjs';
 import { schemesOf } from './schemes.mjs';
 
 /** The work of a pin that belongs to a bus or to a serial port. The libraries take the usual pins of the board for it. */
@@ -35,13 +35,14 @@ export function changeBoard(circuit, model, draw = false) {
   const { chip, names } = to, analog = range(chip.adc1), touch = range(chip.touch), was = new Set(range(from.chip.adc1)), readOnly = range(chip.readOnly), monitor = [...(to.usb || !from.usb && from.chipId === to.chipId ? [] : chip.uart[0]), ...['red', 'green', 'blue'].map(color => to.trio?.[color])];   // and not where the board has a light of its own
   const needs = new Map(signals.map(name => [name, ends(own + name).map(e => { const [id, ...pin] = e.split('.'), type = byId.get(id)?.type; return type === 'touch' ? 'touch' : parts[type]?.analog?.includes(pin.join('.')) ? 'analog' : ''; }).find(Boolean) || '']));
   const fits = (name, n) => !monitor.includes(n) && (needs.get(name) !== 'analog' || analog.includes(n)) && (needs.get(name) !== 'touch' || !touch.length || touch.includes(n));
-  // Then those that can stay, so that the sketch stays as it is. It has numbers for a board with numbers, and names for the small boards, which all have the same names.
+  // Then those that can stay, so that the sketch stays as it is. A name that the new board does not know can at least keep its GPIO, when the new board has the numbers of the GPIOs.
   // But a light must not stay at a pin for analog values when a sensor would find none after it.
   const order = Object.keys(to.pins).filter(k => to.pins[k].kind === 'gpio' && !to.pins[k].hidden).map(k => to.gpio[k]), free = list => order.filter(n => list.includes(n) && !taken.has(pinOf(n, to)));
   const scarce = (name, n) => !needs.get(name) && Object.entries({ analog, touch }).some(([kind, list]) => list.includes(n) && free(list).length <= signals.filter(s => !place.has(s) && needs.get(s) === kind).length);
-  const same = name => from.numbered || to.numbered ? behind(numberOf(from.gpio[name], from), to) : to.gpio[name] ?? to.names[name], open = n => typeof n === 'number' && !monitor.includes(n) && to.pins[pinOf(n, to)]?.kind === 'gpio';
-  const all = from.chipId === to.chipId && signals.every(name => place.has(name) || open(same(name)));   // the same chip, and all these pins are there: nothing has to change
-  for (const name of signals) if (!place.has(name)) { const n = same(name); if (open(n) && (all || fits(name, n) && !scarce(name, n)) && give(name, n)) change(name, n); }
+  const same = name => means(name) ?? (to.numbered ? from.gpio[name] : undefined), open = n => typeof n === 'number' && !monitor.includes(n) && to.pins[pinOf(n, to)]?.kind === 'gpio';
+  const all = from.chipId === to.chipId && signals.every(name => place.has(name) || same(name) === from.gpio[name] && open(same(name)));   // the same chip, and all these pins are there: nothing has to change
+  const onlyReads = (name, n) => !needs.get(name) && readOnly.includes(n) && !range(from.chip.readOnly).includes(from.gpio[name]);   // perhaps the sketch writes to it
+  for (const name of signals) if (!place.has(name)) { const n = same(name); if (open(n) && (all || fits(name, n) && !scarce(name, n) && !onlyReads(name, n)) && give(name, n)) change(name, n); }
   // The others get a free pin. First those that need a special one, then those at a pin for analog values: nobody knows if a resistor there measures something. Pins with a second job come last.
   const later = [[names.SDA, names.SCL, names.RX], [names.TX, names.SCK, names.MISO, names.MOSI], [...range(`${chip.start} ${chip.boot} ${chip.usb}`), to.rgb?.gpio], readOnly], weight = name => needs.get(name) ? 2 : +was.has(from.gpio[name]);
   const rank = n => later.findLastIndex(l => l.includes(n)), strange = (n, measures) => +(/^A\d/.test(pinOf(n, to)) !== measures);   // a board with pins A0, A1: they are for sensors, and the others for everything else

@@ -1,9 +1,54 @@
-{ "steps": [
-  { "erase": true },
-  { "run": true },
-  { "wait": "Start number 1.", "within": 20000 },
-  { "restart": true },
-  { "wait": "Start number 2.", "within": 20000 },
-  { "file": "ffat/count.txt", "has": "2", "real": false },
-  { "hint": "FFat needs a partition for it.", "real": false }
+{ "tests": [
+  { "name": "Without a choice: LittleFS", "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "FFat: start number 1", "real": { "wait": "FFat does not start.", "within": 20000 } },
+    { "wait": "LittleFS: start number 1, 1441792 bytes.", "within": 20000 },
+    { "hint": "FFat needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with FATFS.", "real": false },
+    { "restart": true },
+    { "wait": "LittleFS: start number 2, 1441792 bytes.", "within": 20000 },
+    { "file": "littlefs/count.txt", "has": "2" }
+  ] },
+  { "name": "A scheme with FATFS", "steps": [
+    { "erase": true },
+    { "scheme": "Default 4MB with ffat (1.2MB APP/1.5MB FATFS)" },
+    { "run": true },
+    { "wait": "FFat: start number 1, 1388544 bytes.", "within": 20000 },
+    { "wait": "LittleFS: start number 1", "real": { "wait": "LittleFS does not start." } },
+    { "hint": "LittleFS needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with SPIFFS, or use FFat.", "real": { "hint": "LittleFS needs a partition for it. Click the board, open \"Flash memory\" and choose a Partition Scheme with SPIFFS." } },
+    { "restart": true },
+    { "wait": "FFat: start number 2, 1388544 bytes.", "within": 20000 },
+    { "file": "ffat/count.txt", "has": "2", "real": false }
+  ] },
+  { "name": "Arduino Nano ESP32", "model": "Arduino Nano ESP32", "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "FFat: start number 1, 9711616 bytes.", "within": 20000 },
+    { "wait": "LittleFS: start number 1", "real": { "wait": "LittleFS does not start." } },
+    { "hint": "LittleFS needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with SPIFFS, or use FFat.", "real": { "hint": "LittleFS needs a partition for it. Click the board, open \"Flash memory\" and choose a Partition Scheme with SPIFFS." } },
+    { "restart": true },
+    { "wait": "FFat: start number 2, 9711616 bytes.", "within": 20000 },
+    { "file": "ffat/count.txt", "has": "2", "real": false }
+  ] },
+  { "name": "Arduino Nano ESP32 with SPIFFS", "model": "Arduino Nano ESP32", "steps": [
+    { "erase": true },
+    { "scheme": "With SPIFFS partition (advanced)" },
+    { "run": true },
+    { "wait": "FFat: start number 1", "real": { "wait": "FFat does not start.", "within": 20000 } },
+    { "wait": "LittleFS: start number 1, 9830400 bytes.", "within": 20000 },
+    { "hint": "FFat needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with FATFS.", "real": false },
+    { "restart": true },
+    { "wait": "LittleFS: start number 2, 9830400 bytes.", "within": 20000 },
+    { "file": "littlefs/count.txt", "has": "2" }
+  ] },
+  { "name": "XIAO ESP32S3", "model": "XIAO ESP32S3", "steps": [
+    { "erase": true },
+    { "run": true },
+    { "wait": "FFat: start number 1", "real": { "wait": "FFat does not start.", "within": 20000 } },
+    { "wait": "LittleFS: start number 1, 1572864 bytes.", "within": 20000 },
+    { "hint": "FFat needs a partition for it. In the Arduino IDE choose Tools > Partition Scheme, one with FATFS.", "real": false },
+    { "restart": true },
+    { "wait": "LittleFS: start number 2, 1572864 bytes.", "within": 20000 },
+    { "file": "littlefs/count.txt", "has": "2" }
+  ] }
 ] }
