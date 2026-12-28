@@ -13,7 +13,8 @@ import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
 import { eraseFiles, flash, folderOf, uploadFiles } from './files.mjs';
 import { Logic, oneBus } from './logic.mjs';
-import { openBridge, openDoor } from './netbridge.mjs';
+import { dial, openBridge, openDoor } from './netbridge.mjs';
+import * as names from './names.mjs';
 import { Phone } from './phone.mjs';
 import { buildFirmware } from './real/firmware.mjs';
 import { FlashFiles } from './real/flashfs.mjs';
@@ -58,7 +59,8 @@ export class Session extends EventEmitter {
     this.number = 1; while ([...boards].some(b => b.number === this.number)) this.number++;   // each board has its own MAC address
     boards.add(this);
     const session = this;
-    this.phone = new Phone({ number: this.number, send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, cover: b => session.secrets ? session.secrets.cover(b) : b, pieces: show => session.secrets ? session.secrets.pieces(show) : show, changed: () => this.show(), real: () => !!this.job });
+    this.phone = new Phone({ number: this.number, send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, cover: b => session.secrets ? session.secrets.cover(b) : b, pieces: show => session.secrets ? session.secrets.pieces(show) : show, changed: () => this.show(), real: () => !!this.job,
+      own: () => this.network, home: () => names.addressOf(this), called: () => names.nameOf(this), doors: () => [...this.doors.values()], other: name => { const o = names.find(this, name); return o && { ip: o.ip, doors: [...o.board.doors.values()] }; }, dial: (port, from) => this.bridge && this.child ? dial(this.bridge, port, from) : null });
     this.faults = new Faults(this); this.sound = new Sound(this);
     this.connectLogic();
   }
@@ -174,7 +176,8 @@ export class Session extends EventEmitter {
         channel.uncork();
       });
       channel.resume();
-    }, (name, port) => this.servers[`${name}:${port}`], () => this.secrets.coverStream(), () => [...this.doors.values()], () => this.faults.late);
+    }, (name, port) => this.servers[`${name}:${port}`], () => this.secrets.coverStream(), () => [...this.doors.values()], () => this.faults.late,
+      { near: (name, port) => this.near(name, port), visited: (port, id, from) => { const there = this.child && this.doors.has(port); if (there) this.toSketch(`c ${port} ${id} ${from}`); return there; }, names: () => ({ list: names.nameOf(this) ? [`${names.nameOf(this)}.local`] : [], every: this.phone.every }) });
     await Promise.all([bridge.ready, mkdir(folderOf(this.store), { recursive: true }), this.ended]);
     if (mine !== this.beginning) return bridge.close();   // somebody pressed Stop in the meantime
     this.bridge = bridge;
@@ -367,11 +370,14 @@ export class Session extends EventEmitter {
     else if (kind === 'B') { if (!this.port?.upload) { this.usb = a === 'usb'; this.sketchBaud = this.usb ? 115200 : n; this.checkBaud(); } }   // a USB socket has no speed: every number is right
     else if (kind === 'H') this.hint(line.slice(2));
     else if (kind === 'f') this.newProgram = false;
-    else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); this.changed(); }   // visitors of the own network stay
+    else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); if (n === 254 && this.job) names.forget(this); if (n !== 3 || b) names.live(this, n === 3 ? b : ''); this.changed(); }   // visitors of the own network stay
     else if (kind === 'b') this.phone.line(line.slice(2));
+    else if (kind === 'm') { names.told(this, line.split(' ').slice(1)); this.show(); }
+    else if (kind === 'y') { const { child } = this; names.heard(this, Buffer.from(b || '', 'hex')).then(answer => { if (answer && this.child === child) this.toSketch(`y ${a} ${answer.toString('hex')}`); this.show(); }); }   // real firmware talks to everybody in the network
+    else if (kind === 'g' || kind === 'j') this.phone.heard(kind, a);
     else if (kind === 'O') this.openDoor(n);
     else if (kind === 'o') this.closeDoor(n);
-    else if (kind === 'A') { this.network = a === undefined ? null : { ssid: Buffer.from(a.slice(1), 'hex').toString(), password: Buffer.from((b || 'p').slice(1), 'hex').toString() }; this.show(); }
+    else if (kind === 'A') { this.network = a === undefined ? null : { ssid: Buffer.from(a.slice(1), 'hex').toString(), password: Buffer.from((b || 'p').slice(1), 'hex').toString() }; if (!this.network) this.phone.leaveNetwork(); this.show(); }
     else if (kind === 'n') { for (const other of boards) if (other !== this && other.child) other.toSketch(line); }   // ESP-NOW
     else if (kind === 'z') { if (n) { this.closeDoors(); this.network = null; this.setStatus('sleeping', { seconds: b === '-' ? null : +b }); } else this.setStatus('running', { reason: 'deepsleep' }); }   // the emulated chip sleeps and wakes up by itself
     else if (kind === 'v') {   // the answer to a short dip of the voltage. 1: the chip starts again, and all parts lose what they know, too
@@ -394,8 +400,25 @@ export class Session extends EventEmitter {
     if (numbers && this.circuit.parts.some(strip)) this.hint(`The colors go to GPIO ${n}, but the LED strip is at ${pinOf(meant, model)}. Some libraries, for example FastLED, want the GPIO and not the number of the pin. In the sketch, write ${meant} for the pin ${pinOf(meant, model)}.`);
     if (rgb && n === rgb.builtin) this.hint(`RGB_BUILTIN is GPIO ${n}, but the light of the ${name} is at GPIO ${rgb.gpio}. Write rgbLedWrite(${rgb.gpio}, red, green, blue).`);
   }
-  /** Questions of the sketch that need an answer from a part. */
+  /** Another board that the sketch wants to talk to: by its name in the network ("lamp.local"), or by its address. */
+  near(name, port) {
+    const other = this.wifi === 'connected' && names.find(this, name);
+    if (!other) return null;
+    const { bridge, child, doors } = other.board;
+    if (bridge && child && doors.has(port)) return { port: bridge.port, token: bridge.token, from: names.addressOf(this) };
+    return /\.local\.?$/i.test(name) ? 'refused' : null;   // a number can also belong to a real device in the network of this computer
+  }
+  /** Two boards have the same name, see names.mjs. */
+  renamed(to) { this.hint(`Another board has the same name, so this board is ${to}.local now. The board with the higher address keeps the name. Real boards do the same, and they do not say it.`); this.show(); }
+  hears(message) { if (this.child) this.toSketch(`y 0 ${message.toString('hex')}`); }
+  /** Questions of the sketch that need an answer from a part, or from another board. */
   answer(kind, words) {
+    if (kind === 'mdns') {   // mdns name in hex, or mdns service in hex and "s"
+      const text = Buffer.from(words[0] || '', 'hex').toString();
+      if (this.wifi !== 'connected') return '';
+      if (words[1] !== 's') return names.find(this, text)?.ip || '';
+      return names.services(this, text).slice(0, 20).map(s => [hex(s.name), hex(s.host), s.ip, s.port, hex(s.text.flat().map(t => `${t}\0`).join('')) || '-'].join(',')).join(' ');
+    }
     if (kind === 'i2c') {   // sda scl clock address data|- count
       const [sda, scl, , address, data, count] = words, r = this.logic.i2c(+sda, +scl, +address, data === '-' ? null : Buffer.from(data, 'hex'), +count);
       this.show();
@@ -426,7 +449,7 @@ export class Session extends EventEmitter {
     this.show();
   }
   closeDoor(port) { this.doors.get(port)?.close(); this.doors.delete(port); this.show(); }
-  closeDoors() { for (const d of this.doors.values()) d.close(); this.doors.clear(); }
+  closeDoors() { for (const d of this.doors.values()) d.close(); this.doors.clear(); names.forget(this); }
 
   sendRouter() { const r = this.router; this.toSketch(`N ${+r.on} ${+r.internet} ${Math.round(r.rssi)} s${hex(r.ssid)} p${hex(r.password)}`); }
   setRouter(change) {
@@ -484,7 +507,7 @@ export class Session extends EventEmitter {
   /** Text that a display or a terminal shows can have a key in it. */
   covered(view) { if (!this.secrets || !Object.values(view).some(v => typeof v === 'string' || Array.isArray(v))) return view; return Object.fromEntries(Object.entries(view).map(([k, v]) => [k, k === 'image' ? v : typeof v === 'string' ? this.secrets.mask(v) : Array.isArray(v) ? v.map(x => typeof x === 'string' ? this.secrets.mask(x) : x) : v])); }
   state() {
-    return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), network: this.network?.ssid ?? null, phone: this.phone.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
+    return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), name: names.nameOf(this), network: this.network?.ssid ?? null, phone: this.phone.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
       parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.hand || p.input }])), faults: this.faults.list, real: !!this.real, port: this.port?.state ?? null };
   }
   show() { if (this.showing) return; this.showing = setTimeout(() => { this.showing = null; this.circuit.picture(this.logic); this.say('state', this.news()); if (this.circuit.pictureTaken()) this.changed(); }, 30); }

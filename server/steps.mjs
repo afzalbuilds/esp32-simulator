@@ -136,6 +136,7 @@ export const kinds = {
     if (typeof phone === 'string') return b.until(() => JSON.stringify(b.s.phone.view).includes(phone), within, () => `the phone does not show "${phone}", only ${JSON.stringify(b.s.phone.view)}`);
     if (phone.what === 'connect') await b.until(() => b.s.phone.view.finds.some(f => f.kind === phone.kind), within, () => `the phone finds nothing of the kind ${phone.kind}`);
     if (phone.uuid) await b.until(() => [...b.s.phone.characteristics.values()].some(c => c.uuid.includes(phone.uuid)), within, () => `the phone sees no value ${phone.uuid}, only ${names([...b.s.phone.characteristics.values()].map(c => c.uuid))}`);   // real firmware must be asked for its values
+    if (phone.what === 'join' || phone.what === 'open') await b.until(() => b.s.phone.view.web.own || b.s.phone.view.web.at, within, () => phone.what === 'join' ? 'the board has no Wi-Fi of its own' : 'the board is in no network');
     b.s.phone.do(phone);
   },
   /** Somebody opens the web page of the board, or sends it a form or a file. */

@@ -4,6 +4,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <sstream>
 #include <vector>
 
 #include "../include/Arduino.h"
@@ -102,7 +103,10 @@ const char *NetworkEvents::eventName(arduino_event_id_t event) {
 }
 
 // ---------- the router ----------
-static void show(int s) { static int shown = WL_STOPPED; if (s != shown) sim::send("L %d", shown = s); }   // for the page. It says more than the board: why there is no connection
+static void show(int s) {   // for the page. It says more than the board: why there is no connection
+  static int shown = WL_STOPPED;
+  if (s != shown) sim::send(s == WL_CONNECTED ? "L %d %s" : "L %d", shown = s, WiFi.localIP().toString().c_str());
+}
 static void set(wl_status_t s) { statusNow = s; show(s); }
 static bool reachable() { sim::Router r = router(); return WiFi.status() == WL_CONNECTED && r.internet; }
 static void lost(int reason) {
@@ -121,7 +125,7 @@ static void leave() { if (joined || wanted) lost(joined || refusedAt || missing.
 static uint64_t answerAt(uint64_t found) { sim::Router r = router(); return sim::realMicros() + (r.on && r.ssid == wantedSsid ? found : kSearch); }
 static void gotAddress() {
   addressAt = forgetAt = 0;
-  set(WL_CONNECTED);
+  statusNow = WL_CONNECTED; show(WL_CONNECTED);
   tell(ARDUINO_EVENT_WIFI_STA_GOT_IP, [&](arduino_event_info_t &i) { i.got_ip.ip_info.ip.addr = WiFi.localIP(); i.got_ip.ip_info.gw.addr = WiFi.gatewayIP(); i.got_ip.ip_info.netmask.addr = WiFi.subnetMask(); i.got_ip.ip_changed = true; });
 }
 
@@ -188,7 +192,8 @@ static bool recall() {
 }
 /** The first start of the radio takes 0.1 s on a board, and the sketch waits. Never call it with the lock. */
 static void warmUp() { static bool warm = false; if (!warm) { warm = true; delay(95); } }
-static void on(int part) { if (!modeNow) tell(ARDUINO_EVENT_WIFI_READY); modeNow = static_cast<wifi_mode_t>(modeNow | part); }
+static bool started = false;   // Wi-Fi was on at least once
+static void on(int part) { started = true; if (!modeNow) tell(ARDUINO_EVENT_WIFI_READY); modeNow = static_cast<wifi_mode_t>(modeNow | part); }
 static void off(int part) { if (!modeNow) return; modeNow = static_cast<wifi_mode_t>(modeNow & ~part); if (!modeNow) tell(ARDUINO_EVENT_WIFI_OFF); }
 static void station() {   // the mode includes the station from now on
   sim::radio(1);
@@ -267,7 +272,12 @@ uint8_t *WiFiClass::BSSID(uint8_t *out) { return isConnected() ? copy(routerMac,
 String WiFiClass::BSSIDstr() { return isConnected() ? text(routerMac) : String(); }
 int8_t WiFiClass::RSSI() { return status() == WL_CONNECTED ? static_cast<int8_t>(router().rssi) : 0; }
 int32_t WiFiClass::channel() { return isConnected() ? 6 : ap.on ? ap.channel : channel_; }
-IPAddress WiFiClass::localIP() { if (ip_ && (getMode() & WIFI_MODE_STA)) return ip_; return status() == WL_CONNECTED ? IPAddress(192, 168, 4, 20) : IPAddress(); }
+IPAddress WiFiClass::localIP() {   // the router gives 192.168.4.20 to the first board, .21 to the board in the second window, and so on
+  if (ip_ && (getMode() & WIFI_MODE_STA)) return ip_;
+  uint8_t mac[6];
+  esp_efuse_mac_get_default(mac);
+  return status() == WL_CONNECTED ? IPAddress(192, 168, 4, static_cast<uint8_t>(min(19 + mac[5], 250))) : IPAddress();
+}
 IPAddress WiFiClass::gatewayIP() { if (status() != WL_CONNECTED) return IPAddress(); return ip_ ? gateway_ : IPAddress(192, 168, 4, 1); }
 IPAddress WiFiClass::subnetMask() { if (status() != WL_CONNECTED) return IPAddress(); return ip_ ? subnet_ : IPAddress(255, 255, 255, 0); }
 IPAddress WiFiClass::dnsIP(uint8_t number) { if (number) return isConnected() ? dns2_ : IPAddress(); return dns_ && isConnected() ? dns_ : gatewayIP(); }
@@ -300,10 +310,18 @@ static bool internet(uint32_t most = 7000) {
   for (uint32_t t = millis(); !reachable(); delay(50)) if (WiFi.status() != WL_CONNECTED || millis() - t > most) return false;
   return true;
 }
+/** "lamp.local": a name in the home network. Perhaps it is another board. */
+static bool local(const char *host) { size_t n = strlen(host); return n > 6 && !strcasecmp(host + n - 6, ".local"); }
+/** Another board, by its name or its address. It is there also when the router has no internet. */
+static bool neighbour(const char *host, IPAddress &ip) {
+  if (!WiFi.isConnected() || !(local(host) || !strncmp(host, "192.168.", 8))) return false;
+  std::string s = sim::ask("mdns " + sim::hex(std::string(host))); return !s.empty() && ip.fromString(s.c_str());
+}
 int WiFiClass::hostByName(const char *host, IPAddress &result) {
   if (!host) return 0;
   if (result.fromString(host)) return 1;
   uint32_t ip = 0;
+  if (neighbour(host, result)) return 1;
   if (!isConnected() || !internet() || !port::findHost(host, &ip)) { result = IPAddress(); return -54; }   // as the board says it, also for a name that nobody knows
   result = IPAddress(ip);
   return 1;
@@ -372,10 +390,122 @@ String WiFiClass::softAPSSID() const { Lock lock(m); return String(ap.ssid); }
 uint8_t *WiFiClass::softAPmacAddress(uint8_t *out) { uint8_t mac[6]; esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP); return copy(mac, out); }
 String WiFiClass::softAPmacAddress() { uint8_t mac[6]; esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP); return text(mac); }
 
-// ---------- names that nobody outside can see ----------
+// ---------- the name of the board in the network ----------
+// The server knows the names of all boards, see server/names.mjs. The first question about a name gets its answer at once, as in a small real network.
 MDNSResponder MDNS;
-bool MDNSResponder::begin(const char *name) { hint("The name %s.local works only with a real board. The page of the simulator shows the address that works here.", name ? name : ""); return name && *name; }
-bool DNSServer::start(uint16_t, const String &, const IPAddress &) { up_ = true; return true; }
+static String typeOf(const char *service, const char *protocol) { return String(*service == '_' ? "" : "_") + service + (*protocol == '_' ? "." : "._") + protocol; }
+void MDNSResponder::tell() {
+  if (!on_) { sim::send("m"); return; }
+  std::string line = "m " + sim::hex(std::string(host_.c_str())) + " " + sim::hex(std::string(name_.c_str()));
+  for (auto &s : services_) {
+    std::string text;
+    for (auto &t : s.text) { text += t.first.c_str(); text += '\0'; text += t.second.c_str(); text += '\0'; }
+    line += " " + sim::hex(std::string(s.type.c_str())) + ":" + std::to_string(s.port) + ":" + sim::hex(text);
+  }
+  sim::send("%s", line.c_str());
+}
+bool MDNSResponder::begin(const String &name) {
+  if (name.isEmpty() || name.length() > 64) { hint("MDNS.begin() needs a name with 1 to 64 letters."); return false; }
+  if (!started) { hint("MDNS.begin() works only after WiFi.begin() or WiFi.softAP(). Before that, a board gets no name."); return false; }
+  if (local(name.c_str())) hint("MDNS.begin(\"%s\"): write the name without .local. The board adds that.", name.c_str());
+  on_ = true; host_ = name; tell();
+  return true;
+}
+void MDNSResponder::end() { if (on_) { on_ = false; services_.clear(); name_ = String(); tell(); } }
+void MDNSResponder::setInstanceName(String name) { if (on_ && !name.isEmpty() && name.length() <= 63) { name_ = name; tell(); } }
+bool MDNSResponder::addService(const char *service, const char *protocol, uint16_t port) {
+  if (!on_) { hint("MDNS.addService() does nothing before MDNS.begin()."); return false; }
+  String type = typeOf(service, protocol);
+  for (auto &s : services_) if (s.type == type) return false;
+  if (services_.size() >= 10) { hint("A board can have 10 services with MDNS.addService(), not more."); return false; }
+  services_.push_back({type, port, {}}); tell();
+  return true;
+}
+bool MDNSResponder::note(const char *service, const char *protocol, const char *key, const char *value) {
+  String type = typeOf(service, protocol);
+  for (auto &s : services_) if (s.type == type) {
+    bool there = false;
+    for (auto &t : s.text) if (t.first == key) { t.second = value; there = true; }
+    if (!there) s.text.push_back({key, value});
+    tell();
+    return true;
+  }
+  hint("MDNS.addServiceTxt() needs the same service in MDNS.addService() first.");
+  return false;
+}
+bool MDNSResponder::remove(const char *type) { for (size_t i = 0; i < services_.size(); i++) if (services_[i].type == type) { services_.erase(services_.begin() + static_cast<long>(i)); tell(); return true; } return false; }
+void MDNSResponder::enableArduino(uint16_t port, bool password) {
+  if (!addService("arduino", "tcp", port)) return;
+  for (auto &t : {std::make_pair("board", "esp32"), std::make_pair("tcp_check", "no"), std::make_pair("ssh_upload", "no"), std::make_pair("auth_upload", password ? "yes" : "no")}) note("arduino", "tcp", t.first, t.second);
+}
+void MDNSResponder::disableArduino() { remove("_arduino._tcp"); }
+IPAddress MDNSResponder::queryHost(const char *name, uint32_t timeout) {
+  IPAddress ip;
+  if (!on_) { hint("MDNS.queryHost() needs MDNS.begin() first."); return ip; }
+  if (local(name)) { hint("MDNS.queryHost(\"%s\"): write the name without .local.", name); delay(timeout); return ip; }
+  std::string found = WiFi.isConnected() ? sim::ask("mdns " + sim::hex(std::string(name))) : "";
+  if (found.empty()) delay(timeout); else { delay(20); ip.fromString(found.c_str()); }
+  return ip;
+}
+int MDNSResponder::queryService(const char *service, const char *protocol) {
+  found_.clear();
+  if (!service || !*service || !protocol || !*protocol) return 0;
+  if (!on_) { hint("MDNS.queryService() needs MDNS.begin() first."); return 0; }
+  delay(3000);   // the board collects answers for so long
+  std::istringstream list(WiFi.isConnected() ? sim::ask("mdns " + sim::hex(std::string(typeOf(service, protocol).c_str())) + " s") : "");
+  for (std::string one; list >> one;) {
+    std::istringstream words(one);
+    std::string w[5];
+    for (auto &x : w) std::getline(words, x, ',');
+    Found f;
+    f.name = sim::unhex(w[0].c_str()).c_str(); f.host = sim::unhex(w[1].c_str()).c_str(); f.ip.fromString(w[2].c_str()); f.port = static_cast<uint16_t>(atoi(w[3].c_str()));
+    std::istringstream text(w[4] == "-" ? "" : sim::unhex(w[4].c_str()));
+    for (std::string key, value; std::getline(text, key, '\0') && std::getline(text, value, '\0');) f.text.push_back({key.c_str(), value.c_str()});
+    found_.push_back(f);
+  }
+  return static_cast<int>(found_.size());
+}
+
+// ---------- a DNS server in the sketch ----------
+static std::vector<DNSServer *> dnsServers;
+bool DNSServer::start() {
+  if (!ip_) { if (!(WiFi.getMode() & WIFI_AP)) return false; ip_ = WiFi.softAPIP(); }
+  return open();
+}
+static String simple(String name) { name.toLowerCase(); name.replace("www.", ""); return name; }
+bool DNSServer::start(uint16_t port, const String &name, const IPAddress &ip) {
+  port_ = port; name_ = name == "*" ? String() : simple(name); ip_ = ip;
+  return open();
+}
+bool DNSServer::open() {
+  Lock lock(m);
+  stop();
+  for (auto *other : dnsServers) if (other->port_ == port_) return false;
+  dnsServers.push_back(this);
+  return up_ = true;
+}
+void DNSServer::stop() { Lock lock(m); up_ = false; dnsServers.erase(std::remove(dnsServers.begin(), dnsServers.end(), this), dnsServers.end()); }
+/** The form of these messages: RFC 1035. */
+std::string DNSServer::simAnswer(const std::string &q) const {
+  if (q.size() < 17 || q[2] & 0x80) return "";
+  std::string name, out = q.substr(0, 12);
+  size_t at = 12;
+  while (at < q.size() && q[at]) { size_t n = static_cast<uint8_t>(q[at]); if (n > 63 || at + 1 + n >= q.size()) return ""; if (!name.empty()) name += '.'; name += q.substr(at + 1, n); at += 1 + n; }
+  if (at + 5 > q.size()) return "";
+  int type = static_cast<uint8_t>(q[at + 1]) << 8 | static_cast<uint8_t>(q[at + 2]);
+  bool one = !q[4] && q[5] == 1 && !(q[2] & 0x78), mine = one && (name_.isEmpty() || simple(name.c_str()) == name_);
+  out[2] = static_cast<char>(q[2] | 0x80); for (int i : {6, 7, 8, 9, 10, 11}) out[static_cast<size_t>(i)] = 0;
+  if (!mine) { out[3] = static_cast<char>((q[3] & 0xf0) | static_cast<int>(code_)); out[5] = 0; return out; }
+  out += q.substr(12, at + 5 - 12);
+  if (type != 1 && type != 255) return out;   // the name is there, but not with this kind of address
+  out[7] = 1;
+  const char head[] = {'\xc0', 12, 0, 1, 0, 1, static_cast<char>(ttl_ >> 24), static_cast<char>(ttl_ >> 16), static_cast<char>(ttl_ >> 8), static_cast<char>(ttl_), 0, 4};
+  out.append(head, sizeof head);
+  for (int i = 0; i < 4; i++) out += static_cast<char>(ip_[i]);
+  return out;
+}
+void sim::phoneAsks(const std::string &question) { Lock lock(m); for (auto *s : dnsServers) if (ap.on && s->simAt(53)) { std::string a = s->simAnswer(question); if (!a.empty()) sim::send("g %s", sim::hex(a).c_str()); } }
+
 UpdateClass Update;
 bool UpdateClass::begin(size_t, int, int, uint8_t, const char *) { hint("Updates over Wi-Fi are not simulated. Use the button Run."); return false; }
 ArduinoOTAClass ArduinoOTA;
@@ -474,7 +604,7 @@ int NetworkClient::connect(const char *host, uint16_t port) {
   tlsCode = 0;
   tlsError.clear();
   IPAddress number;   // without a name there is no search for an address, so it can end sooner
-  if (!host || !internet(number.fromString(host) ? static_cast<uint32_t>(constrain(connectMs_, 0, 7000)) : 7000)) { tlsCode = -1; return 0; }
+  if (!host || (!neighbour(host, number) && !internet(number.fromString(host) ? static_cast<uint32_t>(constrain(connectMs_, 0, 7000)) : 7000))) { tlsCode = -1; return 0; }
   auto s = std::make_shared<Socket>(sim::openServer(request(host, port)));
   std::string answer = firstLine(s->fd);
   if (answer.empty()) { tlsCode = -1; return 0; }
@@ -488,7 +618,7 @@ int NetworkClient::connect(const char *host, uint16_t port) {
     return 0;
   }
   IPAddress ip;
-  if (ip.fromString(host)) s->ip = ip; else { uint32_t found; if (port::findHost(host, &found)) s->ip = IPAddress(found); }
+  if (ip.fromString(host) || neighbour(host, ip)) s->ip = ip; else { uint32_t found; if (port::findHost(host, &found)) s->ip = IPAddress(found); }
   s->port = port;
   socket_ = s;
   return 1;
@@ -533,16 +663,27 @@ uint8_t NetworkClient::connected() {
 }
 
 // ---------- servers in the sketch ----------
-struct Waiting { std::string id; uint64_t since; };
+struct Waiting { std::string id; uint64_t since; IPAddress from; };
+static void guest();
 static std::map<int, std::deque<Waiting>> doors;   // port -> visitors that wait
 static void forgotten() {
   for (auto &d : doors) if (!d.second.empty() && sim::realMicros() - d.second.front().since > 4000000) hint("Somebody opened the web page of the board, but the sketch does not answer. Does loop() call server.handleClient() often, without a long delay()?");
 }
-void sim::visitor(int port, const std::string &id) {
+static const IPAddress kPhone(192, 168, 4, 2);
+/** rest: the number of the visitor, and its address when it is another board or the phone of the page. */
+void sim::visitor(int port, const std::string &rest) {
   Lock lock(m);
   auto door = doors.find(port);
   if (door == doors.end()) return;
-  door->second.push_back({id, sim::realMicros()});
+  size_t space = rest.find(' ');
+  IPAddress from = kPhone;
+  if (space != std::string::npos) from.fromString(rest.substr(space + 1).c_str());
+  door->second.push_back({rest.substr(0, space), sim::realMicros(), from});
+  if (from == kPhone) guest();
+}
+void sim::phoneJoins() { Lock lock(m); guest(); if (ap.on) sim::send("j %s", ap.ip.toString().c_str()); }
+/** A phone joins the own network of the board. */
+static void guest() {
   if (ap.on && !ap.guest) {
     ap.guest = true;
     tell(ARDUINO_EVENT_WIFI_AP_STACONNECTED, [](arduino_event_info_t &i) { memcpy(i.wifi_ap_staconnected.mac, guestMac, 6); i.wifi_ap_staconnected.aid = 1; });
@@ -560,13 +701,14 @@ void NetworkServer::begin(uint16_t port) {
 bool NetworkServer::hasClient() { sim::checkpoint(); Lock lock(m); return open_ && !doors[port_].empty(); }
 NetworkClient NetworkServer::accept() {
   std::string id;
+  IPAddress from;
   sim::checkpoint();
-  { Lock lock(m); if (!open_ || doors[port_].empty()) return NetworkClient(); id = doors[port_].front().id; doors[port_].pop_front(); }
+  { Lock lock(m); if (!open_ || doors[port_].empty()) return NetworkClient(); id = doors[port_].front().id; from = doors[port_].front().from; doors[port_].pop_front(); }
   int fd = sim::openServer("accept " + id + " " + (WiFi.isConnected() ? WiFi.localIP() : WiFi.softAPIP()).toString().c_str());
   if (firstLine(fd) != "ok\n") { if (fd >= 0) port::closeSocket(fd); return NetworkClient(); }
   NetworkClient visitor(fd);
   visitor.setNoDelay(noDelay_);
-  visitor.simFrom(IPAddress(192, 168, 4, 2), static_cast<uint16_t>(50000 + atoi(id.c_str()) % 10000));
+  visitor.simFrom(from, static_cast<uint16_t>(50000 + atoi(id.c_str()) % 10000));
   return visitor;
 }
 void NetworkServer::end() { if (!open_) return; open_ = false; Lock lock(m); doors.erase(port_); sim::send("o %u", port_); }

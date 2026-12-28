@@ -1,16 +1,20 @@
-// The phone of the page. It talks to the board with Bluetooth: Bluetooth Serial, or BLE like a scanner app.
+// The phone of the page. It talks to the board with Bluetooth: Bluetooth Serial, or BLE like a scanner app. And it has a browser: in the
+// network of the router, or in the own network of the board after "Join". Then it looks for a page that opens by itself (captive portal).
 // The lines "b ..." are explained in runtime/src/bluetooth.cpp. Boards in other windows can see each other, too.
+import { readDns, writeDns } from './names.mjs';
+
 const boards = new Map();   // address → phone of that board: what a scan finds
 let connections = 0;
 const text = hex => Buffer.from(hex === '-' || !hex ? '' : hex, 'hex').toString();
 const hexOf = s => Buffer.from(s).toString('hex') || '-';
+const probe = 'connectivitycheck.gstatic.com';   // the server that Android phones ask, from its res/values/config.xml
 const properties = { read: 1, write: 2, notify: 4, indicate: 16, quickWrite: 32 };
 const names = { '1800': 'Generic Access', '180a': 'Device Information', '180d': 'Heart Rate', '180f': 'Battery', '181a': 'Environmental Sensing', '1815': 'Automation IO', '2a19': 'Battery Level', '2a37': 'Heart Rate', '2a6e': 'Temperature', '2a6f': 'Humidity', '2a29': 'Manufacturer', '2a24': 'Model', '2a00': 'Device Name',
   '6e400001-b5a3-f393-e0a9-e50e24dcca9e': 'Nordic UART', '6e400002-b5a3-f393-e0a9-e50e24dcca9e': 'UART: to the board', '6e400003-b5a3-f393-e0a9-e50e24dcca9e': 'UART: from the board' };
 const short = uuid => uuid.endsWith('-0000-1000-8000-00805f9b34fb') ? uuid.startsWith('0000') ? uuid.slice(4, 8) : uuid.slice(0, 8) : uuid;
 
 export class Phone {
-  /** session: gives send(line), mask(text), cover(buffer), pieces(show), changed(), number */
+  /** session: gives send(line), mask(text), cover(buffer), pieces(show), changed(), number. For Wi-Fi: own() the network of the board, home() its address at the router, called() its name, doors(), dial(port, from) */
   constructor(session) { this.session = session; this.phoneAddress = `5e:4d:3c:2b:1a:${String(session.number).padStart(2, '0')}`; this.near = -48; this.visible = true; this.reset(); }
   /** The board starts again. */
   reset() {
@@ -22,7 +26,7 @@ export class Phone {
     for (const [id, client] of this.guests || []) client.send(`o ${id}`);
     this.guests = new Map();   // boards that are connected to this board: connection → their phone object
     this.adverts = null; this.services = new Map(); this.characteristics = new Map(); this.serial = null; this.link = null; this.code = null; this.chat = ''; this.hear = null; this.note = '';
-    this.sending = [];
+    this.sending = []; this.leaveNetwork();
   }
   send(line) { this.session.send(`b ${line}`); }
 
@@ -91,8 +95,85 @@ export class Phone {
   }
   leave() { const p = this.peer; if (!p) return; this.peer = null; p.phone.guests.delete(p.id); p.phone.send(`o ${p.id}`); }
 
+  // ---------- Wi-Fi ----------
+  /** every: a DNS server in the sketch says that all names lead to the board. */
+  leaveNetwork() { this.wifi = null; this.page = null; this.webNote = ''; this.every = false; this.waiting?.(null); }
+  /** An answer of the board. j address: the phone is in its network. g hex: the DNS server of the sketch */
+  heard(kind, a) { if (this.waiting && this.waits === kind) this.waiting(a); }
+  answer(kind, line, ms) {
+    this.waiting?.(null);
+    return new Promise(ok => {
+      const end = a => { clearTimeout(timer); if (this.waiting === end) this.waiting = null; ok(a); }, timer = setTimeout(end, ms, null);
+      this.waits = kind; this.waiting = end; this.session.send(line);
+    });
+  }
+  /** Asks the DNS server of the sketch. Returns an address, '' when it does not know the name, or null without an answer. */
+  async lookUp(name) {
+    for (let turn = 0; turn < 2; turn++) {
+      const id = 1 + Math.floor(Math.random() * 65000), said = await this.answer('g', `g ${writeDns({ id, questions: [{ name, type: 1 }] }).toString('hex')}`, 2000), m = said && readDns(Buffer.from(said, 'hex'));
+      if (m?.answer && m.id === id) return m.records.find(r => r.type === 1)?.data || '';
+    }
+    return null;
+  }
+  /** Joins the own network of the board. Then it does what an Android phone does: it asks a server of Google for a page that is always empty. Another
+   *  answer means "this network has a page for you". Source: Android, CaptivePortalProbeResult.java: 204 is the internet, 200 to 399 is such a page. */
+  async join() {
+    const net = this.session.own();
+    if (!net) return;
+    this.leaveNetwork();
+    const mine = this.wifi = { name: net.ssid, at: '' }, say = text => { if (this.wifi === mine) this.webNote = text; this.session.changed(); };
+    say('The phone joins the network …');
+    const at = await this.answer('j', 'j', 15000);
+    if (this.wifi !== mine) return;
+    if (!at) { this.wifi = null; this.webNote = 'The phone could not join the network of the board.'; return this.session.changed(); }
+    mine.at = at;
+    const by = `Open it yourself: http://${at}`, ip = await this.lookUp(probe);
+    if (this.wifi !== mine) return;
+    if (ip === null) return say(`The phone is in the network. No page opens by itself, because the board has no DNS server. ${by}`);
+    if (!ip) return say('The phone is in the network. No page opens by itself: the DNS server of the sketch knows only one name. With "*" it knows all names.');
+    if (ip !== at) return say(`The phone is in the network. No page opens by itself: the DNS server of the sketch sends the phone to ${ip}, but the board is at ${at}.`);
+    this.every = true;
+    if (!this.session.doors().some(d => d.port === 80)) return say('The phone is in the network. No page opens by itself, because the board has no web server at port 80.');
+    const got = await this.get('/generate_204', probe);
+    if (this.wifi !== mine) return;
+    if (!got) return say('The phone is in the network and asked the web server of the board, but got no answer. Does loop() call server.handleClient()?');
+    if (got.status === 204) return say('The phone is in the network. No page opens by itself: with the answer 204, the board says that the internet is here.');
+    if (got.status < 200 || got.status > 399) return say(`The phone is in the network. No page opens by itself: the phone asked for ${probe}/generate_204, and the board answered ${got.status}. With server.onNotFound(), the sketch can send every address to its page. ${by}`);
+    const [, host = at, port = 80, path = '/'] = /^http:\/\/([^/:]+)(?::(\d+))?(\/.*)?$/i.exec(got.location) || [, probe, 80, got.location?.startsWith('/') ? got.location : '/generate_204'];
+    this.show(port, path, host); say('The board has a page for everybody who joins its network, so the phone opened it.');
+  }
+  get(path, host) {
+    return new Promise(ok => {
+      const s = this.session.dial(80, '192.168.4.2'), end = v => { clearTimeout(timer); s?.destroy(); ok(v); }, timer = setTimeout(end, 8000, null);
+      if (!s) return end(null);
+      let head = '';
+      s.on('error', () => end(null)); s.on('close', () => end(null));
+      s.on('data', d => { head += d.toString('latin1'); const m = /^HTTP\/1\.\d (\d+)[^]*?\r?\n\r?\n/.exec(head); if (m) end({ status: +m[1], location: /^location:[ \t]*(\S+)/im.exec(m[0])?.[1] }); else if (head.length > 20000) end(null); });
+      s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) SimulatorPhone\r\nConnection: close\r\n\r\n`);
+    });
+  }
+  show(port, path, host) { this.page = { port: +port, path, text: `http://${host}${+port === 80 ? '' : `:${port}`}${path}`, turn: (this.page?.turn || 0) + 1 }; }
+  /** The browser of the phone: an address with a number or a name. */
+  async open(value) {
+    const said = String(value || '').trim(), [, safe, name = '', port = 80, path = '/'] = /^(?:http(s)?:\/\/)?([^/:\s]+)(?::(\d{1,5}))?(\/\S*)?$/i.exec(said) || [];
+    const no = text => { this.page = null; this.webNote = text; this.session.changed(); }, { session } = this;
+    if (!name) return no(`"${said.slice(0, 60)}" is no address. Write for example http://192.168.4.1`);
+    if (safe) return no('Web servers in sketches have no encryption. Write http:// and not https://');
+    const at = this.wifi ? this.wifi.at : session.home(), called = session.called();
+    if (!at) return no(this.wifi ? 'The phone is not in the network yet.' : session.own() ? 'The phone is not in the network of the board. Click "Join" first.' : 'The board is in no network now, so the phone cannot find it.');
+    const mine = called && name.toLowerCase() === `${called}.local`.toLowerCase(), other = !this.wifi && name !== at && !mine && session.other(name);   // a board in another window, at the same router
+    const ip = other ? other.ip : /^[\d.]+$/.test(name) ? name : /\.local$/i.test(name) ? mine ? at : '' : this.wifi ? await this.lookUp(name) : '';
+    if (!ip) return no(/\.local$/i.test(name) ? called ? `Nobody here has the name ${name}. This board is ${called}.local.` : `Nobody here has the name ${name}. The sketch gives it to the board with MDNS.begin().` : `The phone does not find ${name}. It opens only pages of this board: http://${called ? `${called}.local` : at}`);
+    if (ip !== at && !other) return no(`There is no board at ${ip}. This board has the address ${at}.`);
+    if (!(other ? other.doors : session.doors()).some(d => d.port === +port)) return no(`The board has no web server at port ${port}.`);
+    this.webNote = ''; this.show(port, path, name); this.page.door = other ? other.doors.find(d => d.port === +port) : null; session.changed();
+  }
+
   // ---------- from the page ----------
   do({ what, kind, handle, uuid, value, hex, pin }) {
+    if (what === 'join') return void this.join();
+    if (what === 'open') return void this.open(value);
+    if (what === 'close') { this.page = null; return this.session.changed(); }
     this.note = '';
     const x = this.characteristics.get(+handle) || [...this.characteristics.values()].find(c => short(c.uuid) === uuid), id = this.link?.id;
     if (what === 'connect' && kind === 'ble' && this.adverts?.connectable) {
@@ -120,7 +201,10 @@ export class Phone {
   /** What the page shows. */
   get view() {
     const say = v => v === null ? null : { hex: v.toString('hex').replace(/(..)(?=.)/g, '$1 '), text: /^[\x20-\x7e\u00a0-\uffff\n\r\t]*$/.test(v.toString()) ? this.session.mask(v.toString()) : null, number: [1, 2, 4].includes(v.length) ? v.readUIntLE(0, v.length) : null };
+    const own = this.session.own?.(), page = this.page, door = page && (page.door || this.session.doors().find(d => d.port === page.port)), at = this.wifi ? this.wifi.at : this.session.home?.();
     return {
+      web: { own: own ? { name: this.session.mask(own.ssid), locked: !!own.password } : null, joined: !!this.wifi?.at, note: this.webNote, at: at || '', address: at ? `http://${this.session.called() ? `${this.session.called()}.local` : at}` : '',
+        page: door?.address ? { address: door.address, path: page.path, text: page.text, turn: page.turn } : null },
       finds: [...(this.adverts ? [{ kind: 'ble', name: this.session.mask(this.adverts.name), uuids: this.adverts.uuids.map(short), connectable: this.adverts.connectable }] : []), ...(this.serial && this.link?.kind !== 'serial' ? [{ kind: 'serial', name: this.session.mask(this.serial.name), pin: this.serial.pin }] : [])],
       link: this.link && { kind: this.link.kind, name: this.session.mask(this.link.name), open: this.link.kind === 'ble' || this.link.open }, code: this.code, note: this.note, chat: this.link?.kind === 'serial' ? this.chat : '', near: this.near, visible: this.visible,
       services: this.link?.kind !== 'ble' ? [] : [...this.services.values()].map(s => ({ uuid: short(s.uuid), name: names[short(s.uuid)] || '', characteristics: [...this.characteristics.values()].filter(c => c.service === s.number).map(c => ({ handle: c.handle, uuid: short(c.uuid), name: c.label || names[short(c.uuid)] || '',

@@ -16,6 +16,9 @@
 //                     A ssid password: own network, A: not any more      b ...: Bluetooth, see bluetooth.cpp
 //                     n ...: ESP-NOW, see espnow.cpp. The server sends it to all other boards
 //                     R: it is ready, so the server says everything       z 1 seconds, z 0: deep sleep, only in real hardware mode
+//                     m name instance type:port:texts ...: MDNS.begin() and MDNS.addService(), m: MDNS.end(). texts: key, 0, value, 0 ... Q id mdns name, Q id mdns type s: questions about other boards
+//                     y flow data: real firmware sends a message to all in the network (mDNS). The answer has the same letter
+//                     j address: the phone is in the own network of the board     g data: the answer of the DNS server in the sketch
 //                     v 1|0: the answer to v, the chip starts again, or it did not notice it. Only in real hardware mode
 //                     f: the flash memory has the new program and the new files. Only in real hardware mode
 //   from the server:  D pin level   | A pin millivolts | T pin celsius humidity 22|11, U pin: a DHT sensor is there, or not any more
@@ -23,7 +26,8 @@
 //                     E pin 0|1: send every change of this pin          Y 0: no chip answers on SPI. Y 1 pin ...: one can, while one of these pins is LOW. Y 1: always
 //                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
 //                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first. i: HIGH first
-//                     V number data: serial ports at pins               C port id: somebody wants to talk to a server of the sketch (sent as "c")
+//                     V number data: serial ports at pins               C port id: somebody wants to talk to a server of the sketch (sent as "c"). C port id address: it is another board, or the phone
+//                     j: the phone of the page joins the own network of the board      g data: it asks the DNS server in the sketch
 //                     M data side clk ws pdm dB hertz offset claps: a microphone with I2S, or with PDM. M data side: not any more
 //                     s cs,sck,name,gigabytes ...: memory cards, v: the voltage falls for a moment. Only for real hardware mode, see server/real/core.mjs
 // Data is always written in hex.
@@ -126,5 +130,7 @@ void boardLine(const char *line);
 void boardTick();
 void uartReceived(int number, const std::string &data);
 void visitor(int port, const std::string &id);
+void phoneJoins();
+void phoneAsks(const std::string &question);        // the DNS server of the sketch
 
 }  // namespace sim

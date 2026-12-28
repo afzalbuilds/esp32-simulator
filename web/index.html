@@ -72,6 +72,10 @@
       <div id="view-libraries" class="view" role="tabpanel" aria-labelledby="tab-libraries" hidden></div>
     </section>
   </main>
+  <dialog id="phone-screen" aria-label="Browser of the phone">
+    <form id="phone-go"><input id="phone-address" aria-label="Address" autocomplete="off" spellcheck="false"><button class="quiet">Go</button><button type="button" id="phone-close" class="quiet">Close</button></form>
+    <iframe id="phone-page" title="Page of the board" sandbox="allow-scripts allow-forms allow-same-origin allow-modals"></iframe>
+  </dialog>
   <dialog id="real-window" aria-labelledby="real-title">
     <h2 id="real-title">Real hardware mode</h2>
     <p>Your sketch becomes the same firmware that a real board gets. It runs on an emulated ESP32 chip, inside of this computer. For that, the simulator needs these programs:</p>

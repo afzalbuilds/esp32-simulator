@@ -30,17 +30,19 @@ function headFirst(fits, patience, done) {
 }
 
 /** This runs in the page of the board. */
-const inPage = (board, ports) => `<script>/* Added by the simulator: this browser cannot reach ${board}, so the addresses of the board are translated. */
-(()=>{const board="${board}",ports=${JSON.stringify(ports)},to=a=>{try{const u=new URL(a,location),p=ports[u.port||80];if(p&&u.host!==location.host&&(u.hostname===board||u.hostname===location.hostname)){u.hostname=location.hostname;u.port=p;return u.href}}catch{}return a};
+const inPage = (board, more, ports) => `<script>/* Added by the simulator: this browser cannot reach ${board}, so the addresses of the board are translated. */
+(()=>{const board=${JSON.stringify([board, ...more])},ports=${JSON.stringify(ports)},to=a=>{try{const u=new URL(a,location),p=ports[u.port||80];if(p&&u.host!==location.host&&(board.includes(u.hostname)||u.hostname===location.hostname)){u.hostname=location.hostname;u.port=p;return u.href}}catch{}return a};
 for(const n of["WebSocket","EventSource"]){const C=window[n];window[n]=class extends C{constructor(a,...b){super(to(a),...b)}}}
 const get=window.fetch,open=XMLHttpRequest.prototype.open;window.fetch=(a,...b)=>get(typeof a==="string"||a instanceof URL?to(a):a,...b);XMLHttpRequest.prototype.open=function(m,a,...b){return open.call(this,m,to(a),...b)};
 for(const e of["click","submit"])addEventListener(e,v=>{const t=v.target.closest?.(e==="click"?"a[href]":"form[action]"),n=e==="click"?"href":"action";if(t&&to(t[n])!==t[n])t[n]=to(t[n])},true)})()</script>`;
 
-/** board: the address that the sketch knows. door: { port, address }. all(): every open door of the board. */
-export function translator(board, door, all) {
+/** board: the address that the sketch knows. door: { port, address }. all(): every open door of the board. names(): { list: other names of the board, every: all names lead to it }. */
+export function translator(board, door, all, names = () => ({})) {
   let name = 'localhost', port = door.address, forBrowser = false;   // how the browser calls this door
   const ports = () => Object.fromEntries(all().filter(d => d.address).map(d => [d.port, port + d.address - door.address]));
-  const addresses = text => text.replace(new RegExp(`//${board.replaceAll('.', '\\.')}(?::(\\d+))?(?![\\d.])`, 'g'), (as, p) => { const to = ports()[p || 80]; return to ? `//${name}:${to}` : as; });
+  const more = () => (names().list || []).map(n => n.toLowerCase()), escaped = n => n.replace(/[^\w-]/g, '\\$&');
+  // With a DNS server that says "I am everybody", the board can send a phone to any name. A page of the real internet cannot come from there.
+  const addresses = text => (names().every ? text.replace(/^(location:[ \t]*http:\/\/)[^/:\s]+/im, `$1${board}`) : text).replace(new RegExp(`//(?:${[board, ...more()].map(escaped).join('|')})(?::(\\d+))?(?![\\w.-])`, 'gi'), (as, p) => { const to = ports()[p || 80]; return to ? `//${name}:${to}` : as; });
 
   const request = headFirst(t => /^[A-Z]{1,7}( [^\r\n]*)?($|\r|\n)/.test(t), 60, (stream, head, rest, everything) => {
     const host = head && /^[A-Z]+ [^\n]* HTTP\/1\.[01]\r?(\n|$)/.test(head) && valueOf(head, 'host');
@@ -63,7 +65,7 @@ export function translator(board, door, all) {
     if (!place && !last) { timer = setTimeout(() => look(stream, true), 100); return; }
     let { lines, held } = page;
     if (place) {
-      const script = inPage(board, ports()), at = from + place.index + place[0].length;
+      const script = inPage(board, more(), ports()), at = from + place.index + place[0].length;
       held = Buffer.concat([...(line ? [bytes(line[0].replace(line[1], (size + script.length).toString(16))), held.subarray(from, at)] : [held.subarray(0, at)]), bytes(script), held.subarray(at)]);
       if (page.length) lines = lines.replace(/^(content-length:[ \t]*)\d+/im, (_, a) => a + (page.length + script.length));
     }

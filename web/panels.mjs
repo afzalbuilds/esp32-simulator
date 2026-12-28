@@ -54,19 +54,24 @@ export function makePanels(sim) {
   const ask = m => sim.quiet('phone', m), can = { read: 'read', write: 'write', quickWrite: 'write', notify: 'notify', indicate: 'notify' };
   function drawPhone() {
     if (!now) return;
-    const { finds, link, code, note, services } = now, next = JSON.stringify([finds, link, code, note, services.map(s => [s.uuid, s.characteristics.map(c => [c.handle, c.can, c.on])])]);
+    const { finds, link, code, note, services, web = {} } = now, { page, ...net } = web, next = JSON.stringify([net, finds, link, code, note, services.map(s => [s.uuid, s.characteristics.map(c => [c.handle, c.can, c.on])])]);
     if (next !== shape) {
       shape = next;
       const typed = new Map([...phone.querySelectorAll('input[name]')].map(i => [i.name, i.value])), focus = document.activeElement?.name;
-      phone.innerHTML = `${code ? `<p class="big">Code of the board: <b>${esc(code)}</b></p>` : ''}${note ? `<p class="note">${esc(note)}</p>` : ''}${!link && !finds.length ? '<p class="note">This phone finds a board that uses Bluetooth. The sketch does not use it now.</p>' : ''}
+      phone.innerHTML = `${code ? `<p class="big">Code of the board: <b>${esc(code)}</b></p>` : ''}${note ? `<p class="note">${esc(note)}</p>` : ''}${!link && !finds.length && !web.own && !web.at ? '<p class="note">This phone finds a board that uses Bluetooth or Wi-Fi. The sketch does not use them now.</p>' : ''}
+        ${web.own ? `<form class="find" data-join><b>${esc(web.own.name)}</b><span>Wi-Fi of the board${web.own.locked ? ', with password' : ''}${web.joined ? ', the phone is in it' : ''}</span><button class="quiet">${web.joined ? 'Join again' : 'Join'}</button></form>` : ''}
+        ${web.at ? `<form class="find" data-open><label for="web-address">Browser</label><input id="web-address" name="address" autocomplete="off" spellcheck="false" value="${esc(web.address)}"><button class="quiet">Open</button></form>` : ''}
+        ${web.note ? `<p class="note" role="status">${esc(web.note)}</p>` : ''}
         ${link ? '' : finds.map((f, i) => `<form class="find" data-connect="${f.kind}"><b>${esc(f.name || '(no name)')}</b><span>${f.kind === 'ble' ? 'Bluetooth Low Energy' : 'Bluetooth Serial'}</span>${f.pin ? `<input name="pin${i}" data-pin-code aria-label="PIN" placeholder="PIN" autocomplete="off">` : ''}${f.kind === 'ble' && !f.connectable ? '<span>only sends, no connection</span>' : '<button class="quiet">Connect</button>'}</form>`).join('')}
         ${link ? `<form class="find" data-say><b>${esc(link.name || '(no name)')}</b><span>${link.open ? 'connected' : 'connecting…'}</span><button type="button" class="quiet" data-leave>Disconnect</button>${link.kind === 'serial' ? '<input name="say" autocomplete="off" aria-label="Message for the board" placeholder="Message for the board"><button class="quiet">Send</button>' : ''}</form>` : ''}
         ${link?.kind === 'serial' ? '<pre class="chat" tabindex="0" aria-label="Messages"></pre>' : ''}
         ${services.map(s => `<h3>${esc(s.name || 'Service')} <small>${esc(s.uuid)}</small></h3>${s.characteristics.map(c => { const w = new Set(c.can.map(x => can[x])); return `<div class="value" data-handle="${c.handle}"><span><b>${esc(c.name || 'Value')}</b> <small>${esc(c.uuid)}</small></span><output></output>${w.has('read') ? '<button class="quiet" data-do="read">Read</button>' : ''}${w.has('notify') ? `<button class="quiet" data-do="listen" aria-pressed="${!!c.on}">Turn notify ${c.on ? 'off' : 'on'}</button>` : ''}${w.has('write') ? `<form data-write><input name="w${c.handle}" autocomplete="off" aria-label="New value" placeholder="New value"><label><input type="checkbox" data-hex name="h${c.handle}"> hex</label><button class="quiet">Write</button></form>` : ''}</div>`; }).join('')}`).join('')}`;
       phone.classList.toggle('talk', link?.kind === 'serial');
+      if (web.address !== home) { home = web.address; typed.delete('address'); }   // the board has a new name
       for (const [name, value] of typed) { const i = phone.querySelector(`[name="${name}"]`); if (i && i.type !== 'checkbox') i.value = value; }
       if (focus) phone.querySelector(`[name="${CSS.escape(focus)}"]`)?.focus();
     }
+    showPage(page);
     const chat = phone.querySelector('.chat');
     if (chat && chat.textContent !== now.chat) { chat.textContent = now.chat; chat.scrollTop = chat.scrollHeight; }
     for (const c of services.flatMap(s => s.characteristics)) {
@@ -77,10 +82,26 @@ export function makePanels(sim) {
     if ($('#near') !== document.activeElement) $('#near').value = now.near;
     $('#near-text').textContent = `−${Math.abs(now.near)} dBm`; $('#visible').checked = now.visible;
   }
+  /** The screen of the phone. The page of the board stands in a frame: it has another address than the simulator, so it cannot touch the simulator. */
+  const screen = $('#phone-screen');
+  let shownPage = '', home = '';
+  function showPage(page) {
+    const key = page ? JSON.stringify(page) : '';
+    if (key === shownPage) return;
+    shownPage = key;
+    if (!page) { if (screen.open) { screen.close(); $('#phone-page').src = 'about:blank'; } return; }
+    $('#phone-address').value = page.text; $('#phone-page').src = `http://${location.hostname}:${page.address}${page.path}`;
+    if (!screen.open) screen.show();
+  }
+  $('#phone-go').addEventListener('submit', e => { e.preventDefault(); ask({ what: 'open', value: $('#phone-address').value }); });
+  $('#phone-close').addEventListener('click', () => { ask({ what: 'close' }); $('#tab-phone').focus(); });
+  screen.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); $('#phone-close').click(); } });
   phone.addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target, d = f.dataset;
-    if (d.connect) ask({ what: 'connect', kind: d.connect, pin: f.querySelector('[data-pin-code]')?.value || '' });
+    if ('join' in d) ask({ what: 'join' });
+    else if ('open' in d) ask({ what: 'open', value: f.elements.address.value });
+    else if (d.connect) ask({ what: 'connect', kind: d.connect, pin: f.querySelector('[data-pin-code]')?.value || '' });
     else if ('say' in d && f.elements.say) { ask({ what: 'say', value: `${f.elements.say.value}\n` }); f.elements.say.value = ''; }
     else if ('write' in d) ask({ what: 'write', handle: +f.closest('[data-handle]').dataset.handle, value: f.querySelector('input').value, hex: f.querySelector('[data-hex]').checked });
   });
@@ -166,7 +187,7 @@ export function makePanels(sim) {
   return {
     show, print, pick, install, progress: text => { if (working) say(text); },
     search(words) { $('#wanted').value = words; show('libraries'); libraries(words); },
-    phone(state) { const news = !!(state.finds.length || state.code), before = now; now = state; if (news && view !== 'phone' && !(before?.finds.length || before?.code)) $('#tab-phone').dataset.news = ''; if (!news && !state.link) delete $('#tab-phone').dataset.news; drawPhone(); },
+    phone(state) { const isNews = s => !!(s?.finds.length || s?.code || s?.web?.own), news = isNews(state), before = now; now = state; if (news && view !== 'phone' && !isNews(before)) $('#tab-phone').dataset.news = ''; if (!news && !state.link) delete $('#tab-phone').dataset.news; drawPhone(); },
     /** A new sketch, or a new start: nothing of the last one stays. */
     empty() { log.replaceChildren(); plotter.clear(); if (paused) $('#hold').click(); },
     project() { open = null; shown = ''; files(true); }

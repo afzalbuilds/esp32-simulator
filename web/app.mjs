@@ -533,10 +533,10 @@ const handle = {
 };
 /** The state of the Wi-Fi. When the sketch has a web page, a link to it takes this place, so nothing moves. */
 function showNetwork(e) {
-  const doors = isOn() ? e.doors : [], text = !isOn() ? 'off' : e.network && e.wifi !== 'connected' ? 'own network' : e.wifi, key = JSON.stringify([doors, text]);
+  const doors = isOn() ? e.doors : [], text = !isOn() ? 'off' : e.network && e.wifi !== 'connected' ? 'own network' : e.wifi, name = e.name && `${e.name}.local`, key = JSON.stringify([doors, text, name]);
   if (key === $('#wifi-now').last) return;
   $('#wifi-now').last = key; $('#wifi-now').title = e.network ? `Own network of the board: ${e.network}` : '';
-  $('#wifi-now').innerHTML = doors.length ? doors.map(d => `<a href="http://${location.hostname}:${d.address}/" target="_blank" rel="noopener">${doors.length > 1 ? `port ${d.port}` : 'Open web page'}</a>`).join(' ') : esc(text);
+  $('#wifi-now').innerHTML = doors.length ? doors.map(d => `<a href="http://${location.hostname}:${d.address}/" target="_blank" rel="noopener"${name ? ` title="${esc(name)}"` : ''}>${doors.length > 1 ? `port ${d.port}` : name && name.length < 17 ? `Open ${esc(name)}` : 'Open web page'}</a>`).join(' ') : esc(text);
 }
 let events;
 function listen() {
