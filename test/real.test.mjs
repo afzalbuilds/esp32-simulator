@@ -1,7 +1,7 @@
 // Real hardware mode without a chip: the installation, the files that the firmware needs, and what we read from it. The chip itself runs in
 // "node test/run.mjs --real".
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -267,6 +267,7 @@ if (a[0] === '--version') process.exit();
 const bad = path.join(__dirname, 'bad.txt'); if (fs.existsSync(bad) && fs.readFileSync(bad, 'utf8') === a[0]) process.exit(1);
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 if (a[0] === '-c') { const text = '        littlefs' + JSON.stringify(walk(a[1]).map(f => ['/' + path.relative(a[1], f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')])); if (text.length > size) { console.error('File system is full.'); process.exit(1); } fs.writeFileSync(image, Buffer.concat([Buffer.from(text), Buffer.alloc(size, 32)]).subarray(0, size)); process.exit(); }
+if (a[0] === '-u' && !at('-u').includes('/')) process.exit(1);   // the real ones look for this folder in the present one, also on Windows
 const all = fs.readFileSync(image, 'utf8').slice(16), broken = all.startsWith('broken'), files = JSON.parse(all.slice(broken ? 6 : 0));
 if (broken) console.log('littlefs/lfs.c:1370:error: Corrupted dir pair at {0x0, 0x1}');
 for (const [name, text] of files) if (a[0] === '-l') console.log(text.length + '\\t' + name + '\\tSun Dec 27 17:31:05 2026'); else { const to = path.join(at('-u'), name); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }`;
@@ -422,11 +423,14 @@ test('a memory card: files of the person stay, and an old log file only goes whe
   assert.deepEqual(Object.values(list(place)).sort(), ['and a folder again', 'from the person', 'this week']);   // some computers see no difference between log.old and LOG.OLD
 });
 test('a memory card: a file that this computer cannot read is never replaced', t => {
-  const place = join(folder, 'closed'), hints = []; mkdirSync(place); writeFileSync(join(place, 'log.csv'), 'a year of data'); chmodSync(join(place, 'log.csv'), 0);
-  try { readFileSync(join(place, 'log.csv')); return t.skip('here everybody can read it'); } catch { /* as it should be */ }
+  const place = join(folder, 'closed'), hints = [], file = join(place, 'log.csv'); mkdirSync(place); writeFileSync(file, 'a year of data');
+  // Windows does not know chmod. There, nobody (S-1-1-0 is "everyone") may read the data of the file, until that rule is removed.
+  const close = shut => (process.platform === 'win32' ? execFileSync('icacls', [file, ...(shut ? ['/deny', '*S-1-1-0:(RD)'] : ['/remove:d', '*S-1-1-0'])], { stdio: 'pipe' }) : chmodSync(file, shut ? 0 : 0o644));
+  close(true);
+  try { readFileSync(file); return t.skip('this user can read everything'); } catch { /* as it should be */ }
   const card = new Disk(place, 4, h => hints.push(h));
   rewrite(card, { 'LOG.csv': 'first line' }); assert.equal(card.save(), true);
-  chmodSync(join(place, 'log.csv'), 0o644);
+  close(false);
   assert.deepEqual(list(place), { 'log.csv': 'a year of data', 'log.csv.card': 'first line' }); assert.match(hints[0], /cannot read "\/log\.csv"/); assert.match(hints[1], /is in "\/log\.csv\.card"/);
 });
 test('a memory card: a folder becomes a disk, and a disk becomes a folder', () => {
