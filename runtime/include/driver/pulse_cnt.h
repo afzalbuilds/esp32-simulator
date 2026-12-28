@@ -5,6 +5,7 @@
 #include "esp_err.h"
 #include "hal/pcnt_types.h"
 
+#if SOC_PCNT_SUPPORTED   // not on the ESP32-C3
 typedef struct pcnt_unit_t *pcnt_unit_handle_t;
 typedef struct pcnt_chan_t *pcnt_channel_handle_t;
 typedef struct { int watch_point_value; pcnt_unit_zero_cross_mode_t zero_cross_mode; } pcnt_watch_event_data_t;
@@ -41,4 +42,5 @@ esp_err_t pcnt_channel_set_edge_action(pcnt_channel_handle_t channel, pcnt_chann
 esp_err_t pcnt_channel_set_level_action(pcnt_channel_handle_t channel, pcnt_channel_level_action_t high, pcnt_channel_level_action_t low);
 #ifdef __cplusplus
 }
+#endif
 #endif

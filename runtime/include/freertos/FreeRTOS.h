@@ -42,8 +42,8 @@ typedef struct { uint8_t unused[8]; } StaticTimer_t;
 #define configMAX_PRIORITIES 25
 #define configMINIMAL_STACK_SIZE 768
 #define configMAX_TASK_NAME_LEN 16
-#define configNUM_CORES 2
-#define portNUM_PROCESSORS 2
+#define configNUM_CORES SOC_CPU_CORES_NUM
+#define portNUM_PROCESSORS SOC_CPU_CORES_NUM
 #define tskIDLE_PRIORITY 0
 #define tskNO_AFFINITY 0x7FFFFFFF
 #define portTICK_PERIOD_MS 1

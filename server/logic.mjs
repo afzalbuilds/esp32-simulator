@@ -15,7 +15,7 @@
 // The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), hint(text), changed(), uart(bytes),
 // pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before
 import { performance } from 'node:perf_hooks';
-import { gpioOf } from '../parts/board.mjs';
+import { gpioOf } from '../parts/boards/index.mjs';
 import { parts, pinsOf } from '../parts/index.mjs';
 
 export class Logic {
@@ -27,7 +27,7 @@ export class Logic {
     this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.colors || kind.tick || kind.onInput);
     // Pins that only carry a signal. A change of it cannot change any voltage elsewhere.
     const quiet = new Set(this.chips.flatMap(({ p, kind }) => [...(kind.listens || []), ...(kind.spi ? ['sck', 'mosi', 'miso', 'cs'] : []), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...(kind.quiet || [])].map(pin => `${p.id}.${pin}`)));
-    const isGpio = end => end.startsWith(`${circuit.board.id}.`) && gpioOf(end.slice(circuit.board.id.length + 1)) !== null;
+    const isGpio = end => end.startsWith(`${circuit.board.id}.`) && gpioOf(end.slice(circuit.board.id.length + 1), circuit.model) !== null;
     this.same = resistorsInLines(circuit, end => quiet.has(end) || isGpio(end));
     const at = (p, pin) => {
       const k = this.line(circuit.node.get(`${p.id}.${pin}`));

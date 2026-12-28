@@ -1,6 +1,7 @@
 // The registers of the pins, for libraries that do not use digitalWrite(). Reading and writing them does the same here.
 #pragma once
 #include <stdint.h>
+#include "sdkconfig.h"
 #ifdef __cplusplus
 namespace sim {
 uint32_t readRegister(int which);
@@ -30,5 +31,19 @@ struct SimGpioRegisters {
   sim::Register<12> in;
   sim::HighRegister<13> in1;
 };
+struct SimGpioRegistersVal {   // on the ESP32-C3 and the ESP32-C6 every register has a member "val"
+  sim::HighRegister<0> out;
+  sim::HighRegister<1> out_w1ts;
+  sim::HighRegister<2> out_w1tc;
+  sim::HighRegister<6> enable;
+  sim::HighRegister<7> enable_w1ts;
+  sim::HighRegister<8> enable_w1tc;
+  sim::HighRegister<12> in;
+};
+extern volatile SimGpioRegistersVal simGpioVal;
+#if CONFIG_IDF_TARGET_ARCH_RISCV
+#define GPIO simGpioVal
+#else
 extern volatile SimGpioRegisters GPIO;
+#endif
 #endif

@@ -37,7 +37,7 @@
 #define sei() simExitCritical(NULL)
 #define cli() simEnterCritical(NULL)
 #define SET_LOOP_TASK_STACK_SIZE(size)
-#define ARDUINO_RUNNING_CORE 1
+#define ARDUINO_RUNNING_CORE CONFIG_ARDUINO_RUNNING_CORE
 
 typedef uint8_t byte;
 typedef bool boolean;

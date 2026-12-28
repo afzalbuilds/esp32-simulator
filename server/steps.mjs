@@ -1,7 +1,7 @@
 // The steps of a test.json: what a hand does with a board, and what an eye sees there.
 // test/run.mjs tests the examples with them, and agent.mjs gives them to AI agents. docs/MCP.md has the list.
 import { createServer } from 'node:http';
-import { gpioOf } from '../parts/board.mjs';
+import { gpioOf } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { ways } from './faults.mjs';
 import { getFile } from './files.mjs';
@@ -68,11 +68,11 @@ function inputOf(b, path) {
   return { p, id, key };
 }
 function pointOf(b, id) { const { p } = partOf(b, id); if (!parts[p.type].pixel) throw new Error(`${id} has no single points. This works with the parts oled and tft`); return p; }
-/** "D4", "4", 4 and "GPIO4" are the same pin. */
-export function pinName(pin) {
+/** The name on the board, or the number of the GPIO: on the DevKit V1, "D4", "4", 4 and "GPIO4" are the same pin. */
+export function pinName(pin, board) {
   const text = String(pin).trim().replace(/^GPIO\s*/i, ''), number = /^\d+$/.test(text) ? +text : null;
-  const found = Object.keys(parts.board.pins).find(n => number === null ? n.toLowerCase() === text.toLowerCase() : gpioOf(n) === number);
-  if (!found || gpioOf(found) === null) throw new Error(`the board has no pin "${pin}"`);
+  const found = Object.keys(board.pins).find(n => number === null ? n.toLowerCase() === text.toLowerCase() : gpioOf(n, board) === number);
+  if (!found || gpioOf(found, board) === null) throw new Error(`the board has no pin "${pin}". The pins of the ${board.name} are: ${names(Object.keys(board.pins).filter(n => gpioOf(n, board) !== null && !board.pins[n].hidden))}`);
   return found;
 }
 /** Waits until a value fits, and returns it. Without "is", "above" and "below" it only reads the value. */
@@ -96,7 +96,7 @@ export const kinds = {
     if (!(key in p.view) && !('is' in step || 'above' in step || 'below' in step)) throw new Error(`${id} has no value "${key}". Its values are: ${names(Object.keys(p.view))}`);
     return compare(b, step, step.part, () => b.s.circuit.byId.get(id).view[key]);
   },
-  pin(b, step) { const pin = pinName(step.pin); return compare(b, step, step.pin, () => b.s.circuit.board.levels?.[pin]); },
+  pin(b, step) { const pin = pinName(step.pin, b.s.circuit.model); return compare(b, step, step.pin, () => b.s.circuit.board.levels?.[pin]); },
   lit(b, step) { const p = pointOf(b, step.lit), [x, y, w, h] = step.area; return compare(b, step, step.lit, () => Array.from({ length: w * h }, (_, i) => parts[p.type].pixel(p, x + i % w, y + Math.floor(i / w))).filter(Boolean).length); },
   pixel(b, step) { const p = pointOf(b, step.pixel); return compare(b, step, step.pixel, () => parts[p.type].pixel(p, ...step.at)); },
   colors(b, step) { const { p } = partOf(b, step.colors); return compare(b, step, step.colors, () => `#${(p.view.colors || '').slice(step.led * 6, step.led * 6 + 6)}`); },

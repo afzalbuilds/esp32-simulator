@@ -129,7 +129,7 @@ test('wrong input gets an answer that helps, and changes nothing', async () => {
   await bad('write_project', { project: 'empty' }, /needs a sketch/);
   const wrongCircuit = { parts: [{ id: 'led1', type: 'LED' }, { id: 'r1', type: 'resistor', props: { ohms: 5 } }, { id: 'r1', type: 'resistor' }], wires: [] };
   await bad('write_project', { project: 'empty', files: [{ name: 'sketch.ino', text: lamp }], circuit: wrongCircuit }, /Nothing was changed[^]*no part type "LED"\. Do you mean led[^]*"ohms" cannot be 5\. It can be: 47[^]*Two parts have the id "r1"/);
-  await bad('write_project', { project: 'empty', files: [{ name: 'sketch.ino', text: lamp }], circuit: { parts: circuit.parts, wires: [{ from: 'board.D99', to: 'led1.plus' }] } }, /board \(board\) has no pin "D99"[^]*led1 \(led\) has no pin "plus"\. Its pins are: anode, cathode/);
+  await bad('write_project', { project: 'empty', files: [{ name: 'sketch.ino', text: lamp }], circuit: { parts: circuit.parts, wires: [{ from: 'board.D99', to: 'led1.plus' }] } }, /board \(ESP32 DevKit V1\) has no pin "D99"[^]*led1 \(led\) has no pin "plus"\. Its pins are: anode, cathode/);
   await bad('write_project', { project: 'empty', files: [{ name: 'sketch.ino', text: lamp }], test: { steps: [{ waits: 'x' }] } }, /test, step 1: a step has no word "waits"/);
   assert.ok(!existsSync(join(folder, 'projects', 'empty')));
 

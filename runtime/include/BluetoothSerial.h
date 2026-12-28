@@ -1,5 +1,9 @@
 // Classic Bluetooth as a serial port. The other side is the phone in the page.
 #pragma once
+#include "sdkconfig.h"
+#if !SOC_BT_CLASSIC_SUPPORTED
+#error This board has only Bluetooth LE. BluetoothSerial needs the first ESP32, for example the ESP32 DevKit V1. Use BLEDevice.h instead.
+#endif
 #include <functional>
 #include "Arduino.h"
 #include "esp_bt_defs.h"

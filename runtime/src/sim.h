@@ -2,12 +2,12 @@
 //
 // The sketch process talks to the server in text lines, over a TCP connection inside of this computer.
 // The first line has the password of this run, so that no other program can take part.
-//   to the server:    M pin mode time | W pin level | P pin duty frequency | B baud | H hint text | L wifi-state | X reason
+//   to the server:    M pin mode time | W pin level | P pin duty frequency | B baud, B usb | H hint text | L wifi-state | X reason
 //                     F pin share frequency: it switches faster than the page draws, F pin: not any more
 //                     w pin level time: one change of a pin that a chip listens to (microseconds since the start)
 //                     k id: answer when everything before it is done     V pin millivolts: analog output, V pin: not any more
 //                     S sck miso mosi mode data: bytes on an SPI bus     Z pin data: colors for a chain of NeoPixels
-//                     U number rx tx baud | u number data: serial ports 1 and 2
+//                     U number rx tx baud | u number data: the serial ports that go to pins
 //                     O port, o port: the sketch opened or closed a server
 //                     Q id question: the server answers with J. Q id i2c ..., Q id spi ..., Q id sd ...
 //                     A ssid password: own network, A: not any more      b ...: Bluetooth, see bluetooth.cpp
@@ -20,7 +20,7 @@
 //                     E pin 0|1: send every change of this pin          Y 0|1: a chip answers on SPI
 //                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
 //                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first
-//                     V number data: serial ports 1 and 2               C port id: somebody wants to talk to a server of the sketch (sent as "c")
+//                     V number data: serial ports at pins               C port id: somebody wants to talk to a server of the sketch (sent as "c")
 //                     s cs,sck,name,gigabytes ...: memory cards, v: the voltage falls for a moment. Only for real hardware mode, see server/real/core.mjs
 // Data is always written in hex.
 #pragma once
@@ -29,12 +29,14 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "board.h"
 
+class Print;
 extern "C" volatile uint32_t simPortOut[2];   // see esp32-hal.h
 
 namespace sim {
 
-constexpr int kPins = 40;
+constexpr int kPins = 49;   // the chip with the most GPIOs is the ESP32-S3. Which of them a board has is in board.gpio
 enum Level { kLow = 0, kHigh = 1, kFloating = 2 };
 
 struct Pin {
@@ -66,6 +68,7 @@ void wifiTick();                                                           // ca
 void inputChanged(int pin, int level);
 void countPulse(int pin, int level);      // for the pulse counter: this pin has a new level
 bool isCounted(int pin);
+Print &monitor();                         // the Serial Monitor: Serial of the sketch
 [[noreturn]] void reboot(const char *reason);
 [[noreturn]] void leaveProgram(const std::string &reason);                  // the last line for the server, and the end
 int openServer(const std::string &request);                                // a new connection to the server, or -1

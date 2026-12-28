@@ -5,10 +5,7 @@
 #if !__has_include(<platforms/stub/clockless_channel_engine_stub.h>) || !__has_include(<platforms/shared/bitbang/bus_traits.h>)
 #error The simulator needs a newer version of FastLED. Install FastLED again in the tab Libraries.
 #else
-#undef ESP32
-#undef ARDUINO_ARCH_ESP32
-#undef ARDUINO_ESP32_DEV
-#undef CONFIG_IDF_TARGET_ESP32
+#include "chip_off.h"
 #define FASTLED_STUB_IMPL
 #define FASTLED_NO_ARDUINO_STUBS
 #include <platforms/stub/stub_gpio.h>
@@ -27,10 +24,7 @@ inline void simShow(int pin, fl::span<const u8> data, const fl::ChipsetTimingCon
 extern "C" void pinMode(uint8_t pin, uint8_t mode) __attribute__((weak));   // FastLED has an empty one for computers. The real one wins.
 #else   // the sketch and the other libraries are on an ESP32 again
 #include <FastLED.h>
-#define ESP32 1
-#define ARDUINO_ARCH_ESP32 1
-#define ARDUINO_ESP32_DEV 1
-#define CONFIG_IDF_TARGET_ESP32 1
+#include "chip_on.h"
 #endif
 #endif
 #endif

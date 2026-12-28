@@ -185,7 +185,7 @@ export const tools = {
   },
   write_project: {
     title: 'Write a project', destructive: true,
-    about: 'Makes a new project, or changes one of the user. Only what you give is changed. Everything is checked first, and with a mistake nothing is written. "copy_from" starts with a copy of an example. A board that runs keeps its old program until start_board.\nCircuit: {"parts":[{"id":"led1","type":"led","props":{"color":"red"}}],"wires":[{"from":"board.D4","to":"led1.anode"}]}. The ESP32 board has the id "board" and is always there. describe_parts tells the types, pins and settings. Places (x, y) are found for you. An LED needs a resistor.',
+    about: 'Makes a new project, or changes one of the user. Only what you give is changed. Everything is checked first, and with a mistake nothing is written. "copy_from" starts with a copy of an example. A board that runs keeps its old program until start_board.\nCircuit: {"parts":[{"id":"led1","type":"led","props":{"color":"red"}}],"wires":[{"from":"board.D4","to":"led1.anode"}]}. The ESP32 board has the id "board" and is always there. For another board than the ESP32 DevKit V1 put it into the parts with its setting: {"id":"board","type":"board","props":{"model":"XIAO ESP32C3"}}. describe_parts tells the types, pins and settings. Places (x, y) are found for you. An LED needs a resistor.',
     input: object({
       project: text('Name of the project: letters, numbers, - and _.'), copy_from: text('For a new project: the example or project to copy, for example "examples/06-temperature".'), title: text('Title for people.'), about: text('One sentence about it.'),
       files: { type: 'array', maxItems: 40, description: 'Whole files. The sketch is "sketch.ino". Files in data/ go into the flash memory (LittleFS), files in sd/ onto the memory card.', items: object({ name: text('For example sketch.ino, settings.h or data/index.html'), text: text('The whole text of the file.') }, ['name', 'text']) },
@@ -212,7 +212,7 @@ export const tools = {
   describe_parts: {
     title: 'Describe parts', readOnly: true,
     about: 'Tells how a part is wired and used: pins, settings, inputs (what a hand or the world can change, with limits), values that can be read, a tested wiring from an example, and the libraries. Without "types" it lists all parts.',
-    input: object({ types: { type: 'array', maxItems: 10, items: { type: 'string' }, description: 'For example ["dht22", "oled"]. "board" is the ESP32.' } }),
+    input: object({ types: { type: 'array', maxItems: 10, items: { type: 'string' }, description: 'For example ["dht22", "oled"]. "board" is the ESP32: it shows all the boards that you can choose, with their pins.' } }),
     async run({ types = [] }) {
       if (!types.length) return { data: { parts: catalog() } };
       const bad = types.find(t => !Object.hasOwn(parts, t));

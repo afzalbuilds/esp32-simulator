@@ -6,6 +6,8 @@ import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promi
 import { availableParallelism, homedir } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { boardOf } from '../parts/boards/index.mjs';
+import { definesOf, tableOf } from './boards.mjs';
 import { explain, explainHeader } from './explain.mjs';
 import { toCpp } from './sketch.mjs';
 
@@ -33,8 +35,10 @@ export const compiler = (() => {
   }
   return null;
 })();
-const defines = ['-DARDUINO=10819', '-DESP32', '-DARDUINO_ARCH_ESP32', '-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DESP_ARDUINO_VERSION_MAJOR=3', '-DESP32_SIMULATOR',
+const defines = ['-DARDUINO=10819', '-DESP32', '-DARDUINO_ARCH_ESP32', '-DESP_ARDUINO_VERSION_MAJOR=3', '-DESP32_SIMULATOR',
   ...(windows ? ['-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-D_USE_MATH_DEFINES'] : [])];   // localtime_r() and M_PI
+// The runtime is the same for all boards, see runtime/src/board.h. It gets no pin names, so that nobody uses the pins of one board in it. Only SD.h needs one.
+const forRuntime = ['-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DSIM_PIN_NAMES=SS=0'];
 /** For people who have none. */
 export const noCompiler = `The C++ compiler is missing. Install it with:\n\n  ${{ darwin: 'xcode-select --install', win32: 'winget install -e --id MartinStorsjo.LLVM-MinGW.UCRT' }[process.platform] || 'sudo apt install g++'}\n\nThen close this terminal, open a new one, and start the simulator again.`;
 // Which library has which header, for a helpful message when it is missing.
@@ -137,15 +141,16 @@ const program = file => extname(file) === '.c' ? compiler.cc : compiler.cxx;
 export const missingHeaders = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replaceAll('\\ ', ' ')).filter(h => h && !isAbsolute(h) && !/^[A-Za-z]:\//.test(h));
 /** Asks the compiler which headers a file really needs. Headers behind #if for other boards are not in the answer. It must be -M, because with -MM the GCC of Linux leaves out a missing <Header.h>. */
 async function headersOf(file, more) {
-  const r = await limited(() => run(program(file), [...flags(file), ...defines, ...more, '-w', '-M', '-MG', slash(file)]));
+  const r = await limited(() => run(program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)]));
   return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)) };
 }
 
-/** files: { name: text }. Returns { ok, binary, errors, libraries, seconds }. */
-export async function build(files, dir, report = () => {}) {
+/** files: { name: text }. options.model: the name of the board, see parts/boards. Returns { ok, binary, errors, libraries, seconds }. */
+export async function build(files, dir, report = () => {}, options = {}) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], libraries: [], ...r });
-  await mkdir(join(dir, 'src'), { recursive: true });
-  await mkdir(join(cache, 'obj'), { recursive: true });
+  const board = boardOf({ props: options }), words = definesOf(board), table = tableOf(board), tableFile = join(cache, 'boards', `board-${hash(table)}.cpp`);
+  for (const folder of [join(dir, 'src'), join(cache, 'obj'), join(cache, 'boards')]) await mkdir(folder, { recursive: true });
+  if (!existsSync(tableFile)) await writeFile(tableFile, table);
   for (const name of Object.keys(files)) if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return done({ ok: false, errors: [{ file: name, line: 0, text: 'A file name can only have letters, numbers, dot, - and _.' }] });
   const inos = Object.keys(files).filter(f => f.endsWith('.ino'));
   if (!inos.length) return done({ ok: false, errors: [{ file: '', line: 0, text: 'The project has no .ino file.' }] });
@@ -168,7 +173,7 @@ export async function build(files, dir, report = () => {}) {
   const quiet = () => [...base, ...folders().flatMap(d => ['-isystem', d])];
   // Some libraries need a few lines first, see runtime/compat. SIM_LIBRARY_... tells these lines that the file belongs to the library itself.
   const plainName = l => l.name.replace(/\W/g, '_'), libraryOf = new Map(), marks = file => libraryOf.has(file) ? [`-DSIM_LIBRARY_${plainName(libraryOf.get(file))}`] : [];
-  const compat = file => [...marks(file), ...used.map(l => join(runtime, 'compat', `${plainName(l)}.h`)).filter(existsSync).flatMap(f => ['-include', slash(f)])];
+  const compat = file => [...defines, ...words, ...marks(file), ...used.map(l => join(runtime, 'compat', `${plainName(l)}.h`)).filter(existsSync).flatMap(f => ['-include', slash(f)])];
   let check = [...mine], unknown = new Map();
   for (let round = 0; round < 20 && check.length; round++) {
     const missing = new Map();
@@ -188,18 +193,18 @@ export async function build(files, dir, report = () => {}) {
     const names = [...new Set([...unknown.keys()].map(h => knownHeaders[h]).filter(Boolean))], other = [...unknown].filter(([h]) => !knownHeaders[h] && !(names.length && h.includes('/')));
     return done({ ok: false, missingLibraries: names, libraries: used.map(l => l.name), errors: [
       ...names.map(n => ({ file: '', line: 0, text: `The library "${n}" is missing. Install it in the tab "Libraries", or in the Arduino IDE.`, library: n })),
-      ...other.map(([h, from]) => ({ file: basename(from).replace(/\.ino\.cpp$/, '.ino'), line: 0, text: `"${h}" was not found. ${explainHeader(h) ? explainHeader(h) : notYet.test(h) ? 'The simulator does not support it yet. See docs/LIMITS.md.' : 'Look for its library in the tab "Libraries", or install it in the Arduino IDE.'}`, ...(notYet.test(h) || explainHeader(h) ? {} : { header: h }) }))] });
+      ...other.map(([h, from]) => ({ file: basename(from).replace(/\.ino\.cpp$/, '.ino'), line: 0, text: `"${h}" was not found. ${explainHeader(h, board) ? explainHeader(h, board) : notYet.test(h) ? 'The simulator does not support it yet. See docs/LIMITS.md.' : 'Look for its library in the tab "Libraries", or install it in the Arduino IDE.'}`, ...(notYet.test(h) || explainHeader(h, board) ? {} : { header: h }) }))] });
   }
 
   const libSources = [...libraryOf.keys()], runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource);
   const headerStamp = hash(...(await Promise.all((await walk(runtime)).map(async f => `${f}${await stamp(f)}`))), compiler.version, ...pointers, ...selfCheck()), libraryStamp = hash(...used.map(l => l.dir + l.version));
-  const jobs = [...runtimeSources, ...libSources, ...mine].map(async file => {
-    // The runtime knows nothing about libraries. So it is compiled once, and not again for every other set of libraries.
-    const own = mine.includes(file), core = runtimeSources.includes(file), s = own ? hash(...Object.entries(files).flat()) : await stamp(file);
-    const name = `${basename(file)}-${core ? hash(file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp)}.o`, ready = join(root, '.cache', 'obj', name);
+  const jobs = [...runtimeSources, tableFile, ...libSources, ...mine].map(async file => {
+    // The runtime knows nothing about libraries and boards. So it is compiled once, and not again for every other set of libraries.
+    const own = mine.includes(file), core = runtimeSources.includes(file) || file === tableFile, s = own ? hash(...Object.entries(files).flat()) : await stamp(file);
+    const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp, ...words)}.o`, ready = join(root, '.cache', 'obj', name);
     const object = home !== root && existsSync(ready) ? ready : join(cache, 'obj', name);   // the container brings the usual ones
     if (!existsSync(object)) {
-      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : core ? base.slice(0, 1) : includes()), ...(core ? [] : compat(file)), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
+      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...(own ? [...quiet(), ...keys] : core ? [...base.slice(0, 1), `-I${slash(join(runtime, 'src'))}`] : includes()), ...(core ? [...defines, ...forRuntime] : compat(file)), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
         ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) === '.c' && compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)])).finally(() => compiling.delete(object)));
       const r = await compiling.get(object);
       report(null, basename(file));
@@ -212,7 +217,7 @@ export async function build(files, dir, report = () => {}) {
   const messages = [...found.values()];
   const errors = messages.filter(m => m.kind === 'error'), warnings = messages.filter(m => m.kind === 'warning');
   const said = new Set();   // each explanation only once
-  for (const e of errors) { const tip = explain(e.text); if (tip && !said.has(tip)) { said.add(tip); e.text += `. ${tip}`; } }
+  for (const e of errors) { const tip = explain(e.text, board); if (tip && !said.has(tip)) { said.add(tip); e.text += `. ${tip}`; } }
   if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
 
   report('Linking');

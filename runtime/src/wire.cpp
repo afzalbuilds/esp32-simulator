@@ -8,13 +8,15 @@ TwoWire Wire(0), Wire1(1);
 
 bool TwoWire::setPins(int sda, int scl) { if (open_) return false; sda_ = sda; scl_ = scl; return true; }
 bool TwoWire::begin(int sda, int scl, uint32_t hertz) {
+  if (number_ >= board.i2cs) { hint("The %s has only one I2C bus: Wire.", board.chip); return false; }
   if (sda >= 0) sda_ = sda;
   if (scl >= 0) scl_ = scl;
-  if (sda_ < 0) sda_ = number_ ? -1 : SDA;
-  if (scl_ < 0) scl_ = number_ ? -1 : SCL;
+  if (sda_ < 0) sda_ = number_ ? -1 : board.sda;
+  if (scl_ < 0) scl_ = number_ ? -1 : board.scl;
+  if (number_ && number_ == board.slowI2c && (sda_ != board.slowSda || scl_ != board.slowScl)) { hint("Wire1 of the %s works only at GPIO %d (SDA) and GPIO %d (SCL).", board.chip, board.slowSda, board.slowScl); sda_ = scl_ = -1; return false; }
   if (sda_ < 0 || scl_ < 0) { hint("Wire1 has no usual pins. Call Wire1.begin(SDA pin, SCL pin)."); return false; }
   if (sda_ == scl_) { hint("I2C needs two different pins."); return false; }
-  for (int pin : {sda_, scl_}) if (pin >= 34) { hint("GPIO %d can only read. I2C cannot use it.", pin); return false; }
+  for (int pin : {sda_, scl_}) if (among(board.readOnly, pin)) { hint("GPIO %d can only read. I2C cannot use it.", pin); return false; }
   if (hertz) setClock(hertz);
   open_ = true;
   pinMode(static_cast<uint8_t>(sda_), INPUT_PULLUP);

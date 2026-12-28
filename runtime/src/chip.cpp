@@ -63,26 +63,39 @@ void simLoadRtcMemory() {
 // ---------- sleep ----------
 static struct Wake {
   bool timer = false, touch = false, gpio = false, ext0 = false;
-  uint64_t us = 0, mask = 0;
-  int pin = 0, level = 0, mode = 0;
+  uint64_t us = 0, mask = 0, high = 0;      // ext1: its pins, and which of them wait for HIGH
+  uint64_t deep = 0, deepHigh = 0;          // the same for esp_deep_sleep_enable_gpio_wakeup()
+  int pin = 0, level = 0;
 } wake;
 static int cause = -1;
 static uint32_t touchLimit[kPins];
 static uint8_t levelWake[kPins];
 esp_err_t esp_sleep_enable_timer_wakeup(uint64_t us) { wake.timer = true; wake.us = us; return ESP_OK; }
 esp_err_t esp_sleep_enable_ext0_wakeup(gpio_num_t pin, int level) {
-  if (!rtc_gpio_is_valid_gpio(pin)) { hint("GPIO %d cannot wake the board. Use GPIO 0, 2, 4, 12 to 15, 25 to 27 or 32 to 39.", static_cast<int>(pin)); return ESP_ERR_INVALID_ARG; }
+  if (!rtc_gpio_is_valid_gpio(pin)) { hint("GPIO %d cannot wake the board. Use %s.", static_cast<int>(pin), board.ext1Pins); return ESP_ERR_INVALID_ARG; }
   wake.ext0 = true; wake.pin = pin; wake.level = level != 0;
   return ESP_OK;
 }
 esp_err_t esp_sleep_enable_ext1_wakeup(uint64_t mask, esp_sleep_ext1_wakeup_mode_t mode) {
-  for (int i = 0; i < kPins; i++) if (mask >> i & 1 && !rtc_gpio_is_valid_gpio(static_cast<gpio_num_t>(i))) { hint("GPIO %d cannot wake the board. Use GPIO 0, 2, 4, 12 to 15, 25 to 27 or 32 to 39.", i); return ESP_ERR_INVALID_ARG; }
-  wake.mask = mask; wake.mode = mode;
+  for (int i = 0; i < kPins; i++) if (mask >> i & 1 && !rtc_gpio_is_valid_gpio(static_cast<gpio_num_t>(i))) { hint("GPIO %d cannot wake the board. Use %s.", i, board.ext1Pins); return ESP_ERR_INVALID_ARG; }
+  wake.mask = mask; wake.high = mode == ESP_EXT1_WAKEUP_ANY_HIGH ? mask : 0;
   return ESP_OK;
 }
-esp_err_t esp_sleep_enable_ext1_wakeup_io(uint64_t mask, esp_sleep_ext1_wakeup_mode_t mode) { return esp_sleep_enable_ext1_wakeup(wake.mask | mask, mode); }
+esp_err_t esp_sleep_enable_ext1_wakeup_io(uint64_t mask, esp_sleep_ext1_wakeup_mode_t mode) {
+  Wake old = wake;
+  esp_err_t e = esp_sleep_enable_ext1_wakeup(old.mask | mask, mode);
+  if (e == ESP_OK && board.ext1Each) wake.high = (old.high & ~mask) | (wake.high & mask);   // the pins from before keep their mode
+  return e;
+}
+esp_err_t esp_deep_sleep_enable_gpio_wakeup(uint64_t mask, esp_deepsleep_gpio_wake_up_mode_t mode) {
+  for (int i = 0; i < kPins; i++) if (mask >> i & 1 && !among(board.wakePins, i)) { hint("GPIO %d cannot wake the board. Use %s.", i, board.gpioWakePins); return ESP_ERR_INVALID_ARG; }
+  if (!mask) return ESP_ERR_INVALID_ARG;
+  wake.deep |= mask; wake.deepHigh = mode == ESP_GPIO_WAKEUP_GPIO_HIGH ? wake.deepHigh | mask : wake.deepHigh & ~mask;
+  return ESP_OK;
+}
 esp_err_t esp_sleep_enable_touchpad_wakeup() { wake.touch = true; return ESP_OK; }
-void touchSleepWakeUpEnable(uint8_t pin, touch_value_t threshold) { if (simTouchChannel(pin) < 0) { touchRead(pin); return; } touchLimit[pin] = threshold ? threshold : 69; wake.touch = true; }
+uint32_t simTouchLimit(uint32_t threshold);
+void touchSleepWakeUpEnable(uint8_t pin, touch_value_t threshold) { if (simTouchChannel(pin) < 0) { touchRead(pin); return; } touchLimit[pin] = threshold || board.touchUp ? simTouchLimit(threshold) : 69; wake.touch = true; }
 esp_err_t esp_sleep_enable_gpio_wakeup() { wake.gpio = true; return ESP_OK; }
 esp_err_t gpio_wakeup_enable(gpio_num_t pin, gpio_int_type_t type) { if (pin < 0 || pin >= kPins || (type != GPIO_INTR_LOW_LEVEL && type != GPIO_INTR_HIGH_LEVEL)) return ESP_ERR_INVALID_ARG; levelWake[pin] = type == GPIO_INTR_LOW_LEVEL ? 1 : 2; return ESP_OK; }
 esp_err_t gpio_wakeup_disable(gpio_num_t pin) { if (pin < 0 || pin >= kPins) return ESP_ERR_INVALID_ARG; levelWake[pin] = 0; return ESP_OK; }
@@ -92,20 +105,22 @@ esp_err_t esp_sleep_disable_wakeup_source(esp_sleep_source_t source) {
   if (all || source == ESP_SLEEP_WAKEUP_EXT0) wake.ext0 = false;
   if (all || source == ESP_SLEEP_WAKEUP_EXT1) wake.mask = 0;
   if (all || source == ESP_SLEEP_WAKEUP_TOUCHPAD) wake.touch = false;
-  if (all || source == ESP_SLEEP_WAKEUP_GPIO) wake.gpio = false;
+  if (all || source == ESP_SLEEP_WAKEUP_GPIO) { wake.gpio = false; wake.deep = 0; }
   return ESP_OK;
 }
 esp_err_t esp_sleep_pd_config(esp_sleep_pd_domain_t, esp_sleep_pd_option_t) { return ESP_OK; }
 static uint64_t number(const char *name) { const char *v = getenv(name); return v ? strtoull(v, nullptr, 10) : 0; }
 esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return static_cast<esp_sleep_wakeup_cause_t>(cause >= 0 ? cause : esp_reset_reason() == ESP_RST_DEEPSLEEP ? static_cast<int>(number("SIM_WAKE")) : 0); }
 uint64_t esp_sleep_get_ext1_wakeup_status() { return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1 ? number("SIM_WAKE_PINS") : 0; }
+uint64_t esp_sleep_get_gpio_wakeup_status() { return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO ? number("SIM_WAKE_PINS") : 0; }
 int esp_sleep_get_touchpad_wakeup_status() { return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TOUCHPAD ? static_cast<int>(number("SIM_WAKE_PINS")) : -1; }
 
 void esp_deep_sleep_start() {
   std::string line = "sleep";   // server/session.mjs wakes the board
   if (wake.timer) line += " timer:" + std::to_string(wake.us);
   if (wake.ext0) line += " ext0:" + std::to_string(wake.pin) + ":" + std::to_string(wake.level) + ":" + std::to_string(pins[wake.pin].mode);
-  if (wake.mask) for (int i = 0; i < kPins; i++) if (wake.mask >> i & 1) line += " ext1:" + std::to_string(i) + ":" + std::to_string(wake.mode) + ":" + std::to_string(pins[i].mode);
+  if (wake.mask) for (int i = 0; i < kPins; i++) if (wake.mask >> i & 1) line += " ext1:" + std::to_string(i) + ":" + (wake.high >> i & 1 ? "1" : board.ext1Any ? "2" : "0") + ":" + std::to_string(pins[i].mode);
+  if (wake.deep) for (int i = 0; i < kPins; i++) if (wake.deep >> i & 1) { bool high = wake.deepHigh >> i & 1; line += " gpio:" + std::to_string(i) + (high ? ":1:" : ":0:") + std::to_string(high ? INPUT_PULLDOWN : INPUT_PULLUP); }   // the chip switches these resistors on by itself
   if (wake.touch) for (int i = 0; i < kPins; i++) if (touchLimit[i]) line += " touch:" + std::to_string(i) + ":" + std::to_string(touchLimit[i]) + ":" + std::to_string(simTouchChannel(i));
   if (line == "sleep") hint("The board sleeps now, and nothing can wake it. Set a wake-up source before esp_deep_sleep_start(), or press EN.");
   simSaveRtcMemory(true);
@@ -113,27 +128,28 @@ void esp_deep_sleep_start() {
 }
 void esp_deep_sleep(uint64_t us) { esp_sleep_enable_timer_wakeup(us); esp_deep_sleep_start(); }
 esp_err_t esp_light_sleep_start() {
-  Serial.flush();
+  monitor().flush();
   sync();
   if (!wake.timer && !wake.ext0 && !wake.mask && !wake.touch && !wake.gpio) { hint("esp_light_sleep_start() needs a wake-up source."); return ESP_ERR_INVALID_STATE; }
   for (uint64_t end = realMicros() + wake.us;; port::sleep(500)) {
     if (wake.ext0 && pins[wake.pin].input == wake.level) { cause = ESP_SLEEP_WAKEUP_EXT0; return ESP_OK; }
-    int high = 0, all = 0;
+    int all = 0, low = 0;
+    bool woken = false;
     for (int i = 0; i < kPins; i++) {
-      if (wake.mask >> i & 1) { all++; high += pins[i].input == kHigh; }
+      if (wake.mask >> i & 1) { if (wake.high >> i & 1) woken |= pins[i].input == kHigh; else { all++; low += pins[i].input == kLow; } }
       if (wake.gpio && levelWake[i] && pins[i].input == (levelWake[i] == 1 ? kLow : kHigh)) { cause = ESP_SLEEP_WAKEUP_GPIO; return ESP_OK; }
       if (wake.touch && touchLimit[i] && pins[i].touch >= 0 && pins[i].touch < static_cast<int>(touchLimit[i])) { cause = ESP_SLEEP_WAKEUP_TOUCHPAD; return ESP_OK; }
     }
-    if (all && (wake.mode == ESP_EXT1_WAKEUP_ANY_HIGH ? high > 0 : high == 0)) { cause = ESP_SLEEP_WAKEUP_EXT1; return ESP_OK; }
+    if (woken || (all && (board.ext1Any ? low > 0 : low == all))) { cause = ESP_SLEEP_WAKEUP_EXT1; return ESP_OK; }
     if (wake.timer && realMicros() >= end) { cause = ESP_SLEEP_WAKEUP_TIMER; return ESP_OK; }
     if (wake.timer && end - realMicros() < 1000) waitUntil(end);
   }
 }
 
 // ---------- the chip ----------
-static uint32_t megahertz = 240;
+static uint32_t megahertz = static_cast<uint32_t>(board.mhz[0]);
 uint32_t getCpuFrequencyMhz() { return megahertz; }
-bool setCpuFrequencyMhz(uint32_t mhz) { for (uint32_t ok : {240, 160, 80, 40, 20, 10}) if (mhz == ok) { megahertz = mhz; return true; } return false; }   // the sketch does not become slower
+bool setCpuFrequencyMhz(uint32_t mhz) { for (int ok : board.mhz) if (ok && mhz == static_cast<uint32_t>(ok)) { megahertz = mhz; return true; } return false; }   // the sketch does not become slower
 uint32_t getXtalFrequencyMhz() { return 40; }
 uint32_t getApbFrequency() { return megahertz >= 80 ? 80000000 : megahertz * 1000000; }
 float temperatureRead() { return 53.33f; }
@@ -148,6 +164,15 @@ RESET_REASON rtc_get_reset_reason(int) {
   switch (esp_reset_reason()) { case ESP_RST_DEEPSLEEP: return DEEPSLEEP_RESET; case ESP_RST_SW: case ESP_RST_PANIC: return SW_CPU_RESET; case ESP_RST_TASK_WDT: return TG0WDT_SYS_RESET; default: return POWERON_RESET; }
 }
 uint32_t EspClass::getCycleCount() { return esp_cpu_get_cycle_count(); }
+const char *EspClass::getChipModel() { return board.model; }
+uint8_t EspClass::getChipCores() { return static_cast<uint8_t>(board.cores); }
+uint8_t EspClass::getChipRevision() { return static_cast<uint8_t>(board.revision); }
+uint32_t EspClass::getCpuFreqMHz() { return static_cast<uint32_t>(board.mhz[0]); }
+uint32_t EspClass::getFlashChipSize() { return board.flash; }
+uint32_t EspClass::getHeapSize() { return board.heap[0]; }
+uint32_t EspClass::getFreeHeap() { return board.heap[1]; }
+uint32_t EspClass::getMinFreeHeap() { return board.heap[2]; }
+uint32_t EspClass::getMaxAllocHeap() { return board.heap[3]; }
 void EspClass::deepSleep(uint64_t us) { esp_deep_sleep(us); }
 // Memory. A sketch that asks for PSRAM gets none, as on this board.
 static size_t memory(uint32_t caps, size_t size) { return caps & MALLOC_CAP_SPIRAM ? 0 : size; }
@@ -181,5 +206,5 @@ void simLog(char level, const char *tag, const char *format, ...) {
   va_start(args, format);
   vsnprintf(text, sizeof text, format, args);
   va_end(args);
-  Serial.printf("%c (%lu) %s: %s\r\n", level, static_cast<unsigned long>(millis()), tag, text);
+  monitor().printf("%c (%lu) %s: %s\r\n", level, static_cast<unsigned long>(millis()), tag, text);
 }

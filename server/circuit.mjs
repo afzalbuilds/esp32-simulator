@@ -3,12 +3,11 @@
 // Every wire joins two pins to one node. Parts add resistors, voltage sources and diodes between nodes. Then one
 // linear equation per node is solved. LEDs are not linear, so their state is guessed and corrected until it fits.
 import { create, parts, pinsOf } from '../parts/index.mjs';
-import { gpioOf } from '../parts/board.mjs';
+import { boardOf } from '../parts/boards/index.mjs';
 import { png } from './png.mjs';
 
 const TINY = 1e-10;       // keeps the equations solvable for pins that are connected to nothing
 const CONNECTED = 1e-7;   // a pin needs a path better than 10 megaohms, or it counts as floating
-const boardPins = Object.keys(parts.board.pins).map(pin => [pin, gpioOf(pin)]).filter(([, n]) => n !== null);
 
 export class Circuit {
   constructor({ parts: list = [], wires = [] } = {}) {
@@ -17,6 +16,8 @@ export class Circuit {
     this.byId = new Map(this.parts.map(p => [p.id, p]));
     this.board = this.parts.find(p => p.type === 'board');
     this.board.gpio = {};
+    this.model = boardOf(this.board);   // which board it is, see parts/boards
+    this.boardPins = Object.entries(this.model.gpio).filter(([, n]) => n !== null);
     this.lit = new Set();   // LEDs that conduct
     this.setWires(wires);
   }
@@ -29,14 +30,12 @@ export class Circuit {
     for (const w of this.wires) parent.set(root(w.from), root(w.to));
     const index = new Map();
     this.node = new Map();
-    const ground = root(`${this.board.id}.GND.1`);
+    const ground = root(`${this.board.id}.${this.model.grounds[0]}`);
     for (const k of parent.keys()) { const r = root(k); if (r !== ground && !index.has(r)) index.set(r, index.size); this.node.set(k, r === ground ? -1 : index.get(r)); }
     for (const p of this.parts) if (p.dead) for (const pin of Object.keys(pinsOf(p))) { this.node.set(`${p.id}.${pin}`, index.size); index.set(p.id + index.size, index.size); }   // a broken part, see faults.mjs. The wires that meet at its pins still hold together
     this.size = index.size;
     this.gpioAt = new Map();
-    for (const pin of Object.keys(parts.board.pins)) {
-      const n = gpioOf(pin);
-      if (n === null) continue;
+    for (const [pin, n] of this.boardPins) {
       const at = this.node.get(`${this.board.id}.${pin}`);
       this.gpioAt.set(at, [...(this.gpioAt.get(at) || []), n]);
     }
@@ -189,16 +188,16 @@ export class Circuit {
     }
     const { last, pwm } = this.average(picture, sums, moments ? moments.list.find(([mask]) => mask === moments.now)?.[1] || 0 : 1, (result, share) => {
       const b = this.reader(this.board, result);
-      for (const [pin, n] of boardPins) {
+      for (const [pin, n] of this.boardPins) {
         const v = b.volts(pin), floating = b.floating(pin), q = pins[n] ||= { mv: 0 };
         q.mv += v * 1000 * share;
         q.floating = floating;
         q.level = floating ? 2 : v > 2.4 ? 1 : v < 0.9 ? 0 : (this.lastPins?.[n]?.level === 1 ? 1 : 0);
         if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > 0.045) faults.add(this.shorted(pin, result) ? `GPIO ${n} has a short circuit. It is connected directly to GND, to a power pin or to another output.`
           : `GPIO ${n} has to carry too much current. A pin can carry about 40 mA, and a real board can break. An LED needs a resistor. A motor or a pump needs a power supply of its own, and a relay, a transistor or a driver.`);
-        if ((v > 3.7 || v < -0.4) && this.push(this.node.get(`${this.board.id}.${pin}`), v > 0 ? 3.6 : -0.3, result) > 0.00035) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ESP32 allows only 3.3 V. A real board can break.`);
+        if ((v > 3.7 || v < -0.4) && this.push(this.node.get(`${this.board.id}.${pin}`), v > 0 ? 3.6 : -0.3, result) > 0.00035) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ${this.model.chip.name} allows only 3.3 V. A real board can break.`);
       }
-      if (b.sourceCurrent('3V3') > 0.9 || b.sourceCurrent('VIN') > 2) faults.add('Short circuit: a power pin is connected to GND.');
+      if (this.model.plus3.some(pin => b.sourceCurrent(pin) > 0.9) || this.model.plus5.some(pin => b.sourceCurrent(pin) > 2)) faults.add('Short circuit: a power pin is connected to GND.');
     });
     const devices = [];
     for (const p of this.parts) {
@@ -209,7 +208,7 @@ export class Circuit {
     if (!picture) this.lastPins = pins;
     this.result = last;
     this.board.levels = {};
-    for (const [pin, n] of boardPins) if (this.board.gpio[n]) this.board.levels[pin] = pwm.has(n) ? 'pwm' : pins[n].floating ? 'float' : pins[n].level ? 'high' : 'low';
+    for (const [pin, n] of this.boardPins) if (this.board.gpio[n]) this.board.levels[pin] = pwm.has(n) ? 'pwm' : pins[n].floating ? 'float' : pins[n].level ? 'high' : 'low';
     return { pins, devices, faults: [...faults] };
   }
 

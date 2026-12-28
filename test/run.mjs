@@ -42,7 +42,7 @@ const moreSteps = {
   /** The compiler must warn of this line, also when it had nothing to compile again. */
   warns(b, step) { const all = b.built.warnings.map(sayWarning); if (!all.some(w => w.includes(step.warns))) throw new Error(`the compiler warns of ${all.join(' | ') || 'nothing'}`); },
   /** Real hardware mode: another choice for the flash memory, see parts/board.mjs. */
-  scheme(b, step) { const c = b.project.circuit; b.project.circuit = { ...c, parts: c.parts.map(p => p.type === 'board' ? { ...p, props: { scheme: step.scheme } } : p) }; b.s.setCircuit(b.project.circuit); },
+  scheme(b, step) { const c = b.project.circuit; b.project.circuit = { ...c, parts: c.parts.map(p => p.type === 'board' ? { ...p, props: { ...p.props, scheme: step.scheme } } : p) }; b.s.setCircuit(b.project.circuit); },
   /** { "firmware": true } sends the finished firmware of this sketch to the page of the board, a name the one of another sketch. */
   async visit(b, step, within) {
     const { firmware } = step.upload || {};

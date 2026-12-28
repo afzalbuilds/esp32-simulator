@@ -3,10 +3,7 @@
 #ifdef __cplusplus
 #include <Arduino.h>
 #include <SPI.h>
-#undef ESP32
-#undef ARDUINO_ARCH_ESP32
-#undef ARDUINO_ESP32_DEV
-#undef CONFIG_IDF_TARGET_ESP32
+#include "chip_off.h"
 #ifndef DISABLE_ALL_LIBRARY_WARNINGS
 #define DISABLE_ALL_LIBRARY_WARNINGS
 #endif
@@ -41,9 +38,6 @@ inline const void *simFlash(uintptr_t a) { static const char here = 0; return re
 #define pgm_read_word(a) (*static_cast<const uint16_t *>(simFlash((uintptr_t)(a))))
 #define pgm_read_dword(a) (*static_cast<const uintptr_t *>(simFlash((uintptr_t)(a))))   // this library only reads addresses with it
 #else   // the sketch and the other libraries are on an ESP32 again
-#define ESP32 1
-#define ARDUINO_ARCH_ESP32 1
-#define ARDUINO_ESP32_DEV 1
-#define CONFIG_IDF_TARGET_ESP32 1
+#include "chip_on.h"
 #endif
 #endif

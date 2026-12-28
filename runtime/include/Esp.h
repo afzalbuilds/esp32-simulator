@@ -8,24 +8,24 @@ typedef enum { FM_QIO, FM_QOUT, FM_DIO, FM_DOUT, FM_FAST_READ, FM_SLOW_READ, FM_
 class EspClass {
  public:
   void restart() { esp_restart(); }
-  const char *getChipModel() { return "ESP32 (simulated)"; }
-  uint8_t getChipCores() { return 2; }
-  uint32_t getCpuFreqMHz() { return 240; }
+  const char *getChipModel();
+  uint8_t getChipCores();
+  uint32_t getCpuFreqMHz();
   uint32_t getCycleCount();
-  uint32_t getFlashChipSize() { return 4 * 1024 * 1024; }
+  uint32_t getFlashChipSize();
   uint32_t getFlashChipSpeed() { return 80000000; }
   uint32_t getFlashFrequencyMHz() { return 80; }
   FlashMode_t getFlashChipMode() { return FM_QIO; }
-  uint8_t getChipRevision() { return 3; }
+  uint8_t getChipRevision();
   const char *getSdkVersion() { return "simulator"; }
   const char *getCoreVersion() { return "3.3.0"; }
   void deepSleep(uint64_t us);
   // Invented, but typical numbers. The memory of the computer is much bigger, so nothing is measured here.
-  uint32_t getHeapSize() { return 320000; }
-  uint32_t getFreeHeap() { return 240000; }
-  uint32_t getMinFreeHeap() { return 230000; }
-  uint32_t getMaxAllocHeap() { return 110000; }
-  uint32_t getPsramSize() { return 0; }   // this board has none
+  uint32_t getHeapSize();
+  uint32_t getFreeHeap();
+  uint32_t getMinFreeHeap();
+  uint32_t getMaxAllocHeap();
+  uint32_t getPsramSize() { return 0; }   // the board has none, or it is off, as in the usual settings of the Arduino IDE
   uint32_t getFreePsram() { return 0; }
   uint32_t getMinFreePsram() { return 0; }
   uint32_t getMaxAllocPsram() { return 0; }

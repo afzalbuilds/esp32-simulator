@@ -1,4 +1,4 @@
-// The pulse counter of the chip (PCNT): 8 units with 2 channels each. It counts when a change of a pin arrives,
+// The pulse counter of the chip (PCNT): 8 units (the newer chips have 4, or none) with 2 channels each. It counts when a change of a pin arrives,
 // and it does not need the sketch for that. Only its messages run in the sketch, like other interrupts.
 #include <algorithm>
 #include <mutex>
@@ -74,7 +74,7 @@ void sim::countPulse(int pin, int level) {
 esp_err_t pcnt_new_unit(const pcnt_unit_config_t *config, pcnt_unit_handle_t *unit) {
   if (!config || !unit || config->low_limit >= 0 || config->high_limit <= 0 || config->low_limit < -32768 || config->high_limit > 32767) return ESP_ERR_INVALID_ARG;
   ALONE;
-  if (units.size() >= 8) return ESP_ERR_NOT_FOUND;
+  if (units.size() >= static_cast<size_t>(board.counters)) return ESP_ERR_NOT_FOUND;
   auto *u = new pcnt_unit_t;
   u->c = *config;
   units.push_back(u);
@@ -130,9 +130,9 @@ esp_err_t pcnt_unit_remove_single_watch_step(pcnt_unit_handle_t, int) { return E
 esp_err_t pcnt_new_channel(pcnt_unit_handle_t u, const pcnt_chan_config_t *config, pcnt_channel_handle_t *channel) {
   if (!u || !config || !channel) return ESP_ERR_INVALID_ARG;
   for (int pin : {config->edge_gpio_num, config->level_gpio_num}) if (pin >= 0) {
-    if (!digitalPinIsValid(pin)) return ESP_ERR_INVALID_ARG;
+    if (!among(board.gpio, pin)) return ESP_ERR_INVALID_ARG;
     if (pins[pin].mode & 2) hint("The pulse counter of the simulator counts pulses that come from outside, not pulses that the sketch makes on the same pin.");
-    else pinMode(static_cast<uint8_t>(pin), pin >= 34 ? INPUT : INPUT_PULLUP);   // the real driver switches these resistors on, too
+    else pinMode(static_cast<uint8_t>(pin), among(board.readOnly, pin) ? INPUT : INPUT_PULLUP);   // the real driver switches these resistors on, too
   }
   sync();
   ALONE;

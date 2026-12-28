@@ -53,4 +53,7 @@ class TwoWire : public HardwareI2C {
   uint8_t address_ = 0;
   std::string out_, in_;
 };
-extern TwoWire Wire, Wire1;
+extern TwoWire Wire;
+#if SOC_I2C_NUM > 1
+extern TwoWire Wire1;
+#endif

@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { cp, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { gpioOf } from '../parts/board.mjs';
+import { boardOf, boards, factsOf, gpioOf, named, usual } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { root } from './build.mjs';
 import { Circuit } from './circuit.mjs';
@@ -90,8 +90,8 @@ export function tidy(circuit, old = null) {
     for (const end of [w?.from, w?.to]) {
       const [id, ...pin] = String(end ?? '').split('.'), p = byId.get(id);
       if (!p) { bad.push(`Wire ${w?.from} – ${w?.to}: there is no part "${id}". The parts are: ${names(byId.keys())}.`); continue; }
-      const has = Object.keys(pinsOf(create(p)));
-      if (!has.includes(pin.join('.'))) bad.push(`Wire ${w.from} – ${w.to}: ${id} (${p.type}) has no pin "${pin.join('.')}". Its pins are: ${names(has)}.`);
+      const has = Object.entries(pinsOf(create(p))).filter(([, q]) => !q.hidden).map(([n]) => n);
+      if (!has.includes(pin.join('.'))) bad.push(`Wire ${w.from} – ${w.to}: ${id} (${p.type === 'board' ? boardOf(p).name : p.type}) has no pin "${pin.join('.')}". Its pins are: ${names(has)}.`);
     }
     const was = oldWires.get(`${w?.from} ${w?.to}`), via = Array.isArray(w?.via) ? w.via : was?.via;
     wires.push({ from: w?.from, to: w?.to, color: typeof w?.color === 'string' ? w.color : was?.color || wireColor(w?.from, w?.to, wires.length), ...(via ? { via } : {}) });
@@ -100,12 +100,12 @@ export function tidy(circuit, old = null) {
   for (const p of all) if (p.x === undefined) { Object.assign(p, freePlace(p, all, wires)); added.push(p.id); }
   return { bad, added, circuit: { title: String(circuit.title ?? old?.title ?? ''), about: String(circuit.about ?? old?.about ?? ''), parts: all, wires } };
 }
-const wireColor = (a, b, n) => { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][n % 5]; };
+const wireColor = (a, b, n) => { const s = `${a} ${b}`; return /GND|gnd|minus|cathode/.test(s) ? 'black' : /VIN|5V|3V3|vcc|plus/.test(s) ? 'red' : ['green', 'yellow', 'blue', 'orange', 'purple'][n % 5]; };
 /** A free place on the side of the board where the wires of the part go to. */
 function freePlace(part, all, wires) {
   const board = all.find(p => p.type === 'board'), [bw] = sizeOf(create(board)), [w, h] = sizeOf(create(part)), pins = pinsOf(create(board));
   const seen = new Set([part.id]), found = [];
-  for (const id of seen) for (const q of wires) for (const [a, b] of [[q.from, q.to], [q.to, q.from]]) if (a.split('.')[0] === id) { const [other, ...pin] = b.split('.'); if (other !== board.id) seen.add(other); else if (!/GND|3V3|VIN/.test(b)) found.push(pins[pin.join('.')]); }
+  for (const id of seen) for (const q of wires) for (const [a, b] of [[q.from, q.to], [q.to, q.from]]) if (a.split('.')[0] === id) { const [other, ...pin] = b.split('.'); if (other !== board.id) seen.add(other); else if (!/GND|3V3|VIN|5V/.test(b)) found.push(pins[pin.join('.')]); }
   const right = found.filter(q => q.side === 'right').length >= found.length / 2, wanted = board.y + (found.length ? found.reduce((sum, q) => sum + q.y, 0) / found.length : 200) - h / 2;
   const others = all.filter(p => p.x !== undefined).map(p => { const [ow, oh] = sizeOf(create(p)); return [p.x - 24, p.y - 24, p.x + ow + 24, p.y + oh + 24]; });
   const free = (x, y) => others.every(([x0, y0, x1, y1]) => x + w <= x0 || x >= x1 || y + h <= y0 || y >= y1);
@@ -123,8 +123,9 @@ export function inspect(json) {
   warnings.push(...c.solve().faults);
   const wired = new Set(c.wires.flatMap(w => [w.from.split('.')[0], w.to.split('.')[0]])), at = k => [...c.node].filter(([, n]) => n === k).map(([end]) => end);
   for (const p of c.parts) if (p !== c.board) { if (!wired.has(p.id)) warnings.push(`${p.id} (${p.type}) has no wires.`); else if (p.view.off) warnings.push(`${p.id} (${p.type}) has no power. Check its wires to a power pin and to GND.`); else if (p.view.warn) warnings.push(`${p.id} (${p.type}): ${p.view.warn}`); }
-  for (const pin of Object.keys(pinsOf(c.board))) {
-    if (gpioOf(pin) === null) continue;
+  for (const [pin, { hidden, label }] of Object.entries(pinsOf(c.board))) {
+    const gpio = gpioOf(pin, c.model), name = c.model.numbered || label !== pin ? pin : `${pin} (GPIO ${gpio})`;
+    if (gpio === null || (hidden && !c.model.numbered)) continue;
     const k = c.node.get(own + pin), ends = [], behind = [];
     for (const end of at(k)) {
       if (end === own + pin) continue;
@@ -132,9 +133,9 @@ export function inspect(json) {
       const [id, leg] = end.split('.'), p = c.byId.get(id);
       if (p.type === 'resistor') { const k2 = c.node.get(`${id}.${leg === 'a' ? 'b' : 'a'}`); behind.push(...(k2 === -1 ? ['GND'] : at(k2).filter(e => e.split('.')[0] !== id)).map(e => `${e} (through ${id}, ${p.props.ohms} ohm)`)); }
     }
-    if (k === -1) pins[pin] = ['GND']; else if (ends.length) pins[pin] = [...ends, ...behind];
+    if (k === -1) pins[name] = ['GND']; else if (ends.length) pins[name] = [...ends, ...behind];
   }
-  return { problems: [], warnings: [...new Set(warnings)], pins };
+  return { problems: [], warnings: [...new Set(warnings.map(t => named(t, c.model)))], pins };
 }
 
 /** Writes a project. Everything is checked first, so a mistake changes nothing. known: what the agent saw last, so that it does not overwrite work that it does not know. */
@@ -202,14 +203,14 @@ export async function exampleOf(type) {
 /** What the names of the pins do not tell, for agents. For people it is in docs/PARTS.md. */
 const divider = 'It is only a resistor. Build a voltage divider: 3V3, this part, a GPIO with an analog input, a resistor of 10 kΩ, GND.';
 export const notes = {
-  board: 'ESP32 DevKit V1, 30 pins. D4 is GPIO 4. TX2 is GPIO 17, RX2 is 16, VP is 36, VN is 39. D34, D35, VP and VN can only read. 3V3 gives 3.3 V, VIN gives 5 V. A pin allows 3.3 V and about 40 mA. With Wi-Fi on, analogRead works only with D32 to D35, VP and VN.',
+  board: 'The setting "model" chooses the board, see "boards". Without it, this is the ESP32 DevKit V1 with 30 pins. There D4 is GPIO 4. TX2 is GPIO 17, RX2 is 16, VP is 36, VN is 39. D34, D35, VP and VN can only read. 3V3 gives 3.3 V, VIN gives 5 V. A pin allows 3.3 V and about 40 mA. With Wi-Fi on, analogRead works only with D32 to D35, VP and VN. The setting "scheme" is only for real hardware mode: how much room the flash memory has for the sketch and for files.',
   led: 'It needs a resistor of about 220 to 330 Ω in its line.', 'rgb-led': 'Common minus. Each color needs its own resistor.', neopixel: 'Connect dout with the next din for a longer chain.', buzzer: 'A passive one needs tone(), an active one only HIGH.',
   button: '1a and 1b are one side, 2a and 2b the other one. Between a GPIO with INPUT_PULLUP and GND it reads LOW while it is pressed.', 'slide-switch': 'com is connected with a, and with b when it is on.', joystick: 'vrx and vry are analog, sw is LOW while it is pressed (INPUT_PULLUP).', touch: 'For touchRead(): a low number when it is touched.',
   ds18b20: 'dq needs a resistor of 4.7 kΩ to vcc.', ldr: divider, ntc: divider, soil: 'out is analog. Wet soil gives a LOWER voltage.', pir: 'It needs 5 V (VIN).', hcsr04: 'The 5 V type gives 5 V at echo, too much for the ESP32. Choose the type HC-SR04P with 3V3.',
   'light-sensor': 'ao is analog, and HIGHER when it is darker (not a straight line). do is digital: HIGH when the light is below the setting "limit", else LOW.', gas: 'It needs 5 V (VIN). ao is analog, and higher with more gas. do is digital: LOW when the gas is above the setting "limit", else HIGH with 5 V, too much for a GPIO: use a voltage divider.',
   relay: 'It needs 5 V (VIN). com is connected with nc, and with no when the relay is on.', fan: 'Too much for a GPIO. Use a relay or a transistor.', pump: 'Too much for a GPIO. Use a relay or a transistor.', servo: 'It needs 5 V (VIN).', 'step-driver': 'vmot needs its own supply of 8 V or more.', transistor: 'The base needs a resistor of about 1 kΩ. A motor also needs a diode.', supply: 'Connect its minus with GND of the board.',
   oled: 'Look at it with read_board and "pictures". Steps: lit counts the points that are on, pixel reads one point.', tft: 'Connect led with 3V3, or it stays dark. Look at it with read_board and "pictures". Steps: pixel reads the color of one point.', lcd: 'It needs 5 V (VIN). Its text is the value "text".', 'lcd-wires': 'It needs 5 V (VIN). Connect rw with GND. Its text is the value "text".',
-  board: 'The setting "scheme" is only for real hardware mode: how much room the flash memory has for the sketch and for files.', 'seven-segment': 'Each segment needs a resistor.', max7219: 'It needs 5 V (VIN).', '74hc595': 'oe needs GND, mr needs 3V3.', '74hc165': 'ce needs GND.', rfid: 'Only 3.3 V.'
+  'seven-segment': 'Each segment needs a resistor.', max7219: 'It needs 5 V (VIN).', '74hc595': 'oe needs GND, mr needs 3V3.', '74hc165': 'ce needs GND.', rfid: 'Only 3.3 V.'
 };
 export async function describe(type) {
   const kind = parts[type], ex = await exampleOf(type), p = create({ id: 'x', type }), inputs = inputsOf(type), one = ex?.circuit.parts.find(q => q.type === type);
@@ -220,9 +221,10 @@ export async function describe(type) {
   for (const k of ['warn', 'off', 'image', ...Object.keys(p.input)]) values.delete(k);
   return { type, label: kind.label, ...(notes[type] ? { about: notes[type] } : {}),
     pins: Object.entries(pinsOf(p)).filter(([, q]) => !q.hidden).map(([n, q]) => q.label && q.label.toLowerCase() !== n.toLowerCase() && type !== 'board' ? `${n} (${q.label})` : n),
-    ...(Object.keys(kind.props || {}).length ? { settings: Object.fromEntries(Object.entries(kind.props).map(([k, s]) => [k, { about: s.label, start: s.value, ...(s.options ? { options: s.options } : {}) }])) } : {}),
+    ...(Object.keys(kind.props || {}).length ? { settings: Object.fromEntries(Object.entries(kind.props).map(([k, s]) => [k, { about: s.label, start: k === 'model' ? usual : s.value, ...(s.options ? { options: s.options } : {}) }])) } : {}),
+    ...(type === 'board' ? { boards: Object.fromEntries([...boards.values()].slice(1).map(b => [b.name, { pins: Object.entries(b.pins).filter(([, q]) => !q.hidden).map(([n, q]) => q.about ? `${n} (${q.about})` : n), facts: factsOf(b) }])) } : {}),
     ...(Object.keys(inputs).length ? { inputs } : {}), ...(values.size ? { values: [...values] } : {}),
     ...(ex ? { example: { project: `examples/${ex.name}`, ...(wires.length ? { wires } : {}), ...(ex.libraries ? { libraries: ex.libraries } : {}) } } : {}) };
 }
 /** All parts in one short list. */
-export const catalog = () => Object.fromEntries([['Board', [parts.board]], ...Map.groupBy(Object.values(parts).filter(p => p.group), p => p.group)].map(([g, all]) => [g, all.map(p => `${p.type}: ${p.label}`)]));
+export const catalog = () => Object.fromEntries([['Board', [{ type: 'board', label: `${usual}, or with the setting "model" one of these: ${[...boards.keys()].slice(1).join(', ')}` }]], ...Map.groupBy(Object.values(parts).filter(p => p.group), p => p.group)].map(([g, all]) => [g, all.map(p => `${p.type}: ${p.label}`)]));

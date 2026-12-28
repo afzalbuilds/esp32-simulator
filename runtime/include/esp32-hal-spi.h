@@ -1,8 +1,13 @@
 #pragma once
 #include "esp32-hal.h"
+#if CONFIG_IDF_TARGET_ESP32
 #define FSPI 1
 #define HSPI 2
 #define VSPI 3
+#else   // the newer chips have other numbers and no VSPI
+#define FSPI 0
+#define HSPI 1
+#endif
 #define SPI_LSBFIRST 0
 #define SPI_MSBFIRST 1
 #define SPI_MODE0 0

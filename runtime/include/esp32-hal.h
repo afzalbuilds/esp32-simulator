@@ -41,18 +41,26 @@
 #define ONLOW_WE 0x0C
 #define ONHIGH_WE 0x0D
 
-#define NUM_DIGITAL_PINS 40
+#define NUM_DIGITAL_PINS SOC_GPIO_PIN_COUNT
+#if CONFIG_IDF_TARGET_ESP32C3
+#define NUM_ANALOG_INPUTS 6
+#elif CONFIG_IDF_TARGET_ESP32C6
+#define NUM_ANALOG_INPUTS 7
+#elif CONFIG_IDF_TARGET_ESP32S3
+#define NUM_ANALOG_INPUTS 20
+#else
 #define NUM_ANALOG_INPUTS 16
-#define F_CPU 240000000L
-#define digitalPinIsValid(pin) ((pin) >= 0 && (pin) < 40 && (pin) != 20 && (pin) != 24 && !((pin) >= 28 && (pin) <= 31) && (pin) != 37 && (pin) != 38)
-#define digitalPinCanOutput(pin) (digitalPinIsValid(pin) && (pin) < 34)
+#endif
+#define F_CPU (CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ * 1000000L)
+#define digitalPinIsValid(pin) ((pin) >= 0 && (pin) < SOC_GPIO_PIN_COUNT && ((SOC_GPIO_VALID_GPIO_MASK) >> (pin) & 1))
+#define digitalPinCanOutput(pin) ((pin) >= 0 && (pin) < SOC_GPIO_PIN_COUNT && ((SOC_GPIO_VALID_OUTPUT_GPIO_MASK) >> (pin) & 1))
 #define digitalPinToInterrupt(pin) (pin)
 #define digitalPinHasPWM(pin) digitalPinCanOutput(pin)
 #define digitalPinToTouchChannel(pin) simTouchChannel(pin)
 #define NOT_A_PIN -1
 #define NOT_A_PORT -1
 #define NOT_AN_INTERRUPT -1
-// The board has two groups of pins: 0 to 31 and 32 to 39.
+// The board has two groups of pins: 0 to 31, and 32 and higher.
 #define digitalPinToPort(pin) (((pin) > 31) ? 1 : 0)
 #define digitalPinToBitMask(pin) (1UL << ((pin) & 31))
 // Writing through these pointers works too, but only the last value before the next call of a function counts.
@@ -106,8 +114,10 @@ int hallRead(void) __attribute__((error("hallRead() does not exist any more sinc
 void analogWrite(uint8_t pin, int value);
 void analogWriteResolution(uint8_t pin, uint8_t bits);
 void analogWriteFrequency(uint8_t pin, uint32_t frequency);
+#if SOC_DAC_SUPPORTED   // only the first ESP32 has real analog outputs
 bool dacWrite(uint8_t pin, uint8_t value);
 bool dacDisable(uint8_t pin);
+#endif
 
 // ----- PWM -----
 typedef enum { NOTE_C, NOTE_Cs, NOTE_D, NOTE_Eb, NOTE_E, NOTE_F, NOTE_Fs, NOTE_G, NOTE_Gs, NOTE_A, NOTE_Bb, NOTE_B, NOTE_MAX } note_t;
@@ -129,6 +139,7 @@ bool ledcFadeWithInterruptArg(uint8_t pin, uint32_t from, uint32_t to, int ms, v
 // ----- touch -----
 typedef uint32_t touch_value_t;
 int8_t simTouchChannel(int pin);
+#if SOC_TOUCH_SENSOR_NUM   // not on the ESP32-C3 and the ESP32-C6
 touch_value_t touchRead(uint8_t pin);
 void touchSetCycles(uint16_t measure, uint16_t sleep);
 bool touchInterruptGetLastStatus(uint8_t pin);
@@ -138,6 +149,7 @@ void touchAttachInterrupt(uint8_t pin, voidFuncPtr handler, touch_value_t thresh
 void touchAttachInterruptArg(uint8_t pin, voidFuncPtrArg handler, void *arg, touch_value_t threshold);
 void touchDetachInterrupt(uint8_t pin);
 void touchSleepWakeUpEnable(uint8_t pin, touch_value_t threshold);
+#endif
 
 // ----- hardware timers -----
 typedef struct timer_struct_t hw_timer_t;

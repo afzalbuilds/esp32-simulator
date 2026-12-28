@@ -6,6 +6,8 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { build, cache, home } from './build.mjs';
+import { range } from '../parts/boards/chips.mjs';
+import { named, pinsInWords } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
@@ -18,7 +20,7 @@ import { FlashFiles } from './real/flashfs.mjs';
 import { loadSecrets } from './secrets.mjs';
 
 const reasons = { power: 1, button: 1, software: 3, crash: 4, watchdog: 6, deepsleep: 8, brownout: 9 };
-const wakes = { ext0: 2, ext1: 3, timer: 4, touch: 5 };
+const wakes = { ext0: 2, ext1: 3, timer: 4, touch: 5, gpio: 7 };
 const boards = new Set();   // all sessions, for messages from board to board
 const wifiNames = { 254: 'off', 0: 'idle', 1: 'network not found', 3: 'connected', 4: 'wrong password', 5: 'connection lost', 6: 'connecting' };
 /** Why a program ended without wanting to. Windows has numbers instead of signals. */
@@ -80,7 +82,7 @@ export class Session extends EventEmitter {
   }
   say(type, data) { this.emit('event', { type, ...data }); }
   setStatus(status, extra = {}) { this.status = status; this.say('status', { status, ...extra }); }
-  hint(text) { text = this.secrets ? this.secrets.mask(text) : text; if (this.hints.includes(text)) return; this.hints.push(text); this.say('hint', { text }); }
+  hint(text) { text = named(text, this.circuit.model); if (this.secrets) text = this.secrets.mask(text); if (this.hints.includes(text)) return; this.hints.push(text); this.say('hint', { text }); }
   hintOver(text) { this.hints = this.hints.filter(h => h !== text); this.say('hintOver', { text }); }
 
   /**
@@ -139,7 +141,7 @@ export class Session extends EventEmitter {
   async start(reason, wake = {}) {
     this.circuit.reset(reason === 'power' || reason === 'brownout');
     this.connectLogic();
-    this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.wifi = 'off'; this.uarts.clear(); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset();
+    this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.usb = false; this.wifi = 'off'; this.uarts.clear(); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset();
     const mine = this.beginning = {};   // only the last start counts, also when somebody clicks EN two times
     let child, rest = '', next = null;
     // The sketch checks its own Wi-Fi state. Asking for it here would be too early: that message may still be on the way.
@@ -204,12 +206,13 @@ export class Session extends EventEmitter {
     if (this.crashes.length > 6) { this.hint('The board restarted again and again, so the simulation was stopped.'); this.setStatus('stopped'); return; }
     this.timer = setTimeout(() => this.start(reason).catch(e => this.refused(e)), 500);
   }
-  /** Deep sleep: the program has ended, and the board waits for the timer or for a pin. sources: "timer:microseconds", "ext0:pin:level:mode", "ext1:pin:any-high:mode", "touch:pin:limit:channel" */
+  /** Deep sleep: the program has ended, and the board waits for the timer or for a pin. sources: "timer:microseconds", "ext0:pin:level:mode", "ext1:pin:how:mode", "gpio:pin:level:mode",
+   *  "touch:pin:limit:channel". how: 1 is one HIGH pin, 2 is one LOW pin, 0 is all these pins LOW. mode: the resistors in the chip */
   sleep(sources) {
     this.sleeping = sources.map(s => { const [kind, ...v] = s.split(':'); return { kind, v: v.map(Number) }; });
     this.circuit.reset(false);
     this.connectLogic();
-    for (const { kind, v } of this.sleeping) if (kind === 'ext0' || kind === 'ext1') this.circuit.setPin(v[0], { mode: v[2] & 12 | 1 });   // pull-up and pull-down go on working
+    for (const { kind, v } of this.sleeping) if (kind === 'ext0' || kind === 'ext1' || kind === 'gpio') this.circuit.setPin(v[0], { mode: v[2] & 12 | 1 });   // pull-up and pull-down go on working
     const timer = this.sleeping.find(s => s.kind === 'timer');
     if (timer) this.timer = setTimeout(() => this.wake('timer'), Math.min(timer.v[0] / 1000, 2 ** 31 - 1));
     this.wifi = 'off';
@@ -217,12 +220,13 @@ export class Session extends EventEmitter {
     this.solve();
   }
   checkWake(pins) {
-    const level = n => pins[n]?.level, ext1 = this.sleeping.filter(s => s.kind === 'ext1'), high = ext1.filter(({ v }) => level(v[0]) === 1);
+    const level = n => pins[n]?.level, all = this.sleeping.filter(s => s.kind === 'ext1' && !s.v[1]), bits = found => found.reduce((sum, { v }) => sum + 2n ** BigInt(v[0]), 0n);
     for (const { kind, v } of this.sleeping) {
       if (kind === 'ext0' && level(v[0]) === v[1]) return this.wake('ext0');
       if (kind === 'touch' && this.touched(v[0]) && 12 < v[1]) return this.wake('touch', v[2]);
     }
-    if (ext1.length && ext1[0].v[1] ? high.length : ext1.length && ext1.every(({ v }) => level(v[0]) === 0)) this.wake('ext1', (high.length ? high : ext1).reduce((sum, { v }) => sum + 2n ** BigInt(v[0]), 0n));
+    const one = this.sleeping.filter(({ kind, v }) => kind === 'ext1' && v[1] && level(v[0]) === (v[1] === 1 ? 1 : 0)), gpio = this.sleeping.filter(({ kind, v }) => kind === 'gpio' && level(v[0]) === v[1]);
+    if (one.length) this.wake('ext1', bits(one)); else if (all.length && all.every(({ v }) => level(v[0]) === 0)) this.wake('ext1', bits(all)); else if (gpio.length) this.wake('gpio', bits(gpio));
   }
   touched(n) { return this.circuit.parts.some(p => (parts[p.type].device?.({ ...this.circuit.reader(p, this.circuit.result) }, p) || []).some(d => d.kind === 'touch' && d.pin === n && d.value < 30)); }
   wake(why, pins = 0) {
@@ -291,7 +295,7 @@ export class Session extends EventEmitter {
     }
     const [, a, b, c, d, e] = line.split(' '), n = +a;
     if (kind === 'k') { if (this.dirty) this.solve(); this.toSketch(`K ${a}`); }
-    else if (kind === 'M') { board.setPin(n, { mode: +b, duty: undefined, share: undefined, volts: undefined }); this.logic.pin(n, board.board.gpio[n].drive, +c); this.changed(); }
+    else if (kind === 'M') { this.lonely(n); board.setPin(n, { mode: +b, duty: undefined, share: undefined, volts: undefined }); this.logic.pin(n, board.board.gpio[n].drive, +c); this.changed(); }
     else if (kind === 'W') { board.setPin(n, { output: +b, duty: undefined }); this.logic.pin(n, board.board.gpio[n].drive); this.changed(); }
     else if (kind === 'P') { board.setPin(n, { mode: 3, duty: +b, frequency: +c, share: undefined, volts: undefined }); this.changed(); }
     else if (kind === 'F') { if (b !== undefined) { board.setShare(n, +b, +c); this.show(); } else if (board.endShare(n)) this.changed(); }
@@ -301,7 +305,7 @@ export class Session extends EventEmitter {
     else if (kind === 'U') { if (+d) this.uarts.set(n, { number: n, rx: +b, tx: +c, baud: +d }); else this.uarts.delete(n); }
     else if (kind === 'u') { const port = this.uarts.get(n); if (port) { this.logic.toUart(port, Buffer.from(b || '', 'hex')); this.show(); } }
     else if (kind === 'Q') this.toSketch(`J ${a} ${this.answer(b, line.split(' ').slice(3))}`);
-    else if (kind === 'B') { this.sketchBaud = n; this.checkBaud(); }
+    else if (kind === 'B') { this.usb = a === 'usb'; this.sketchBaud = this.usb ? 115200 : n; this.checkBaud(); }   // a USB socket has no speed: every number is right
     else if (kind === 'H') this.hint(line.slice(2));
     else if (kind === 'f') this.newProgram = false;
     else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); this.changed(); }   // visitors of the own network stay
@@ -316,6 +320,12 @@ export class Session extends EventEmitter {
       this.dipped?.(!!n);
     }
     else if (kind === 'R') { this.sendRouter(); this.tellExact(true); this.solve(true); this.toSketch('G'); }
+  }
+  /** Small boards do not lead every GPIO of the chip to a pin. A sketch for another board then does nothing at all, and nobody sees why. */
+  lonely(n) {
+    const { model, nodeOfGpio } = this.circuit;
+    if (nodeOfGpio.has(n) || [model.inside, model.chip.flash, model.chip.usb].some(pins => range(pins).includes(n))) return;   // for those of the flash memory and of the USB socket the sketch itself has a message
+    this.hint(`GPIO ${n} does not lead to a pin of the ${model.name}. Use one of its pins: ${pinsInWords([...model.printed.keys()].join(' '), model)}.`);
   }
   /** Questions of the sketch that need an answer from a part. */
   answer(kind, words) {
@@ -427,16 +437,18 @@ export class Session extends EventEmitter {
     this.setInput(id, key, true);
     p.pulse = setTimeout(() => this.setInput(id, key, false), (+p.props.hold || 1) * 1000);
   }
-  serialIn(text) { if (this.child && this.sketchBaud) this.child.stdin.write(this.sketchBaud === this.monitorBaud ? text : nonsense(text)); }
+  /** Do the sketch and the Serial Monitor use different speeds? */
+  get apart() { return !!this.sketchBaud && !this.usb && this.sketchBaud !== this.monitorBaud; }
+  serialIn(text) { if (this.child && this.sketchBaud) this.child.stdin.write(this.apart ? nonsense(text) : text); }
   setBaud(baud) { this.monitorBaud = +baud || 115200; this.checkBaud(); this.show(); }
   checkBaud() {
-    const wrong = this.sketchBaud && this.sketchBaud !== this.monitorBaud ? `The sketch sends with ${this.sketchBaud} baud, but the Serial Monitor listens with ${this.monitorBaud}.` : '';
+    const wrong = this.apart ? `The sketch sends with ${this.sketchBaud} baud, but the Serial Monitor listens with ${this.monitorBaud}.` : '';
     if (this.speedHint && this.speedHint !== wrong) this.hintOver(this.speedHint);
     this.speedHint = wrong;
     if (wrong) this.hint(wrong);
   }
   serialOut(text, own = false) {
-    if (!own && this.sketchBaud && this.sketchBaud !== this.monitorBaud) text = nonsense(text);
+    if (!own && this.apart) text = nonsense(text);
     this.tell(text, own);
   }
   print(text) {

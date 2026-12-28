@@ -33,7 +33,7 @@ typedef std::unique_lock<std::mutex> Lock;
 struct tskTaskControlBlock {
   std::string name;
   UBaseType_t priority = 1;
-  BaseType_t core = 1;
+  BaseType_t core = board.cores - 1;          // loop() runs on the last core
   uint32_t stack = 8192;
   std::atomic<bool> stopped{false};           // deleted or suspended: look at the two below
   bool deleted = false, suspended = false, ended = false, waiting = false, aborted = false;
@@ -108,6 +108,13 @@ static void leave(TaskHandle_t t) { t->ended = true; allTasks.erase(std::remove(
 extern "C" {
 BaseType_t xTaskCreatePinnedToCore(TaskFunction_t code, const char *name, uint32_t stack, void *parameter, UBaseType_t priority, TaskHandle_t *handle, BaseType_t core) {
   if (!code) return pdFAIL;
+  if (core != tskNO_AFFINITY && (core < 0 || core >= board.cores)) {   // the real board stops with an error and starts again
+    if (board.cores == 1) hint("The task \"%s\" wants to run on core %d, but the %s has only core 0. Use xTaskCreate(), it works on every board.", name ? name : "", static_cast<int>(core), board.chip);
+    else hint("The task \"%s\" wants to run on core %d, but the %s has only the cores 0 and 1.", name ? name : "", static_cast<int>(core), board.chip);
+    sync();
+    fprintf(stderr, "assert failed: xTaskCreatePinnedToCore() with core %d", static_cast<int>(core));
+    abort();
+  }
   if (stack < 1024) hint("The task \"%s\" gets only %u bytes for its stack. On the board that is too small. Give it 2048 or more.", name ? name : "", static_cast<unsigned>(stack));
   auto *t = new tskTaskControlBlock;
   t->name = std::string(name ? name : "").substr(0, configMAX_TASK_NAME_LEN - 1);
@@ -135,7 +142,7 @@ BaseType_t xTaskCreatePinnedToCore(TaskFunction_t code, const char *name, uint32
   return pdPASS;
 }
 BaseType_t xTaskCreate(TaskFunction_t c, const char *n, uint32_t s, void *p, UBaseType_t prio, TaskHandle_t *h) { return xTaskCreatePinnedToCore(c, n, s, p, prio, h, tskNO_AFFINITY); }
-BaseType_t xTaskCreateUniversal(TaskFunction_t c, const char *n, uint32_t s, void *p, UBaseType_t prio, TaskHandle_t *h, BaseType_t core) { return xTaskCreatePinnedToCore(c, n, s, p, prio, h, core >= 0 && core < 2 ? core : tskNO_AFFINITY); }
+BaseType_t xTaskCreateUniversal(TaskFunction_t c, const char *n, uint32_t s, void *p, UBaseType_t prio, TaskHandle_t *h, BaseType_t core) { return xTaskCreatePinnedToCore(c, n, s, p, prio, h, board.cores > 1 && core >= 0 && core < board.cores ? core : tskNO_AFFINITY); }
 TaskHandle_t xTaskCreateStaticPinnedToCore(TaskFunction_t c, const char *n, uint32_t s, void *p, UBaseType_t prio, StackType_t *, StaticTask_t *, BaseType_t core) { TaskHandle_t h = nullptr; xTaskCreatePinnedToCore(c, n, s, p, prio, &h, core); return h; }
 TaskHandle_t xTaskCreateStatic(TaskFunction_t c, const char *n, uint32_t s, void *p, UBaseType_t prio, StackType_t *m, StaticTask_t *t) { return xTaskCreateStaticPinnedToCore(c, n, s, p, prio, m, t, tskNO_AFFINITY); }
 
@@ -182,8 +189,8 @@ BaseType_t xTaskGetCoreID(TaskHandle_t t) { return (t ? t : me())->core; }
 BaseType_t xTaskGetAffinity(TaskHandle_t t) { return (t ? t : me())->core; }
 BaseType_t xPortGetCoreID() { BaseType_t core = me()->core; return core == tskNO_AFFINITY ? 0 : core; }
 BaseType_t xPortInIsrContext() { return handler; }
-size_t xPortGetFreeHeapSize() { return 240000; }
-size_t xPortGetMinimumEverFreeHeapSize() { return 230000; }
+size_t xPortGetFreeHeapSize() { return board.heap[1]; }
+size_t xPortGetMinimumEverFreeHeapSize() { return board.heap[2]; }
 void *pvPortMalloc(size_t size) { return malloc(size); }
 void vPortFree(void *memory) { free(memory); }
 void vPortYield() { checkpoint(); std::this_thread::yield(); }
@@ -493,7 +500,7 @@ TickType_t xTimerGetPeriod(TimerHandle_t t) { return static_cast<TickType_t>(t->
 struct timer_struct_t {
   std::mutex m;
   uint32_t frequency = 1000000;
-  bool on = true, again = false, alarm = false;
+  bool on = true, again = false, alarm = false, ended = false;
   uint64_t base = 0, since = 0, target = 0, times = 0, done = 0, id = 0, turn = 0;   // base: the number at the time `since`
   std::function<void()> f;
   uint64_t count(uint64_t now) const { return on ? base + static_cast<uint64_t>(static_cast<double>(now - since) * frequency / 1e6) : base; }
@@ -520,14 +527,16 @@ static void planTimer(hw_timer_t *t) {   // t->m is locked
     if (f) f();
   });
 }
+static std::atomic<int> usedTimers{0};
 extern "C" {
 hw_timer_t *timerBegin(uint32_t frequency) {
   if (!frequency) return nullptr;
+  if (++usedTimers > board.timers) { usedTimers--; hint("The %s has only %d hardware timers. timerBegin() gives nothing back. End another timer with timerEnd() first.", board.chip, board.timers); return nullptr; }
   auto *t = new timer_struct_t;
   t->frequency = frequency; t->since = realMicros();
   return t;
 }
-void timerEnd(hw_timer_t *t) { if (!t) return; std::lock_guard<std::mutex> lock(t->m); t->on = false; t->alarm = false; planTimer(t); }
+void timerEnd(hw_timer_t *t) { if (!t) return; std::lock_guard<std::mutex> lock(t->m); if (!t->ended) usedTimers--; t->ended = true; t->on = false; t->alarm = false; planTimer(t); }
 void timerStart(hw_timer_t *t) { std::lock_guard<std::mutex> lock(t->m); if (t->on) return; t->since = realMicros(); t->on = true; planTimer(t); }
 void timerStop(hw_timer_t *t) { std::lock_guard<std::mutex> lock(t->m); t->base = t->count(realMicros()); t->on = false; planTimer(t); }
 void timerWrite(hw_timer_t *t, uint64_t value) { std::lock_guard<std::mutex> lock(t->m); t->base = value; t->since = realMicros(); planTimer(t); }

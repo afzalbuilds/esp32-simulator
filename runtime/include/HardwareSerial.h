@@ -1,7 +1,9 @@
 // Serial is the Serial Monitor. Serial1 and Serial2 go to the pins, where another device can be connected.
+// On a board whose USB socket belongs to the chip itself, Serial is that socket, see HWCDC.h. Then Serial0 goes to pins, too.
 #pragma once
 #include <functional>
 #include <memory>
+#include "sdkconfig.h"
 #include "Stream.h"
 
 #define SERIAL_5N1 0x8000010
@@ -56,9 +58,19 @@ class HardwareSerial : public Stream {
 
  private:
   struct State;
+  bool monitor() const;   // does this port go to the Serial Monitor, and not to pins?
   std::unique_ptr<State> s_;
   uint8_t number_;
   uint32_t baud_ = 0;
 };
-extern HardwareSerial Serial, Serial1, Serial2;
-#define Serial0 Serial
+extern HardwareSerial Serial0, Serial1;
+#if SOC_UART_NUM > 2
+extern HardwareSerial Serial2;
+#endif
+#if ARDUINO_USB_CDC_ON_BOOT
+#include "HWCDC.h"
+extern HWCDC HWCDCSerial;
+#define Serial HWCDCSerial
+#else
+#define Serial Serial0
+#endif

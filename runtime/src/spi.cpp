@@ -5,20 +5,23 @@
 #include "tasks.h"
 
 using namespace sim;
-SPIClass SPI(VSPI);
+SPIClass SPI(static_cast<uint8_t>(board.spiBus));
 void simSpiBytes(const std::string &bus, const uint8_t *data, size_t size);
 bool simSpiAnswers();
 static std::recursive_mutex locks[4];   // one transaction at a time, also with several tasks
 
 bool SPIClass::begin(int8_t sck, int8_t miso, int8_t mosi, int8_t ss) {
   if (open_) return true;
-  bool own = sck == -1 && miso == -1 && mosi == -1 && ss == -1, v = bus_ == VSPI;
+  if (bus_ >= board.spis) { hint("The %s has only one SPI bus. Use SPI, or SPIClass(FSPI).", board.chip); return false; }
+  bool own = sck == -1 && miso == -1 && mosi == -1 && ss == -1;
+  const int8_t *usual = bus_ == board.spiBus ? board.spi : board.otherSpi;
   if (own && usual_[0] >= 0) { own = false; sck = usual_[0]; miso = usual_[1]; mosi = usual_[2]; }
-  sck_ = own ? v ? 18 : 14 : sck;
-  miso_ = own ? v ? 19 : 12 : miso;
-  mosi_ = own ? v ? 23 : 13 : mosi;
-  ss_ = own ? v ? 5 : 15 : ss;
-  if (sck_ >= 34 || mosi_ >= 34) { hint("SPI: GPIO 34 to 39 can only read. They cannot be SCK or MOSI."); return false; }
+  if (own && usual[0] < 0) { hint("This SPI bus has no usual pins on the %s. Call begin(SCK, MISO, MOSI, SS) with the numbers of the pins.", board.name); return false; }
+  sck_ = own ? usual[0] : sck;
+  miso_ = own ? usual[1] : miso;
+  mosi_ = own ? usual[2] : mosi;
+  ss_ = own ? usual[3] : ss;
+  if (among(board.readOnly, sck_) || among(board.readOnly, mosi_)) { hint("SPI: GPIO 34 to 39 can only read. They cannot be SCK or MOSI."); return false; }
   if (miso_ >= 0) pinMode(static_cast<uint8_t>(miso_), INPUT);
   open_ = true;
   return true;
