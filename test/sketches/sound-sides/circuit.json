@@ -1,0 +1,37 @@
+{
+  "parts": [
+    {"id":"board","type":"board","x":440,"y":20},
+    {"id":"left","type":"max98357a","x":40,"y":420},
+    {"id":"right","type":"max98357a","x":860,"y":420},
+    {"id":"half","type":"resistor","x":860,"y":340,"props":{"ohms":470000}},
+    {"id":"mic-left","type":"inmp441","x":40,"y":760},
+    {"id":"mic-right","type":"inmp441","x":860,"y":760}
+  ],
+  "wires": [
+    {"from":"left.bclk","to":"board.D4","color":"yellow"},
+    {"from":"left.lrc","to":"board.D5","color":"green"},
+    {"from":"left.din","to":"board.D18","color":"blue"},
+    {"from":"left.vin","to":"board.VIN","color":"red"},
+    {"from":"left.gnd","to":"board.GND.1","color":"black"},
+    {"from":"right.bclk","to":"board.D4","color":"yellow"},
+    {"from":"right.lrc","to":"board.D5","color":"green"},
+    {"from":"right.din","to":"board.D18","color":"blue"},
+    {"from":"right.vin","to":"board.VIN","color":"red"},
+    {"from":"right.gnd","to":"board.GND.1","color":"black"},
+    {"from":"left.sd","to":"board.3V3","color":"red"},
+    {"from":"right.sd","to":"half.a","color":"orange"},
+    {"from":"half.b","to":"board.VIN","color":"red"},
+    {"from":"mic-left.sck","to":"board.D4","color":"yellow"},
+    {"from":"mic-left.ws","to":"board.D5","color":"green"},
+    {"from":"mic-left.sd","to":"board.D19","color":"blue"},
+    {"from":"mic-left.vdd","to":"board.3V3","color":"red"},
+    {"from":"mic-left.gnd","to":"board.GND.2","color":"black"},
+    {"from":"mic-right.sck","to":"board.D4","color":"yellow"},
+    {"from":"mic-right.ws","to":"board.D5","color":"green"},
+    {"from":"mic-right.sd","to":"board.D19","color":"blue"},
+    {"from":"mic-right.vdd","to":"board.3V3","color":"red"},
+    {"from":"mic-right.gnd","to":"board.GND.2","color":"black"},
+    {"from":"mic-left.lr","to":"board.GND.2","color":"black"},
+    {"from":"mic-right.lr","to":"board.3V3","color":"red"}
+  ]
+}

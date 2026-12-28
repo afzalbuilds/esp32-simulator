@@ -1,0 +1,25 @@
+{
+  "tests": [
+    { "name": "ESP32 DevKit V1", "model": "ESP32 DevKit V1", "steps": [
+      {"hint":"playMP3() works only in real hardware mode","real":false},
+      {"hint":"16 bit numbers for one side go out in the wrong order","real":true},
+      {"part":"amp1.tone","above":690,"below":710,"within":6000,"real":true},
+      {"wait":"not played","real":{"wait":"played","within":6000}}
+    ] },
+    { "name": "ESP32-S3-DevKitC-1", "model": "ESP32-S3-DevKitC-1", "steps": [
+      {"hint":"playMP3() works only in real hardware mode","real":false},
+      {"part":"amp1.tone","above":690,"below":710,"within":6000,"real":true},
+      {"wait":"not played","real":{"wait":"played","within":6000}}
+    ] },
+    { "name": "ESP32-C3-DevKitM-1", "model": "ESP32-C3-DevKitM-1", "steps": [
+      {"hint":"playMP3() works only in real hardware mode","real":false},
+      {"part":"amp1.tone","above":690,"below":710,"within":6000,"real":true},
+      {"wait":"not played","real":{"wait":"played","within":6000}}
+    ] },
+    { "name": "ESP32-C6-DevKitC-1", "model": "ESP32-C6-DevKitC-1", "steps": [
+      {"hint":"playMP3() works only in real hardware mode","real":false},
+      {"part":"amp1.tone","above":690,"below":710,"within":6000,"real":true},
+      {"wait":"not played","real":{"wait":"played","within":6000}}
+    ] }
+  ]
+}

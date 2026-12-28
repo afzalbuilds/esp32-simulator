@@ -1,0 +1,13 @@
+{
+  "parts": [
+    {"id": "board", "type": "board", "x": 440, "y": 20},
+    {"id": "amp1", "type": "max98357a", "x": 40, "y": 420}
+  ],
+  "wires": [
+    {"from": "amp1.bclk", "to": "board.D4", "color": "yellow"},
+    {"from": "amp1.lrc", "to": "board.D5", "color": "green"},
+    {"from": "amp1.din", "to": "board.D18", "color": "blue"},
+    {"from": "amp1.vin", "to": "board.VIN", "color": "red"},
+    {"from": "amp1.gnd", "to": "board.GND.1", "color": "black"}
+  ]
+}

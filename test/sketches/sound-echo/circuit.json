@@ -1,0 +1,27 @@
+{
+  "parts": [
+    {"id": "board", "type": "board", "x": 440, "y": 20},
+    {"id": "amp1", "type": "max98357a", "x": 40, "y": 420},
+    {"id": "mic1", "type": "inmp441", "x": 40, "y": 760},
+    {"id": "mic2", "type": "inmp441", "x": 860, "y": 760}
+  ],
+  "wires": [
+    {"from": "amp1.bclk", "to": "board.D4", "color": "yellow"},
+    {"from": "amp1.lrc", "to": "board.D5", "color": "green"},
+    {"from": "amp1.din", "to": "board.D18", "color": "blue"},
+    {"from": "amp1.vin", "to": "board.VIN", "color": "red"},
+    {"from": "amp1.gnd", "to": "board.GND.1", "color": "black"},
+    {"from": "mic1.sck", "to": "board.D4", "color": "yellow"},
+    {"from": "mic1.ws", "to": "board.D5", "color": "green"},
+    {"from": "mic1.sd", "to": "board.D19", "color": "blue"},
+    {"from": "mic1.vdd", "to": "board.3V3", "color": "red"},
+    {"from": "mic1.gnd", "to": "board.GND.1", "color": "black"},
+    {"from": "mic1.lr", "to": "board.GND.1", "color": "black"},
+    {"from": "mic2.sck", "to": "board.D14", "color": "yellow"},
+    {"from": "mic2.ws", "to": "board.D27", "color": "green"},
+    {"from": "mic2.sd", "to": "board.D35", "color": "blue"},
+    {"from": "mic2.vdd", "to": "board.3V3", "color": "red"},
+    {"from": "mic2.gnd", "to": "board.GND.2", "color": "black"},
+    {"from": "mic2.lr", "to": "board.GND.2", "color": "black"}
+  ]
+}

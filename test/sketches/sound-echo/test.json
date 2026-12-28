@@ -1,0 +1,58 @@
+{
+  "tests": [
+    { "name": "ESP32 DevKit V1", "model": "ESP32 DevKit V1", "steps": [
+      {"hint":"The part \"Microphone INMP441\" does not reach the sketch"},
+      {"set":"mic1.db","to":100},
+      {"set":"mic1.hz","to":700},
+      {"wait":"Way 1: on"},
+      {"wait":"Way 1: about 700 Hz","within":4000},
+      {"part":"amp1.tone","above":690,"below":710,"within":4000},
+      {"set":"mic1.hz","to":1500},
+      {"wait":"Way 1: about 1500 Hz","within":4000},
+      {"part":"amp1.tone","above":1480,"below":1520,"within":4000},
+      {"set":"mic2.db","to":100},
+      {"set":"mic2.hz","to":900},
+      {"type":"2"},
+      {"wait":"Way 2: on"},
+      {"wait":"Way 2: about 900 Hz","within":4000},
+      {"part":"amp1.tone","above":990,"below":1010,"within":4000},
+      {"type":"1"},
+      {"wait":"Way 1: on"},
+      {"wait":"Way 1: about 1500 Hz","within":4000},
+      {"part":"amp1.tone","above":1480,"below":1520,"within":4000}
+    ] },
+    { "name": "ESP32-S3-DevKitC-1", "model": "ESP32-S3-DevKitC-1", "steps": [
+      {"hint":"The part \"Microphone INMP441\" does not reach the sketch"},
+      {"set":"mic1.db","to":100},
+      {"set":"mic1.hz","to":700},
+      {"wait":"Way 1: on"},
+      {"wait":"Way 1: about 700 Hz","within":4000},
+      {"part":"amp1.tone","above":690,"below":710,"within":4000},
+      {"set":"mic1.hz","to":1500},
+      {"wait":"Way 1: about 1500 Hz","within":4000},
+      {"part":"amp1.tone","above":1480,"below":1520,"within":4000}
+    ] },
+    { "name": "ESP32-C3-DevKitM-1", "model": "ESP32-C3-DevKitM-1", "steps": [
+      {"hint":"The part \"Microphone INMP441\" does not reach the sketch"},
+      {"set":"mic1.db","to":100},
+      {"set":"mic1.hz","to":700},
+      {"wait":"Way 1: on"},
+      {"wait":"Way 1: about 700 Hz","within":4000},
+      {"part":"amp1.tone","above":690,"below":710,"within":4000},
+      {"set":"mic1.hz","to":1500},
+      {"wait":"Way 1: about 1500 Hz","within":4000},
+      {"part":"amp1.tone","above":1480,"below":1520,"within":4000}
+    ] },
+    { "name": "ESP32-C6-DevKitC-1", "model": "ESP32-C6-DevKitC-1", "steps": [
+      {"hint":"The part \"Microphone INMP441\" does not reach the sketch"},
+      {"set":"mic1.db","to":100},
+      {"set":"mic1.hz","to":700},
+      {"wait":"Way 1: on"},
+      {"wait":"Way 1: about 700 Hz","within":4000},
+      {"part":"amp1.tone","above":690,"below":710,"within":4000},
+      {"set":"mic1.hz","to":1500},
+      {"wait":"Way 1: about 1500 Hz","within":4000},
+      {"part":"amp1.tone","above":1480,"below":1520,"within":4000}
+    ] }
+  ]
+}
