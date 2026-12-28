@@ -21,6 +21,7 @@ const onBoard = b => {
     !b.led && [/\bLED_BUILTIN\b/, `The ${b.name} has no LED for the sketch. Connect one with a pin and use its name, for example D10.`],
     !chip.dac && [/\b(dacWrite|dacDisable|DAC[12])\b/, `The ${chip.name} has no real analog outputs. Use analogWrite(): that is PWM.`],
     !range(chip.touch).length && [/\b(touchRead|touchAttachInterrupt\w*|touchDetachInterrupt|touchSleepWakeUpEnable|esp_sleep_enable_touchpad_wakeup|T\d+)\b/, `The ${chip.name} has no touch pins.`],
+    !chip.classic && [/\bBluetoothSerial\b/, `The ${chip.name} has only Bluetooth LE, so BluetoothSerial does not exist there. The example "Bluetooth LE" shows the other way.`],
     chip.uart.length < 3 && [/'?Serial2\b/, `The ${chip.name} has no Serial2. For another device use Serial1.begin(9600, SERIAL_8N1, ${rx}, ${tx});`],
     b.usb && [/too many arguments|no matching (member )?function/i, `On this board Serial is the USB socket. It has no pins. For another device use Serial1.begin(9600, SERIAL_8N1, ${rx}, ${tx});`, /\bSerial\.begin\s*\(/],
     !chip.wake.ext0 && [/\besp_sleep_enable_ext0_wakeup\b/, `The ${chip.name} cannot do that. Write ${wake}`],
@@ -32,7 +33,29 @@ const onBoard = b => {
   ].filter(Boolean);
 };
 /** What a message of the compiler means, or ''. line: this line of the sketch. Some rules have a second sign for it. */
-export const explain = (text, board, line = '') => (board && (board.chipId !== 'esp32' || !board.numbered) ? [...onBoard(board), ...names] : names).find(([sign, , code]) => sign.test(text) && (!code || code.test(line)))?.[1] || '';
+const explain = (text, board, line = '') => (board && (board.chipId !== 'esp32' || !board.numbered) ? [...onBoard(board), ...names] : names).find(([sign, , code]) => sign.test(text) && (!code || code.test(line)))?.[1] || '';
+/** Adds to each error what it means. Every explanation comes only once. files: { name: text } of the sketch. troubles: from knownTroubles(). They come first. A library that does not know this chip has many errors inside of itself. They say nothing to a beginner, so they go. */
+export function explainAll(errors, files, board, troubles = []) {
+  const said = new Set();
+  for (const e of errors) { const tip = explain(e.text, board, files[e.file]?.split('\n')[e.line - 1]); if (tip && !said.has(tip)) { said.add(tip); e.text += `. ${tip}`; } }
+  return errors.length ? [...troubles, ...errors.filter(e => !e.inside || !troubles.some(t => t.refuses === e.inside))] : [];
+}
+
+// These libraries do not work on a real board with one of the newer chips. TFT_eSPI does work here in the usual way, because runtime/compat helps it. Nothing may pretend to work, so the page says it.
+// Each line was tried as real firmware with the ESP32 package 3.3.7: [library, newest version with this trouble, chip, what to say, the lines in the sketch that repair it].
+const refused = (chip, more = '') => `does not know the ${chip}. The Arduino IDE cannot make a program for a real board with it.${more}`;
+const troubles = [
+  ['OneWire', '2.3.8', 'esp32c6', refused('ESP32-C6', ' Choose another board, for example the XIAO ESP32C3.')],
+  ['TFT_eSPI', '2.5.43', 'esp32c6', refused('ESP32-C6', ' Use another library for the display, for example Adafruit ILI9341.')],
+  ['TFT_eSPI', '2.5.43', 'esp32s3', 'does not work on a real ESP32-S3 without two more lines in the file tft_setup.h: #define USE_FSPI_PORT and #define TFT_MISO D9', [/^\s*#\s*define\s+USE_[FH]SPI_PORT\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]],
+  ['TFT_eSPI', '2.5.43', 'esp32c3', 'does not work on a real ESP32-C3 without four more lines in the file tft_setup.h. They are in docs/BOARDS.md, in the part about libraries.', [/^\s*#\s*define\s+REG_SPI_BASE\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]]
+];
+const older = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)), i = x.findIndex((n, k) => n !== y[k]); return i < 0 || x[i] < (y[i] ?? 0); };   // or the same version
+/** What somebody must know about the libraries of a sketch before they buy a board with this chip. libraries: [{ name, version }]. */
+export const knownTroubles = (libraries, files, board) => troubles.flatMap(([name, version, chip, text, repair]) => {
+  const l = chip === board.chipId && libraries.find(l => l.name === name && older(l.version, version)), code = Object.values(files).join('\n');
+  return l && !repair?.every(line => line.test(code)) ? [{ file: '', line: 0, kind: 'warning', text: `${name} ${l.version} ${text}`, ...(repair ? {} : { refuses: name }) }] : [];
+});
 
 const headers = {
   'analogWrite.h': 'The ESP32 package has analogWrite() itself. Delete this line.', 'Tone32.h': 'The ESP32 package has tone() itself. Delete this line.',

@@ -1,0 +1,6 @@
+{
+  "tests": [
+    { "name": "XIAO ESP32C6", "model": "XIAO ESP32C6", "steps": [{ "erase": true }, { "fails": "OneWire 2.3.8 does not know the ESP32-C6" }] },
+    { "name": "XIAO ESP32C3", "model": "XIAO ESP32C3", "steps": [{ "wait": "Nobody is here" }] }
+  ]
+}

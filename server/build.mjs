@@ -8,7 +8,7 @@ import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from
 import { fileURLToPath } from 'node:url';
 import { boardOf } from '../parts/boards/index.mjs';
 import { definesOf, tableOf } from './boards.mjs';
-import { explain, explainHeader } from './explain.mjs';
+import { explainAll, explainHeader, knownTroubles } from './explain.mjs';
 import { toCpp } from './sketch.mjs';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -215,9 +215,8 @@ export async function build(files, dir, report = () => {}, options = {}) {
   report('Compiling');
   const results = await Promise.all(jobs), found = new Map(results.flatMap(r => readErrors(r.text, r.file)).map(m => [`${m.file}:${m.line}:${m.text}`, m]));   // a header can be in many files
   const messages = [...found.values()];
-  const errors = messages.filter(m => m.kind === 'error'), warnings = messages.filter(m => m.kind === 'warning');
-  const said = new Set();   // each explanation only once
-  for (const e of errors) { const tip = explain(e.text, board, files[e.file]?.split('\n')[e.line - 1]); if (tip && !said.has(tip)) { said.add(tip); e.text += `. ${tip}`; } }
+  const troubles = knownTroubles(used, files, board), errors = explainAll(messages.filter(m => m.kind === 'error'), files, board, troubles), warnings = messages.filter(m => m.kind === 'warning');
+  if (!errors.length) warnings.unshift(...troubles);
   if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
 
   report('Linking');
@@ -241,9 +240,9 @@ export const undefinedNames = text => [...text.matchAll(/"([^"\n]+)", referenced
 export function readErrors(text, file) {
   const out = [];
   for (const m of text.matchAll(/^(.*?):(\d+)(?::(\d+))?: (?:fatal )?(error|warning): (.*)$/gm)) {
-    const permissive = m[5].endsWith('[-fpermissive]');   // only a warning for this GCC, but the Arduino IDE refuses it
+    const permissive = m[5].endsWith('[-fpermissive]'), [, inside] = m[1].match(/[\\/]libraries[\\/]([^\\/]+)[\\/]/) || [];   // permissive: only a warning for this GCC, but the Arduino IDE refuses it. inside: the folder of a library
     if (permissive && /loses precision/.test(m[5])) continue;
-    out.push({ file: basename(m[1]), line: +m[2], kind: permissive ? 'error' : m[4], text: m[5].replace(/ \[-[Wf][^\]]*\]$/, ''), from: basename(file) });
+    out.push({ file: basename(m[1]), line: +m[2], kind: permissive ? 'error' : m[4], text: m[5].replace(/ \[-[Wf][^\]]*\]$/, ''), from: basename(file), ...(inside ? { inside } : {}) });
   }
   return out;
 }
