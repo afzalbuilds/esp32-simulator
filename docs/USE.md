@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 70 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 72 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 ## Your own circuit
 
@@ -89,14 +89,21 @@ Switch off **Wi-Fi router** or **Internet**, or move **Signal**, to see what you
 
 If the sketch makes a web server, the link **Open web page** appears above the circuit. Click it. This also works when the board makes its own network (access point).
 
-The address is different from a real board: here it is `localhost` with a number between 8080 and 8089. Names such as `esp32.local` work only with a real board.
+The address is different from a real board: here it is `localhost` with a number between 8080 and 8089. A name such as `esp32.local` works in the tab **Phone**, but not in the browser of your computer.
 
-## Phone (Bluetooth)
+### Two boards in one network
+
+Open the simulator in two windows. Both boards see the same router, so one board can open a page of the other, with its address or with its name: see the example **A name for the board**. The first board has the address 192.168.4.20, the second one 192.168.4.21. In real hardware mode it is 192.168.1.20 and so on. All of this stays inside of the simulator.
+
+## Phone (Bluetooth and Wi-Fi)
 
 The tab **Phone** is a simulated phone. It works only with the simulated board, not with your real phone.
 
 - **Bluetooth Serial:** press **Connect**, then write a message to the board and read its answers.
 - **Bluetooth Low Energy (BLE):** press **Connect**. You see the values of the board, and you can read them, write them, or switch their messages on.
+
+- **Wi-Fi of the board:** when the sketch makes its own network, press **Join**. If the sketch has a page for guests (a captive portal, for example with `DNSServer` or WiFiManager), the page opens by itself. If not, the phone tells you why.
+- **Browser:** write an address of the board, for example `http://esp32.local`, and press **Open**. The page appears on the screen of the phone, next to the circuit. **Close** or the key Esc takes the phone away.
 
 Move the signal to make the phone go away. The box **Visible for boards** is for sketches in which the board looks for other devices.
 

@@ -26,12 +26,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 70 examples for these things.
+There are 72 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 70 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 72 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -96,7 +96,9 @@ You then see an error of the compiler, not a sketch that does strange things.
 - A breadboard and a capacitor. Wires go directly from pin to pin, so you do not need them here. On a real circuit you do
 - The board as a helper on somebody else's I2C bus (`Wire.begin(address)`)
 - Pairing and encryption for BLE, a BLE keyboard or mouse
-- Names in the home network such as `esp32.local`, and an access point that opens a page by itself (captive portal). The simulator tells you so
+- A name such as `esp32.local` in the browser of your computer or on your real phone. The name works in the tab **Phone**, and between the boards in all windows. The simulator does not send it into your real home network
+- A board that joins the own network (access point) of another simulated board. Both can join the router
+- UDP messages from one simulated board to another. `HTTPClient`, `WiFiClient` and ESP-NOW work between them, encrypted connections do not
 
 ## Different from a real board
 
@@ -135,6 +137,8 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
 | Wi-Fi | One simulated router, 2.4 GHz | Your router |
 | The web page of the board | The address is `localhost` with a number, for example `http://localhost:8080`. The sketch does not notice it. For that, the simulator adds one line of JavaScript to the page, which leads the addresses of the board to this door | The address that the board prints, for example `http://192.168.1.50` |
+| The page that opens by itself | The phone in the page follows the rule of Android: it asks for a page of Google that is always empty, and an answer from 200 to 399, but not 204, means that the network has a page of its own. Nobody has compared it with a real phone | Android shows a message first, and you touch it. An iPhone has another rule, and we did not find it written down. Some phones do not open the page at all when mobile data is on |
+| Two boards with the same name | The one with the lower address becomes `esp32-2`, and a hint tells you. This rule comes from the code of Espressif | The same, but nobody tells you |
 | Router without internet | A connection to a name fails after seven seconds, one to an address with numbers after three. `loop()` waits so long | The same, but longer: on our board, a sketch for Arduino Cloud waited 15 seconds for each try, and 30 seconds for the first one. It depends on your router |
 | ADC2 pins of the ESP32 (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
 | `HTTPClient` | Keeps no cookies | Can keep cookies |

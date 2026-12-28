@@ -119,6 +119,8 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "pulse": "pir1.motion" }` | Starts something that ends by itself, such as a movement |
 | `{ "type": "on\n" }` | Writes into the Serial Monitor |
 | `{ "phone": { "what": "connect", "kind": "ble" } }` | Uses the phone. The examples `43-bluetooth-serial` and `44-bluetooth-le` show more |
+| `{ "phone": { "what": "join" } }` | The phone joins the own Wi-Fi of the board, and looks for a page that opens by itself. The next step can be `{ "phone": "so the phone opened it" }` |
+| `{ "phone": { "what": "open", "value": "http://lamp.local" } }` | Writes an address into the browser of the phone. To read a page, use `visit` |
 | `{ "restart": true }` | Presses the EN button |
 | `{ "erase": true }` | Stops the board and deletes its flash memory. `{ "run": true }` starts it again |
 | `{ "router": { "on": false } }` | Changes the router. Also `"internet"`, `"ssid"`, `"password"`, `"rssi"` |

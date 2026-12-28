@@ -50,6 +50,14 @@
 - The tab **Files** plays sound files, for example a recording on the memory card.
 - Three new examples: a melody, a clap switch, and a voice recorder for the XIAO ESP32S3 Sense.
 
+**Names in the network, and pages that open by themselves.**
+
+- `MDNS.begin("lamp")` gives the board a name. The tab **Phone** opens `http://lamp.local`, and the boards in the other windows find it, with `MDNS.queryHost()`, `MDNS.queryService()` or simply `http.begin("http://lamp.local/")`. Before, these names did not work. As on a real board, `MDNS.begin()` comes after `WiFi.begin()`: before it, it returns false, and a hint tells you.
+- Two boards can talk to each other over the Wi-Fi, with `HTTPClient` and `WiFiClient`. Each board has its own address: 192.168.4.20, 192.168.4.21 and so on.
+- The phone in the page can join the own network of a board, and has a browser. A page for guests (captive portal, with `DNSServer` or WiFiManager) opens by itself, as on an Android phone. If it does not open, the phone says why.
+- **Repaired:** in real hardware mode, the messages of a sketch about its name went into the real home network of your computer. Now they stay inside of the simulator.
+- Two new examples: a name for the board, and a page that opens by itself.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).
