@@ -4,16 +4,18 @@
 
 - **New name: Tuts ESP32 Simulator.** The project was called "ESP32 Simulator" before. The old address on GitHub still leads here.
 
-**More boards: XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.**
+**Ten more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
 
 - Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, on new ways around the parts, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).
 - Each board has the limits of its chip: the analog and touch pins, the number of cores and buses, the ways out of deep sleep, `Serial` over USB, and the light that is on at LOW. A sketch for another chip gets a message that says what to write.
 - Tests and AI agents can choose the board, too: `"model"` in `circuit.json` and in `test.json`.
 - The XIAO ESP32S3 Sense has its slot for a memory card. Its camera and its microphone are not simulated.
-- Four new examples, one for each new board.
+- The light on the boards of Espressif with a newer chip shows every color, with `rgbLedWrite()`, `digitalWrite()` and the usual libraries for such lights. A hint says what to write when the light of your board is at another pin.
+- `docs/BOARDS.md` helps you to find out which board you have, and which name it has in the Arduino IDE.
+- Seven new examples for these boards.
 - The new boards work in both ways: the usual one, and real hardware mode with the emulated chips ESP32-C3, ESP32-S3 and ESP32-C6. The page downloads only what your board needs, and shows how big it is. Nobody has compared these boards with a real one yet.
-- The page tells you when a library does not work on a real board with the chip that you chose. We found two: OneWire on the ESP32-C6, and TFT_eSPI without some extra lines. See [docs/BOARDS.md](docs/BOARDS.md#libraries-on-a-xiao).
-- On the XIAO ESP32C3 and ESP32C6, a text for the Serial Monitor can get stuck at the USB port, for example your message that a DHT sensor does not answer. Real hardware mode shows this, and a hint says what to write.
+- The page tells you when a library does not work on a real board with the chip that you chose. We found two: OneWire on the ESP32-C6, and TFT_eSPI without some extra lines. See [docs/BOARDS.md](docs/BOARDS.md#libraries-on-the-newer-chips).
+- On the XIAO ESP32C3, the XIAO ESP32C6 and the ESP32-C3 SuperMini, a text for the Serial Monitor can get stuck at the USB port, for example your message that a DHT sensor does not answer. Real hardware mode shows this, and a hint says what to write.
 - `BOOT_PIN` is the pin of the button BOOT, as in the official package. The number is right on every board.
 - The settings of the board have a new box **About** with the most important facts. The faults for the voltage and the Wi-Fi moved into the box **Faults** next to it.
 - **Repaired:** a sketch that read only the temperature or only the humidity of a BME280 saw the first value forever. The same with a sketch that read only the turning of an MPU-6050.

@@ -5,7 +5,7 @@ The simulator can run a sketch in two ways:
 - **The usual way:** your sketch becomes a program for your computer. It starts in a second. This is the best way to learn and to try things.
 - **Real hardware mode:** your sketch becomes the **same firmware that the Arduino IDE sends to a real board**. It runs on an emulated ESP32 chip, inside of your computer. The start needs some seconds, and a big download is necessary once.
 
-The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards of the simulator](BOARDS.md) work in both ways: the ESP32 DevKit V1, and the XIAO boards with the newer chips ESP32-C3, ESP32-S3 and ESP32-C6.
+The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards of the simulator](BOARDS.md) work in both ways, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6.
 
 ![The example Blink in real hardware mode: the Serial Monitor shows the start text of the chip](real-hardware.png)
 
@@ -48,14 +48,14 @@ With Docker it works too. The download goes into your storage `tuts-esp32-simula
 
 It depends on the chip of your board, and a little on your system. These are the sizes without the Arduino IDE:
 
-| Board | Download | Must be free on the disk | Stays on the disk |
-|---|---|---|---|
-| ESP32 DevKit V1 | 475 to 555 MB | 2 GB | 1.4 GB |
-| XIAO ESP32S3 and XIAO ESP32S3 Sense | 495 to 575 MB | 2.1 GB | 1.4 GB |
-| XIAO ESP32C3 | 750 to 870 MB | 3.5 GB | 2.5 GB |
-| XIAO ESP32C6 | 760 to 880 MB | 3.5 GB | 2.5 GB |
+| Chip | Boards | Download | Must be free on the disk | Stays on the disk |
+|---|---|---|---|---|
+| ESP32 | ESP32 DevKit V1, ESP32-DevKitC V4 | 475 to 555 MB | 2 GB | 1.4 GB |
+| ESP32-S3 | ESP32-S3-DevKitC-1, XIAO ESP32S3, also the Sense | 495 to 575 MB | 2.1 GB | 1.4 GB |
+| ESP32-C3 | ESP32-C3-DevKitM-1, SuperMini, XIAO ESP32C3 | 750 to 870 MB | 3.5 GB | 2.5 GB |
+| ESP32-C6 | ESP32-C6-DevKitC-1, XIAO ESP32C6 | 760 to 880 MB | 3.5 GB | 2.5 GB |
 
-The next board needs less, because most of it is there already. There are two compilers: one for the ESP32 and the ESP32-S3, another one for the ESP32-C3 and the ESP32-C6. With the same compiler, the next board needs only 45 to 65 MB. With the other compiler, it needs 365 to 465 MB for the ESP32 or the ESP32-S3, and 640 to 765 MB for the ESP32-C3 or the ESP32-C6.
+Another board with the same chip needs nothing more. Another chip needs less than the first one, because a part of it is there already. There are two compilers: one for the ESP32 and the ESP32-S3, another one for the ESP32-C3 and the ESP32-C6. With the same compiler, the next chip needs only 45 to 65 MB. With the other compiler, it needs 365 to 465 MB for the ESP32 or the ESP32-S3, and 640 to 765 MB for the ESP32-C3 or the ESP32-C6.
 
 ### What it downloads
 
@@ -86,8 +86,8 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
 | A new firmware over Wi-Fi (OTA) | Not possible | Works: the board writes it into its flash memory and starts it |
 | Analog inputs | Clean and linear. 3.3 V gives 4095 on every board | Bent like the real ones, and different for each chip. See [Analog inputs](#analog-inputs) |
-| A pin that you read without `pinMode()` | You see its level | On the newer chips, some pins are always LOW then, as on a real board: D3, D4, D5, D8 and D9 of the XIAO ESP32S3, D0 and D1 of the XIAO ESP32C6. On the ESP32 you still see its level, but a real one also has such pins |
-| The resistors of `INPUT_PULLUP` in deep sleep | They stay on | They go off, as on the board. [What to write](BOARDS.md#a-sketch-for-a-xiao) |
+| A pin that you read without `pinMode()` | You see its level | On the newer chips, [some pins](BOARDS.md#a-sketch-for-a-newer-chip) are always LOW then, as on a real board. On the ESP32 you still see its level, but a real one also has such pins |
+| The resistors of `INPUT_PULLUP` in deep sleep | They stay on | They go off, as on the board. [What to write](BOARDS.md#deep-sleep) |
 | Several `.ino` files | Each one is compiled for itself | Put together, as in the Arduino IDE: first `sketch.ino`, or the one with `setup()`, then the others |
 | A file that you add or delete in the tab **Files** | The sketch sees it at once | The sketch sees it after the next start of the board. Press **EN** |
 | The same project in two windows | Both boards share their files | Every board has a flash memory and files of its own |
@@ -125,14 +125,16 @@ Click the board in the circuit, open **Flash memory** and choose another one. It
 | No OTA | 2 MB | 1.9 MB |
 | Huge APP | 3 MB | 896 KB |
 
-The XIAO ESP32C6 has all of them but **Minimal SPIFFS**. The XIAO ESP32S3 and the Sense have 8 MB, and other schemes:
+The XIAO ESP32C6 and the ESP32-C3 SuperMini do not have **Minimal SPIFFS**. Some boards have more flash memory, and other schemes for it:
 
-| Partition Scheme | Sketch | Files |
-|---|---|---|
-| Default with spiffs | 3.2 MB | 1.5 MB, LittleFS or SPIFFS |
-| Maximum APP | 7.9 MB | Nothing |
+| Board | Partition Scheme | Sketch | Files |
+|---|---|---|---|
+| XIAO ESP32S3, also the Sense, 8 MB. They have only these two | Default with spiffs | 3.2 MB | 1.5 MB, LittleFS or SPIFFS |
+| | Maximum APP | 7.9 MB | Nothing |
+| ESP32-S3-DevKitC-1, 16 MB | 16M Flash | 3 MB | 9.9 MB, FFat |
+| ESP32-C6-DevKitC-1, 8 MB | 8M with spiffs | 3.2 MB | 1.5 MB, LittleFS or SPIFFS |
 
-The names are the same as in the Arduino IDE: **Tools > Partition Scheme**. For the ESP32 DevKit V1, choose the board **ESP32 Dev Module** there to see this menu. A file `partitions.csv` in your sketch is not used here.
+The names are the same as in the Arduino IDE: **Tools > Partition Scheme**. For the ESP32 DevKit V1, choose the board **ESP32 Dev Module** there to see this menu. For the two schemes that begin with **16M** and **8M**, choose the same number under **Flash Size** first. Here, this happens by itself. A file `partitions.csv` in your sketch is not used here.
 
 With **No OTA**, **Huge APP** and **Maximum APP**, a board cannot get a new firmware over Wi-Fi.
 
@@ -144,13 +146,15 @@ Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupt
 
 A board in real hardware mode can talk with a board in the usual way, for example with ESP-NOW or Bluetooth.
 
-**XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6:** Their own four examples pass on the same Mac, and also our test sketches for pins, buses, Wi-Fi, Bluetooth LE, ESP-NOW between two of these boards, Arduino Cloud up to the login, deep sleep, light sleep and crashes. Then we took the 51 examples of the ESP32 DevKit V1, chose a XIAO, and wrote the pins into the sketch that the page names. Without another change, 45 of them pass on the XIAO ESP32S3, 41 on the XIAO ESP32C3 and 39 on the XIAO ESP32C6. Two of these wait for the message that a DHT22 does not answer. On the C3 and the C6, they pass only now and then, because [text can get stuck there](BOARDS.md#a-sketch-for-a-xiao). With one more `delay(2);` they passed every time. We looked at each of the others. They use something that the chip does not have, for example Bluetooth Serial, voltage outputs or a second core, or a library that does not know the chip, or their test waits for an exact number of the ESP32.
+**XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6:** Their own four examples pass on the same Mac, and also our test sketches for pins, buses, Wi-Fi, Bluetooth LE, ESP-NOW between two of these boards, Arduino Cloud up to the login, deep sleep, light sleep and crashes. Then we took the 51 examples of the ESP32 DevKit V1, chose a XIAO, and wrote the pins into the sketch that the page names. Without another change, 45 of them pass on the XIAO ESP32S3, 41 on the XIAO ESP32C3 and 39 on the XIAO ESP32C6. Two of these wait for the message that a DHT22 does not answer. On the C3 and the C6, they pass only now and then, because [text can get stuck there](BOARDS.md#on-the-xiao-boards-and-the-supermini). With one more `delay(2);` they passed every time. We looked at each of the others. They use something that the chip does not have, for example Bluetooth Serial, voltage outputs or a second core, or a library that does not know the chip, or their test waits for an exact number of the ESP32.
+
+**The other boards** have the same chips. On the same Mac, their own three examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
 **Not tested yet:**
 
 - **The same sketch on a real board, side by side.** We compared with the documents of the chip, not with a board
 - Windows, a Mac with an Intel chip, and Linux on Intel or AMD. The chip program is the same file for all of them, and the other programs come from Arduino and Espressif, but nobody has tried it
-- The XIAO boards on Linux, and on a slow computer
+- The newer chips on Linux, and on a slow computer
 - Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one
 
 ## What does not work
@@ -158,8 +162,9 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 - **Other boards and chips** than the ones in [BOARDS.md](BOARDS.md)
 - **Sound with I2S.** A sketch that sends sound stops there
 - Camera, Ethernet, CAN bus: not tested
-- On the XIAO boards: the camera and the microphone of the Sense, the radio of the C6 for Zigbee and Thread, and USB as a keyboard or a mouse
-- Two libraries on some of the XIAO boards, [as on the real board](BOARDS.md#libraries-on-a-xiao)
+- On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), and USB as a keyboard or a mouse
+- The camera and the microphone of the XIAO ESP32S3 Sense
+- Two libraries on some of the newer chips, [as on the real board](BOARDS.md#libraries-on-the-newer-chips)
 - `ArduinoOTA`, with which the Arduino IDE sends a sketch over Wi-Fi: the Arduino IDE does not find the simulated board
 - Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
 - On Windows, the tab **Files** cannot show a file with a name that Windows does not allow, for example `12:30.txt`. The sketch itself can use it

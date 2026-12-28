@@ -1,6 +1,6 @@
 ---
 name: esp32-simulator-dev
-description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual board (ESP32 DevKit V1 or a XIAO) with parts in the browser. Use it before writing or changing anything in this repository, such as adding a board, adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
+description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual board (ESP32 DevKit V1 or one of ten others) with parts in the browser. Use it before writing or changing anything in this repository, such as adding a board, adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
 license: MIT
 ---
 
