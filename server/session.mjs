@@ -53,6 +53,7 @@ export class Session extends EventEmitter {
     this.placeholders = false;   // only for tests: not the keys of the user
     this.real = false;   // real hardware mode for the next start: see docs/REAL-HARDWARE.md
     this.newProgram = false;   // real hardware mode: the flash memory does not have the program yet that was built last
+    this.programs = [null, null]; this.boot = 0;   // see upload(). A board that starts only through its port has none here
     this.port = null;   // real hardware mode: the port for upload programs, see real/port.mjs
     this.monitorBaud = 115200; this.sketchBaud = 0;
     this.status = 'stopped'; this.wifi = 'off'; this.hints = []; this.levels = {}; this.crashes = [];
