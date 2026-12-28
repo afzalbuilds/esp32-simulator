@@ -14,7 +14,7 @@ import { inflateSync } from 'node:zlib';
 
 // The tests have folders of their own for the keys, for the Arduino IDE and for its sketches. So nothing of the person at this computer changes. Port 0 is any free one.
 const folder = mkdtempSync(join(tmpdir(), 'simulator-')), book = join(folder, 'my sketches'), arduino = join(folder, 'arduino'), key = 'blue-house-42';
-Object.assign(process.env, { SIMULATOR_DATA: join(folder, 'data'), SIMULATOR_ENGINE: join(folder, 'engine'), SIMULATOR_PORTS: '0', ARDUINO_DIRECTORIES_USER: book, ARDUINO_DIRECTORIES_DATA: arduino, ARDUINO_CLI: join(folder, 'nothing') });
+Object.assign(process.env, { SIMULATOR_DATA: join(folder, 'data'), SIMULATOR_ENGINE: join(folder, 'engine'), SIMULATOR_PORTS: '0', SIMULATOR_HOST: '', ARDUINO_DIRECTORIES_USER: book, ARDUINO_DIRECTORIES_DATA: arduino, ARDUINO_CLI: join(folder, 'nothing') });
 mkdirSync(join(folder, 'data', 'secrets'), { recursive: true });
 writeFileSync(join(folder, 'data', 'secrets', 'arduino_secrets.h'), `#define SECRET_OPTIONAL_PASS "${key}"\n`);
 const { BAUD, Client, DTR_OFF, DTR_ON, Line, order, RTS_OFF, RTS_ON } = await import('../server/ide/line.mjs');
@@ -241,7 +241,7 @@ test('the page asks for the port: only with real hardware mode, and never in a c
   t.after(() => { server.close(); server.closeAllConnections(); });
   assert.match((await ask('port', { on: true }))[1].error, /Real hardware mode is not complete on this computer/); assert.equal((await ask('port', { on: false }))[0], 200);
   assert.deepEqual((await ask('ide'))[1].there, false); assert.deepEqual((await ask('ide', { do: 'add' }))[1].there, true); assert.ok(existsSync(join(mine, 'boards.txt'))); assert.deepEqual((await ask('ide', { do: 'remove' }))[1].there, false);
-  const code = `import(${JSON.stringify(new URL('../server/http.mjs', import.meta.url).href)}).then(async ({ serve }) => { const s = await serve(0), r = await fetch('http://localhost:' + s.address().port + '/api/do', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"session":"x","action":"port","on":true}' }); console.log(await r.text()); process.exit(); })`;
+  const code = `import(${JSON.stringify(new URL('../server/http.mjs', import.meta.url).href)}).then(async ({ serve }) => { const s = await serve(0), r = await fetch('http://' + (s.address().family === 'IPv6' ? '[::1]:' : '127.0.0.1:') + s.address().port + '/api/do', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"session":"x","action":"port","on":true}' }); console.log(await r.text()); process.exit(); })`;
   const inside = spawn(process.execPath, ['-e', code], { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...process.env, SIMULATOR_HOST: 'localhost' }, stdio: ['ignore', 'pipe', 'inherit'] }); let text = ''; inside.stdout.on('data', d => { text += d; });
   await new Promise(ok => inside.on('close', ok)); assert.match(text, /runs in a container/);
 });

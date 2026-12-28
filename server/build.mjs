@@ -33,7 +33,8 @@ export const compiler = (() => {
   }
   return null;
 })();
-const defines = ['-DARDUINO=10819', '-DESP32', '-DARDUINO_ARCH_ESP32', '-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DESP_ARDUINO_VERSION_MAJOR=3', '-DESP32_SIMULATOR',
+const defines = ['-funsigned-char', '-DARDUINO=10607',   // both as on the board: a plain char has no minus there
+   '-DESP32', '-DARDUINO_ARCH_ESP32', '-DARDUINO_ESP32_DEV', '-DARDUINO_BOARD="ESP32_DEV"', '-DESP_ARDUINO_VERSION_MAJOR=3', '-DESP32_SIMULATOR',
   ...(windows ? ['-D_POSIX_THREAD_SAFE_FUNCTIONS=200112L', '-D_USE_MATH_DEFINES'] : [])];   // localtime_r() and M_PI
 /** For people who have none. */
 export const noCompiler = `The C++ compiler is missing. Install it with:\n\n  ${{ darwin: 'xcode-select --install', win32: 'winget install -e --id MartinStorsjo.LLVM-MinGW.UCRT' }[process.platform] || 'sudo apt install g++'}\n\nThen close this terminal, open a new one, and start the simulator again.`;
@@ -131,6 +132,9 @@ function findLibrary(all, header) {
 // Pointers have 32 bits on the board, so many people write (int)parameter in their tasks. Here pointers have 64 bits, and the compilers call that a
 // mistake. Clang accepts it with the first of these flags, and nothing else of that flag. GCC becomes less strict about more things: see readErrors().
 const pointers = compiler?.clang ? ['-fms-extensions', '-Werror=microsoft', '-Wno-pointer-to-int-cast', '-Wno-void-pointer-to-int-cast'] : ['-fpermissive'];
+// Mistakes that stop a real board must also stop the sketch here: a call or an access through a pointer to nothing, which a compiler otherwise
+// leaves out, and a division by zero, which an ARM computer answers with 0.
+const careful = ['-fno-delete-null-pointer-checks', ...(process.arch === 'arm64' ? ['-fsanitize=integer-divide-by-zero', compiler?.clang ? '-fsanitize-trap=integer-divide-by-zero' : '-fsanitize-undefined-trap-on-error'] : [])];
 const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17', ...(compiler.clang ? ['-Wc++11-narrowing', '-Wno-error=c++11-narrowing'] : []), ...pointers, '-include', slash(join(runtime, 'include', 'board_strings.h'))];
 const program = file => extname(file) === '.c' ? compiler.cc : compiler.cxx;
 /** Reads the list that the compiler makes for "make". Headers that it did not find are in it without a folder. */
@@ -192,14 +196,14 @@ export async function build(files, dir, report = () => {}) {
   }
 
   const libSources = [...libraryOf.keys()], runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource);
-  const headerStamp = hash(...(await Promise.all((await walk(runtime)).map(async f => `${f}${await stamp(f)}`))), compiler.version, ...pointers, ...selfCheck()), libraryStamp = hash(...used.map(l => l.dir + l.version));
+  const headerStamp = hash(...(await Promise.all((await walk(runtime)).map(async f => `${f}${await stamp(f)}`))), compiler.version, ...pointers, ...careful, ...selfCheck()), libraryStamp = hash(...used.map(l => l.dir + l.version));
   const jobs = [...runtimeSources, ...libSources, ...mine].map(async file => {
     // The runtime knows nothing about libraries. So it is compiled once, and not again for every other set of libraries.
     const own = mine.includes(file), core = runtimeSources.includes(file), s = own ? hash(...Object.entries(files).flat()) : await stamp(file);
     const name = `${basename(file)}-${core ? hash(file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp)}.o`, ready = join(root, '.cache', 'obj', name);
     const object = home !== root && existsSync(ready) ? ready : join(cache, 'obj', name);   // the container brings the usual ones
     if (!existsSync(object)) {
-      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : core ? base.slice(0, 1) : includes()), ...(core ? [] : compat(file)), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
+      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...defines, ...(own ? [...quiet(), ...keys] : core ? base.slice(0, 1) : includes()), ...(core ? [] : [...compat(file), ...(process.env.SIMULATOR_CHECK ? [] : careful)]), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
         ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) === '.c' && compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)])).finally(() => compiling.delete(object)));
       const r = await compiling.get(object);
       report(null, basename(file));

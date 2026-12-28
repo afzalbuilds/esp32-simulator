@@ -10,6 +10,7 @@ import { Phone } from '../server/phone.mjs';
 import { loadSecrets, prepareSecrets } from '../server/secrets.mjs';
 import { Session } from '../server/session.mjs';
 import { findFunctions, toCpp } from '../server/sketch.mjs';
+import { Board } from '../server/steps.mjs';
 
 await prepareSecrets();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -329,6 +330,19 @@ void loop() {}`);
   b.s.close();
 });
 
+test('the page says why there is no Wi-Fi, although WiFi.status() is 6 each time, as on the board', async () => {
+  const b = board('t-wifi-page'), seen = [];
+  b.s.on('event', () => { if (seen.at(-1) !== b.s.wifi) seen.push(b.s.wifi); });
+  await b.run(`#include <WiFi.h>
+void look(const char *name, const char *password, int ms) { WiFi.begin(name, password); int sixes = 0; for (uint32_t t = millis(); millis() - t < (uint32_t)ms; delay(5)) sixes += WiFi.status() == 6; Serial.printf("%s\\n", sixes > ms / 10 ? "six" : "other"); }
+void setup() { Serial.begin(115200); look("no-such-name", "12345678", 2700); look("Simulator-WiFi", "wrong-password", 700); look("Simulator-WiFi", "12345678", 1600); WiFi.disconnect(true); Serial.println("end"); }
+void loop() { delay(10); }`);
+  await b.until(() => b.all.log.includes('end') && seen.at(-1) === 'off', 20000);
+  assert.deepEqual(b.all.log.match(/six|other/g), ['six', 'six', 'other']);
+  assert.deepEqual(seen.slice(seen.indexOf('connecting')), ['connecting', 'network not found', 'connecting', 'wrong password', 'connecting', 'connected', 'off']);
+  b.s.close();
+});
+
 test('a server that never answers: the sketch goes on after its limit, with a hint', async t => {
   const silent = net.createServer(s => s.on('error', () => {})); await new Promise(r => silent.listen(0, '127.0.0.1', r)); t.after(() => silent.close());
   const b = board('t-silent');
@@ -409,6 +423,21 @@ void loop() {
 }`);
   await b.until(() => /time \d+ mode 4\s/.test(b.all.log));
   assert.ok(Math.abs(+b.all.log.match(/time (\d+)/)[1] - Date.now() / 1000) < 5);
+  b.s.close();
+});
+
+test('the interrupt watchdog: only for a sketch that really works too long without interrupts, not for one that a busy computer stops', async () => {
+  const b = board('t-stuck');
+  await b.run(`#include <thread>
+void setup() {
+  Serial.begin(115200);
+  noInterrupts(); std::this_thread::sleep_for(std::chrono::milliseconds(2600)); interrupts();
+  Serial.println("still here"); Serial.flush();
+  noInterrupts(); while (true) {}
+}
+void loop() {}`);
+  await b.until(() => b.all.log.includes('still here')); assert.doesNotMatch(b.all.log, /Interrupt watchdog/);
+  await b.until(() => b.all.log.includes('restart by the interrupt watchdog'));
   b.s.close();
 });
 
@@ -674,6 +703,16 @@ test('old code from the internet gets an explanation', async () => {
   const other = await build({ 'sketch.ino': '#include <ESP8266WiFi.h>\nvoid setup() {}\nvoid loop() {}\n' }, b.s.dir);
   assert.match(other.errors[0].text, /For the ESP32 write #include <WiFi\.h>/);
   b.s.close();   // it deletes the folder
+});
+
+test('a pause in a test gives the sketch its time, also when the computer hangs for a moment', async () => {
+  // Otherwise "let the key go" and "press the next key" can reach the sketch together, and it never sees the time between them.
+  const b = new Board('pause', { name: 'pause', files: {}, circuit: { parts: [{ id: 'esp32', type: 'board', x: 0, y: 0 }], wires: [] } });
+  open.push(b.s);
+  const from = Date.now();
+  setTimeout(() => { for (const end = Date.now() + 400; Date.now() < end;); }, 20);
+  await b.sleep(250);
+  assert.ok(Date.now() - from >= 550, `the pause was over after ${Date.now() - from} ms, 400 of them without any work`);
 });
 
 test('a pointer may become a number, as on the board, but other mistakes stay mistakes', async () => {

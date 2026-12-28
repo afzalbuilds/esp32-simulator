@@ -30,12 +30,19 @@ WiFiClass WiFi;
 NetworkManager Network;
 static std::recursive_mutex m;
 typedef std::lock_guard<std::recursive_mutex> Lock;
-static std::string wantedSsid, wantedPassword, boardName = "tuts-esp32-simulator", tlsError;
+static std::string wantedSsid, wantedPassword, boardName, tlsError;
 static int tlsCode = 0;
 static wifi_mode_t modeNow = WIFI_MODE_NULL;
 static wl_status_t statusNow = WL_STOPPED;
 static bool wanted = false, autoReconnect = true;
-static uint64_t tryAt = 0;
+static uint64_t stationAt = 0;   // the radio needs a moment. Until then the status is WL_STOPPED (254)
+static bool stationMade = false;
+// How a board joins a network, measured on one: after 0.25 s it has found the router, and the status is 0. The router needs about one second more
+// to give it an address, and only then the status is 3. With a wrong password, the router stops the talk after 3 seconds. The status stays 6.
+static uint64_t tryAt = 0, refusedAt = 0, addressAt = 0, clearAt = 0, forgetAt = 0, leaveAt = 0;   // 0: nothing is waiting. clearAt: WL_NO_SSID_AVAIL ends. forgetAt: the event LOST_IP. leaveAt: reconnect() leaves
+static const uint64_t kFind = 250000, kFindAgain = 60000, kLeaveAndFind = 110000, kAddress = 1010000, kRefuse = 3050000, kSearch = 2415000, kScan = 2400000;
+static bool joined = false;   // the router has accepted the board
+static std::string missing, refused, joinedPassword, known;   // the network that the last hint was about, and the password. known: where the board was the last time, it finds that sooner
 static struct { bool on = false, guest = false; std::string ssid, password; IPAddress ip{192, 168, 4, 1}, subnet{255, 255, 255, 0}; int channel = 1; } ap;   // the own network
 static const uint8_t routerMac[6] = {0x02, 0x5a, 0x5e, 0x00, 0xff, 0x01}, guestMac[6] = {0x02, 0x5a, 0x5e, 0x00, 0xff, 0x02};
 
@@ -95,48 +102,78 @@ const char *NetworkEvents::eventName(arduino_event_id_t event) {
 }
 
 // ---------- the router ----------
-static void set(wl_status_t s) {
-  if (s == statusNow) return;
-  statusNow = s;
-  sim::send("L %d", s);
-}
+static void show(int s) { static int shown = WL_STOPPED; if (s != shown) sim::send("L %d", shown = s); }   // for the page. It says more than the board: why there is no connection
+static void set(wl_status_t s) { statusNow = s; show(s); }
 static bool reachable() { sim::Router r = router(); return WiFi.status() == WL_CONNECTED && r.internet; }
-static void lost(int reason, bool hadIp) {
+static void lost(int reason) {
+  if (joined && !addressAt) forgetAt = sim::realMicros() + 120000000;   // the board waits two minutes: perhaps it comes back with the same address
+  joined = false; addressAt = refusedAt = leaveAt = 0;
   tell(ARDUINO_EVENT_WIFI_STA_DISCONNECTED, [&](arduino_event_info_t &i) {
     auto &d = i.wifi_sta_disconnected;
     d.ssid_len = static_cast<uint8_t>(min<size_t>(wantedSsid.size(), 32));
     memcpy(d.ssid, wantedSsid.data(), d.ssid_len); memcpy(d.bssid, routerMac, 6);
     d.reason = static_cast<uint8_t>(reason); d.rssi = static_cast<int8_t>(router().rssi);
   });
-  if (hadIp) tell(ARDUINO_EVENT_WIFI_STA_LOST_IP);
+}
+/** The sketch leaves the network, or stops to look for one. */
+static void leave() { if (joined || wanted) lost(joined || refusedAt || missing.empty() ? WIFI_REASON_ASSOC_LEAVE : WIFI_REASON_STA_LEAVING); }
+/** When the next try has its answer. For a name that is not there, the board looks on all channels first. */
+static uint64_t answerAt(uint64_t found) { sim::Router r = router(); return sim::realMicros() + (r.on && r.ssid == wantedSsid ? found : kSearch); }
+static void gotAddress() {
+  addressAt = forgetAt = 0;
+  set(WL_CONNECTED);
+  tell(ARDUINO_EVENT_WIFI_STA_GOT_IP, [&](arduino_event_info_t &i) { i.got_ip.ip_info.ip.addr = WiFi.localIP(); i.got_ip.ip_info.gw.addr = WiFi.gatewayIP(); i.got_ip.ip_info.netmask.addr = WiFi.subnetMask(); i.got_ip.ip_changed = true; });
 }
 
 static void forgotten();
 void sim::wifiTick() {
   Lock lock(m);
   forgotten();
+  sim::clockTick(statusNow == WL_CONNECTED && router().internet);
+  if (statusNow == WL_STOPPED && (modeNow & WIFI_MODE_STA) && realMicros() >= stationAt) set(WL_DISCONNECTED);
+  uint64_t now = realMicros();
+  if (forgetAt && now >= forgetAt) { forgetAt = 0; tell(ARDUINO_EVENT_WIFI_STA_LOST_IP); }
+  if (statusNow == WL_NO_SSID_AVAIL && now >= clearAt) { statusNow = WL_DISCONNECTED; }   // the page goes on showing the reason
+  if (leaveAt && now >= leaveAt) { leave(); set(WL_DISCONNECTED); wanted = true; tryAt = answerAt(kLeaveAndFind); }
   if (!wanted) return;
   sim::Router r = router();
-  if (statusNow == WL_CONNECTED) {
-    if (!r.on || r.ssid != wantedSsid) { set(WL_CONNECTION_LOST); lost(WIFI_REASON_BEACON_TIMEOUT, true); wanted = autoReconnect; tryAt = realMicros() + 2000000; }
+  bool there = r.on && r.ssid == wantedSsid;
+  if (joined) {
+    if (there && (r.password.empty() || r.password == joinedPassword)) { if (addressAt && now >= addressAt) gotAddress(); return; }
+    // The router is gone, or it has another name or password now. Then it starts again, and sends everybody away.
+    if (!r.on) { bool had = statusNow == WL_CONNECTED; set(had ? WL_CONNECTION_LOST : WL_DISCONNECTED); lost(WIFI_REASON_BEACON_TIMEOUT); }
+    else { set(WL_DISCONNECTED); lost(WIFI_REASON_AUTH_LEAVE); }
+    wanted = autoReconnect; tryAt = now + (there ? kFindAgain : kSearch);
     return;
   }
-  if (realMicros() < tryAt) return;
-  tryAt = realMicros() + 2500000;
-  if (!r.on || r.ssid != wantedSsid) { set(WL_NO_SSID_AVAIL); lost(WIFI_REASON_NO_AP_FOUND, false); return; }
+  if (refusedAt) {
+    if (now < refusedAt) return;
+    lost(WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT); tryAt = now + 30000;
+    return;
+  }
+  if (now < tryAt) return;
+  if (!there) {   // measured on a board: it says "no such network" for some milliseconds, and starts again
+    tryAt = now + kSearch;
+    if (missing != wantedSsid) { missing = wantedSsid; hint("There is no Wi-Fi network with the name \"%s\" here. WiFi.status() says 6 nearly all the time, as on the board.", wantedSsid.c_str()); }
+    set(WL_NO_SSID_AVAIL); clearAt = now + 10000; lost(WIFI_REASON_NO_AP_FOUND); lost(WIFI_REASON_STA_LEAVING);
+    return;
+  }
+  missing.clear();
   if (r.password != wantedPassword && !r.password.empty()) {
-    set(WL_CONNECT_FAILED); lost(WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT, false);
-    hint("The Wi-Fi password in the sketch is not the password of the router.");
+    refusedAt = now + kRefuse; show(WL_CONNECT_FAILED);
+    if (refused != wantedPassword) { refused = wantedPassword; hint("The Wi-Fi password in the sketch is not the password of the router. WiFi.status() says 6 then, the same number as for a wrong name, as on the board."); }
     return;
   }
-  set(WL_CONNECTED);
+  refused.clear();
+  joined = true; joinedPassword = r.password; known = wantedSsid;
   tell(ARDUINO_EVENT_WIFI_STA_CONNECTED, [&](arduino_event_info_t &i) {
     auto &c = i.wifi_sta_connected;
     c.ssid_len = static_cast<uint8_t>(min<size_t>(wantedSsid.size(), 32));
     memcpy(c.ssid, wantedSsid.data(), c.ssid_len); memcpy(c.bssid, routerMac, 6);
     c.channel = 6; c.authmode = r.password.empty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
   });
-  tell(ARDUINO_EVENT_WIFI_STA_GOT_IP, [&](arduino_event_info_t &i) { i.got_ip.ip_info.ip.addr = WiFi.localIP(); i.got_ip.ip_info.gw.addr = WiFi.gatewayIP(); i.got_ip.ip_info.netmask.addr = WiFi.subnetMask(); i.got_ip.ip_changed = true; });
+  if (WiFi.localIP()) return gotAddress();   // the sketch has chosen the address: WiFi.config()
+  statusNow = WL_IDLE_STATUS; show(WL_DISCONNECTED); addressAt = now + kAddress;
 }
 
 // The board keeps the last network in its flash, for WiFi.begin() without a name.
@@ -149,57 +186,66 @@ static bool recall() {
   wantedSsid = p.getString("sta.ssid").c_str(); wantedPassword = p.getString("sta.pswd").c_str();
   return !wantedSsid.empty();
 }
+/** The first start of the radio takes 0.1 s on a board, and the sketch waits. Never call it with the lock. */
+static void warmUp() { static bool warm = false; if (!warm) { warm = true; delay(95); } }
+static void on(int part) { if (!modeNow) tell(ARDUINO_EVENT_WIFI_READY); modeNow = static_cast<wifi_mode_t>(modeNow | part); }
+static void off(int part) { if (!modeNow) return; modeNow = static_cast<wifi_mode_t>(modeNow & ~part); if (!modeNow) tell(ARDUINO_EVENT_WIFI_OFF); }
 static void station() {   // the mode includes the station from now on
   sim::radio(1);
   if (modeNow & WIFI_MODE_STA) return;
-  modeNow = static_cast<wifi_mode_t>(modeNow | WIFI_MODE_STA);
-  if (statusNow == WL_STOPPED) set(WL_DISCONNECTED);
+  on(WIFI_MODE_STA);
+  stationAt = sim::realMicros() + 3000; stationMade = true;
   tell(ARDUINO_EVENT_WIFI_STA_START);
 }
 
 wl_status_t WiFiClass::begin(const char *ssid, const char *password, int32_t, const uint8_t *, bool connect) {
+  warmUp();
   Lock lock(m);
   if (!ssid || !*ssid || strlen(ssid) > 32) { hint(ssid && *ssid ? "The name of a Wi-Fi network has at most 32 letters." : "WiFi.begin() needs the name of a network."); return WL_CONNECT_FAILED; }
   station();
   std::string p = password ? password : "";
   if (!p.empty() && p.size() < 8) hint("A Wi-Fi password has at least 8 letters.");
-  if (statusNow == WL_CONNECTED && wantedSsid == ssid && wantedPassword == p) return statusNow;
-  if (statusNow == WL_CONNECTED) lost(WIFI_REASON_ASSOC_LEAVE, true);
-  wantedSsid = ssid; wantedPassword = p;
+  // Also with the same name and password the board leaves the network and joins it again.
+  bool again = joined && wantedSsid == ssid;
+  leave();
+  wantedSsid = ssid; wantedPassword = p; missing.clear();
   if (persistent_) remember();
   set(WL_DISCONNECTED);
   wanted = connect;
-  tryAt = sim::realMicros() + 1200000;  // joining takes a moment on the board too
-  return statusNow;
+  tryAt = answerAt(again ? kLeaveAndFind : known == wantedSsid ? kFindAgain : kFind);
+  return WL_DISCONNECTED;
 }
 wl_status_t WiFiClass::begin() {
+  warmUp();
   Lock lock(m);
   station();
   if (!recall()) return statusNow;
-  if (statusNow == WL_CONNECTED) return statusNow;
-  wanted = true; tryAt = sim::realMicros() + 1200000;
-  return statusNow;
+  bool again = joined;
+  leave(); missing.clear();
+  set(WL_DISCONNECTED);
+  wanted = true; tryAt = answerAt(again ? kLeaveAndFind : known == wantedSsid ? kFindAgain : kFind);
+  return WL_DISCONNECTED;
 }
-bool WiFiClass::config(IPAddress local, IPAddress gateway, IPAddress subnet, IPAddress dns1, IPAddress) { Lock lock(m); ip_ = local; gateway_ = gateway; subnet_ = subnet; dns_ = dns1; return true; }
+bool WiFiClass::config(IPAddress local, IPAddress gateway, IPAddress subnet, IPAddress dns1, IPAddress dns2) { Lock lock(m); ip_ = local; gateway_ = gateway; subnet_ = subnet; dns_ = dns1; dns2_ = dns2; return true; }
 bool WiFiClass::disconnect(bool off, bool erase, unsigned long) {
   Lock lock(m);
+  leave();
   wanted = false;
-  if (statusNow == WL_CONNECTED) lost(WIFI_REASON_ASSOC_LEAVE, true);
   if (erase) eraseAP();
   if (!(modeNow & WIFI_MODE_STA)) return false;
-  if (off) { modeNow = static_cast<wifi_mode_t>(modeNow & ~WIFI_MODE_STA); tell(ARDUINO_EVENT_WIFI_STA_STOP); }
+  if (off) { tell(ARDUINO_EVENT_WIFI_STA_STOP); ::off(WIFI_MODE_STA); }
   set(off ? WL_STOPPED : WL_DISCONNECTED);
   return true;
 }
 bool WiFiClass::eraseAP() { Lock lock(m); wantedSsid.clear(); wantedPassword.clear(); Preferences p; return p.begin(kSpace) && p.clear(); }
-bool WiFiClass::reconnect() { Lock lock(m); if (!recall()) return false; station(); if (statusNow == WL_CONNECTED) lost(WIFI_REASON_ASSOC_LEAVE, true); set(WL_DISCONNECTED); wanted = true; tryAt = sim::realMicros() + 1200000; return true; }
+bool WiFiClass::reconnect() { Lock lock(m); if (!recall()) return false; station(); if (joined) { leaveAt = sim::realMicros() + 4000; return true; } leave(); set(WL_DISCONNECTED); wanted = true; tryAt = answerAt(kFindAgain); return true; }
 bool WiFiClass::mode(wifi_mode_t mode) {
-  if (mode != WIFI_MODE_NULL) sim::radio(1);
+  if (mode != WIFI_MODE_NULL) { sim::radio(1); warmUp(); }
   Lock lock(m);
-  if (mode & WIFI_MODE_STA) station(); else if (modeNow & WIFI_MODE_STA) disconnect(true);
-  if (!(mode & WIFI_MODE_AP) && ap.on) softAPdisconnect();
-  if ((mode & WIFI_MODE_AP) && !(modeNow & WIFI_MODE_AP)) modeNow = static_cast<wifi_mode_t>(modeNow | WIFI_MODE_AP);
-  modeNow = mode;
+  if (mode & WIFI_MODE_STA) station();
+  if (mode & WIFI_MODE_AP) on(WIFI_MODE_AP);
+  if (!(mode & WIFI_MODE_STA) && (modeNow & WIFI_MODE_STA)) disconnect(true);
+  if (!(mode & WIFI_MODE_AP)) { if (ap.on) softAPdisconnect(); else off(WIFI_MODE_AP); }
   return true;
 }
 wifi_mode_t WiFiClass::getMode() { Lock lock(m); return modeNow; }
@@ -208,8 +254,12 @@ uint8_t WiFiClass::waitForConnectResult(unsigned long timeout) { uint32_t t = mi
 bool WiFiClass::setAutoReconnect(bool on) { ::autoReconnect = on; return true; }
 bool WiFiClass::getAutoReconnect() { return autoReconnect; }
 bool WiFiClass::setHostname(const char *name) { boardName = name ? name : ""; return true; }
-const char *WiFiClass::getHostname() { return boardName.c_str(); }
-String WiFiClass::SSID() const { Lock lock(m); return statusNow == WL_CONNECTED ? String(wantedSsid) : String(); }
+const char *WiFiClass::getHostname() {
+  Lock lock(m);
+  if (boardName.empty()) { uint8_t mac[6]; char t[16]; esp_read_mac(mac, ESP_MAC_WIFI_STA); snprintf(t, sizeof t, "esp32-%02X%02X%02X", mac[3], mac[4], mac[5]); boardName = t; }
+  return boardName.c_str();
+}
+String WiFiClass::SSID() const { Lock lock(m); return joined ? String(wantedSsid) : String(); }
 String WiFiClass::psk() const { Lock lock(m); return String(wantedPassword); }
 static String text(const uint8_t *mac) { char t[18]; snprintf(t, sizeof t, "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]); return String(t); }
 static uint8_t *copy(const uint8_t *mac, uint8_t *out) { static uint8_t own[6]; if (!out) out = own; memcpy(out, mac, 6); return out; }
@@ -217,15 +267,22 @@ uint8_t *WiFiClass::BSSID(uint8_t *out) { return isConnected() ? copy(routerMac,
 String WiFiClass::BSSIDstr() { return isConnected() ? text(routerMac) : String(); }
 int8_t WiFiClass::RSSI() { return status() == WL_CONNECTED ? static_cast<int8_t>(router().rssi) : 0; }
 int32_t WiFiClass::channel() { return isConnected() ? 6 : ap.on ? ap.channel : channel_; }
-IPAddress WiFiClass::localIP() { if (status() != WL_CONNECTED) return IPAddress(); return ip_ ? ip_ : IPAddress(192, 168, 4, 20); }
+IPAddress WiFiClass::localIP() { if (ip_ && (getMode() & WIFI_MODE_STA)) return ip_; return status() == WL_CONNECTED ? IPAddress(192, 168, 4, 20) : IPAddress(); }
 IPAddress WiFiClass::gatewayIP() { if (status() != WL_CONNECTED) return IPAddress(); return ip_ ? gateway_ : IPAddress(192, 168, 4, 1); }
 IPAddress WiFiClass::subnetMask() { if (status() != WL_CONNECTED) return IPAddress(); return ip_ ? subnet_ : IPAddress(255, 255, 255, 0); }
-IPAddress WiFiClass::dnsIP(uint8_t) { return dns_ && isConnected() ? dns_ : gatewayIP(); }
+IPAddress WiFiClass::dnsIP(uint8_t number) { if (number) return isConnected() ? dns2_ : IPAddress(); return dns_ && isConnected() ? dns_ : gatewayIP(); }
 static IPAddress combine(IPAddress ip, IPAddress mask, bool last) { return IPAddress(static_cast<uint32_t>(last ? ip | ~mask : ip & mask)); }
 IPAddress WiFiClass::broadcastIP() { return isConnected() ? combine(localIP(), subnetMask(), true) : IPAddress(); }
 IPAddress WiFiClass::networkID() { return isConnected() ? combine(localIP(), subnetMask(), false) : IPAddress(); }
-uint8_t *WiFiClass::macAddress(uint8_t *out) { uint8_t mac[6]; esp_read_mac(mac, ESP_MAC_WIFI_STA); return copy(mac, out); }
-String WiFiClass::macAddress() { uint8_t mac[6]; esp_read_mac(mac, ESP_MAC_WIFI_STA); return text(mac); }
+/** Before the station is there, the board knows no address for it. */
+static bool ownMac(uint8_t *mac) {
+  if (stationMade) { esp_read_mac(mac, ESP_MAC_WIFI_STA); return true; }
+  memset(mac, 0, 6);
+  hint("WiFi.macAddress() is 00:00:00:00:00:00 before WiFi.mode(WIFI_STA) or WiFi.begin(), as on the board.");
+  return false;
+}
+uint8_t *WiFiClass::macAddress(uint8_t *out) { uint8_t mac[6]; return ownMac(mac) ? copy(mac, out) : nullptr; }
+String WiFiClass::macAddress() { uint8_t mac[6]; ownMac(mac); return text(mac); }
 void WiFiClass::printDiag(Print &out) { static const char *names[] = {"NULL", "STA", "AP", "STA+AP"}; out.printf("Mode: %s\nChannel: %d\nSSID (%u): %s\n", names[getMode() & 3], static_cast<int>(channel()), static_cast<unsigned>(wantedSsid.size()), wantedSsid.c_str()); }
 const char *WiFiClass::disconnectReasonName(wifi_err_reason_t reason) {
   switch (reason) {
@@ -234,20 +291,20 @@ const char *WiFiClass::disconnectReasonName(wifi_err_reason_t reason) {
     case WIFI_REASON_BEACON_TIMEOUT: return "BEACON_TIMEOUT";
     case WIFI_REASON_NO_AP_FOUND: return "NO_AP_FOUND";
     case WIFI_REASON_AUTH_FAIL: return "AUTH_FAIL";
+    case WIFI_REASON_STA_LEAVING: return "STA_LEAVING";
     default: return "UNSPECIFIED";
   }
 }
 /** Without internet the board asks for the address of a name four times. It gives up after seven seconds, and loop() waits so long. */
-static bool internet() {
-  for (uint32_t t = millis(); !reachable(); delay(50)) if (WiFi.status() != WL_CONNECTED || millis() - t > 7000) return false;
+static bool internet(uint32_t most = 7000) {
+  for (uint32_t t = millis(); !reachable(); delay(50)) if (WiFi.status() != WL_CONNECTED || millis() - t > most) return false;
   return true;
 }
 int WiFiClass::hostByName(const char *host, IPAddress &result) {
   if (!host) return 0;
   if (result.fromString(host)) return 1;
-  if (!internet()) return 0;
-  uint32_t ip;
-  if (!port::findHost(host, &ip)) return 0;
+  uint32_t ip = 0;
+  if (!isConnected() || !internet() || !port::findHost(host, &ip)) { result = IPAddress(); return -54; }   // as the board says it, also for a name that nobody knows
   result = IPAddress(ip);
   return 1;
 }
@@ -256,9 +313,10 @@ int WiFiClass::hostByName(const char *host, IPAddress &result) {
 static struct { uint64_t ready = 0; bool started = false, done = false, found = false; sim::Router router; } scan;
 static void look() { scan.router = router(); scan.found = scan.router.on; scan.done = true; scan.started = false; tell(ARDUINO_EVENT_WIFI_SCAN_DONE, [](arduino_event_info_t &i) { i.wifi_scan_done.number = scan.found; }); }
 int16_t WiFiClass::scanNetworks(bool async, bool, bool, uint32_t, uint8_t, const char *, const uint8_t *) {
-  { Lock lock(m); station(); scan.started = true; scan.done = false; scan.ready = sim::realMicros() + 1500000; }
+  warmUp();
+  { Lock lock(m); station(); scan.started = true; scan.done = false; scan.ready = sim::realMicros() + kScan; }
   if (async) return WIFI_SCAN_RUNNING;
-  delay(1500);
+  delay(kScan / 1000);
   return scanComplete();
 }
 int16_t WiFiClass::scanComplete() {
@@ -286,22 +344,23 @@ uint8_t WiFiMulti::run(uint32_t timeout, bool) {
 
 // ---------- an own network ----------
 bool WiFiClass::softAP(const char *ssid, const char *password, int channel, int, int, bool) {
+  warmUp();
   Lock lock(m);
   std::string p = password ? password : "";
   if (!ssid || !*ssid || strlen(ssid) > 32) { hint("WiFi.softAP() needs a name with 1 to 32 letters."); return false; }
   if (!p.empty() && (p.size() < 8 || p.size() > 63)) { hint("WiFi.softAP(): the password needs 8 to 63 letters. Without a password the network is open."); return false; }
   bool first = !ap.on;
   ap.on = true; ap.ssid = ssid; ap.password = p; ap.channel = channel;
-  modeNow = static_cast<wifi_mode_t>(modeNow | WIFI_MODE_AP);
+  on(WIFI_MODE_AP);
   sim::send("A s%s p%s", sim::hex(ap.ssid).c_str(), sim::hex(p).c_str());
   if (first) tell(ARDUINO_EVENT_WIFI_AP_START);
   return true;
 }
-bool WiFiClass::softAPConfig(IPAddress local, IPAddress, IPAddress subnet, IPAddress, IPAddress) { Lock lock(m); ap.ip = local; ap.subnet = subnet; modeNow = static_cast<wifi_mode_t>(modeNow | WIFI_MODE_AP); return true; }
+bool WiFiClass::softAPConfig(IPAddress local, IPAddress, IPAddress subnet, IPAddress, IPAddress) { Lock lock(m); ap.ip = local; ap.subnet = subnet; on(WIFI_MODE_AP); return true; }
 bool WiFiClass::softAPdisconnect(bool) {
   Lock lock(m);
   if (ap.on) { ap.on = ap.guest = false; sim::send("A"); tell(ARDUINO_EVENT_WIFI_AP_STOP); }
-  modeNow = static_cast<wifi_mode_t>(modeNow & ~WIFI_MODE_AP);
+  off(WIFI_MODE_AP);
   return true;
 }
 uint8_t WiFiClass::softAPgetStationNum() { sim::checkpoint(); Lock lock(m); return ap.on && ap.guest; }
@@ -414,7 +473,8 @@ int NetworkClient::connect(const char *host, uint16_t port) {
   stop();
   tlsCode = 0;
   tlsError.clear();
-  if (!host || !internet()) { tlsCode = -1; return 0; }
+  IPAddress number;   // without a name there is no search for an address, so it can end sooner
+  if (!host || !internet(number.fromString(host) ? static_cast<uint32_t>(constrain(connectMs_, 0, 7000)) : 7000)) { tlsCode = -1; return 0; }
   auto s = std::make_shared<Socket>(sim::openServer(request(host, port)));
   std::string answer = firstLine(s->fd);
   if (answer.empty()) { tlsCode = -1; return 0; }
@@ -516,7 +576,17 @@ void NetworkServer::end() { if (!open_) return; open_ = false; Lock lock(m); doo
 uint8_t NetworkUDP::begin(uint16_t) { stop(); fd_ = port::udpSocket(); return fd_ >= 0; }
 void NetworkUDP::stop() { if (fd_ >= 0) port::closeSocket(fd_); fd_ = -1; in_.clear(); out_.clear(); time_.clear(); at_ = 0; }
 int NetworkUDP::beginPacket(IPAddress ip, uint16_t port) { if (fd_ < 0 && !begin(0)) return 0; toIp_ = ip; toPort_ = port; out_.clear(); return reachable(); }
-int NetworkUDP::beginPacket(const char *host, uint16_t port) { IPAddress ip; return WiFi.hostByName(host, ip) ? beginPacket(ip, port) : 0; }
+/** The simulator answers for a time server itself, so the well-known ones need no address, and the time also works without the internet. */
+static bool timeServer(const char *host, uint16_t port) {
+  if (port != 123 || !host || !reachable()) return false;
+  std::string name = host;
+  for (const char *end : {"arduino.cc", "ntp.org", "nist.gov", "google.com", "cloudflare.com", "windows.com", "apple.com"}) { size_t n = strlen(end); if (name.size() >= n && !name.compare(name.size() - n, n, end)) return true; }
+  return false;
+}
+int NetworkUDP::beginPacket(const char *host, uint16_t port) {
+  IPAddress ip(192, 0, 2, 123);   // an address that belongs to nobody
+  return timeServer(host, port) || WiFi.hostByName(host, ip) == 1 ? beginPacket(ip, port) : 0;
+}
 /** The answer of a time server, made from the clock of this computer. Some networks block the real ones, and Arduino Cloud needs the time for the login. */
 static std::string timeAnswer(const std::string &question) {
   std::string a(48, '\0');

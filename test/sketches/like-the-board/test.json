@@ -1,0 +1,23 @@
+{
+  "steps": [
+    { "wait": "HIGH at the start: 0 5 14 15 \n" },
+    { "wait": "analog 0: right" },
+    { "wait": "analog 8: right" },
+    { "wait": "analog 64: right" },
+    { "wait": "analog 128: right" },
+    { "wait": "analog 192: right" },
+    { "wait": "analog 224: right" },
+    { "wait": "analog 255: right" },
+    { "wait": "0 dB: right" },
+    { "wait": "keys: 0 4 4 0 7 0 4" },
+    { "wait": "key with a space: 5" },
+    { "wait": "files: 8192 0 12288 20480" },
+    { "wait": "speed: 115942" },
+    { "wait": "sigma-delta: 0 1" },
+    { "wait": "own PWM: right right" },
+    { "wait": "counted: 70" },
+    { "wait": "free pin: 0" },
+    { "wait": "now a mistake" },
+    { "hint": "It divided by zero" }
+  ]
+}

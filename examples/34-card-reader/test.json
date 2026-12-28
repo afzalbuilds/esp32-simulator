@@ -1,7 +1,7 @@
 {
   "libraries": ["MFRC522"],
   "steps": [
-    { "wait": "power on ---\nHold a card", "real": { "wait": "Hold a card" } },
+    { "wait": "power on ---\nHold a card", "within": 12000, "real": { "wait": "Hold a card" } },
     { "part": "lamp1.rgb", "is": [255,0,0], "within": 1000 },
     { "set": "reader1.near", "to": "key" },
     { "wait": "Unknown card 5A 31 C4 07" },

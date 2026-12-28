@@ -19,7 +19,7 @@ import { find } from './real/install.mjs';
 import { Port } from './real/port.mjs';
 import { loadSecrets } from './secrets.mjs';
 
-const reasons = { power: 1, button: 1, software: 3, crash: 4, watchdog: 6, deepsleep: 8, brownout: 9 };
+const reasons = { power: 1, button: 1, software: 3, crash: 4, interrupts: 5, watchdog: 6, deepsleep: 8, brownout: 9 };
 const wakes = { ext0: 2, ext1: 3, timer: 4, touch: 5 };
 const boards = new Set();   // all sessions, for messages from board to board
 const wifiNames = { 254: 'off', 0: 'idle', 1: 'network not found', 3: 'connected', 4: 'wrong password', 5: 'connection lost', 6: 'connecting' };
@@ -71,6 +71,7 @@ export class Session extends EventEmitter {
   connectLogic() {
     this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), show: () => this.show(), ports: () => this.uarts.values(),
       level: (n, level) => { if (this.sent[n]?.level !== level) { this.toSketch(`D ${n} ${level}`); this.sent[n] = { ...this.sent[n], level }; } } });
+    this.unwired = new Set([...this.circuit.gpioAt].filter(([k]) => !this.logic.wired(k)).flatMap(([, list]) => list));
     if (this.child) this.tellExact();
   }
   /** Which pins must report every change, and if a chip answers on an SPI bus. */
@@ -191,7 +192,7 @@ export class Session extends EventEmitter {
     }));
     if (job?.use) this.ended = this.ended.then(() => new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint() {} }).after()).catch(() => {});   // the next start says what is wrong
     this.setStatus('running', { reason });
-    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n`, true);
+    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n`, true);
     clearInterval(this.ticker);
     this.ticker = setInterval(() => this.logic.tick(), 50);
   }
@@ -229,7 +230,7 @@ export class Session extends EventEmitter {
     const level = n => pins[n]?.level, ext1 = this.sleeping.filter(s => s.kind === 'ext1'), high = ext1.filter(({ v }) => level(v[0]) === 1);
     for (const { kind, v } of this.sleeping) {
       if (kind === 'ext0' && level(v[0]) === v[1]) return this.wake('ext0');
-      if (kind === 'touch' && this.touched(v[0]) && 12 < v[1]) return this.wake('touch', v[2]);
+      if (kind === 'touch' && this.touched(v[0]) && 324 < v[1]) return this.wake('touch', v[2]);
     }
     if (ext1.length && ext1[0].v[1] ? high.length : ext1.length && ext1.every(({ v }) => level(v[0]) === 0)) this.wake('ext1', (high.length ? high : ext1).reduce((sum, { v }) => sum + 2n ** BigInt(v[0]), 0n));
   }
@@ -418,9 +419,10 @@ export class Session extends EventEmitter {
     if (this.child) {
       for (const [n, p] of Object.entries(pins)) {
         const old = this.sent[n], mv = p.floating ? -1 : Math.max(0, Math.round(p.mv));
-        if (all || !old || old.level !== p.level) this.toSketch(`D ${n} ${p.level}`);
+        const level = this.real && this.unwired.has(+n) ? 2 : p.level;   // nothing is connected: the emulated chip knows its own pull resistors, and must not wait for us
+        if (all || !old || old.level !== level) this.toSketch(`D ${n} ${level}`);
         if (all || !old || old.mv !== mv) this.toSketch(`A ${n} ${mv}`);
-        this.sent[n] = { level: p.level, mv };
+        this.sent[n] = { level, mv };
       }
       this.tellDevices(devices);
     } else if (this.sleeping) this.checkWake(pins);

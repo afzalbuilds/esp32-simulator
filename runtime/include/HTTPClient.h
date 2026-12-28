@@ -95,7 +95,7 @@ class HTTPClient {
   String host_, uri_, agent_ = "ESP32HTTPClient", accept_ = "identity;q=1,chunked;q=0.1,*;q=0", authorization_, authorizationType_ = "Basic", location_;
   uint16_t port_ = 0, waitMs_ = HTTPCLIENT_DEFAULT_TCP_TIMEOUT, mostRedirects_ = 10;
   int32_t connectMs_ = HTTPCLIENT_DEFAULT_TCP_TIMEOUT;
-  bool https_ = false, reuse_ = true, canReuse_ = false, http10_ = false, chunked_ = false, all_ = false;
+  bool https_ = false, reuse_ = true, canReuse_ = false, http10_ = false, chunked_ = false, read_ = false, all_ = false;
   followRedirects_t follow_ = HTTPC_DISABLE_FOLLOW_REDIRECTS;
   std::vector<Pair> send_, got_;
   std::vector<String> wanted_;

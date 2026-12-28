@@ -3,7 +3,7 @@ import { legs, pads, pcb, power, press, row, set, text, weak } from './shared.mj
 
 const sw = row({ a: '1', com: '2', b: '3' }, 'bottom', 35, 100, 30);
 export const slideSwitch = {
-  type: 'slide-switch', label: 'Slide switch', group: 'Inputs', size: [130, 106], pins: sw, props: { name: { label: 'Name', value: 'Switch' } }, input: { on: false },
+  type: 'slide-switch', label: 'Slide switch', group: 'Inputs', size: [130, 106], pins: sw, joins: ['com', 'a', 'b'], props: { name: { label: 'Name', value: 'Switch' } }, input: { on: false },
   solve(c, p) { c.resistor('com', p.input.on ? 'b' : 'a', 0.05); },
   measure: () => ({}), view: (m, p) => ({ on: !!p.input.on }),
   draw: p => `${legs(sw, 30)}${text(65, 15, p.props.name)}<rect x="10" y="38" width="110" height="38" rx="5" fill="#cfd6d8" stroke="#8f9a9e"/>${press({ toggle: 'on' }, `${p.props.name}: move`, '<rect x="24" y="46" width="82" height="22" rx="4" fill="#2a3135"/><rect data-id="knob" x="26" y="26" width="38" height="40" rx="4" fill="#4d585d" stroke="#0005" stroke-width="2"/>')}`,
@@ -23,7 +23,7 @@ export const joystick = {
 
 const keys = ['123A', '456B', '789C', '*0#D'], kp = row({ r1: 'R1', r2: 'R2', r3: 'R3', r4: 'R4', c1: 'C1', c2: 'C2', c3: 'C3', c4: 'C4' }, 'bottom', 24, 252, 28);
 export const keypad = {
-  type: 'keypad', label: 'Keypad 4×4', group: 'Inputs', size: [244, 260], pins: kp, props: {}, input: { key: '' },
+  type: 'keypad', label: 'Keypad 4×4', group: 'Inputs', size: [244, 260], pins: kp, joins: Object.keys(kp), props: {}, input: { key: '' },
   solve(c, p) { const r = p.input.key ? keys.findIndex(k => k.includes(p.input.key)) : -1; if (r >= 0) c.resistor(`r${r + 1}`, `c${keys[r].indexOf(p.input.key) + 1}`, 100); },
   measure: () => ({}), view: (m, p) => ({ key: p.input.key }),
   draw: () => `<rect x="3" y="3" width="238" height="222" rx="10" fill="#22282b"/><rect x="8" y="225" width="228" height="26" fill="#3b4245"/>${keys.flatMap((line, r) => [...line].map((k, c) => press({ hold: 'key', value: k }, `Key ${k}`, `<rect data-key="${k}" x="${16 + c * 55}" y="${14 + r * 52}" width="47" height="44" rx="6" fill="${/[A-D*#]/.test(k) ? '#b3261e' : '#1f5f9e'}"/>${text(39.5 + c * 55, 43 + r * 52, k, { class: 'part-text light key' })}`))).join('')}${pads(kp)}`,

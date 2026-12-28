@@ -33,7 +33,7 @@ class WiFiClass : public NetworkEvents {
   wl_status_t begin(const String &ssid, const String &password = String(), int32_t channel = 0, const uint8_t *bssid = nullptr, bool connect = true) { return begin(ssid.c_str(), password.c_str(), channel, bssid, connect); }
   wl_status_t begin();   // the network that was saved in the flash
   bool config(IPAddress local, IPAddress gateway, IPAddress subnet, IPAddress dns1 = IPAddress(), IPAddress dns2 = IPAddress());
-  bool setDNS(IPAddress dns1, IPAddress = IPAddress()) { dns_ = dns1; return true; }
+  bool setDNS(IPAddress dns1, IPAddress dns2 = IPAddress()) { dns_ = dns1; dns2_ = dns2; return true; }
   bool disconnect(bool wifiOff = false, bool eraseAp = false, unsigned long = 100);
   bool disconnectAsync(bool wifiOff = false, bool eraseAp = false) { return disconnect(wifiOff, eraseAp); }
   bool eraseAP();
@@ -113,7 +113,7 @@ class WiFiClass : public NetworkEvents {
   wifi_ps_type_t sleep_ = WIFI_PS_MIN_MODEM;
   wifi_power_t power_ = WIFI_POWER_19_5dBm;
   int32_t channel_ = 1;
-  IPAddress ip_, gateway_, subnet_, dns_;
+  IPAddress ip_, gateway_, subnet_, dns_, dns2_;
 };
 extern WiFiClass WiFi;
 /** Some libraries ask here. On the board it is the part of WiFi that knows the radio. */

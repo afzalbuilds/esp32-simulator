@@ -41,7 +41,15 @@ export class Board {
   /** A reason to end the steps at once, or ''. waiting: a step waits for something that only a running board can do. */
   halt(waiting) { return ''; }
   look(waiting, say) { const why = this.halt(waiting); if (why) throw new Error(say ? `${say()}. ${why}` : why); }
-  async sleep(ms) { for (const end = Date.now() + ms; Date.now() < end;) { this.look(); await pause(Math.min(50, Math.max(1, end - Date.now()))); } }
+  /** On a busy computer this program can stand still for a moment. That time does not count, because the board heard nothing in it. */
+  async sleep(ms) {
+    for (let left = ms; left > 0;) {
+      this.look();
+      const part = Math.min(50, Math.max(1, left)), from = Date.now();
+      await pause(part);
+      left -= Math.min(Date.now() - from, part + 10);
+    }
+  }
   async until(ok, ms, say) { for (const end = Date.now() + ms * this.patience; !await ok();) { this.look(true, say); if (Date.now() > end) throw new Error(say()); await pause(10); } }
 }
 

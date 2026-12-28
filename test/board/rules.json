@@ -1,0 +1,217 @@
+{
+  "seconds": {
+    "wifi": 90,
+    "home": 150,
+    "restarts": 60,
+    "crashes": 90
+  },
+  "alone": [
+    "timing",
+    "tasks",
+    "pwm",
+    "speed"
+  ],
+  "rules": {
+    "adc:curve.*": {
+      "show": true,
+      "why": "it needs the inner way from the voltage output to the converter. The curve itself is in test/sketches/like-the-board"
+    },
+    "*:#.*": {
+      "show": true,
+      "why": "only information"
+    },
+    "*:temperature": {
+      "within": 5,
+      "why": "a warm chip"
+    },
+    "special:touch.4": {
+      "show": true,
+      "why": "depends on the board and on what is near"
+    },
+    "storage:prefs.(free|3900)": {
+      "show": true,
+      "why": "the settings of the board were not empty"
+    },
+    "analog:millivolts.gnd": {
+      "show": true,
+      "why": "an open pin"
+    },
+    "wifi:status.sta": {
+      "only": "usual",
+      "show": true,
+      "why": "254 becomes 6 three milliseconds after WiFi.mode(). On a busy computer the sketch can ask later than that"
+    },
+    "wifi:(scan.*|ap.ssid|time.ms)": {
+      "show": true,
+      "why": "depends on the networks nearby"
+    },
+    "restarts:restart.pin": {
+      "show": true,
+      "why": "an open pin keeps its voltage for some milliseconds"
+    },
+    "*:end": {
+      "show": true
+    },
+    "*:(deepsleep|lightsleep).*": {
+      "near": 0.05,
+      "within": 45,
+      "why": "the clock for sleeping is not exact"
+    },
+    "serial:9600.byte.us": {
+      "near": 0.1
+    },
+    "serial:(overflow|write.room)": {
+      "within": 32,
+      "why": "depends on the moment"
+    },
+    "serial:timeout": {
+      "within": 5
+    },
+    "pwm:.*(high|low)": {
+      "within": 5
+    },
+    "pwm:analogWrite.255.on": {
+      "within": 5,
+      "only": "chip"
+    },
+    "counter:pwm.*": {
+      "near": 0.05,
+      "within": 2,
+      "only": "chip"
+    },
+    "counter:pwm.(counted|high).*": {
+      "near": 0.05,
+      "within": 8,
+      "only": "usual"
+    },
+    "counter:pwm.rises.*": {
+      "only": "usual",
+      "show": true,
+      "why": "no interrupts from the own PWM, see docs/LIMITS.md"
+    },
+    "buses:i2c.scan.us": {
+      "near": 0.2,
+      "why": "the time on the wire is right (105 us for an address, 106.4 us on the board), but the code between two addresses is faster on the chip"
+    },
+    "buses:spi.100.us": {
+      "near": 0.12
+    },
+    "*:(cycles.*|interrupt.latency|micros.cost|pulseIn.waits|read.us|rmt.us|spi.byte.us|setup.millis|mhz.delay|client.ms|mode.ms|init.ms|scan.ms|loops.per.second)": {
+      "show": true,
+      "why": "the speed of the code is not exact, see docs/REAL-HARDWARE.md"
+    },
+    "timing:.*": {
+      "show": true,
+      "why": "the speed of the code is not exact"
+    },
+    "speed:.*": {
+      "show": true,
+      "why": "the speed of the code is not exact"
+    },
+    "chip:heap.*": {
+      "near": 0.02,
+      "only": "chip"
+    },
+    "wifi:heap..*": {
+      "near": 0.02,
+      "only": "chip"
+    },
+    "wifi:heap.*": {
+      "only": "usual",
+      "show": true
+    },
+    "bluetooth:.*memory": {
+      "show": true,
+      "why": "the chip has a short stand-in for the radio program"
+    },
+    "crashes:reason.7": {
+      "only": "chip",
+      "show": true,
+      "why": "the same crash, noticed at another place"
+    },
+    "tasks:share.*": {
+      "within": 12
+    },
+    "tasks:(queue.waits|delay.until)": {
+      "within": 5
+    },
+    "chip:(heap.*|malloc.*|string.reserve|stack.free)": {
+      "only": "usual",
+      "show": true,
+      "why": "as much memory as the computer has"
+    },
+    "language:(sizeof|long.overflow|ulong.max|nan.to.int)": {
+      "only": "usual",
+      "show": true,
+      "why": "64 bits on a Mac and on Linux"
+    },
+    "numbers:.*": {
+      "only": "usual",
+      "show": true,
+      "why": "long has 64 bits"
+    },
+    "tasks:.*": {
+      "only": "usual",
+      "show": true,
+      "why": "all tasks run at the same time"
+    },
+    "crashes:.*": {
+      "only": "usual",
+      "show": true,
+      "why": "it stops after some crashes in a row, and a small stack is no mistake here"
+    },
+    "(fade|slowpwm):.*": {
+      "only": "usual",
+      "show": true,
+      "why": "a real board hangs or crashes there, the usual way goes on and tells"
+    },
+    "pwm:(duty.1023|tone.duty|analogWrite.255|analogWrite.255.on|frequency.0|tone.waits)": {
+      "only": "usual",
+      "show": true,
+      "why": "a new value counts at once, not with the next pulse"
+    },
+    "buses:i2c.(buffer.end|begin.after.that)": {
+      "only": "usual",
+      "show": true,
+      "why": "mistakes of the driver"
+    },
+    "special:(rmt.init.rx|rmt.rx.freq|hold)": {
+      "only": "usual",
+      "show": true,
+      "why": "see docs/LIMITS.md"
+    },
+    "keys:(string.3999|string.3999.read|string.after|free)": {
+      "show": true,
+      "why": "a used board has older settings in its memory, so there is less room for a long text"
+    },
+    "home:(heap|tls\\.heap)": {
+      "near": 0.02,
+      "only": "chip"
+    },
+    "home:.*heap": {
+      "only": "usual",
+      "show": true
+    },
+    "home:time.*": {
+      "show": true,
+      "why": "the network of our test blocks time servers (port 123). In the simulator the time comes from the computer"
+    },
+    "home:other.seen": {
+      "only": "chip",
+      "show": true,
+      "why": "1 is there for 5 milliseconds only. The sketch can miss it"
+    },
+    "home:.*ms": {
+      "show": true,
+      "why": "depends on the router, its channel and the internet. The order of the numbers is what counts"
+    },
+    "home:(off|mode\\.off)\\.status.*": {
+      "only": "chip",
+      "show": true,
+      "why": "254 when the event function of the sketch is done within about 7 ms, else 6. This probe prints there, so it is close to that limit"
+    }
+  },
+  "onlyBoard": [
+    "adc"
+  ]
+}

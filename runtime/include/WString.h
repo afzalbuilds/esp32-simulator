@@ -13,7 +13,7 @@ class __FlashStringHelper;
 class String {
  public:
   String() {}
-  String(const char *text) : s_(text ? text : "") {}
+  String(const char *text) : s_(text ? text : ""), none_(!text) {}
   String(const char *text, unsigned int length) : s_(text ? std::string(text, length) : std::string()) {}
   String(const uint8_t *text, unsigned int length) : String(reinterpret_cast<const char *>(text), length) {}
   String(const __FlashStringHelper *text) : String(reinterpret_cast<const char *>(text)) {}
@@ -33,7 +33,7 @@ class String {
 
   String &operator=(const String &) = default;
   String &operator=(String &&) = default;
-  String &operator=(const char *text) { s_ = text ? text : ""; return *this; }
+  String &operator=(const char *text) { s_ = text ? text : ""; none_ = !text; return *this; }
   String &operator=(const __FlashStringHelper *text) { return *this = reinterpret_cast<const char *>(text); }
 
   bool concat(const String &t) { s_ += t.s_; return true; }
@@ -54,9 +54,13 @@ class String {
   char *end() { return begin() + length(); }
   const char *begin() const { return c_str(); }
   const char *end() const { return c_str() + length(); }
-  explicit operator bool() const { return true; }
+  explicit operator bool() const { return !none_ || !s_.empty(); }   // false after String(nullptr)
 
-  int compareTo(const String &t) const { return s_.compare(t.s_); }
+  int compareTo(const String &t) const {   // the distance between the first letters that are not the same, as strcmp() on the board
+    const char *a = c_str(), *b = t.c_str();
+    while (*a && *a == *b) { a++; b++; }
+    return static_cast<unsigned char>(*a) - static_cast<unsigned char>(*b);
+  }
   bool equals(const String &t) const { return s_ == t.s_; }
   bool equals(const char *t) const { return s_ == (t ? t : ""); }
   bool equalsIgnoreCase(const String &t) const { return strcasecmp(c_str(), t.c_str()) == 0; }
@@ -89,8 +93,8 @@ class String {
   int indexOf(const String &t, unsigned int from = 0) const { return found(s_.find(t.s_, from)); }
   int lastIndexOf(char c) const { return found(s_.rfind(c)); }
   int lastIndexOf(char c, unsigned int from) const { return found(s_.rfind(c, from)); }
-  int lastIndexOf(const String &t) const { return found(s_.rfind(t.s_)); }
-  int lastIndexOf(const String &t, unsigned int from) const { return found(s_.rfind(t.s_, from)); }
+  int lastIndexOf(const String &t) const { return t.isEmpty() ? -1 : found(s_.rfind(t.s_)); }
+  int lastIndexOf(const String &t, unsigned int from) const { return t.isEmpty() ? -1 : found(s_.rfind(t.s_, from)); }
   String substring(unsigned int from) const { return substring(from, length()); }
   String substring(unsigned int from, unsigned int to) const {
     if (from > to) { unsigned int swap = from; from = to; to = swap; }
@@ -113,18 +117,19 @@ class String {
     if (a == std::string::npos) { s_.clear(); return; }
     s_ = s_.substr(a, s_.find_last_not_of(space) - a + 1);
   }
-  long toInt() const { return static_cast<int32_t>(atol(c_str())); }
+  long toInt() const { long long v = strtoll(c_str(), nullptr, 10); return static_cast<long>(v > INT32_MAX ? INT32_MAX : v < INT32_MIN ? INT32_MIN : v); }   // too big: the biggest number, as on the board
   float toFloat() const { return static_cast<float>(atof(c_str())); }
   double toDouble() const { return atof(c_str()); }
 
  private:
   std::string s_;
+  bool none_ = false;
   static int found(size_t at) { return at == std::string::npos ? -1 : static_cast<int>(at); }
   static std::string decimal(double value, unsigned int decimals);
   template <typename T> static std::string number(T value, unsigned char base) {
     if (base < 2 || base > 36) base = 10;
-    // Like the board: negative numbers have a sign only in base 10. Others show the 32-bit pattern.
-    bool minus = value < 0 && base == 10;
+    // As on the board: an int has a minus only in base 10 and else shows its 32 bits. A long and a long long always have it.
+    bool minus = value < 0 && (base == 10 || !std::is_same<T, int>::value);
     unsigned long long v = minus ? 0ULL - static_cast<unsigned long long>(value)
                          : (value < 0 && sizeof(T) <= 8 ? static_cast<uint32_t>(value) : static_cast<unsigned long long>(value));
     std::string out;

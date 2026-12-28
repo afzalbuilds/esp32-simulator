@@ -23,6 +23,10 @@ BaseType_t xTaskAbortDelay(TaskHandle_t task);
 void vTaskSuspendAll(void);
 BaseType_t xTaskResumeAll(void);
 TickType_t xTaskGetTickCount(void);
+#define taskSCHEDULER_SUSPENDED 0
+#define taskSCHEDULER_NOT_STARTED 1
+#define taskSCHEDULER_RUNNING 2
+BaseType_t xTaskGetSchedulerState(void);
 TickType_t xTaskGetTickCountFromISR(void);
 TaskHandle_t xTaskGetCurrentTaskHandle(void);
 TaskHandle_t xTaskGetHandle(const char *name);

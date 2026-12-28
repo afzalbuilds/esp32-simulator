@@ -6,6 +6,7 @@
 #include "../include/Arduino.h"
 #include "../include/driver/rtc_io.h"
 #include "../include/esp_mac.h"
+#include "../include/esp_now.h"
 #include "../include/esp_wifi.h"
 #include "../include/rom/rtc.h"
 #include "port.h"
@@ -136,20 +137,41 @@ uint32_t getCpuFrequencyMhz() { return megahertz; }
 bool setCpuFrequencyMhz(uint32_t mhz) { for (uint32_t ok : {240, 160, 80, 40, 20, 10}) if (mhz == ok) { megahertz = mhz; return true; } return false; }   // the sketch does not become slower
 uint32_t getXtalFrequencyMhz() { return 40; }
 uint32_t getApbFrequency() { return megahertz >= 80 ? 80000000 : megahertz * 1000000; }
-float temperatureRead() { return 53.33f; }
+float temperatureRead() { return 41.11f; }   // a real board on a table said 39 to 41
 bool psramFound() { return false; }
+void *ps_malloc(size_t) { return nullptr; }   // as on a board without PSRAM
+void *ps_calloc(size_t, size_t) { return nullptr; }
+void *ps_realloc(void *, size_t) { return nullptr; }
 static uint8_t boardNumber() { const char *n = getenv("SIM_BOARD"); return n ? static_cast<uint8_t>(atoi(n)) : 1; }
-esp_err_t esp_efuse_mac_get_default(uint8_t *mac) { const uint8_t m[6] = {0x02, 0x5a, 0x5e, 0, 0, boardNumber()}; memcpy(mac, m, 6); return ESP_OK; }
+esp_err_t esp_efuse_mac_get_default(uint8_t *mac) { const uint8_t m[6] = {0x02, 0x5a, 0x5e, 0, 0, boardNumber()}; memcpy(mac, m, 6); return ESP_OK; }   // station, own network, Bluetooth and cable have this number, and the next three
 static uint8_t otherMac[2][6]; static bool hasOther[2];   // esp_wifi_set_mac()
 esp_err_t esp_wifi_set_mac(wifi_interface_t ifx, const uint8_t mac[6]) { if (!mac || ifx > 1 || mac[0] & 1) return ESP_ERR_INVALID_ARG; memcpy(otherMac[ifx], mac, 6); hasOther[ifx] = true; return ESP_OK; }
-esp_err_t esp_read_mac(uint8_t *mac, esp_mac_type_t type) { if (type < 2 && hasOther[type]) memcpy(mac, otherMac[type], 6); else { esp_efuse_mac_get_default(mac); mac[4] = static_cast<uint8_t>(type); } return ESP_OK; }
+esp_err_t esp_read_mac(uint8_t *mac, esp_mac_type_t type) { if (type < 2 && hasOther[type]) memcpy(mac, otherMac[type], 6); else { esp_efuse_mac_get_default(mac); if (type < 4) mac[5] = static_cast<uint8_t>(mac[5] + type); } return ESP_OK; }
 uint64_t EspClass::getEfuseMac() { uint64_t v = 0; esp_efuse_mac_get_default(reinterpret_cast<uint8_t *>(&v)); return v; }
 RESET_REASON rtc_get_reset_reason(int) {
   switch (esp_reset_reason()) { case ESP_RST_DEEPSLEEP: return DEEPSLEEP_RESET; case ESP_RST_SW: case ESP_RST_PANIC: return SW_CPU_RESET; case ESP_RST_TASK_WDT: return TG0WDT_SYS_RESET; default: return POWERON_RESET; }
 }
 uint32_t EspClass::getCycleCount() { return esp_cpu_get_cycle_count(); }
 void EspClass::deepSleep(uint64_t us) { esp_deep_sleep(us); }
-// Memory. A sketch that asks for PSRAM gets none, as on this board.
+// Memory. The program has the memory of the computer, so a sketch that needs too much does not crash here. But the numbers fall as on the board.
+// A pointer has 8 bytes here instead of 4, so objects and texts count for a little more.
+static size_t used() { return port::memoryInUse(); }
+static size_t usedAtStart = 0;
+static std::atomic<uint32_t> lowest{327744};
+static std::atomic<uint32_t> radioMemory{0};
+void sim::radioTakes(uint32_t bytes) { radioMemory += bytes; }
+void simStartMemory() { usedAtStart = used(); }
+uint32_t EspClass::getFreeHeap() {
+  size_t now = used(), more = now > usedAtStart ? now - usedAtStart : 0;
+  more += radioMemory;
+  uint32_t left = more < 333528 ? 333528 - static_cast<uint32_t>(more) : 0, before = lowest;
+  while (left < before && !lowest.compare_exchange_weak(before, left)) {}
+  if (left < 10000) hint("The sketch has used up its memory: ESP.getFreeHeap() is %u. A real board crashes at this point.", static_cast<unsigned>(left));
+  return left;
+}
+uint32_t EspClass::getMinFreeHeap() { getFreeHeap(); return lowest; }
+uint32_t EspClass::getMaxAllocHeap() { return min<uint32_t>(110580, getFreeHeap()); }   // the memory has several parts, and the biggest is this one
+// A sketch that asks for PSRAM gets none, as on this board.
 static size_t memory(uint32_t caps, size_t size) { return caps & MALLOC_CAP_SPIRAM ? 0 : size; }
 void *heap_caps_malloc(size_t size, uint32_t caps) { return memory(caps, 1) ? malloc(size) : nullptr; }
 void *heap_caps_calloc(size_t count, size_t size, uint32_t caps) { return memory(caps, 1) ? calloc(count, size) : nullptr; }
@@ -163,13 +185,16 @@ void heap_caps_get_info(multi_heap_info_t *i, uint32_t caps) { *i = {memory(caps
 bool heap_caps_check_integrity_all(bool) { return true; }
 uint32_t esp_get_free_heap_size() { return ESP.getFreeHeap(); }
 uint32_t esp_get_minimum_free_heap_size() { return ESP.getMinFreeHeap(); }
-const char *esp_get_idf_version() { return "simulator"; }
+const char *esp_get_idf_version() { return "v5.5.2-729-g87912cd291"; }
 
 const char *esp_err_to_name(esp_err_t e) {
   switch (e) {
     case ESP_OK: return "ESP_OK"; case ESP_FAIL: return "ESP_FAIL"; case ESP_ERR_NO_MEM: return "ESP_ERR_NO_MEM"; case ESP_ERR_INVALID_ARG: return "ESP_ERR_INVALID_ARG";
     case ESP_ERR_INVALID_STATE: return "ESP_ERR_INVALID_STATE"; case ESP_ERR_INVALID_SIZE: return "ESP_ERR_INVALID_SIZE"; case ESP_ERR_NOT_FOUND: return "ESP_ERR_NOT_FOUND";
     case ESP_ERR_NOT_SUPPORTED: return "ESP_ERR_NOT_SUPPORTED"; case ESP_ERR_TIMEOUT: return "ESP_ERR_TIMEOUT"; case ESP_ERR_NVS_NOT_FOUND: return "ESP_ERR_NVS_NOT_FOUND";
+    case ESP_ERR_ESPNOW_NOT_INIT: return "ESP_ERR_ESPNOW_NOT_INIT"; case ESP_ERR_ESPNOW_ARG: return "ESP_ERR_ESPNOW_ARG"; case ESP_ERR_ESPNOW_NO_MEM: return "ESP_ERR_ESPNOW_NO_MEM";
+    case ESP_ERR_ESPNOW_FULL: return "ESP_ERR_ESPNOW_FULL"; case ESP_ERR_ESPNOW_NOT_FOUND: return "ESP_ERR_ESPNOW_NOT_FOUND"; case ESP_ERR_ESPNOW_INTERNAL: return "ESP_ERR_ESPNOW_INTERNAL";
+    case ESP_ERR_ESPNOW_EXIST: return "ESP_ERR_ESPNOW_EXIST"; case ESP_ERR_ESPNOW_IF: return "ESP_ERR_ESPNOW_IF"; case ESP_ERR_ESPNOW_CHAN: return "ESP_ERR_ESPNOW_CHAN";
     default: return "UNKNOWN ERROR";
   }
 }

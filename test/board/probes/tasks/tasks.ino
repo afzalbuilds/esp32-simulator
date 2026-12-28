@@ -1,0 +1,20 @@
+// FreeRTOS: who runs when.
+#include "probe.h"
+static String order; static SemaphoreHandle_t gate, lock_; static QueueHandle_t box; static volatile int counter = 0; static TaskHandle_t waiter; volatile uint32_t spins[3];
+void letter(void *p) { xSemaphoreTake(gate, portMAX_DELAY); order += (char)(intptr_t)p; vTaskDelete(NULL); }
+void adder(void *) { for (int i = 0; i < 1000; i++) { xSemaphoreTake(lock_, portMAX_DELAY); int v = counter; if (i % 100 == 0) vTaskDelay(1); counter = v + 1; xSemaphoreGive(lock_); } xSemaphoreGive(gate); vTaskDelete(NULL); }
+void spin(void *p) { int i = (intptr_t)p; uint32_t end = millis() + 300; while (millis() < end) spins[i]++; vTaskDelete(NULL); }
+void notified(void *) { uint32_t v = 0; xTaskNotifyWait(0, 0xffffffff, &v, 1000); num("notify", v); vTaskDelete(NULL); }
+void setup() {
+  begin(); num("loop.core", xPortGetCoreID()); num("loop.priority", uxTaskPriorityGet(NULL)); say("loop.name", "%s", pcTaskGetName(NULL)); num("max.priority", configMAX_PRIORITIES); num("tasks.start", uxTaskGetNumberOfTasks()); num("scheduler", xTaskGetSchedulerState());
+  gate = xSemaphoreCreateCounting(10, 0); lock_ = xSemaphoreCreateMutex(); xTaskCreatePinnedToCore(letter, "l", 3000, (void *)'1', 1, NULL, 1); xTaskCreatePinnedToCore(letter, "m", 3000, (void *)'5', 5, NULL, 1); xTaskCreatePinnedToCore(letter, "h", 3000, (void *)'3', 3, NULL, 1); delay(20);
+  for (int i = 0; i < 3; i++) xSemaphoreGive(gate); delay(20); say("priority.order", "%s", order.c_str()); order = "";
+  xTaskCreatePinnedToCore([](void *) { order += "T"; vTaskDelete(NULL); }, "now", 3000, NULL, 5, NULL, 1); order += "L"; delay(10); say("higher.starts.first", "%s", order.c_str()); order = ""; xTaskCreatePinnedToCore([](void *) { order += "T"; vTaskDelete(NULL); }, "later", 3000, NULL, 1, NULL, 1); order += "L"; delay(10); say("same.starts.later", "%s", order.c_str());
+  xTaskCreatePinnedToCore(adder, "a0", 3000, NULL, 1, NULL, 0); xTaskCreatePinnedToCore(adder, "a1", 3000, NULL, 1, NULL, 1); xSemaphoreTake(gate, 5000); xSemaphoreTake(gate, 5000); num("mutex.sum", counter);
+  box = xQueueCreate(3, sizeof(int)); int sent = 0; for (int i = 0; i < 5; i++) sent += xQueueSend(box, &i, 0) == pdTRUE; num("queue.full", sent); num("queue.waiting", uxQueueMessagesWaiting(box)); int v; xQueuePeek(box, &v, 0); xQueueReceive(box, &v, 0); num("queue.first", v); xQueueReset(box); uint32_t t = millis(); num("queue.empty", xQueueReceive(box, &v, 50)); num("queue.waits", millis() - t);
+  xTaskCreate(notified, "n", 3000, NULL, 2, &waiter); delay(10); xTaskNotify(waiter, 77, eSetValueWithOverwrite); delay(10);
+  xTaskCreatePinnedToCore(spin, "s1", 3000, (void *)1, 1, NULL, 1); xTaskCreatePinnedToCore(spin, "s2", 3000, (void *)2, 1, NULL, 1); delay(400); num("share.same", spins[1] * 100.0 / (spins[1] + spins[2])); spins[1] = spins[2] = 0; xTaskCreatePinnedToCore(spin, "s1", 3000, (void *)1, 1, NULL, 1); xTaskCreatePinnedToCore(spin, "s2", 3000, (void *)2, 2, NULL, 1); delay(700); num("share.higher", spins[2] * 100.0 / (spins[1] + spins[2]));
+  num("create.too.big", xTaskCreate(letter, "big", 400000, NULL, 1, NULL)); TaskHandle_t s; static volatile int runs = 0; xTaskCreate([](void *) { for (;;) { runs++; vTaskDelay(1); } }, "sus", 3000, NULL, 1, &s); delay(20); vTaskSuspend(s); delay(5); int before = runs; delay(20); num("suspended", runs - before); num("state.suspended", eTaskGetState(s)); vTaskResume(s); delay(20); say("resumed", "%d", runs > before); vTaskDelete(s);
+  EventGroupHandle_t g = xEventGroupCreate(); xEventGroupSetBits(g, 5); num("event.bits", xEventGroupWaitBits(g, 1, pdTRUE, pdFALSE, 0)); num("event.left", xEventGroupGetBits(g)); TimerHandle_t tm = xTimerCreate("t", 10, pdTRUE, NULL, [](TimerHandle_t) { counter = counter + 1; }); counter = 0; xTimerStart(tm, 0); delay(105); num("timer.soft", counter); xTimerDelete(tm, 0); TickType_t wake = xTaskGetTickCount(); t = millis(); for (int i = 0; i < 5; i++) { delay(3); vTaskDelayUntil(&wake, 10); } num("delay.until", millis() - t); delay(20); num("tasks.end", uxTaskGetNumberOfTasks()); finish();
+}
+void loop() { delay(1000); }

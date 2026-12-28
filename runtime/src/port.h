@@ -7,9 +7,12 @@ namespace port {
 
 void begin();                       // the first call of the program
 [[noreturn]] void quit(int code);   // ends at once
+void onCrash(void (*last)());       // called once, before the program ends because of a mistake in the sketch
 uint64_t micros();                  // never goes back
+uint64_t worked();                  // how many microseconds the processor has worked for this program
 void sleep(uint64_t microseconds);
 uint32_t random();
+size_t memoryInUse();               // what malloc() has given to this program. 0 = not known
 void setTimeZone(const char *tz);
 bool replaceFile(const char *from, const char *to);
 bool freeSpace(const char *folder, uint64_t *bytes);

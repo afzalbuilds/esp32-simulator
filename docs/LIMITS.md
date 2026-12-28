@@ -86,7 +86,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 - Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It was tested only on a Mac with an Apple chip. With Docker it is not possible
 - Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Updates from Arduino Cloud over Wi-Fi are [not tested yet](UPLOAD.md#and-arduino-cloud)
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
-- Counting the board's own pulses: the pulse counter only counts pulses that come from a part
+- Interrupts from the PWM that the board makes itself. The pulse counter does count these pulses, and `pulseIn()` measures them
 - The check of a server by a fingerprint (`verify()` of `WiFiClientSecure`). It always says no. Use a certificate with `setCACert()`
 - Several `.ino` files that use functions of each other. Here, each file is compiled for itself. Put these functions into a file `.h` or `.cpp`, or use [real hardware mode](REAL-HARDWARE.md)
 - A breadboard and a capacitor. Wires go directly from pin to pin, so you do not need them here. On a real circuit you do
@@ -107,20 +107,22 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Tasks | All tasks run at the same time, on the cores of your computer. The priority changes nothing. A deleted or suspended task stops when it waits, reads or writes the next time | Two cores. The task with the higher priority goes first |
 | Stack of a task | Always big enough | Too small a number is a crash |
 | A pin that switches very fast | The page draws about 30 pictures a second and shows the average, so an LED is weaker. In a `loop()` without any delay the brightness is only an estimate | The eye sees the average too |
-| Analog values | Clean and linear | With noise, and not linear near 0 and 3.3 V |
-| Touch pins | About 70 without a finger, about 12 with a finger | The numbers depend on your wires and on the version of the ESP32 core. Newer versions give much bigger numbers. Print them first, then choose your limit |
+| Analog values | With the bends of a real converter: 0 below about 0.14 V, 4095 from about 3.1 V, and not straight above 2.45 V. But without noise | The same bends, a little different on every board, and the value jumps by 5 to 30 |
+| A pin with nothing connected | Reads LOW, and a hint appears. `analogRead` gives 0 to 9 | The same on the board that we measured. With a long wire or a finger near it, the value jumps |
+| Touch pins | About 1900 without a finger, about 320 with a finger. The second number is an estimate | We measured 1300 to 2200 without a finger. The numbers depend on the pin, on your wires and on the version of the ESP32 core. Print them first, then choose your limit |
+| Fading with `ledcFade` | Works, and a hint appears | With version 3.3.7 of the ESP32 core, our board stops there and the sketch does not go on. In real hardware mode it is the same. Use `ledcWrite` in small steps |
 | Electricity | The page calculates voltage and current and tells you about usual mistakes. Nothing breaks, and nothing gets hot | A wrong wire can destroy a part. Check the voltages, for example of a 5 V sensor at a pin for 3.3 V |
 | Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |
 | Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
 | Wi-Fi | One simulated router, 2.4 GHz | Your router |
 | The web page of the board | The address is `localhost` with a number, for example `http://localhost:8080`. The sketch does not notice it. For that, the simulator adds one line of JavaScript to the page, which leads the addresses of the board to this door | The address that the board prints, for example `http://192.168.1.50` |
-| Router without internet | Each connection fails after seven seconds. `loop()` waits so long | The same, but it can also take much longer. It depends on your router |
+| Router without internet | A connection to a name fails after seven seconds, one to an address with numbers after three. `loop()` waits so long | The same, but longer: on our board, a sketch for Arduino Cloud waited 15 seconds for each try, and 30 seconds for the first one. It depends on your router |
 | ADC2 pins (0, 2, 4, 12 to 15, 25 to 27) with Wi-Fi | `analogRead` gives 0 and a hint appears | Reading fails |
 | `HTTPClient` | Keeps no cookies | Can keep cookies |
 | Files | The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
 | Deep sleep | Outputs switch off. `gpio_hold_en` does not hold them | Can hold them |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
-| Time from the internet | It comes from the clock of your computer and is right at once, also where the network blocks time servers | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
+| Time from the internet | As on the board, the clock starts in 1970 and is right a moment after `configTime`, when Wi-Fi is on. The time comes from your computer, also where the network blocks time servers. On Windows it is right at once | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
 | UDP | Can send, and gets answers. Nobody can call the board | Both directions |
 | Summer time (`configTzTime`) | On Windows it can be wrong, because Windows does not know rules like `M3.5.0` | Right, also with such rules |
 

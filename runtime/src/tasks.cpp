@@ -177,6 +177,7 @@ UBaseType_t uxTaskPriorityGet(TaskHandle_t t) { return (t ? t : me())->priority;
 void vTaskPrioritySet(TaskHandle_t t, UBaseType_t priority) { (t ? t : me())->priority = priority; }
 UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t t) { return (t ? t : me())->stack / 2; }   // invented: a program for this computer needs another amount
 UBaseType_t uxTaskGetNumberOfTasks() { Lock lock(kernel); return static_cast<UBaseType_t>(allTasks.size()); }
+BaseType_t xTaskGetSchedulerState() { return taskSCHEDULER_RUNNING; }
 eTaskState eTaskGetState(TaskHandle_t t) { Lock lock(kernel); return !t ? eInvalid : t->ended || t->deleted ? eDeleted : t->suspended ? eSuspended : t == self ? eRunning : t->waiting ? eBlocked : eReady; }
 BaseType_t xTaskGetCoreID(TaskHandle_t t) { return (t ? t : me())->core; }
 BaseType_t xTaskGetAffinity(TaskHandle_t t) { return (t ? t : me())->core; }
@@ -414,11 +415,27 @@ void sim::interrupt(std::function<void()> f) { interruptAlarms().at(0, std::move
 uint64_t sim::interruptAt(uint64_t time, std::function<void()> f) { return interruptAlarms().at(time, std::move(f)); }
 void sim::interruptsAt(std::vector<std::pair<uint64_t, std::function<void()>>> list) { interruptAlarms().all(std::move(list)); }
 void sim::forget(uint64_t id) { interruptAlarms().forget(id); }
-bool sim::inInterrupt() { return handler; }
+
 
 static thread_local bool disabled = false;   // noInterrupts() can be called twice, and interrupts() once is enough then
-extern "C" void simEnterCritical(portMUX_TYPE *mux) { if (!mux) { if (disabled) return; disabled = true; } interruptLock.lock(); }
-extern "C" void simExitCritical(portMUX_TYPE *mux) { if (!mux) { if (!disabled) return; disabled = false; } interruptLock.unlock(); }
+bool sim::inInterrupt() { return handler; }
+void sim::interruptNow(const std::function<void()> &f) {
+  if (handler || disabled) return interrupt(f);   // it has to wait
+  std::lock_guard<std::recursive_mutex> lock(interruptLock);
+  handler = true; f(); handler = false;
+}
+static std::atomic<uint64_t> closed{0};   // since when no interrupt can come
+static int deep = 0;   // only while interruptLock is ours
+extern "C" void simEnterCritical(portMUX_TYPE *mux) { if (!mux) { if (disabled) return; disabled = true; } interruptLock.lock(); if (!deep++) closed = realMicros() + 1; }
+extern "C" void simExitCritical(portMUX_TYPE *mux) { if (!mux) { if (!disabled) return; disabled = false; } if (!--deep) closed = 0; interruptLock.unlock(); }
+/** The board restarts after 0.3 s without interrupts. Here the sketch must work for a whole second: on a busy computer it often stands still,
+ *  or it waits for the answer of a part, and both are no mistakes of the sketch. */
+bool sim::interruptsStuck() {
+  static uint64_t last = 0, before = 0;   // only the watchdog asks
+  uint64_t since = closed;
+  if (since != last) { last = since; before = port::worked(); }
+  return since && realMicros() - since > 1000000 && port::worked() - before > 1000000;
+}
 
 // ---------- timers of FreeRTOS and of the ESP-IDF ----------
 namespace {
@@ -493,7 +510,7 @@ TickType_t xTimerGetPeriod(TimerHandle_t t) { return static_cast<TickType_t>(t->
 struct timer_struct_t {
   std::mutex m;
   uint32_t frequency = 1000000;
-  bool on = true, again = false, alarm = false;
+  bool on = true, again = false, alarm = false, ended = false;
   uint64_t base = 0, since = 0, target = 0, times = 0, done = 0, id = 0, turn = 0;   // base: the number at the time `since`
   std::function<void()> f;
   uint64_t count(uint64_t now) const { return on ? base + static_cast<uint64_t>(static_cast<double>(now - since) * frequency / 1e6) : base; }
@@ -520,14 +537,18 @@ static void planTimer(hw_timer_t *t) {   // t->m is locked
     if (f) f();
   });
 }
+static std::atomic<int> timersInUse{0};
 extern "C" {
 hw_timer_t *timerBegin(uint32_t frequency) {
-  if (!frequency) return nullptr;
+  // Measured on a board: its divider goes from 2 to 65536, and there are four of these timers.
+  if (frequency < 1221 || frequency > 40000000) { hint("timerBegin(%u) gives no timer: the frequency can be 1221 to 40000000. Most sketches use 1000000 and count the microseconds in timerAlarm().", static_cast<unsigned>(frequency)); return nullptr; }
+  if (timersInUse >= 4) { hint("timerBegin() gives no timer: the board has only four of them. Ticker and esp_timer have no such limit."); return nullptr; }
+  timersInUse++;
   auto *t = new timer_struct_t;
   t->frequency = frequency; t->since = realMicros();
   return t;
 }
-void timerEnd(hw_timer_t *t) { if (!t) return; std::lock_guard<std::mutex> lock(t->m); t->on = false; t->alarm = false; planTimer(t); }
+void timerEnd(hw_timer_t *t) { if (!t) return; std::lock_guard<std::mutex> lock(t->m); if (!t->ended) timersInUse--; t->ended = true; t->on = false; t->alarm = false; planTimer(t); }
 void timerStart(hw_timer_t *t) { std::lock_guard<std::mutex> lock(t->m); if (t->on) return; t->since = realMicros(); t->on = true; planTimer(t); }
 void timerStop(hw_timer_t *t) { std::lock_guard<std::mutex> lock(t->m); t->base = t->count(realMicros()); t->on = false; planTimer(t); }
 void timerWrite(hw_timer_t *t, uint64_t value) { std::lock_guard<std::mutex> lock(t->m); t->base = value; t->since = realMicros(); planTimer(t); }
