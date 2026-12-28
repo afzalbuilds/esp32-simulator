@@ -1,0 +1,18 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "I listen at 192.168.", "within": 8000 },
+    { "board": 2, "wait": "I listen at 192.168.", "within": 8000 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "I say: lamp on" },
+    { "part": "led1.light", "above": 0.4, "within": 800 },
+    { "board": 2, "wait": "says: lamp on" },
+    { "board": 2, "part": "led1.light", "above": 0.4, "within": 800 },
+    { "set": "button1.pressed", "to": false },
+    { "board": 2, "press": "button1.pressed", "for": 300 },
+    { "board": 2, "wait": "I say: lamp off" },
+    { "wait": "says: lamp off" },
+    { "part": "led1.light", "is": 0, "within": 800 },
+    { "board": 2, "part": "led1.light", "is": 0, "within": 800 }
+  ]
+}

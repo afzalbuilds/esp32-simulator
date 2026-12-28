@@ -1,0 +1,17 @@
+{
+  "steps": [
+    { "wait": "This is version 1" },
+    { "wait": "My page is http://192.168.", "within": 8000 },
+    { "part": "led1.light", "above": 0.4, "within": 1500 },
+    { "part": "led1.light", "is": 0, "within": 1500 },
+    { "visit": "/", "has": "Version 1" },
+    { "visit": "/update", "has": "Update Firmware" },
+    { "visit": "/update", "upload": { "name": "text.bin", "field": "firmware", "text": "This is no program" }, "has": "Update error" },
+    { "hint": "This file is not a program: a .bin file of a program begins with the byte 0xE9.", "real": false },
+    { "visit": "/", "has": "Version 1" },
+    { "visit": "/update", "upload": { "name": "new.bin", "field": "firmware", "firmware": true }, "has": "Update Success! Rebooting...", "within": 40000 },
+    { "wait": "This is version 1", "within": 8000 },
+    { "wait": "My page is http://192.168.", "within": 8000 },
+    { "visit": "/", "has": "Version 1" }
+  ]
+}

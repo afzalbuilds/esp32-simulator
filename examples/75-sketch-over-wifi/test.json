@@ -1,0 +1,12 @@
+{
+  "libraries": ["Adafruit SSD1306"],
+  "steps": [
+    { "wait": "Version 1 waits for a new sketch", "within": 8000 },
+    { "lit": "oled1", "area": [0,18,18,22], "above": 40, "within": 1000 },
+    { "lit": "oled1", "area": [0,54,128,8], "is": 0 },
+    { "ota": true, "within": 8000 },
+    { "lit": "oled1", "area": [0,54,128,8], "above": 900, "within": 2000 },
+    { "wait": "The new sketch is here" },
+    { "wait": "Version 1 waits for a new sketch", "within": 8000 }
+  ]
+}

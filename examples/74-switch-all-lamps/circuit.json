@@ -1,0 +1,17 @@
+{
+  "title": "One switch for all lamps",
+  "about": "Try two windows. Each button switches both lamps.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "button1", "type": "button", "x": 480, "y": 60 },
+    { "id": "led1", "type": "led", "x": 480, "y": 210, "props": { "color": "yellow" } },
+    { "id": "r1", "type": "resistor", "x": 600, "y": 390 }
+  ],
+  "wires": [
+    { "from": "button1.1a", "to": "board.D4", "color": "blue", "via": [[333,84],[333,392]] },
+    { "from": "button1.2a", "to": "board.GND.2", "color": "black", "via": [[351,124],[351,459],[324,459],[324,473]] },
+    { "from": "board.D18", "to": "led1.anode", "color": "orange", "via": [[459,284],[459,342],[506,342]] },
+    { "from": "led1.cathode", "to": "r1.a", "color": "black", "via": [[526,406]] },
+    { "from": "r1.b", "to": "board.GND.2", "color": "black", "via": [[729,406],[729,473]] }
+  ]
+}
