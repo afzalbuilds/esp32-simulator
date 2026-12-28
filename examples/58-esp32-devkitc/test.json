@@ -1,0 +1,22 @@
+{
+  "steps": [
+    { "wait": "The cars go" },
+    { "part": "green1.light", "above": 0.2 },
+    { "part": "red1.light", "is": 0 },
+    { "part": "red2.light", "above": 0.2 },
+    { "press": "button1.pressed" },
+    { "wait": "Please wait" },
+    { "part": "yellow1.light", "above": 0.2, "within": 1500 },
+    { "part": "green1.light", "is": 0 },
+    { "part": "red2.light", "above": 0.2 },
+    { "wait": "The people go" },
+    { "part": "green2.light", "above": 0.2 },
+    { "part": "red2.light", "is": 0 },
+    { "part": "red1.light", "above": 0.2 },
+    { "part": "yellow1.light", "is": 0 },
+    { "wait": "The cars go", "within": 7000 },
+    { "part": "green1.light", "above": 0.2 },
+    { "part": "red1.light", "is": 0 },
+    { "part": "green2.light", "is": 0 }
+  ]
+}

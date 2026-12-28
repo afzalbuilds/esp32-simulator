@@ -6,9 +6,11 @@ Press **Add part** to choose one. Click a part to change its settings, for examp
 
 ## The board
 
-The usual one is the **ESP32 DevKit V1** with 30 pins, as printed on the board. You can also choose the small boards **XIAO ESP32C3**, **XIAO ESP32S3**, **XIAO ESP32S3 Sense** and **XIAO ESP32C6**. [BOARDS.md](BOARDS.md) shows how, and what is different.
+The usual one is the **ESP32 DevKit V1** with 30 pins, as printed on the board. You can also choose one of ten other boards, for example the **ESP32-S3-DevKitC-1**, the **ESP32-C3 SuperMini** or a **XIAO**. [BOARDS.md](BOARDS.md) shows how, and what is different.
 
-Click **EN** to restart the board. Hold **BOOT** to pull its pin to LOW: GPIO 0 on the ESP32 and the S3, GPIO 9 on the C3 and the C6. In a sketch, `BOOT_PIN` is the right number on every board. On a XIAO, these buttons have the names **R** and **B**.
+Click **EN** to restart the board. On other boards, this button has the name **RST** or **R**. Hold **BOOT** to pull its pin to LOW: GPIO 0 on the ESP32 and the S3, GPIO 9 on the C3 and the C6. In a sketch, `BOOT_PIN` is the right number on every board. On a XIAO, this button has the name **B**.
+
+The official boards of Espressif with a newer chip have a light that can show every color. It is a part of the board, so you do not connect anything: `rgbLedWrite(RGB_BUILTIN, 0, 60, 0)` is green. Example: **ESP32-S3-DevKitC-1: RGB light**.
 
 ## Lights and sound
 

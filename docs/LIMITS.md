@@ -9,7 +9,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Topic | What you can use |
 |---|---|
 | The language | Everything of Arduino C++: `String`, `Serial.printf`, your own files, `Ticker`, timers, interrupts |
-| Boards | The ESP32 DevKit V1 and four small XIAO boards, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6. See [BOARDS.md](BOARDS.md), also for what is not exact there |
+| Boards | Eleven boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Parts | 53 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
@@ -25,19 +25,19 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 55 examples for these things.
+There are 58 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 55 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 58 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
 ### Not tested yet
 
 - **A Windows or Linux computer at home.** The tests on GitHub's computers do not show what a virus scanner does with a freshly built sketch
-- The examples of the simulator next to the same circuit on a real board, one by one. No XIAO board was compared with a real one
+- The examples of the simulator next to the same circuit on a real board, one by one. The other boards than the ESP32 DevKit V1 were not compared with real ones at all
 - Windows 10, and Linux systems other than Ubuntu and Debian
 - Safari and Firefox
 - Windows 11 with **Smart App Control** switched on. It blocks programs without a signature, and a freshly built sketch has none. Use [Docker](DOCKER.md) there: the sketches then run inside of the container
@@ -120,7 +120,7 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | `HTTPClient` | Keeps no cookies | Can keep cookies |
 | Files | The folder `data` of your project is in the flash at once. The usual C functions, for example `fopen("/littlefs/a.txt", "r")`, do not work, only `LittleFS.open` | Copy the folder with a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) |
 | Deep sleep | Outputs switch off. `gpio_hold_en` does not hold them | Can hold them |
-| Resistors of `INPUT_PULLUP` and `INPUT_PULLDOWN` in deep sleep | They stay on | They go off, and then an open pin can wake the board at once. [BOARDS.md](BOARDS.md#a-sketch-for-a-xiao) shows what to write |
+| Resistors of `INPUT_PULLUP` and `INPUT_PULLDOWN` in deep sleep | They stay on | They go off, and then an open pin can wake the board at once. [BOARDS.md](BOARDS.md#deep-sleep) shows what to write |
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
 | Time from the internet | It comes from the clock of your computer and is right at once, also where the network blocks time servers | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
 | UDP | Can send, and gets answers. Nobody can call the board | Both directions |

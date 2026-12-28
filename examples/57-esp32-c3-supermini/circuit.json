@@ -1,0 +1,20 @@
+{
+  "title": "ESP32-C3 SuperMini: kitchen timer",
+  "about": "Every press on the button adds ten seconds. The display counts down, and at the end it beeps.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 120, "props": { "model": "ESP32-C3 SuperMini" } },
+    { "id": "button1", "type": "button", "x": 110, "y": 176, "props": { "color": "green", "name": "10 seconds" } },
+    { "id": "display1", "type": "tm1637", "x": 640, "y": 90, "props": { "color": "red" } },
+    { "id": "buzzer1", "type": "buzzer", "x": 700, "y": 330, "props": { "kind": "passive" } }
+  ],
+  "wires": [
+    { "from": "button1.2b", "to": "board.7", "color": "green" },
+    { "from": "button1.1b", "to": "board.GND", "color": "black", "via": [[310,200],[310,110],[548,110],[548,209]] },
+    { "from": "board.4", "to": "display1.clk", "color": "yellow", "via": [[610,263],[610,130]] },
+    { "from": "board.3", "to": "display1.dio", "color": "blue", "via": [[586,290],[586,158]] },
+    { "from": "board.3V3", "to": "display1.vcc", "color": "red", "via": [[598,236],[598,186]] },
+    { "from": "board.GND", "to": "display1.gnd", "color": "black" },
+    { "from": "board.1", "to": "buzzer1.plus", "color": "orange", "via": [[682,344],[682,476],[740,476]] },
+    { "from": "buzzer1.minus", "to": "board.GND", "color": "black", "via": [[770,494],[548,494],[548,209]] }
+  ]
+}

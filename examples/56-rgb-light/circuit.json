@@ -1,0 +1,8 @@
+{
+  "title": "ESP32-S3-DevKitC-1: RGB light",
+  "about": "The light on the board can show every color. Press the button BOOT for the next one. No wires.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60, "props": { "model": "ESP32-S3-DevKitC-1" } }
+  ],
+  "wires": []
+}

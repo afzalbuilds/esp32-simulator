@@ -1,0 +1,37 @@
+{
+  "title": "ESP32-DevKitC V4: traffic lights",
+  "about": "Press the button: the cars stop, and the people can go. A board with 38 pins.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 320, "y": 40, "props": { "model": "ESP32-DevKitC V4" } },
+    { "id": "button1", "type": "button", "x": 100, "y": 310, "props": { "color": "blue", "name": "I want to go" } },
+    { "id": "r1", "type": "resistor", "x": 650, "y": 112, "props": { "ohms": "220" } },
+    { "id": "red1", "type": "led", "x": 830, "y": 0, "props": { "color": "red" } },
+    { "id": "r2", "type": "resistor", "x": 650, "y": 246, "props": { "ohms": "220" } },
+    { "id": "yellow1", "type": "led", "x": 830, "y": 134, "props": { "color": "yellow" } },
+    { "id": "r3", "type": "resistor", "x": 650, "y": 380, "props": { "ohms": "220" } },
+    { "id": "green1", "type": "led", "x": 830, "y": 268, "props": { "color": "green" } },
+    { "id": "r4", "type": "resistor", "x": 650, "y": 538, "props": { "ohms": "220" } },
+    { "id": "red2", "type": "led", "x": 830, "y": 426, "props": { "color": "red" } },
+    { "id": "r5", "type": "resistor", "x": 650, "y": 672, "props": { "ohms": "220" } },
+    { "id": "green2", "type": "led", "x": 830, "y": 560, "props": { "color": "green" } }
+  ],
+  "wires": [
+    { "from": "button1.1b", "to": "board.27", "color": "blue", "via": [[302,334],[302,372]] },
+    { "from": "button1.2b", "to": "board.GND.1", "color": "black", "via": [[302,374],[302,453]] },
+    { "from": "board.23", "to": "r1.a", "color": "red" },
+    { "from": "r1.b", "to": "red1.anode", "color": "red", "via": [[856,128]] },
+    { "from": "board.22", "to": "r2.a", "color": "yellow", "via": [[632,156],[632,262]] },
+    { "from": "r2.b", "to": "yellow1.anode", "color": "yellow", "via": [[856,262]] },
+    { "from": "board.21", "to": "r3.a", "color": "green", "via": [[612,237],[612,396]] },
+    { "from": "r3.b", "to": "green1.anode", "color": "green", "via": [[856,396]] },
+    { "from": "board.19", "to": "r4.a", "color": "red", "via": [[588,291],[588,554]] },
+    { "from": "r4.b", "to": "red2.anode", "color": "red", "via": [[856,554]] },
+    { "from": "board.18", "to": "r5.a", "color": "green", "via": [[632,318],[632,688]] },
+    { "from": "r5.b", "to": "green2.anode", "color": "green", "via": [[856,688]] },
+    { "from": "red1.cathode", "to": "board.GND.2", "color": "black", "via": [[876,128],[912,128],[912,-24],[594,-24],[594,102]] },
+    { "from": "red1.cathode", "to": "yellow1.cathode", "color": "black", "via": [[876,128],[912,128],[912,262],[876,262]] },
+    { "from": "yellow1.cathode", "to": "green1.cathode", "color": "black", "via": [[876,262],[912,262],[912,396],[876,396]] },
+    { "from": "green1.cathode", "to": "red2.cathode", "color": "black", "via": [[876,416],[912,416],[912,554],[876,554]] },
+    { "from": "red2.cathode", "to": "green2.cathode", "color": "black", "via": [[876,554],[912,554],[912,688],[876,688]] }
+  ]
+}

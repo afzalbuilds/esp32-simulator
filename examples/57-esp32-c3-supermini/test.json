@@ -1,0 +1,25 @@
+{
+  "steps": [
+    { "wait": "Press the button" },
+    { "part": "display1.digits", "is": "0000" },
+    { "part": "board.led", "is": 0 },
+    { "press": "button1.pressed", "for": 100 },
+    { "wait": "10 seconds" },
+    { "pause": 100 },
+    { "press": "button1.pressed", "for": 100 },
+    { "wait": "20 seconds" },
+    { "part": "display1.digits", "is": "0020" },
+    { "part": "display1.colon", "is": true },
+    { "part": "display1.digits", "is": "0018", "within": 3000 },
+    { "restart": true },
+    { "wait": "Press the button" },
+    { "press": "button1.pressed", "for": 100 },
+    { "wait": "10 seconds" },
+    { "part": "buzzer1.on", "is": false },
+    { "wait": "Ready!", "within": 12000 },
+    { "part": "buzzer1.on", "is": true, "within": 1000 },
+    { "part": "board.led", "above": 0.1 },
+    { "part": "buzzer1.on", "is": false, "within": 2500 },
+    { "part": "display1.digits", "is": "0000" }
+  ]
+}
