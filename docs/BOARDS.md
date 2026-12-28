@@ -60,7 +60,7 @@ The wires go with it. An analog sensor gets an analog pin again, a display with 
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Nine examples show the new boards, for example a doorbell, a kitchen timer and a panel with touch buttons. They are 52 to 59 and 67 in the list of examples.
+The board is saved with your project. Ten examples show the new boards, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples.
 
 **In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board.
 
@@ -222,7 +222,7 @@ All XIAO boards have the same names at the same places. The numbers behind them 
 - **Wake up from deep sleep:** D0 to D3 on the C3. D0 to D5 and D8 to D10 on the S3. D0 to D2 on the C6.
 - **The button R** restarts the board. The button **B** is the BOOT button. In a sketch, `BOOT_PIN` is its pin on every board. On the C3 it is the same pin as D9: if D9 is LOW while a real board starts, the board waits for a new program and your sketch does not run.
 - **D3 of the C3:** many pictures call it an analog pin. Espressif says that this input does not work reliably. In the simulator, `analogRead(D3)` gives 0 and a hint.
-- **The Sense** needs `SD.begin(21)` for its memory card. The card uses D8, D9 and D10. Its CS pin is also the light `LED_BUILTIN`, so do not use the light together with the card.
+- **The Sense** needs `SD.begin(21)` for its memory card. The card uses D8, D9 and D10. Its CS pin is also the light `LED_BUILTIN`, so do not use the light together with the card. Its microphone is at GPIO 42 and 41: `I2S.setPinsPdmRx(42, 41)`. Write these numbers in the sketch, because the Arduino IDE does not know the names D11 and D12.
 
 ## The pins of the Arduino Nano ESP32
 
@@ -355,7 +355,8 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 | The light sensor of the Cheap Yellow Display | 300 kΩ in the dark and 5 to 10 kΩ in light, as in its catalog. The catalog does not say how much light, so our numbers with lux are a guess | People who know this board well write that the sensor is not reliable |
 | The speaker of the Cheap Yellow Display | The sound is as strong as it can be, and the first wire makes it alone | The amplifier drives both wires. People write that it sounds bad |
 | Two of the sockets of the Cheap Yellow Display | IO22 is in CN1 and in P3, as people measured it | The diagram of the maker says that this pin of CN1 leads to nothing |
-| Camera and microphone of the Sense | Not there. D11 and D12 belong to the microphone, so they are not there either | |
+| Camera of the Sense | Not there | |
+| Microphone of the Sense | It hears one tone, a clap and a little noise. The sliders above the board say how loud and how high. D11 and D12 belong to it, so you cannot connect anything to them | It hears the room |
 | Contacts for a battery, choice of the antenna on the XIAO ESP32C6 | Not there. `WIFI_ENABLE` and `WIFI_ANT_CONFIG` change nothing | |
 | Zigbee, Thread and Matter on the C6, USB keyboard on the S3 | Not there | |
 | Current for the light of the XIAO ESP32S3 | Calculated with a resistor of 1.5 kΩ, as on the C6. We did not find the real value | |

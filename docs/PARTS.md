@@ -1,6 +1,6 @@
 # The parts
 
-There are 63 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 65 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -16,6 +16,8 @@ The Arduino Nano ESP32 has three lights in one, for red, green and blue: `LED_RE
 
 The Cheap Yellow Display has many parts on the board: a touch display, a slot for a memory card, a light sensor, three lights in one, and a socket for a small speaker. [Its pins](BOARDS.md#the-cheap-yellow-display) are in a table. The button **Turn** turns the board, so that you can read the picture. Example: **Cheap Yellow Display: panel**.
 
+The XIAO ESP32S3 Sense has a microphone and a slot for a memory card on the board. The sliders and the button **Clap** above it are the sound that the microphone hears. Example: **Voice recorder**.
+
 ## Lights and sound
 
 | Part | Pins | Settings | Good to know | Example |
@@ -24,6 +26,7 @@ The Cheap Yellow Display has many parts on the board: a touch display, a slot fo
 | RGB LED | R, −, G, B | | Common minus. Each color needs its own resistor | RGB light |
 | NeoPixel LEDs (WS2812) | GND, 5V, DIN, DOUT | Strip, ring, matrix or one LED | Connect DOUT with the next DIN for a longer chain | LED ring and rotary knob |
 | Buzzer | +, − | Active or passive | You hear it when **Sound** is on. A passive one needs `tone()` | Motion alarm |
+| Amplifier MAX98357A with a speaker | LRC, BCLK, DIN, GAIN, SD, GND, VIN | | I2S. You hear it when **Sound** is on. GAIN and SD can stay without a wire. [More below](#sound-with-i2s) | Melody from a real speaker |
 
 ## Inputs
 
@@ -75,6 +78,7 @@ The Cheap Yellow Display has many parts on the board: a touch display, a slot fo
 | Rain sensor | AO, DO, GND, VCC | Slider: the rain | DO is **LOW when it is wet**, and AO falls. The limit is a setting | Rain and water tank |
 | Water level sensor | S, +, − | Slider: the water | S rises with the water, but not in a straight line. With 3.3 V it ends at about 1.5 V | Rain and water tank |
 | Scale: load cell with HX711 | GND, DT, SCK, VCC | Slider | | Kitchen scale |
+| Microphone INMP441 | SCK, WS, L/R, SD, VDD, GND | Two sliders: how loud, and which tone. Click **Clap** | I2S, only 3.3 V. Connect L/R with GND or with 3V3. [More below](#sound-with-i2s) | Clap switch: microphone |
 | DS3231 clock | VCC, GND, SCL, SDA | | I2C. It keeps the time when the board is off | Digital clock |
 
 ### Boards that look the same
@@ -119,6 +123,35 @@ Start the sketch, then press on the picture with the mouse and move it: this is 
 - **Its position:** `setRotation()` turns the picture. So the display must lie on the table in the same way. If not, the page tells you which position to choose.
 - **Its numbers:** the glass does not know the points of the picture. It measures numbers from about 200 to 3800, and every glass has others. So you must find the numbers of your own display. The example shows how.
 - **With the library TFT_eSPI:** add `#define TFT_MISO 19` and `#define TOUCH_CS 22` to the file [`tft_setup.h`](USE.md#libraries). `tft.calibrateTouch()` finds the numbers, `tft.setTouch()` uses them, and `tft.getTouch()` tells you where the finger is.
+
+### Sound with I2S
+
+A buzzer only beeps. With I2S, the sketch sends the sound itself, as thousands of numbers in a second. An amplifier makes it strong enough for a speaker. A microphone does the opposite: it sends numbers to the sketch.
+
+Both parts need three pins of the board. One gives the clock (BCLK or SCK), one says left or right (LRC or WS), and one has the numbers (DIN or SD). The sketch names them: `I2S.setPins(26, 25, 22)` means clock, left or right, data out. A fourth number is the pin for data in. When a wire is at another pin than the sketch says, the page tells you.
+
+**The amplifier MAX98357A** plays 8000, 16000, 32000, 44100 or 48000 numbers in a second. With another speed, for example 22050, the page warns you: the maker does not promise that it works. Two of its pins change how it plays:
+
+| Wire | What you get |
+|---|---|
+| SD without a wire | Both sides together |
+| SD at GND | It is off |
+| SD at 3V3 | Only the left side |
+| GAIN without a wire | Normal: 9 dB |
+| GAIN at GND | Louder: 12 dB. With a resistor of 100 kΩ in this wire, the loudest: 15 dB |
+| GAIN at VIN | Quieter: 6 dB. With a resistor of 100 kΩ in this wire, the quietest: 3 dB |
+
+**The microphone INMP441** needs 3.3 V, never 5 V.
+
+- L/R says on which side it speaks: at GND on the left one, at 3V3 on the right one. So two microphones can share the other wires.
+- Take 32 bits: `I2S.begin(I2S_MODE_STD, 16000, I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO)`.
+- After the start it gives only zeros for about a quarter of a second, as the real one does.
+
+**The microphone of the XIAO ESP32S3 Sense** is on the board: `I2S.setPinsPdmRx(42, 41)`. The middle of its numbers is not 0. So take the average away before you measure how loud it is.
+
+**A speaker and a microphone together** can share the two wires for the clock and for left or right. Then use one object, and give it four pins: `I2S.setPins(26, 25, 22, 33)`. Both have the same speed and the same number of bits then. For different ones, use two objects, each with its own pins: `I2SClass speaker, mic;`.
+
+**A tutorial with `#include "driver/i2s.h"`** uses the older way. It works here, too. But version 4.0 of the ESP32 package does not have it any more, so take `ESP_I2S.h` for a new sketch.
 
 ## Chips and modules
 

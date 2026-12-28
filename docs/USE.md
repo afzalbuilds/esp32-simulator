@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 67 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 70 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 ## Your own circuit
 
@@ -102,7 +102,7 @@ Move the signal to make the phone go away. The box **Visible for boards** is for
 
 ## Files on the board
 
-The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. You can also add and delete files there. In [real hardware mode](REAL-HARDWARE.md), a board that runs gets such a change when it starts the next time: press **EN**.
+The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. A sound file (`.wav` or `.mp3`) gets a player. You can also add and delete files there. In [real hardware mode](REAL-HARDWARE.md), a board that runs gets such a change when it starts the next time: press **EN**.
 
 The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**. In real hardware mode and on the Arduino Nano ESP32, this button is in the menu **Tools**.
 
@@ -207,6 +207,6 @@ In this mode, the board can also have a port, like a board on a USB cable. Then 
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
 | Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash**. In real hardware mode and on the Arduino Nano ESP32: **Tools**, then **Erase flash** |
 | Get more room for a big sketch, only in real hardware mode | Click the board, then **Tools**, and choose a **Partition Scheme** |
-| Switch off the buzzer | Switch off **Sound** |
+| Hear the buzzer and the speaker, or not | Switch **Sound** on or off |
 
 A sketch runs as a normal program on your computer. **Run only sketches that you trust.** And try your project on a real board at the end: [the differences](LIMITS.md#different-from-a-real-board).

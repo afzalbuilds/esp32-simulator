@@ -12,7 +12,8 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Boards | Thirteen boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
-| Parts | 63 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
+| Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
+| Parts | 65 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
@@ -25,12 +26,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 67 examples for these things.
+There are 70 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 67 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 70 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -74,7 +75,8 @@ Many other libraries work too, because they use the usual functions of Arduino. 
 
 - **A library that writes directly into the chip**, if it has no other way.
 - **A library with its own radio program**, for example NimBLE-Arduino. Use the Bluetooth library that comes with the ESP32.
-- **A library that uses parts of the chip that are missing here**, for example the camera or I2S sound.
+- **A library that uses parts of the chip that are missing here**, for example the camera.
+- **A library for MP3 files or internet radio:** nobody tried one yet.
 
 You then see an error of the compiler, not a sketch that does strange things.
 
@@ -82,7 +84,8 @@ You then see an error of the compiler, not a sketch that does strange things.
 
 - **MicroPython.** The simulator only runs Arduino sketches in C++
 - **Boards that are not in [the list](BOARDS.md)**, for example Arduino Uno or ESP32-S2
-- Camera, I2S sound, Ethernet, a USB keyboard or mouse, Matter, Zigbee
+- Camera, Ethernet, a USB keyboard or mouse, Matter, Zigbee
+- Some kinds of sound: MP3 files with `playMP3()` (they work in [real hardware mode](REAL-HARDWARE.md)), more than two sides (TDM), another chip that gives the clock (`I2S_ROLE_SLAVE`), raw PDM data, and sound at the two analog outputs of the first ESP32. The simulator tells you so
 - Updates over Wi-Fi (`ArduinoOTA`, `Update`). The rest of such a sketch works. In [real hardware mode](REAL-HARDWARE.md), `Update` works too
 - Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It was tested only on a Mac with an Apple chip. With Docker it is not possible
 - Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Updates from Arduino Cloud over Wi-Fi are [not tested yet](UPLOAD.md#and-arduino-cloud)
@@ -123,6 +126,9 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Touch display | One finger, always with the same force, and no jumping numbers. The chip of the glass does not measure its temperature and voltage. There is no slot for a memory card. In real hardware mode, T_IRQ does not go LOW for a moment during each measurement | The numbers jump a little, and every glass has others. Calibrate it, as the example or your library shows |
 | Light sensor of the Cheap Yellow Display | 300 kΩ in the dark, 5 to 10 kΩ in light, as in its catalog. How much light that is, we had to guess. The slider begins at the middle again when you open the project | Every board is different. Print the numbers first, then choose your limit |
 | Speaker of the Cheap Yellow Display | You hear what a passive buzzer would play. The sound is not weaker or worse through the amplifier | It is quiet, and it does not sound good |
+| Speaker at an amplifier (I2S) | It comes out of your computer, about 0.2 seconds later | A small speaker has nearly no low tones, and it sounds worse |
+| Microphones | They hear one tone with the slider, a clap, and a little noise of their own. They do not hear your voice. How big the numbers are comes from the data sheets of the parts | They hear the whole room, with many tones at the same time |
+| The functions for sound | Real firmware with Espressif's drivers ran on the emulated chips, and answered the same: errors, times, sizes, ports, clocks. What goes to the left and to the right side follows Espressif's documents: the [guide for I2S](https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32/api-reference/peripherals/i2s.html), and the technical reference manuals of the ESP32 (chapter 22) and of the ESP32-C3 (chapter 29) | Nobody has measured it here with a real board |
 | Vibration sensor | It always sends the same pulses, 1 to 11 milliseconds long. Nobody measured them at a real one | Every knock looks different |
 | Buttons, switches, the tilt switch and the door sensor | They open and close cleanly | They jump between open and closed for some milliseconds (they "bounce") |
 | Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |
