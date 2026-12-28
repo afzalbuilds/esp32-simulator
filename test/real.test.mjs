@@ -236,6 +236,10 @@ test('files in the flash memory: too many, and names that Windows does not know'
   await w.now.sync();
   assert.match(w.hints[1], /has a file with the name "\/08:15\.csv"/); assert.ok(existsSync(w.at('a.txt')));
   assert.equal(await w.start(), false, 'and its flash memory stays as it is');
+  assert.ok(new Map(w.memory()).has('/08:15.csv'));
+  w.sketch(m => { m.set('/0815.csv', m.get('/08:15.csv')); m.delete('/08:15.csv'); });   // many sketches write into a file for the moment, and rename it
+  await w.now.sync();
+  assert.equal(text(w.at('0815.csv')), 'data', 'the files come as soon as the name is gone'); assert.ok(!existsSync(w.at('a.txt'))); assert.ok(existsSync(w.at('12:30.txt')));
 });
 test('files in the flash memory: with another Partition Scheme nobody loses a file', async () => {
   const b = flashBoard('scheme');
