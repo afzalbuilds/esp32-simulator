@@ -1,6 +1,6 @@
-import { text } from './shared.mjs';
+import { SENSORS, text } from './shared.mjs';
 export default {
-  type: 'pir', label: 'Motion sensor (PIR)', group: 'Sensors', size: [150, 162],
+  type: 'pir', label: 'Motion sensor (PIR)', group: SENSORS.move, size: [150, 162],
   pins: { vcc: { x: 33, y: 156, side: 'bottom', label: 'VCC' }, out: { x: 75, y: 156, side: 'bottom', label: 'OUT' }, gnd: { x: 117, y: 156, side: 'bottom', label: 'GND' } },
   props: { hold: { label: 'Seconds on after motion', value: 5 } },
   input: { motion: false },

@@ -1,10 +1,10 @@
-import { moveSlider, pads, pcb, power, round, row, set, slider, text, weak } from './shared.mjs';
+import { moveSlider, pads, pcb, power, round, row, SENSORS, set, slider, text, weak } from './shared.mjs';
 import { lux } from './sensors.mjs';
 // Sensors on the I2C bus. Each one is a list of numbered memory places ("registers"). The sketch writes the number first, and then reads.
 const pins = row({ vcc: 'VCC', gnd: 'GND', scl: 'SCL', sda: 'SDA' }, 'left', 8, 36, 28);
 const address = (...options) => ({ label: 'Address', options, value: options[0] });
 const bus = (c, ohms) => { c.resistor('vcc', 'gnd', ohms); c.resistor('sda', 'vcc', 10000); c.resistor('scl', 'vcc', 10000); };
-const common = { group: 'Sensors', pins, measure: () => ({}), after: (c, p) => power(c, p, 2.7), view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 2.7, 'The sensor needs 3.3 V.') }) };
+const common = { group: SENSORS.more, pins, measure: () => ({}), after: (c, p) => power(c, p, 2.7), view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 2.7, 'The sensor needs 3.3 V.') }) };
 /** A chip with registers. get(p, n, i) reads one, i counts from 0 in one reading. put(p, n, value) writes one. */
 const registers = (get, put) => ({
   address: p => Number(p.props.address),
@@ -21,7 +21,7 @@ const measure = p => {
   p.mem.raw = [pa >> 12, pa >> 4, pa << 4, t >> 12, t >> 4, t << 4, h >> 8, h];
 };
 export const bme280 = {
-  ...common, type: 'bme280', label: 'BME280 weather sensor (I2C)', size: [310, 180],
+  ...common, type: 'bme280', label: 'BME280 weather sensor (I2C)', group: SENSORS.air, size: [310, 180],
   props: { address: address('0x76', '0x77'), chip: { label: 'Chip', options: ['BME280', 'BMP280'], value: 'BME280' } }, input: { celsius: 22, humidity: 48, pressure: 1013 },
   solve: c => bus(c, 5000),
   i2c: registers((p, n, i) => {
@@ -53,7 +53,7 @@ export const bh1750 = {
 /** Gravity gives 1 g. Its direction depends on how the board lies. The gyroscope shows how fast that changes. */
 const rad = Math.PI / 180;
 export const mpu6050 = {
-  ...common, type: 'mpu6050', label: 'MPU-6050 motion sensor (I2C)', size: [310, 180], props: { address: address('0x68', '0x69') }, input: { pitch: 0, roll: 0 },
+  ...common, type: 'mpu6050', label: 'MPU-6050 motion sensor (I2C)', group: SENSORS.move, size: [310, 180], props: { address: address('0x68', '0x69') }, input: { pitch: 0, roll: 0 },
   solve: c => bus(c, 900),
   i2c: registers((p, n, i) => {
     const m = p.mem.reg ||= { 0x6B: 0x40 };
@@ -77,7 +77,7 @@ export const mpu6050 = {
 /** A clock with its own battery: it goes on while the board has no power. p.kept stays when everything else is forgotten. */
 const bcd = v => Math.floor(v / 10) << 4 | v % 10, from = b => (b >> 4) * 10 + (b & 15);
 export const ds3231 = {
-  ...common, type: 'ds3231', label: 'DS3231 clock (I2C)', group: 'Sensors', size: [250, 150], props: { address: address('0x68') },
+  ...common, type: 'ds3231', label: 'DS3231 clock (I2C)', size: [250, 150], props: { address: address('0x68') },
   solve: c => bus(c, 10000),
   after: (c, p) => power(c, p, 2.3),
   i2c: registers((p, n) => {

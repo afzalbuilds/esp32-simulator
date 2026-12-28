@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "wait": "Do not touch the box" },
+    { "never": "Somebody", "for": 1200 },
+    { "part": "led1.light", "is": 0 },
+    { "press": "shake1.shaken", "for": 600 },
+    { "wait": "Somebody touches the box: " },
+    { "set": "tilt1.angle", "to": 90 },
+    { "wait": "The box fell over" },
+    { "part": "led1.light", "above": 0.3, "within": 1000 },
+    { "never": "Somebody", "for": 1200 },
+    { "set": "tilt1.angle", "to": 10 },
+    { "wait": "The box stands again" },
+    { "part": "led1.light", "is": 0, "within": 1000 }
+  ]
+}

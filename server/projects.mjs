@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { cp, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { boardOf, boards, factsOf, gpioOf, named, usual } from '../parts/boards/index.mjs';
+import { range } from '../parts/boards/chips.mjs';
 import { schemesOf } from '../parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { root } from './build.mjs';
@@ -128,7 +129,11 @@ export function inspect(json) {
   c.solve(); logic.volts(c);
   warnings.push(...c.solve().faults);
   const wired = new Set(c.wires.flatMap(w => [w.from.split('.')[0], w.to.split('.')[0]])), at = k => [...c.node].filter(([, n]) => n === k).map(([end]) => end);
-  for (const p of c.parts) if (p !== c.board) { if (!wired.has(p.id)) warnings.push(`${p.id} (${p.type}) has no wires.`); else if (p.view.off) warnings.push(`${p.id} (${p.type}) has no power. Check its wires to a power pin and to GND.`); else if (p.view.warn) warnings.push(`${p.id} (${p.type}): ${p.view.warn}`); }
+  // A pin can feed a small sensor, only while the sketch measures. Then the question is if it works while this pin is HIGH.
+  const fed = new Circuit(circuit);
+  for (const p of fed.parts) for (const n of fed.gpioAt.get(fed.node.get(`${p.id}.vcc`)) || []) if (!range(fed.model.chip.readOnly).includes(n)) fed.setPin(n, { mode: 3, output: 1 });
+  fed.solve();
+  for (const p of c.parts) if (p !== c.board) { if (!wired.has(p.id)) warnings.push(`${p.id} (${p.type}) has no wires.`); else if (p.view.off && fed.byId.get(p.id).view.off) warnings.push(`${p.id} (${p.type}) has no power. Check its wires to a power pin and to GND.`); else if (p.view.warn) warnings.push(`${p.id} (${p.type}): ${p.view.warn}`); }
   for (const [pin, { hidden, label }] of Object.entries(pinsOf(c.board))) {
     const gpio = gpioOf(pin, c.model), name = c.model.numbered || label !== pin ? pin : `${pin} (GPIO ${gpio})`;
     if (gpio === null || (hidden && !c.model.numbered)) continue;
@@ -216,6 +221,10 @@ export const notes = {
   button: '1a and 1b are one side, 2a and 2b the other one. Between a GPIO with INPUT_PULLUP and GND it reads LOW while it is pressed.', 'slide-switch': 'com is connected with a, and with b when it is on.', joystick: 'vrx and vry are analog, sw is LOW while it is pressed (INPUT_PULLUP).', touch: 'For touchRead(): a low number when it is touched. On an ESP32-S3 it is the other way around: a high one.',
   ds18b20: 'dq needs a resistor of 4.7 kΩ to vcc.', ldr: divider, ntc: divider, soil: 'out is analog. Wet soil gives a LOWER voltage.', pir: 'It needs 5 V (pin VIN, 5V or VBUS).', hcsr04: 'The 5 V type gives 5 V at echo, too much for the ESP32. Choose the type HC-SR04P with 3V3.',
   'light-sensor': 'ao is analog, and HIGHER when it is darker (not a straight line). do is digital: HIGH when the light is below the setting "limit", else LOW.', gas: 'It needs 5 V (pin VIN, 5V or VBUS). ao is analog, and higher with more gas. do is digital: LOW when the gas is above the setting "limit", else HIGH with 5 V, too much for a GPIO: use a voltage divider.',
+  reed: 'Two wires, any order. The contact is closed while the door is closed. Between a GPIO with INPUT_PULLUP and GND, the open door reads HIGH.', tilt: 'Two legs, any order. The contact is closed while it stands upright, and open from about 45 degrees on. Between a GPIO with INPUT_PULLUP and GND, upright reads LOW.',
+  vibration: 'do is LOW at rest, and gives short HIGH pulses (1 to 11 ms) while something shakes it. Count them with an interrupt (RISING), or use pulseIn(pin, HIGH).', obstacle: 'out is LOW when something is nearer than the setting "reach", else HIGH.', line: 's is HIGH over a black line, and LOW over a white floor.',
+  hall: 's is analog: half of the supply without a magnet, higher with a south pole, lower with a north pole. Use 3V3: with 5 V, s can be too much for a GPIO.', flame: 'do is LOW when the fire is above the setting "limit", else HIGH. ao is analog, and LOWER with more fire.', rain: 'do is LOW when it is wetter than the setting "limit", else HIGH. ao is analog, and LOWER with more rain. It can get its power from a GPIO, only for a measurement.',
+  'water-level': 's is analog, and higher with more water, but not a straight line. With 3.3 V, the end is at about 1.5 V. It can get its power from a GPIO, only for a measurement.',
   relay: 'It needs 5 V (pin VIN, 5V or VBUS). com is connected with nc, and with no when the relay is on.', fan: 'Too much for a GPIO. Use a relay or a transistor.', pump: 'Too much for a GPIO. Use a relay or a transistor.', servo: 'It needs 5 V (pin VIN, 5V or VBUS).', 'step-driver': 'vmot needs its own supply of 8 V or more.', transistor: 'The base needs a resistor of about 1 kΩ. A motor also needs a diode.', supply: 'Connect its minus with GND of the board.',
   oled: 'Look at it with read_board and "pictures". Steps: lit counts the points that are on, pixel reads one point.', tft: 'Connect led with 3V3, or it stays dark. Look at it with read_board and "pictures". Steps: pixel reads the color of one point.', lcd: 'It needs 5 V (pin VIN, 5V or VBUS). Its text is the value "text".', 'lcd-wires': 'It needs 5 V (pin VIN, 5V or VBUS). Connect rw with GND. Its text is the value "text".',
   'seven-segment': 'Each segment needs a resistor.', max7219: 'It needs 5 V (pin VIN, 5V or VBUS).', '74hc595': 'oe needs GND, mr needs 3V3.', '74hc165': 'ce needs GND.', rfid: 'Only 3.3 V.'

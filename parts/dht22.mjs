@@ -1,7 +1,7 @@
-import { moveSlider, set, slider, text } from './shared.mjs';
+import { moveSlider, SENSORS, set, slider, text } from './shared.mjs';
 /** The older DHT11 is blue, measures from 0 to 50 degrees, and gives whole numbers. */
 const dht = old => ({
-  type: old ? 'dht11' : 'dht22', label: `${old ? 'DHT11' : 'DHT22'} temperature and humidity`, group: 'Sensors', size: [190, 172],
+  type: old ? 'dht11' : 'dht22', label: `${old ? 'DHT11' : 'DHT22'} temperature and humidity`, group: SENSORS.air, size: [190, 172],
   pins: { vcc: { x: 60, y: 166, side: 'bottom', label: '+' }, data: { x: 95, y: 166, side: 'bottom', label: 'OUT' }, gnd: { x: 130, y: 166, side: 'bottom', label: '−' } },
   props: {},
   input: { celsius: 24, humidity: 45 },

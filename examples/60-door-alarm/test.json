@@ -1,0 +1,15 @@
+{
+  "steps": [
+    { "wait": "Open the door" },
+    { "part": "door1.open", "is": false },
+    { "set": "door1.open", "to": true },
+    { "wait": "The door is open" },
+    { "part": "buzzer1.on", "is": false },
+    { "part": "buzzer1.on", "is": true, "within": 7000 },
+    { "set": "door1.open", "to": false },
+    { "wait": "The door is closed" },
+    { "part": "buzzer1.on", "is": false, "within": 1000 },
+    { "cut": "door1.a" },
+    { "wait": "The door is open" }
+  ]
+}

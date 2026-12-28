@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "wait": "Watching for fire" },
+    { "set": "flame1.value", "to": 40 },
+    { "never": "FIRE", "for": 1200 },
+    { "set": "flame1.value", "to": 90 },
+    { "wait": "FIRE! AO is " },
+    { "part": "buzzer1.on", "is": true, "within": 1000 },
+    { "set": "flame1.value", "to": 0 },
+    { "wait": "The fire is out. AO is 409", "real": { "wait": "The fire is out. AO is " } },
+    { "part": "buzzer1.on", "is": false, "within": 1000 }
+  ]
+}

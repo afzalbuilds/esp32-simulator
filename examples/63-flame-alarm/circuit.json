@@ -1,0 +1,17 @@
+{
+  "title": "Flame alarm",
+  "about": "Move the slider: the fire grows. When the sensor sees it for half a second, the buzzer sounds.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 360, "y": 60 },
+    { "id": "flame1", "type": "flame", "x": 60, "y": 60 },
+    { "id": "buzzer1", "type": "buzzer", "x": 690, "y": 110, "props": { "kind": "active" } }
+  ],
+  "wires": [
+    { "from": "flame1.vcc", "to": "board.3V3", "color": "red", "via": [[232,560],[628,560],[628,500]] },
+    { "from": "flame1.gnd", "to": "board.GND.1", "color": "black", "via": [[192,473]] },
+    { "from": "flame1.do", "to": "board.D27", "color": "green", "via": [[152,365]] },
+    { "from": "flame1.ao", "to": "board.D34", "color": "yellow", "via": [[112,254],[342,254],[342,203]] },
+    { "from": "board.D19", "to": "buzzer1.plus", "color": "orange", "via": [[730,257]] },
+    { "from": "buzzer1.minus", "to": "board.GND.2", "color": "black", "via": [[760,473]] }
+  ]
+}

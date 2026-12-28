@@ -1,7 +1,7 @@
-import { moveSlider, set, slider, text } from './shared.mjs';
+import { moveSlider, SENSORS, set, slider, text } from './shared.mjs';
 // Capacitive soil sensor: about 2.6 V in dry air and 1.1 V in water, so a wet plant gives a LOW number.
 export default {
-  type: 'soil', label: 'Soil moisture sensor', group: 'Sensors', size: [210, 176], analog: ['out'],
+  type: 'soil', label: 'Soil moisture sensor', group: SENSORS.more, size: [210, 176], analog: ['out'],
   pins: { gnd: { x: 60, y: 6, side: 'top', label: 'GND' }, vcc: { x: 105, y: 6, side: 'top', label: 'VCC' }, out: { x: 150, y: 6, side: 'top', label: 'AOUT' } },
   props: { dry: { label: 'Volts when dry', value: 2.6 }, wet: { label: 'Volts when wet', value: 1.1 } },
   input: { moisture: 30 },

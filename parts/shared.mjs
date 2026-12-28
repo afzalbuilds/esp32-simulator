@@ -1,4 +1,6 @@
 // Small helpers for drawing parts. Everything returns SVG text.
+/** There are many sensors, so the list of parts has three groups for them. */
+export const SENSORS = { air: 'Sensors: temperature and air', move: 'Sensors: movement and distance', more: 'Sensors: light, water and more' };
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const text = (x, y, s, o = {}) => `<text x="${x}" y="${y}" class="${o.class || 'part-text'}" text-anchor="${o.anchor || 'middle'}"${o.id ? ` data-id="${o.id}"` : ''}>${esc(s)}</text>`;
 

@@ -1,0 +1,27 @@
+{
+  "steps": [
+    { "wait": "Straight on" },
+    { "part": "motor1.speed", "above": 60, "within": 1500 },
+    { "part": "motor2.speed", "above": 60, "within": 1500 },
+    { "set": "left1.black", "to": true },
+    { "wait": "Turn left" },
+    { "part": "motor1.speed", "below": 40, "within": 1500 },
+    { "part": "motor2.speed", "above": 60 },
+    { "set": "left1.black", "to": false },
+    { "wait": "Straight on" },
+    { "set": "right1.black", "to": true },
+    { "wait": "Turn right" },
+    { "part": "motor2.speed", "below": 40, "within": 1500 },
+    { "set": "left1.black", "to": true },
+    { "wait": "Stop: black on both sides" },
+    { "set": "left1.black", "to": false },
+    { "set": "right1.black", "to": false },
+    { "wait": "Straight on" },
+    { "set": "front1.distance", "to": 10 },
+    { "wait": "Stop: something is in front" },
+    { "part": "motor1.speed", "is": 0, "within": 1500 },
+    { "part": "motor2.speed", "is": 0, "within": 1500 },
+    { "set": "front1.distance", "to": 50 },
+    { "wait": "Straight on" }
+  ]
+}

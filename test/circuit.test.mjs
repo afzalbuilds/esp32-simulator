@@ -99,3 +99,40 @@ test('the scale HX711: a pulse that a busy computer made longer is no sleep', ()
   measured(); pulse(100000); assert.equal(p.mem.out.dt, 1, 'power_down() and power_up(): it measures again'); measured(); assert.equal(grams(), 500);
   api.exact = true; measured(); pulse(70); assert.equal(p.mem.out.dt, 1, 'the time of a chip is exact: 60 microseconds are enough'); measured(); assert.equal(grams(), 500);
 });
+
+/** One sensor with power, its outputs at the pins 34 (volts) and 27 (level). */
+const sensor = (type, input = {}, { props, plus = 'board.3V3', mode = INPUT, swapped = false } = {}) => {
+  const pins = parts[type].pins, [vcc, gnd] = swapped ? ['gnd', 'vcc'] : ['vcc', 'gnd'], out = ['do', 'out', 's'].find(k => pins[k]), ao = ['ao', 's'].find(k => pins[k]);
+  const wires = pins.vcc ? [w(`s.${vcc}`, plus), w(`s.${gnd}`, 'board.GND.1'), w(`s.${out}`, 'board.D27'), ...(ao ? [w(`s.${ao}`, 'board.D34')] : [])] : [w('s.a', 'board.D27'), w('s.b', 'board.GND.1')];
+  const c = new Circuit({ parts: [{ id: 's', type, input, props }], wires });
+  c.setPin(27, { mode }); c.setPin(34, { mode: INPUT }); if (plus === 'board.D25') c.setPin(25, { mode: OUTPUT, output: 1 });
+  const { pins: at, faults } = c.solve();
+  return { level: at[27].level, mv: at[34].mv, faults: faults.join(), ...c.byId.get('s').view };
+};
+test('the contacts of the kits: door sensor and tilt switch', () => {
+  assert.equal(sensor('reed', {}, { mode: PULLUP }).level, 0, 'the door is closed, the magnet is near'); assert.equal(sensor('reed', { open: true }, { mode: PULLUP }).level, 1);
+  assert.equal(sensor('reed', { open: true }).level, 2, 'without INPUT_PULLUP nothing holds the pin');
+  assert.deepEqual([0, 45, 50, 90, 180].map(angle => sensor('tilt', { angle }, { mode: PULLUP }).level), [0, 0, 1, 1, 1]);
+});
+test('the boards with the chip LM393: LOW means yes, and the limit is a setting', () => {
+  assert.deepEqual([0, 50, 51, 100].map(value => sensor('flame', { value }).level), [1, 1, 0, 0]); assert.equal(sensor('flame', { value: 30 }, { props: { limit: 20 } }).level, 0);
+  near(sensor('flame').mv, 3300, 5, 'no fire'); near(sensor('flame', { value: 50 }).mv, 3300 * 0.52, 10, 'half'); near(sensor('flame', { value: 100 }).mv, 132, 5, 'fire');
+  assert.deepEqual([0, 50, 51].map(value => sensor('rain', { value }).level), [1, 1, 0]); near(sensor('rain').mv, 3300, 5, 'dry'); near(sensor('rain', { value: 50 }).mv, 1650, 10, 'wet'); near(sensor('rain', { value: 100 }).mv, 1100, 10, 'very wet');
+  assert.deepEqual([50, 16, 15, 2].map(distance => sensor('obstacle', { distance }).level), [1, 1, 0, 0]); assert.equal(sensor('obstacle', { distance: 40 }, { props: { reach: 100 } }).level, 1, 'the real one reaches 30 cm');
+  assert.deepEqual([false, true].map(black => sensor('line', { black }).level), [0, 1]); assert.equal(sensor('vibration').level, 0, 'at rest');
+});
+test('the boards of the kits with 5 V, without enough volts, swapped, and with the power from a pin', () => {
+  for (const type of ['flame', 'rain', 'vibration', 'obstacle', 'line']) {
+    assert.equal(sensor(type, {}, { plus: 'board.VIN' }).faults, '', `${type}: 10 kΩ to 5 V do not hurt the pin`);
+    assert.match(sensor(type, {}, { swapped: true }).warn, /swapped/, type); assert.equal(sensor(type, {}, { swapped: true }).off, true);
+  }
+  assert.equal(sensor('rain', { value: 100 }, { plus: 'board.D25' }).level, 0, 'a pin can feed the rain sensor'); assert.match(sensor('obstacle', {}, { plus: 'board.D25' }).warn, /too little voltage/, 'but not the light of the obstacle sensor');
+});
+test('49E and water level sensor: the volts at S', () => {
+  const magnet = (field, plus) => sensor('hall', { field }, { plus }).mv;
+  near(magnet(0), 1650, 3, 'no magnet'); near(magnet(500), 1650 + 500 * 1.6 * 0.66, 3, 'south pole'); near(magnet(-500), 1650 - 500 * 1.6 * 0.66, 3, 'north pole');
+  near(magnet(1000), 2500, 3, 'it ends 0.8 V before VCC'); near(magnet(-1000), 800, 3, 'and before GND'); near(magnet(500, 'board.VIN'), 3300, 60, 'with 5 V');
+  assert.match(sensor('hall', { field: 1000 }, { plus: 'board.VIN' }).faults, /4\.\d V/, 'with 5 V, a strong magnet gives too much for the pin');
+  const water = (level, plus) => sensor('water-level', { level }, { plus }).mv;
+  assert.equal(water(0), 0); near(water(50), 2600 * 20100 / 48200, 10, 'half'); near(water(100), 2600 * 20100 / 34200, 10, 'full'); assert.ok(water(100, 'board.D25') < water(100) - 150, 'a pin as supply loses some volts under this load');
+});

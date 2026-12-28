@@ -1,6 +1,6 @@
 # The parts
 
-There are 53 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 62 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -37,22 +37,52 @@ The Arduino Nano ESP32 has three lights in one, for red, green and blue: `LED_RE
 
 ## Sensors
 
+### Temperature and air
+
 | Part | Pins | With the mouse | Good to know | Example |
 |---|---|---|---|---|
 | DHT22, DHT11 | +, OUT, − | Two sliders | The DHT11 measures only whole degrees | Temperature and humidity |
 | DS18B20 | GND, DATA, VCC | Slider | DATA needs a resistor of 4.7 kΩ to VCC, or it warns you. Several sensors can share one pin | Two kinds of thermometers |
 | Thermistor 10 kΩ (NTC) | two ends | Slider | Build a voltage divider with a resistor | Two kinds of thermometers |
 | BME280, BMP280 | VCC, GND, SCL, SDA | Three sliders | I2C, address 0x76 or 0x77. The BMP280 has no humidity | Weather station |
-| BH1750 light sensor | VCC, GND, SCL, SDA | Slider | I2C, address 0x23 or 0x5C | Weather station |
-| MPU-6050 motion sensor | VCC, GND, SCL, SDA | Two sliders tip it | I2C, address 0x68 or 0x69 | Which way is up? |
-| DS3231 clock | VCC, GND, SCL, SDA | | I2C. It keeps the time when the board is off | Digital clock |
+| Gas and smoke sensor MQ-2 | VCC, GND, DO, AO | Slider | Needs 5 V. DO is LOW when there is gas | Gas alarm |
+
+### Movement and distance
+
+| Part | Pins | With the mouse | Good to know | Example |
+|---|---|---|---|---|
 | Distance sensor HC-SR04 | VCC, TRIG, ECHO, GND | Slider | The 5 V type gives 5 V at ECHO: too much for the ESP32, and it warns you. The type HC-SR04P works with 3.3 V | Parking sensor |
 | Motion sensor (PIR) | VCC, OUT, GND | Click **Move** | Needs 5 V | Motion alarm |
-| Soil moisture sensor | GND, VCC, AOUT | Slider | **Wet soil gives a low value**, as with the real capacitive sensor | Watering a plant |
-| Light resistor (LDR) | two ends | Slider | Build a voltage divider with a resistor | Street light |
+| Obstacle sensor (infrared, FC-51) | OUT, GND, VCC | Slider: how near something is | OUT is **LOW when something is near**. How far it sees is a setting. On the real board it is the small screw | Line robot |
+| Line sensor (TCRT5000) | G, V+, S | Click it: the black line moves | S is **HIGH on a black line**, and LOW on a white floor | Line robot |
+| Door sensor (reed switch MC-38) | two wires | Click it: the door opens | Use `INPUT_PULLUP`: door closed is LOW, door open is HIGH | Door alarm |
+| Magnet sensor (hall, 49E) | −, +, S | Slider: the magnet | S is analog. Without a magnet it has half of the supply. A south pole makes it higher, a north pole lower | Magnet |
+| Tilt switch (SW-520D) | two legs | Slider: the angle | Use `INPUT_PULLUP`: upright is LOW, on its side is HIGH | Do not touch |
+| Vibration sensor (SW-420) | DO, GND, VCC | Hold **Shake** | DO is LOW at rest, and gives very short HIGH pulses. Count them with an interrupt | Do not touch |
+| MPU-6050 motion sensor | VCC, GND, SCL, SDA | Two sliders tip it | I2C, address 0x68 or 0x69 | Which way is up? |
+
+### Light, water and more
+
+| Part | Pins | With the mouse | Good to know | Example |
+|---|---|---|---|---|
 | Light sensor board | VCC, GND, DO, AO | Slider | DO is HIGH when it is dark. The limit is a setting | Gas alarm |
-| Gas and smoke sensor MQ-2 | VCC, GND, DO, AO | Slider | Needs 5 V. DO is LOW when there is gas | Gas alarm |
+| Light resistor (LDR) | two ends | Slider | Build a voltage divider with a resistor | Street light |
+| BH1750 light sensor | VCC, GND, SCL, SDA | Slider | I2C, address 0x23 or 0x5C | Weather station |
+| Flame sensor | AO, DO, GND, VCC | Slider: the fire | DO is **LOW when there is fire**, and AO falls. The limit is a setting | Flame alarm |
+| Soil moisture sensor | GND, VCC, AOUT | Slider | **Wet soil gives a low value**, as with the real capacitive sensor | Watering a plant |
+| Rain sensor | AO, DO, GND, VCC | Slider: the rain | DO is **LOW when it is wet**, and AO falls. The limit is a setting | Rain and water tank |
+| Water level sensor | S, +, − | Slider: the water | S rises with the water, but not in a straight line. With 3.3 V it ends at about 1.5 V | Rain and water tank |
 | Scale: load cell with HX711 | GND, DT, SCK, VCC | Slider | | Kitchen scale |
+| DS3231 clock | VCC, GND, SCL, SDA | | I2C. It keeps the time when the board is off | Digital clock |
+
+### Boards that look the same
+
+Many companies make the small sensor boards of the kits, and they are not all the same:
+
+- **The pins can be in another order.** Read the names on your board, not the order of the wires in a picture.
+- **DO can say the opposite.** The flame, rain, obstacle and gas sensor here say LOW for yes, as most boards do. Others say HIGH, for example the flame sensor with the name KY-026. Try it once: `Serial.println(digitalRead(27));`
+- **The limit of DO is a small blue screw.** Turn it slowly until the lamp on the board changes. In the simulator it is the setting **Limit in %**.
+- **Water and current together destroy the copper** of a rain or water level sensor. Give it power only while you measure, as the example **Rain and water tank** does.
 
 ## Outputs and motors
 

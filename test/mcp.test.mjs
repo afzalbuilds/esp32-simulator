@@ -328,6 +328,8 @@ test('all parts are described, and the check finds nothing wrong in the examples
   assert.deepEqual(Object.keys(notes).filter(type => !parts[type]), []);
   for (const type of Object.keys(parts)) { const d = await describe(type); assert.ok(d.pins.length && d.example, `${type} has no example`); for (const [k, i] of Object.entries(d.inputs || {})) assert.ok(i.do, `nobody knows how to use ${type}.${k}`); }
   for (const name of readdirSync(join(root, 'examples')).filter(n => /^\d/.test(n))) { const { problems, warnings } = inspect(JSON.parse(readFileSync(join(root, 'examples', name, 'circuit.json'), 'utf8'))); assert.deepEqual([...problems, ...warnings], [], name); }
+  const fed = (type, pin) => inspect({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 's', type, x: 400, y: 0 }], wires: [{ from: 's.vcc', to: `board.${pin}` }, { from: 's.gnd', to: 'board.GND.1' }] }).warnings;
+  assert.deepEqual(fed('rain', 'D25'), [], 'a pin can feed a small sensor'); assert.match(fed('rain', 'D34').join(), /no power/, 'this pin can only read'); assert.match(fed('gas', 'D25').join(), /no power/, 'the heater of this one needs too much');
   for (const [name, t] of Object.entries(tools)) assert.deepEqual(wrong(t.input, Object.fromEntries((t.input.required || []).map(k => [k, t.input.properties[k].type === 'array' ? [{}] : 'x']))), [], name);
 });
 

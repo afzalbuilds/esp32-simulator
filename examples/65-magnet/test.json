@@ -1,0 +1,14 @@
+{
+  "steps": [
+    { "wait": "Without a magnet: 16" },
+    { "wait": "No magnet" },
+    { "part": "led1.light", "below": 0.3 },
+    { "set": "hall1.field", "to": 600 },
+    { "wait": "South pole, 600 gauss", "real": { "wait": "South pole, " } },
+    { "part": "led1.light", "above": 0.5, "within": 1000 },
+    { "set": "hall1.field", "to": -300 },
+    { "wait": "North pole, 300 gauss", "real": { "wait": "North pole, " } },
+    { "set": "hall1.field", "to": 0 },
+    { "wait": "No magnet" }
+  ]
+}

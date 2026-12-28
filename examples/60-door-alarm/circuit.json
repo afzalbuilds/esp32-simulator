@@ -1,0 +1,15 @@
+{
+  "title": "Door alarm",
+  "about": "Click the magnet: the door opens. After five seconds the buzzer beeps until the door is closed again.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 360, "y": 60 },
+    { "id": "door1", "type": "reed", "x": 30, "y": 130 },
+    { "id": "buzzer1", "type": "buzzer", "x": 690, "y": 110, "props": { "kind": "active" } }
+  ],
+  "wires": [
+    { "from": "door1.a", "to": "board.D27", "color": "yellow", "via": [[66,365]] },
+    { "from": "door1.b", "to": "board.GND.1", "color": "black", "via": [[106,473]] },
+    { "from": "board.D19", "to": "buzzer1.plus", "color": "orange", "via": [[730,257]] },
+    { "from": "buzzer1.minus", "to": "board.GND.2", "color": "black", "via": [[760,473]] }
+  ]
+}

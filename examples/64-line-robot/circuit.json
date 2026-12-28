@@ -1,0 +1,38 @@
+{
+  "title": "Line robot",
+  "about": "Click the line sensors, and move the slider of the obstacle sensor. The robot steers with its two motors, and stops before an obstacle.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 360, "y": 70 },
+    { "id": "left1", "type": "line", "x": 40, "y": 10 },
+    { "id": "front1", "type": "obstacle", "x": 26, "y": 214 },
+    { "id": "right1", "type": "line", "x": 40, "y": 446 },
+    { "id": "driver1", "type": "l298n", "x": 700, "y": 80 },
+    { "id": "motor1", "type": "dc-motor", "x": 1026, "y": 40 },
+    { "id": "motor2", "type": "dc-motor", "x": 1026, "y": 250 },
+    { "id": "supply1", "type": "supply", "x": 750, "y": 420, "props": { "volts": "7.4" } }
+  ],
+  "wires": [
+    { "from": "left1.vcc", "to": "front1.vcc", "color": "red", "via": [[124,204],[142,204],[142,186],[262,186],[262,438],[178,438]] },
+    { "from": "left1.gnd", "to": "front1.gnd", "color": "black", "via": [[88,204],[10,204],[10,414],[118,414],[118,422],[138,422]] },
+    { "from": "left1.s", "to": "board.D32", "color": "yellow", "via": [[160,204],[342,204],[342,267]] },
+    { "from": "right1.vcc", "to": "board.3V3", "color": "red", "via": [[124,714],[628,714],[628,510]] },
+    { "from": "right1.gnd", "to": "board.GND.1", "color": "black", "via": [[88,702],[310,702],[310,483]] },
+    { "from": "right1.s", "to": "board.D33", "color": "blue", "via": [[160,640],[286,640],[286,294]] },
+    { "from": "front1.vcc", "to": "right1.vcc", "color": "red", "via": [[178,438],[22,438],[22,640],[124,640]] },
+    { "from": "front1.gnd", "to": "right1.gnd", "color": "black", "via": [[138,422],[250,422],[250,654],[88,654]] },
+    { "from": "front1.out", "to": "board.D27", "color": "green", "via": [[98,422],[22,422],[22,438],[-2,438],[-2,678],[342,678],[342,375]] },
+    { "from": "board.D23", "to": "driver1.ena", "color": "green", "via": [[682,132],[682,114]] },
+    { "from": "board.D22", "to": "driver1.in1", "color": "yellow", "via": [[682,159],[682,141]] },
+    { "from": "board.D21", "to": "driver1.in2", "color": "blue", "via": [[628,240],[628,186],[682,186],[682,168]] },
+    { "from": "board.D19", "to": "driver1.in3", "color": "orange", "via": [[682,267],[682,195]] },
+    { "from": "board.D18", "to": "driver1.in4", "color": "purple", "via": [[646,294],[646,222]] },
+    { "from": "board.D5", "to": "driver1.enb", "color": "green", "via": [[670,321],[670,249]] },
+    { "from": "driver1.out1", "to": "motor1.a", "color": "orange", "via": [[982,114],[982,212],[1074,212]] },
+    { "from": "driver1.out2", "to": "motor1.b", "color": "blue", "via": [[1006,159],[1006,234],[1108,234]] },
+    { "from": "driver1.out3", "to": "motor2.a", "color": "orange", "via": [[968,204],[968,422],[1074,422]] },
+    { "from": "driver1.out4", "to": "motor2.b", "color": "blue", "via": [[1006,249],[1006,450],[1108,450]] },
+    { "from": "supply1.plus", "to": "driver1.vs", "color": "red", "via": [[795,524],[730,524],[730,306],[790,306]] },
+    { "from": "supply1.minus", "to": "driver1.gnd", "color": "black", "via": [[835,524],[898,524],[898,306],[835,306]] },
+    { "from": "board.GND.2", "to": "driver1.gnd", "color": "black", "via": [[706,483],[706,330],[835,330]] }
+  ]
+}

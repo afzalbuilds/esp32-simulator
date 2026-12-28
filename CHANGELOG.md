@@ -24,6 +24,13 @@
 - **Repaired:** a change in `tft_setup.h` had no effect when the library TFT_eSPI was already compiled. So a corrected pin of the display stayed wrong. This file can now also ask for the chip, as on a real board: `#if CONFIG_IDF_TARGET_ESP32S3`.
 - The ESP32 has four hardware timers, 16 PWM channels and eight RMT channels. One more is now an error, as on the real board. Before, the simulator had as many as you wanted. A task for a core that the chip does not have stops the board, as on the real one.
 
+**Nine more parts: the simple sensors that are in almost every starter kit.** Door sensor (reed switch), tilt switch, vibration sensor, magnet sensor, obstacle sensor, line sensor, flame sensor, rain sensor and water level sensor.
+
+- The names and the order of the pins are the ones of the real boards, and so is the answer: LOW for yes at most of them. See [docs/PARTS.md](docs/PARTS.md#sensors), also for boards that look the same and answer the opposite.
+- Six new examples: door alarm, do not touch, rain and water tank, flame alarm, line robot, magnet.
+- The sensors have three groups in the list **Add part**, because there are 24 now.
+- For developers: a step with `"real": true` is only for real hardware mode.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

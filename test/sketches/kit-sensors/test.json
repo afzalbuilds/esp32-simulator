@@ -1,0 +1,22 @@
+{
+  "steps": [
+    { "wait": "Send p, w or a" },
+    { "type": "w" },
+    { "wait": "rest 0" },
+    { "type": "p" },
+    { "wait": "pulseIn" },
+    { "press": "vib1.shaken", "for": 50 },
+    { "wait": "HIGH for 4.0 1.5 8.0 2.5 11.0 0.9 6.0 ms", "within": 6000 },
+    { "type": "w" },
+    { "wait": "rest 0" },
+    { "type": "a" },
+    { "wait": "flame 1, obstacle 1, hall 16" },
+    { "set": "flame1.value", "to": 70 },
+    { "set": "eye1.distance", "to": 8 },
+    { "set": "hall1.field", "to": -500 },
+    { "part": "flame1.on", "is": true },
+    { "part": "eye1.on", "is": true },
+    { "type": "a" },
+    { "wait": "flame 0, obstacle 0, hall 11" }
+  ]
+}

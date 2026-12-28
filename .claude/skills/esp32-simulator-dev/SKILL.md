@@ -83,7 +83,9 @@ A green test shows that the logic works. It does not show that a wire ends on th
 4. Sensors with a timing protocol (DHT22, 1-Wire) need a device model in `runtime/src/devices/`, because the browser cannot answer in microseconds. While such a sensor sends, use `frameClock()`: a clock that only goes on with the calls of the task, so that a busy computer does not corrupt the data. A part that sends pulses by itself uses `api.pulses()`, and the runtime plays them with exact times. Pulses of several pins that belong together go into one call.
 5. The files in `parts/` also run in the browser. No `Buffer` and no Node module at the top level.
 6. Everything the user can operate needs a mouse action, a keyboard action and an `aria-label`.
-7. Add an example and a row in `docs/PARTS.md`.
+7. Add it to the list in `parts/index.mjs`: that is the order in the menu **Add part**. A sensor belongs to one of the three groups `SENSORS` in `parts/shared.mjs`.
+8. Add an example, a row in `docs/PARTS.md`, and a sentence for AI agents in `notes` of `server/projects.mjs` when a wire or a value can be understood in two ways.
+9. Numbers that are typical and not measured belong in `docs/LIMITS.md`.
 
 ### Add a board
 

@@ -6,7 +6,7 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 
 - Write a sketch, press **Start**, and watch the parts react.
 - **Twelve boards** with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the small SuperMini, and the XIAO boards. [See them all](docs/BOARDS.md).
-- **53 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **59 examples** show how to use them.
+- **62 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **65 examples** show how to use them.
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.

@@ -6,6 +6,7 @@ import { dht11, dht22 } from './dht22.mjs';
 import { max7219, sevenSegment, tm1637 } from './digits.mjs';
 import { bh1750, bme280, ds3231, mpu6050 } from './i2c-sensors.mjs';
 import { encoder, joystick, keypad, slideSwitch, touch } from './inputs.mjs';
+import { flame, hall, line, obstacle, rain, reed, tilt, vibration, waterLevel } from './kit-sensors.mjs';
 import { lcd, lcdWires } from './lcd.mjs';
 import led from './led.mjs';
 import { gps, infrared, rfid, sdCard, terminal } from './modules.mjs';
@@ -27,7 +28,9 @@ export const parts = Object.fromEntries([board,
   led, rgb, neopixel, buzzer,
   resistor, supply, transistor, diode,
   button, slideSwitch, potentiometer, joystick, keypad, encoder, touch,
-  dht22, dht11, ds18b20, bme280, hcsr04, pir, soil, lightSensor, ldr, ntc, gas, bh1750, mpu6050, ds3231, hx711,
+  dht22, dht11, ds18b20, ntc, bme280, gas,
+  hcsr04, pir, obstacle, line, reed, hall, tilt, vibration, mpu6050,
+  lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, hx711, ds3231,
   relay, fan, pump,
   servo, dcMotor, l298n, stepper, stepDriver,
   oled, lcd, lcdWires, tft, sevenSegment, tm1637, max7219,
