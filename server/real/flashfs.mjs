@@ -67,7 +67,7 @@ export class FlashFiles {
     if (!list.good && list.broken) return bytes.every(b => b === 0xff) ? null : Object.assign(out, { damaged: true });
     if (!list.good) stop();
     let odd = names.find(n => n.includes('\ufffd') || (this.windows && !usual(n))), damaged = list.broken;   // a sketch can cut a name in the middle of a letter
-    if (!odd) { const all = await run(this.use.tool, '-u', to, ...about); damaged ||= all.broken; if (!all.good) stop(); }
+    if (!odd) { const all = await run(this.use.tool, '-u', this.windows ? to.replaceAll('\\', '/') : to, ...about); damaged ||= all.broken; if (!all.good) stop(); }   // a folder without any "/" gets "./" in front, also D:\folder
     for (const n of odd ? [] : names) try { out.set(n, await readFile(join(to, ...parts(n)))); } catch { if (!damaged) odd = n; }
     return odd ? this.give(`The board has a file with the name "${odd}", and this computer cannot copy such a name. So the tab Files does not show what the sketch writes, and the board does not get new files from there. Use only the letters a to z, numbers, - and _ for the names of files.`) : Object.assign(out, { damaged });
   }

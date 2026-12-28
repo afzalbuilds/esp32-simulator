@@ -12,7 +12,7 @@
 - A board can get a new firmware over its own web page (`Update`), restart, and run it.
 - The board can also update itself over Wi-Fi with the library of Arduino Cloud. This was tested only with a stand-in for Arduino Cloud.
 - Several `.ino` files are put together, as in the Arduino IDE.
-- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, and Linux on ARM in a container. Not tested yet: Windows and Intel computers.
+- The emulated chip is `esp32sim` by other people (MIT license), with additions of ours. It is the same file for Windows, Linux and Mac. **Tested so far:** a Mac with an Apple chip, Linux on ARM in a container, and Windows and Linux on GitHub's computers. Not tested yet: a Mac with an Intel chip.
 - **For tests and AI agents, too:** `node simulator.mjs --test my-lamp --real`, and the choice `real_hardware` in the tools of an agent. All faults work in this mode, as the real firmware sees them.
 - For developers: `node test/run.mjs --real` runs all examples in this mode.
 

@@ -178,6 +178,7 @@ if (a[0] === '--version') process.exit();
 const bad = path.join(__dirname, 'bad.txt'); if (fs.existsSync(bad) && fs.readFileSync(bad, 'utf8') === a[0]) process.exit(1);
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
 if (a[0] === '-c') { const text = '        littlefs' + JSON.stringify(walk(a[1]).map(f => ['/' + path.relative(a[1], f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')])); if (text.length > size) { console.error('File system is full.'); process.exit(1); } fs.writeFileSync(image, Buffer.concat([Buffer.from(text), Buffer.alloc(size, 32)]).subarray(0, size)); process.exit(); }
+if (a[0] === '-u' && !at('-u').includes('/')) process.exit(1);   // the real ones look for this folder in the present one, also on Windows
 const all = fs.readFileSync(image, 'utf8').slice(16), broken = all.startsWith('broken'), files = JSON.parse(all.slice(broken ? 6 : 0));
 if (broken) console.log('littlefs/lfs.c:1370:error: Corrupted dir pair at {0x0, 0x1}');
 for (const [name, text] of files) if (a[0] === '-l') console.log(text.length + '\\t' + name + '\\tSun Dec 27 17:31:05 2026'); else { const to = path.join(at('-u'), name); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, text); }`;
