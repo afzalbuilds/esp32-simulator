@@ -1,0 +1,29 @@
+{
+  "title": "Dimmer on a touch display",
+  "about": "Pull the yellow bar with the mouse. Or use Tab, the arrow keys and the space bar.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "tft1", "type": "tft-touch", "x": 520, "y": 40, "props": { "position": "for setRotation(3)" } },
+    { "id": "r1", "type": "resistor", "x": 560, "y": 500, "props": { "ohms": "220" } },
+    { "id": "led1", "type": "led", "x": 780, "y": 470, "props": { "color": "yellow" } }
+  ],
+  "wires": [
+    { "from": "tft1.vcc", "to": "board.3V3", "color": "red", "via": [[320,73],[320,48],[44,48],[44,552],[328,552],[328,500]] },
+    { "from": "tft1.led", "to": "board.3V3", "color": "red", "via": [[502,255],[502,492],[328,492],[328,500]] },
+    { "from": "tft1.gnd", "to": "board.GND.2", "color": "black", "via": [[464,99],[464,473]] },
+    { "from": "tft1.cs", "to": "board.D5", "color": "green", "via": [[356,125],[356,324],[328,324],[328,311]] },
+    { "from": "tft1.reset", "to": "board.D4", "color": "orange", "via": [[488,151],[488,432],[368,432],[368,392]] },
+    { "from": "tft1.dc", "to": "board.D2", "color": "purple", "via": [[368,177],[368,348],[328,348],[328,419]] },
+    { "from": "tft1.mosi", "to": "board.D23", "color": "blue", "via": [[328,203],[328,122]] },
+    { "from": "tft1.tdin", "to": "board.D23", "color": "blue", "via": [[452,359],[452,108],[328,108],[328,122]] },
+    { "from": "tft1.sck", "to": "board.D18", "color": "yellow", "via": [[416,229],[416,240],[328,240],[328,284]] },
+    { "from": "tft1.tclk", "to": "board.D18", "color": "yellow", "via": [[344,307],[344,284]] },
+    { "from": "tft1.miso", "to": "board.D19", "color": "green", "via": [[344,281],[344,257]] },
+    { "from": "tft1.tdo", "to": "board.D19", "color": "green", "via": [[380,385],[380,257]] },
+    { "from": "tft1.tcs", "to": "board.D22", "color": "orange", "via": [[428,333],[428,149]] },
+    { "from": "tft1.tirq", "to": "board.D21", "color": "purple", "via": [[404,411],[404,230]] },
+    { "from": "r1.a", "to": "board.RX2", "color": "green", "via": [[344,516],[344,365]] },
+    { "from": "r1.b", "to": "led1.anode", "color": "green", "via": [[764,516],[764,598],[806,598]] },
+    { "from": "led1.cathode", "to": "board.GND.2", "color": "black", "via": [[826,598],[860,598],[860,456],[328,456],[328,473]] }
+  ]
+}

@@ -31,7 +31,7 @@ const pins = Array.from({ length: 64 }, (_, n) => PINS.includes(n) ? { n, out: f
   exact: false, sensor: null, quiet: 0, played: 0, up: 0, down: 0, last: 0, said: 0, fast: '', pwm: false, count: newCount(0) } : null);
 const all = pins.filter(Boolean);
 const uarts = new Map(), answers = new Map(), cards = new Map(), models = new Map(), sonars = new Map(), later = [];
-let now = 0, going = false, moved = true, fresh = false, silent = false, order = 0, answered = 0, questions = 0, spiAnswers = false, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, log = [], waited = 0, asleep = false, dipped = false, exact = 0, kept = 0;
+let now = 0, going = false, moved = true, fresh = false, silent = false, order = 0, answered = 0, questions = 0, spiAnswers = null, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, log = [], waited = 0, asleep = false, dipped = false, exact = 0, kept = 0;
 
 // ---------- messages ----------
 const hinted = new Set();
@@ -87,7 +87,7 @@ function heard(line) {
   else if (kind === 'K') answered = +a;
   else if (kind === 'J') answers.set(+a, line.split(' ').slice(2));
   else if (kind === 'E' && p) { p.exact = b === '1'; if (p.exact && p.out && p.level !== p.said) tell(p); }
-  else if (kind === 'Y') spiAnswers = a === '1';
+  else if (kind === 'Y') spiAnswers = a === '1' ? line.split(' ').slice(2).map(Number).filter(n => pins[n]) : null;
   else if (kind === 'T' && p) { if (p.sensor instanceof Dht) p.sensor.set(+b, +c, d === '11'); else p.sensor = new Dht(p, wave, +b, +c, d === '11'); }
   else if (kind === 'U' && p) { if (p.sensor instanceof Dht) p.sensor = null; }
   else if (kind === 'O' && p) { const list = line.split(' ').slice(2).filter(w => w.includes(':')); if (!list.length) p.sensor = null; else { if (!(p.sensor instanceof OneWire)) p.sensor = new OneWire(p, wave); p.sensor.set(list.map(w => w.split(':'))); } }
@@ -203,7 +203,7 @@ function spi(route, count, low, data) {
     const cs = all.filter(p => bit(low, p.n) && ![sck, miso, mosi].includes(p.n)).sort((a, b) => b.down - a.down)[0];
     if (cs) ask(`sd ${sck} ${miso} ${mosi} ${cs.n}`);
   }
-  if (!count || !spiAnswers) {
+  if (!count || !spiAnswers || spiAnswers.length && !spiAnswers.some(n => pins[n].out ? bit(low, n) : pins[n].wanted === 0)) {   // no chip is there that answers now
     const head = `S ${sck} ${miso} ${mosi} 0`;
     fresh = true;
     if (run?.head !== head || run.data.length > 200) { if (run) { said.push(`${run.head} ${run.data.join('')}`); } run = { head, data: [] }; }   // many short messages become one

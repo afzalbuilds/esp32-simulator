@@ -364,8 +364,8 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   await t.test('a part and the power can break on purpose, and another project starts without faults', async () => {
     const choose = (what, how) => page.js(`(() => { const s = document.querySelector('[data-fault="${what}"]'); s.value = '${how}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`), says = text => page.until(`document.querySelector('#log').textContent.includes('${text}')`, 20000);
     await page.open('29-gas-alarm'); await page.click('#run'); await says('The light is on');
-    await page.click('[data-part=light1] .frame, [data-part=light1] text'); await choose('light1', 'silent'); await page.until(`document.querySelector('[data-part=light1]').classList.contains('broken') && document.querySelector('[data-part=light1] .warn-tag').textContent.includes('no answer')`);
-    await choose('light1', ''); await page.until(`!document.querySelector('.broken') && !document.querySelector('[data-part=light1] .warn-tag').textContent`);
+    await page.click('[data-part=light1] .frame, [data-part=light1] text'); await choose('light1', 'silent'); await page.until(`document.querySelector('[data-part=light1]').classList.contains('broken') && document.querySelector('[data-note=light1]').textContent.includes('no answer')`);
+    await choose('light1', ''); await page.until(`!document.querySelector('.broken') && !document.querySelector('[data-note=light1]').textContent`);
     await page.click('[data-part=board] .board-name'); await page.click('#inspector details:has(.faults) summary'); await page.click('[data-dip]'); await says('the voltage was too low');
     await choose('power', 'low'); await choose('wifi', 'slow'); await page.until(`document.querySelector('[data-fault=power]').value === 'low' && document.querySelector('[data-part=board]').isConnected`);
     await page.open('29-gas-alarm'); await page.click('[data-part=board] .board-name'); assert.equal(await page.js(`document.querySelector('[data-fault=power]').value`), '');

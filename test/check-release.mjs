@@ -27,6 +27,8 @@ for (const f of files.filter(f => f.endsWith('.md'))) for (const m of readFileSy
 }
 const { parts } = await import('../parts/index.mjs'), used = new Set(examples.flatMap(n => JSON.parse(readFileSync(join(root, 'examples', n, 'circuit.json'))).parts.map(p => p.type)));
 for (const t of Object.keys(parts)) if (!used.has(t)) problems.push(`the part ${t} has no example`);
+const readme = readFileSync(join(root, 'README.md'), 'utf8');
+for (const n of examples) { const { title } = JSON.parse(readFileSync(join(root, 'examples', n, 'circuit.json'))); if (!readme.includes(title)) problems.push(`README.md: the list of examples has no "${title}"`); }
 // The documents say how many parts and examples there are. REAL-HARDWARE.md also tells which tests ran with how many examples.
 const count = { parts: Object.keys(parts).length, examples: examples.length };
 for (const f of ['README.md', 'docs/PARTS.md', 'docs/LIMITS.md', 'docs/USE.md', 'docs/REAL-HARDWARE.md']) for (const [all, n, what] of readFileSync(join(root, f), 'utf8').matchAll(/\b(\d+) (parts|examples)\b/g)) if (+n !== count[what] && !(what === 'examples' && f === 'docs/REAL-HARDWARE.md')) problems.push(`${f}: "${all}", but there are ${count[what]}`);

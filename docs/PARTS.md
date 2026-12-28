@@ -1,6 +1,6 @@
 # The parts
 
-There are 62 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 63 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -104,9 +104,19 @@ Many companies make the small sensor boards of the kits, and they are not all th
 | LCD 16×2 or 20×4 with I2C | GND, VCC, SDA, SCL | Size, address, color | Needs 5 V | LCD with two wires |
 | LCD 16×2, single wires | VSS, VDD, V0, RS, RW, E, D0 to D7, A, K | Color | V0 is the contrast. Connect RW with GND | LCD with many wires |
 | TFT color display | VCC, GND, CS, RST, DC, MOSI, SCK, LED, MISO | ILI9341, ST7789 or ST7735 | SPI. Connect LED with 3V3, or it stays dark | Color display, joystick |
+| Touch display (TFT, SPI) | as printed, 14 pins | How it lies on the table | ILI9341 with 240×320 points, and the touch chip XPT2046. Connect LED with 3V3, or it stays dark. [More below](#touch-display) | Dimmer on a touch display |
 | Seven-segment display | a to g, dp, COM | One or four digits, common + or − | Each segment needs a resistor | Seven-segment counter |
 | 4-digit display TM1637 | CLK, DIO, VCC, GND | Color | | Digital clock |
 | LED matrix 8×8 MAX7219 | VCC, GND, DIN, CS, CLK, DOUT | 1, 2 or 4 modules | Needs 5 V | LED matrix |
+
+### Touch display
+
+Start the sketch, then press on the picture with the mouse and move it: this is your finger. With the keyboard, press Tab until the ring is on the display. Move it with the arrow keys, and hold the space bar to touch. With Shift, it moves only one point.
+
+- **Two chips:** the display and the glass have their own pins for SPI. Both can use the same pins of the board: SCK with T_CLK, SDI with T_DIN, and SDO with T_DO. Only CS and T_CS must be different. T_IRQ is LOW while a finger is there.
+- **Its position:** `setRotation()` turns the picture. So the display must lie on the table in the same way. If not, the page tells you which position to choose.
+- **Its numbers:** the glass does not know the points of the picture. It measures numbers from about 200 to 3800, and every glass has others. So you must find the numbers of your own display. The example shows how.
+- **With the library TFT_eSPI:** add `#define TFT_MISO 19` and `#define TOUCH_CS 22` to the file [`tft_setup.h`](USE.md#libraries). `tft.calibrateTouch()` finds the numbers, `tft.setTouch()` uses them, and `tft.getTouch()` tells you where the finger is.
 
 ## Chips and modules
 

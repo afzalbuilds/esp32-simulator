@@ -17,7 +17,7 @@
 //                     f: the flash memory has the new program and the new files. Only in real hardware mode
 //   from the server:  D pin level   | A pin millivolts | T pin celsius humidity 22|11, U pin: a DHT sensor is there, or not any more
 //                     K id | J id answer | N router settings | G (go) | b ... | n ...
-//                     E pin 0|1: send every change of this pin          Y 0|1: a chip answers on SPI
+//                     E pin 0|1: send every change of this pin          Y 0: no chip answers on SPI. Y 1 pin ...: one can, while one of these pins is LOW. Y 1: always
 //                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
 //                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first. i: HIGH first
 //                     V number data: serial ports at pins               C port id: somebody wants to talk to a server of the sketch (sent as "c")

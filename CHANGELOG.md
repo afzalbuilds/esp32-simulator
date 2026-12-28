@@ -31,6 +31,12 @@
 - The sensors have three groups in the list **Add part**, because there are 24 now.
 - For developers: a step with `"real": true` is only for real hardware mode.
 
+**A touch display.** The well-known red module with 2.8 inches: ILI9341 for the picture, XPT2046 for the glass. Press on the picture with the mouse, or use the keyboard.
+
+- New example: a dimmer on the screen. The touch functions of the library TFT_eSPI work, too, also its calibration. See [docs/PARTS.md](docs/PARTS.md#touch-display).
+- While a sketch runs, a button, a slider or a display can be used also where a wire lies over it.
+- The yellow notes of the parts are now above the wires, and their letters stay readable in a big circuit.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

@@ -124,6 +124,7 @@ function checkStep(b, step, n) {
   if ('pulse' in step) return i.do === 'pulse' ? undefined : say(`use "${i.do}" for ${path}`);
   if (i.min !== undefined && !(typeof v === 'number' && v >= i.min && v <= i.max)) say(`${path} goes from ${i.min} to ${i.max}`);
   if (i.options && !i.options.includes(v) && !('set' in step && v === i.start)) say(`${path} can be: ${i.options.join(' ')}`);
+  if (i.points && v !== '' && !(/^\d+ \d+$/.test(v) && v.split(' ').every((n, k) => +n < i.points[k]))) say(`${path} is the place of a finger as a text, for example "${i.points.map(n => n / 2).join(' ')}". It goes from "0 0" to "${i.points.map(n => n - 1).join(' ')}", and "" is no finger`);
   if (typeof i.start === 'boolean' && typeof v !== 'boolean') say(`${path} is true or false`);
   if (typeof i.start === 'number' && !Number.isFinite(v)) say(`${path} needs a number`);
 }

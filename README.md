@@ -6,7 +6,7 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 
 - Write a sketch, press **Start**, and watch the parts react.
 - **Twelve boards** with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the small SuperMini, and the XIAO boards. [See them all](docs/BOARDS.md).
-- **62 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **65 examples** show how to use them.
+- **63 parts:** displays, motors, sensors, a keypad, a card reader, a memory card and more. **66 examples** show how to use them.
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
@@ -76,9 +76,9 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Topic | Examples |
 |---|---|
 | First steps | Blink · Button and light · Slider and brightness · Serial Monitor · RGB light · Curves in the plotter |
-| Displays and lights | OLED display · LCD with two wires (I2C) · LCD with many wires · Color display, joystick · LED ring and rotary knob · Seven-segment counter · Digital clock · LED matrix |
-| Sensors | Temperature and humidity · Two kinds of thermometers · Weather station · Parking sensor · Street light · Gas alarm · Which way is up? · Kitchen scale · Touch lamp · Where am I? (GPS) |
-| Motors and switches | Relay and fan · Robot car · Stepper motors · Watering a plant · Motion alarm |
+| Displays and lights | OLED display · LCD with two wires (I2C) · LCD with many wires · Color display, joystick · Dimmer on a touch display · LED ring and rotary knob · Seven-segment counter · Digital clock · LED matrix |
+| Sensors | Temperature and humidity · Two kinds of thermometers · Weather station · Parking sensor · Street light · Gas alarm · Which way is up? · Kitchen scale · Touch lamp · Where am I? (GPS) · Door alarm · Do not touch · Rain and water tank · Flame alarm · Magnet |
+| Motors and switches | Relay and fan · Robot car · Line robot · Stepper motors · Watering a plant · Motion alarm |
 | Input | Door lock with a code · Door with a card · Remote control · More inputs with a chip |
 | Internet | Wi-Fi · Encrypted login (is refused) · Weather from the internet · Clock from the internet · A web page on the board · A network of its own · Arduino Cloud |
 | Bluetooth and two boards | Bluetooth Serial · Bluetooth LE thermometer · Two boards talk · Two boards with ESP-NOW |

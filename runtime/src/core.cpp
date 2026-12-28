@@ -32,6 +32,7 @@ static uint32_t ackNext = 0;             // sendMutex
 static std::string outbox;               // sendMutex
 static std::string openBus;              // sendMutex: the last line of the outbox has bytes for this SPI bus, and more may follow
 static std::atomic<bool> started{false}, stale{false}, spiAnswers{false};
+static std::atomic<uint64_t> spiSelects{0};   // the CS pins of the chips that can answer. 0: they answer always
 static bool ended = false;               // sendMutex
 struct Question { bool done = false; std::string answer; port::Signal signal; };
 static std::map<uint32_t, Question *> questions;   // askMutex
@@ -74,7 +75,14 @@ void simSpiBytes(const std::string &bus, const uint8_t *data, size_t size) {
   outbox += hex(data, size);
   if (outbox.size() > 30000) sendOutbox();
 }
-bool simSpiAnswers() { return spiAnswers; }
+static int levelAt(uint8_t pin);
+/** Does a chip answer now? To wait for the server takes time, so a display on the same bus stays fast. */
+bool simSpiAnswers() {
+  if (!spiAnswers) return false;
+  const uint64_t who = spiSelects;
+  for (uint8_t n = 0; n < kPins; n++) if ((who >> n & 1) && levelAt(n) == LOW) return true;
+  return !who;
+}
 
 std::string sim::ask(const std::string &question) {
   Question q;
@@ -168,7 +176,11 @@ static void received(const std::string &text) {
   if (sscanf(line + 1, " %d %n", &pin, &used) < 1) return;
   const char *rest = line + 1 + used;
   if (line[0] == 'K') { ackSeen = static_cast<uint32_t>(pin); return; }
-  if (line[0] == 'Y') { spiAnswers = pin != 0; return; }
+  if (line[0] == 'Y') {
+    uint64_t who = 0;
+    for (const char *s = rest; sscanf(s, "%d%n", &value, &used) == 1; s += used) if (value >= 0 && value < kPins) who |= 1ULL << value;
+    spiSelects = who; spiAnswers = pin != 0; return;
+  }
   if (line[0] == 'V') { uartReceived(pin, unhex(rest)); return; }
   if (line[0] == 'c') { visitor(pin, rest); return; }
   if (pin < 0 || pin >= kPins) return;

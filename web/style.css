@@ -120,7 +120,8 @@ dialog h2 { font-size: 24px; margin-bottom: 8px; } dialog p { margin: 0 0 12px; 
 .shine { fill: none; stroke: #fff9; stroke-width: 4; stroke-linecap: round; } .bulb { stroke: #0003; } .glow { opacity: 0; filter: blur(9px); pointer-events: none; }
 .pad { fill: #c8a951; stroke: #7e6a2e; } .pad[data-state=high] { fill: #ff5a4d; stroke: #fff; } .pad[data-state=pwm] { fill: #ffb02e; stroke: #fff; } .pad[data-state=low] { fill: #50646e; stroke: #d5dfe2; } .pad[data-state=float] { fill: #17262e; stroke: #ffb02e; stroke-width: 2.5; }
 .slider { cursor: ew-resize; } .slider-track { fill: #8fa19a; } .slider-knob { fill: #fff; stroke: var(--ink); stroke-width: 3; }
-[data-hold], [data-toggle], [data-add], [data-pulse], [data-action] { cursor: pointer; } [data-pad] { cursor: move; }
+[data-hold], [data-toggle], [data-add], [data-pulse], [data-touch], [data-action] { cursor: pointer; } [data-pad] { cursor: move; }
+.finger { fill: #fff9; stroke: var(--focus); stroke-width: 3; opacity: 0; pointer-events: none; } .finger.on, #circuit.keys [data-touch]:focus .finger { opacity: 1; }
 .pixels { image-rendering: pixelated; } .part-text.screen-text { font: 500 15px var(--mono); fill: #9fe8b0; white-space: pre; }
 .pill { fill: #fff; stroke: #8b9a94; stroke-width: 2; } .pill.on { fill: #ffd55c; stroke: #b48912; } .lamp { fill: #0f3a66; stroke: #fff8; } .lamp.on { fill: #ff4a3d; stroke: #fff; }
 .waves { opacity: 0; fill: none; stroke: #c4640a; stroke-width: 6; stroke-linecap: round; } .waves.on { opacity: 1; }
@@ -128,7 +129,7 @@ dialog h2 { font-size: 24px; margin-bottom: 8px; } dialog p { margin: 0 0 12px; 
 .wire { fill: none; stroke-width: 5; stroke-linecap: round; } .wire-edge { fill: none; stroke: #0b1418; stroke-width: 7.5; stroke-linecap: round; opacity: .5; } .wire-touch { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; pointer-events: stroke; }
 .wire-group.selected .wire-edge { stroke: var(--focus); stroke-width: 11; opacity: 1; }
 .pin { fill: transparent; cursor: crosshair; } .pin:hover, .pin.target { fill: #1267c455; stroke: var(--focus); stroke-width: 2.5; }
-.warn-tag rect { fill: var(--hint); stroke: var(--hint-line); } .warn-tag text { font: 600 15px "Avenir Next", "Segoe UI", "Liberation Sans", Arial, system-ui, sans-serif; fill: var(--ink); }
+.warn-tag { pointer-events: none; } .warn-tag rect { fill: var(--hint); stroke: var(--hint-line); } .warn-tag text { font: 600 15px "Avenir Next", "Segoe UI", "Liberation Sans", Arial, system-ui, sans-serif; fill: var(--ink); }
 #circuit g:focus { outline: none; } #circuit.keys g:focus { outline: 3px solid var(--focus); }
 /* The state of the Wi-Fi gets a second line in the same row, with room for the longest text. So nothing moves when it changes. */
 @media (max-width: 1900px) { #wifi-now { display: block; } #wifi-state { min-width: 9.2em; } #serial .tools .wide { display: none; } }

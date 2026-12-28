@@ -22,6 +22,7 @@ import rgb from './rgb-led.mjs';
 import { ds18b20, gas, hcsr04, hx711, ldr, lightSensor, ntc } from './sensors.mjs';
 import soil from './soil.mjs';
 import supply from './supply.mjs';
+import tftTouch from './tft-touch.mjs';
 import tft from './tft.mjs';
 
 export const parts = Object.fromEntries([board,
@@ -33,7 +34,7 @@ export const parts = Object.fromEntries([board,
   lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, hx711, ds3231,
   relay, fan, pump,
   servo, dcMotor, l298n, stepper, stepDriver,
-  oled, lcd, lcdWires, tft, sevenSegment, tm1637, max7219,
+  oled, lcd, lcdWires, tft, tftTouch, sevenSegment, tm1637, max7219,
   hc595, hc165,
   sdCard, rfid, gps, infrared, terminal].map(p => [p.type, p]));
 

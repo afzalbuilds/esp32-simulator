@@ -87,7 +87,7 @@ export class Session extends EventEmitter {
     const now = this.logic.exact;
     for (const n of now) if (all || !this.exact.has(n)) this.toSketch(`E ${n} 1`);
     for (const n of this.exact) if (!now.has(n)) this.toSketch(`E ${n} 0`);
-    if (all || this.answers !== this.logic.answers) this.toSketch(`Y ${+this.logic.answers}`);
+    if (all || this.answers !== this.logic.answers) this.toSketch(`Y ${this.logic.answers}`);
     this.exact = now; this.answers = this.logic.answers;
   }
   say(type, data) { this.emit('event', { type, ...data }); }

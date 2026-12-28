@@ -3,7 +3,7 @@ import { boardOf, factsOf, makers, noPort, notReal, numberingOf, numberings } fr
 import { schemesOf } from '/parts/boards/schemes.mjs';
 import { create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc } from '/parts/shared.mjs';
-import { curve } from '/parts/wires.mjs';
+import { curve, hides, layWires } from '/parts/wires.mjs';
 import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
 import { makePort } from '/web/port.mjs';
@@ -97,9 +97,10 @@ function wirePath(a, b, via) {
 function drawAll(fit = true) {
   $('#layer-parts').innerHTML = [...items.values()].map(({ part: p }) => {
     const [w, h] = sizeOf(p);
-    return `<g class="part" data-part="${esc(p.id)}" transform="translate(${p.x} ${p.y})"><rect class="frame" x="-5" y="-5" width="${w + 10}" height="${h + 10}" rx="8"/><g class="art">${parts[p.type].draw(p)}</g><g class="warn-tag"></g></g>`;
+    return `<g class="part" data-part="${esc(p.id)}" transform="translate(${p.x} ${p.y})"><rect class="frame" x="-5" y="-5" width="${w + 10}" height="${h + 10}" rx="8"/><g class="art">${parts[p.type].draw(p)}</g></g>`;
   }).join('');
-  for (const it of items.values()) { it.el = $(`[data-part="${CSS.escape(it.part.id)}"]`); refresh(it); }
+  $('#layer-notes').innerHTML = [...items.keys()].map(id => `<g class="warn-tag" data-note="${esc(id)}"></g>`).join('');
+  for (const [id, it] of items) { it.el = $(`[data-part="${CSS.escape(id)}"]`); it.tag = $(`[data-note="${CSS.escape(id)}"]`); it.warn = undefined; refresh(it); }
   $('#layer-pins').innerHTML = [...items.values()].flatMap(({ part: p }) => Object.entries(pinsOf(p)).filter(([, q]) => !q.hidden).map(([n, q]) =>
     `<circle class="pin" data-pin="${esc(p.id)}.${esc(n)}" cx="${p.x + q.x}" cy="${p.y + q.y}" r="11"><title>${esc(titleOf(p))}: ${esc(q.label || n)}${q.about ? `. ${esc(q.about)}` : ''}</title></circle>`)).join('');
   drawWires();
@@ -117,7 +118,7 @@ function look(next) {
   const v = eye || whole;
   svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   $('[data-zoom=fit]').textContent = `${Math.round(whole.w / v.w * 100)} %`;
-  for (const it of items.values()) { it.warn = undefined; refresh(it); }   // the yellow notes stay inside of the picture
+  for (const it of items.values()) note(it);
 }
 function fitView() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -144,16 +145,17 @@ function refresh(it) {
   el.classList.toggle('off', !!p.view.off && isOn());
   el.classList.toggle('broken', p.id in broken);
   const warn = broken[p.id] ? `Fault: ${faultWords[broken[p.id]]}` : isOn() ? p.view.warn || '' : '';
-  if (it.warn !== warn) {
-    it.warn = warn;
-    const tag = el.querySelector('.warn-tag');
-    tag.innerHTML = warn ? `<rect y="-40" height="29" rx="7"/><text y="-20">${esc(warn)}</text>` : '';
-    if (warn) {   // above the part, but never outside of the picture
-      const [w] = sizeOf(p), v = svg.viewBox.baseVal, text = tag.lastChild, long = text.getComputedTextLength() + 24;
-      const x = Math.max(v.x + 6, Math.min(v.x + v.width - long - 6, p.x + w / 2 - long / 2)) - p.x;
-      tag.firstChild.setAttribute('x', x); tag.firstChild.setAttribute('width', long); text.setAttribute('x', x + 12);
-    }
-  }
+  if (it.warn === warn) return;
+  it.warn = warn;
+  it.tag.innerHTML = warn ? `<rect height="29" rx="7"/><text x="12" y="20">${esc(warn)}</text>` : '';
+  note(it);
+}
+/** The place of a yellow note: above its part, over the wires, never outside of the picture. In a big circuit its letters do not get smaller. */
+function note({ part: p, tag, warn }) {
+  if (!warn) return;
+  const v = svg.viewBox.baseVal, k = Math.max(1, 1 / svg.getScreenCTM().a), long = tag.lastChild.getComputedTextLength() + 24, within = (at, from, size, room) => Math.max(from + 6, Math.min(from + size - room - 6, at));
+  tag.firstChild.setAttribute('width', long);
+  tag.setAttribute('transform', `translate(${within(p.x + (sizeOf(p)[0] - long * k) / 2, v.x, v.width, long * k)} ${within(p.y - 11 - 29 * k, v.y, v.height, 29 * k)}) scale(${k})`);
 }
 const circuit = () => ({ title: project.circuit.title, about: project.circuit.about, parts: [...items.values()].map(({ part: p }) => ({ id: p.id, type: p.type, x: Math.round(p.x), y: Math.round(p.y), ...(Object.values(p.props).some(v => v !== undefined) ? { props: p.props } : {}), ...(Object.keys(p.input).length ? { input: p.input } : {}) })), wires });
 // Undo: every change of the drawing is one step.
@@ -195,10 +197,15 @@ $('#inspector').addEventListener('change', e => {
   if (e.target.dataset.prop === 'model') return takeBoard(e.target.value);
   if (!e.target.dataset.prop && !('color' in e.target.dataset)) return;
   if (e.target.dataset.prop && it) {
-    const before = it.part.type === 'board' && boardOf(it.part);
+    const before = it.part.type === 'board' && boardOf(it.part), places = JSON.stringify(pinsOf(it.part));
     it.part.props[e.target.dataset.prop] = typeof parts[it.part.type].props[e.target.dataset.prop].value === 'number' ? +e.target.value : e.target.value;
+    const turned = JSON.stringify(pinsOf(it.part)) !== places;
+    if (turned) {   // the part lies in another way now, so its wires need other ways
+      const c = circuit(); wires = c.wires;
+      layWires(c, wires.filter(w => [w.from, w.to].some(end => end.split('.')[0] === it.part.id) && (w.via?.length || hides(c, w))));
+    }
     const name = e.target.dataset.prop, menu = e.target.closest('details')?.querySelector('summary').textContent;
-    drawAll(false);
+    drawAll(turned && !eye);
     // All settings are new now. The menu stays open, because its words can be others, and the keyboard stays at the same setting.
     for (const d of $('#inspector').querySelectorAll('details')) d.open = d.querySelector('summary').textContent === menu;
     $('#inspector').querySelector(`[data-prop=${name}]`)?.focus();
@@ -255,7 +262,14 @@ function lean(g, id, x, y) {
 const letGo = (g, id) => { for (const k of g.dataset.pad.split(' ')) input(id, k, 0, { every: true }); };
 const press = (g, id) => input(id, g.dataset.hold, g.dataset.value ?? true, { every: true, held: true }), release = (g, id) => input(id, g.dataset.hold, g.dataset.value === undefined ? false : '', { every: true });
 const turn = (g, id) => input(id, g.dataset.add, (+items.get(id).part.input[g.dataset.add] || 0) + +g.dataset.by, { every: true }), flip = (g, id) => input(id, g.dataset.toggle, !items.get(id).part.input[g.dataset.toggle], { every: true });
-const controls = '[data-slide],[data-pad],[data-hold],[data-toggle],[data-add],[data-pulse],[data-action]';
+/** The finger on a touch display. The glass has the points of its picture as units, also when the display lies on its side. */
+const spot = (g, e) => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(g.getScreenCTM().inverse()); return [q.x, q.y]; };
+function feel(g, id, [x, y], down, every = false) {
+  const d = g.dataset; d.at = [[x, d.w], [y, d.h]].map(([v, most]) => Math.floor(Math.min(most - 1, Math.max(0, v + 1e-6)))).join(' ');
+  if (down) input(id, d.touch, d.at, { every, held: true }); else refresh(items.get(id));
+}
+const lift = (g, id) => input(id, g.dataset.touch, '', { every: true });
+const controls = '[data-slide],[data-pad],[data-hold],[data-toggle],[data-add],[data-pulse],[data-touch],[data-action]';
 /** The corners of a wire next to a moved part move, too. So the wire keeps its straight lines. */
 function straighten(id, dx, dy, old) {
   for (const [i, w] of wires.entries()) {
@@ -272,7 +286,9 @@ document.addEventListener('keydown', () => svg.classList.add('keys'), true);
 document.addEventListener('pointerdown', () => svg.classList.remove('keys'), true);
 svg.addEventListener('pointerdown', e => {
   if (e.button) return;
-  const pin = e.target.closest('[data-pin]'), part = e.target.closest('[data-part]'), wire = e.target.closest('[data-wire]');
+  // While the sketch runs, a button or a glass under a wire can be used. Without a sketch, a click there selects the wire.
+  const target = isOn() && e.target.closest('[data-wire]') && document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest(controls)) || e.target;
+  const pin = target.closest('[data-pin]'), part = target.closest('[data-part]'), wire = target.closest('[data-wire]');
   if (pin) {
     if (loose) return finish(pin.dataset.pin);
     loose = { from: pin.dataset.pin, at: point(e), el: document.createElementNS(svg.namespaceURI, 'path') };
@@ -283,7 +299,7 @@ svg.addEventListener('pointerdown', e => {
   dropLoose();
   if (wire) { selected = { wire: +wire.dataset.wire }; drawWires(); return inspect(); }
   // A slider or a button is there to be used. Only a click on the body of a part opens its settings.
-  const control = e.target.closest(controls);
+  const control = target.closest(controls);
   selected = part && !control ? { part: part.dataset.part } : null;
   drawWires(); inspect();
   const start = point(e);
@@ -296,7 +312,11 @@ svg.addEventListener('pointerdown', e => {
     const id = part.dataset.part, p = items.get(id).part, d = control?.dataset;
     if (d?.slide) { move_ = q => slide(control, id, q.x - p.x); up = () => input(id, d.slide, p.input[d.slide], { every: true }); move_(start); }
     else if (d?.pad) { move_ = q => lean(control, id, q.x - p.x - d.x, q.y - p.y - d.y); up = () => letGo(control, id); move_(start); }
-    else if (d?.hold) { const at = Date.now(); press(control, id); up = () => setTimeout(() => release(control, id), Math.max(0, 120 - (Date.now() - at))); }   // a tap on a trackpad is shorter than a real press
+    else if (d?.hold || d?.touch) {   // a tap on a trackpad is shorter than a real press
+      const at = Date.now(), end = d.hold ? release : lift;
+      if (d.hold) press(control, id); else { feel(control, id, spot(control, e), true, true); move_ = (q, ev) => feel(control, id, spot(control, ev), true); }
+      up = () => setTimeout(() => end(control, id), Math.max(0, 120 - (Date.now() - at)));
+    }
     else if (d?.add) { turn(control, id); let more = setTimeout(function again() { turn(control, id); more = setTimeout(again, 110); }, 400); up = () => clearTimeout(more); }
     else if (d?.toggle) return flip(control, id);
     else if (d?.pulse) return quiet('pulse', { part: id, key: d.pulse });
@@ -306,7 +326,7 @@ svg.addEventListener('pointerdown', e => {
       move_ = q => {
         const dx = q.x - start.x, dy = q.y - start.y;
         if (!moved && Math.hypot(dx, dy) < 3) return;
-        p.x = from.x + dx; p.y = from.y + dy; moved = true; part.setAttribute('transform', `translate(${p.x} ${p.y})`);
+        p.x = from.x + dx; p.y = from.y + dy; moved = true; part.setAttribute('transform', `translate(${p.x} ${p.y})`); note(items.get(id));
         for (const [n, a] of Object.entries(pinsOf(p))) { const c = $(`[data-pin="${CSS.escape(`${id}.${n}`)}"]`); if (!c) continue; c.setAttribute('cx', p.x + a.x); c.setAttribute('cy', p.y + a.y); }
         straighten(id, dx, dy, old); drawWires();
       };
@@ -340,12 +360,16 @@ svg.addEventListener('keydown', e => {
   if (d.slide && way) { const v = +items.get(id).part.input[d.slide] + (way[0] - way[1]) * d.step; input(id, d.slide, +Math.min(+d.max, Math.max(+d.min, v)).toFixed(4)); }
   else if (d.pad && way) d.pad.split(' ').forEach((k, i) => { if (way[i]) input(id, k, way[i] * 100, { every: true, held: true }); });
   else if (d.add && way) input(id, d.add, (+items.get(id).part.input[d.add] || 0) + Math.sign(way[0] - way[1]), { every: true });
+  else if (d.touch && way) {   // the finger goes where the arrow points, whichever way the display lies
+    const m = g.getScreenCTM().inverse(), far = (e.shiftKey ? 1 : 8) / Math.hypot(m.a, m.b), [x, y] = d.at.split(' ').map(Number);
+    feel(g, id, [x + (m.a * way[0] + m.c * way[1]) * far, y + (m.b * way[0] + m.d * way[1]) * far], !!items.get(id).part.input[d.touch]);
+  }
   else if (d.add && go) turn(g, id);
-  else if (go && !e.repeat) { if (d.hold) press(g, id); else if (d.toggle) flip(g, id); else if (d.pulse) quiet('pulse', { part: id, key: d.pulse }); else if (d.action) quiet(d.action); }
+  else if (go && !e.repeat) { if (d.hold) press(g, id); else if (d.touch) feel(g, id, d.at.split(' ').map(Number), true, true); else if (d.toggle) flip(g, id); else if (d.pulse) quiet('pulse', { part: id, key: d.pulse }); else if (d.action) quiet(d.action); }
 });
 svg.addEventListener('keyup', e => {
-  const g = e.target.closest('[data-hold],[data-pad]'), id = e.target.closest('[data-part]')?.dataset.part;
-  if (g?.dataset.pad && e.key.startsWith('Arrow')) letGo(g, id); else if (g?.dataset.hold && (e.key === ' ' || e.key === 'Enter')) release(g, id);
+  const g = e.target.closest('[data-hold],[data-pad],[data-touch]'), id = e.target.closest('[data-part]')?.dataset.part;
+  if (g?.dataset.pad && e.key.startsWith('Arrow')) letGo(g, id); else if (g && !g.dataset.pad && (e.key === ' ' || e.key === 'Enter')) (g.dataset.hold ? release : lift)(g, id);
 });
 document.addEventListener('keydown', e => {   // the usual keys of every program
   const key = e.key.toLowerCase();

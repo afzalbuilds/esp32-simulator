@@ -6,8 +6,9 @@
 //   listens: ['clk', 'din']           these pins need every change
 //   edge(p, pin, level, api)          one of them changed
 //   i2c: { address(p), write(p, bytes, api), read(p, count, api) }      pins sda and scl
-//   spi: { select(p, on, api), byte(p, value, api), bytes(p, data, api), answers }   pins sck, mosi, miso and cs. byte() returns what the chip sends
-//                                     while the next byte arrives. bytes() is a faster way for chips that only listen.
+//   spi: { select(p, on, api), byte(p, value, api), bytes(p, data, api), answers, pins }   pins sck, mosi, miso and cs, or others: pins: { sck: 'tclk', ... }.
+//                                     byte() returns what the chip sends while the next byte arrives. bytes() is a faster way for chips that only listen.
+//                                     A list of them: the part has several chips, for example a display and its touch panel
 //   uart: { baud(p), receive(p, bytes, api) }                            pins rx and tx
 //   colors(p, data, api)              a chain of NeoPixels at the pin din. Returns the colors for the next one, at dout
 //   tick(p, api)                      about 20 times a second
@@ -27,8 +28,9 @@ export class Logic {
     this.nets = new Map();
     this.gpio = new Map();   // GPIO number → its net
     this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.colors || kind.tick || kind.onInput);
+    for (const c of this.chips) c.spi = [c.kind.spi || []].flat().map((does, i) => ({ c, does, state: i ? `spi${i + 1}` : 'spi', at: { sck: 'sck', mosi: 'mosi', miso: 'miso', cs: 'cs', ...does.pins } }));
     // Pins that only carry a signal. A change of it cannot change any voltage elsewhere.
-    const quiet = new Set(this.chips.flatMap(({ p, kind }) => [...(kind.listens || []), ...(kind.spi ? ['sck', 'mosi', 'miso', 'cs'] : []), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...(kind.quiet || [])].map(pin => `${p.id}.${pin}`)));
+    const quiet = new Set(this.chips.flatMap(({ p, kind, spi }) => [...(kind.listens || []), ...spi.flatMap(s => Object.values(s.at)), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...(kind.quiet || [])].map(pin => `${p.id}.${pin}`)));
     const isGpio = end => end.startsWith(`${circuit.board.id}.`) && gpioOf(end.slice(circuit.board.id.length + 1), circuit.model) !== null;
     this.same = resistorsInLines(circuit, end => quiet.has(end) || isGpio(end));
     const at = (p, pin) => {
@@ -38,8 +40,8 @@ export class Logic {
       return net;
     };
     for (const c of this.chips) {
-      const { p, kind } = c, net = c.net = {};
-      for (const pin of new Set([...(kind.listens || []), ...(kind.spi ? ['sck', 'mosi', 'cs'] : [])])) if (c.pins[pin]) (net[pin] = at(p, pin)).ears.push({ c, pin });
+      const { p, kind } = c, net = c.net = {}, buses = new Map(c.spi.flatMap(chip => ['sck', 'mosi', 'cs'].map(role => [chip.at[role], { chip, role }])));
+      for (const pin of new Set([...(kind.listens || []), ...buses.keys()])) if (c.pins[pin]) (net[pin] = at(p, pin)).ears.push({ c, pin, ...buses.get(pin) });
       for (const pin of Object.keys(c.pins)) net[pin] ||= circuit.node.has(`${p.id}.${pin}`) ? at(p, pin) : null;
       c.api = p.api = {
         level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), show: () => board.show(),
@@ -72,7 +74,9 @@ export class Logic {
       const sides = [...new Set((parts[p.type].joins || []).map(pin => circuit.node.get(`${p.id}.${pin}`)))].map(k => circuit.gpioAt.get(k) || []).filter(list => list.length);
       if (sides.length > 1) for (const n of sides.flat()) this.exact.add(n);
     }
-    this.answers = this.chips.some(({ kind }) => kind.spi?.answers || kind.shiftsOut);
+    // The sketch waits for the answer of a chip on an SPI bus, but only while its CS pin is LOW. "1" alone: a chip there always answers.
+    const cs = this.chips.flatMap(c => c.kind.shiftsOut ? [null] : c.spi.filter(s => s.does.answers && c.net[s.at.sck]?.gpios.length).map(s => c.net[s.at.cs])), always = cs.some(net => !net || !net.gpios.length && (net.k === -1 || this.wired(net.k)));
+    this.answers = always ? '1' : [cs.some(net => net.gpios.length) ? 1 : 0, ...new Set(cs.flatMap(net => net.gpios))].join(' ');
     for (const [n, io] of Object.entries(circuit.board.gpio)) { const net = this.gpio.get(+n); if (net && io.drive != null) { net.g = io.drive; net.level = io.drive; } }
     for (const c of this.chips) for (const [pin, level] of Object.entries(c.p.mem.out)) if (c.net[pin] && level !== null) { c.net[pin].c = level; c.net[pin].level ??= level; }
   }
@@ -94,7 +98,7 @@ export class Logic {
     const level = net.g === 0 || net.c === 0 ? 0 : net.g === 1 || net.c === 1 ? 1 : net.pull ?? net.rest;
     if (level === net.level) return;
     net.level = level;
-    for (const { c, pin } of net.ears) { if (c.kind.spi) this.wire(c, pin, level); c.kind.edge?.(c.p, pin, level, c.api); }
+    for (const { c, pin, chip, role } of net.ears) { if (chip) this.wire(chip, role, level); c.kind.edge?.(c.p, pin, level, c.api); }
   }
   out(c, pin, level) {
     if (c.p.mem.out[pin] === level) return;
@@ -145,27 +149,27 @@ export class Logic {
   }
 
   // ---------- SPI ----------
-  /** SPI made with digitalWrite(): eight clocks are one byte. */
-  wire(c, pin, level) {
-    const m = c.p.mem, s = m.spi ||= { bits: 0, in: 0, out: 0 }, on = this.selected(c);
-    if (pin === 'cs') { m.spi = { bits: 0, in: 0, out: c.kind.spi.select?.(c.p, level === 0, c.api) ?? 0 }; if (c.kind.spi.answers) this.out(c, 'miso', level === 0 ? m.spi.out >> 7 & 1 : null); return; }
-    if (pin !== 'sck' || !on) return;
-    if (level === 1) { s.in = (s.in << 1 | (c.net.mosi?.level === 1 ? 1 : 0)) & 255; if (++s.bits === 8) { s.bits = 0; s.out = c.kind.spi.byte(c.p, s.in, c.api) ?? 0; } } else if (c.kind.spi.answers) this.out(c, 'miso', s.out >> (7 - s.bits) & 1);
+  /** SPI made with digitalWrite(): eight clocks are one byte. chip: one entry of c.spi, role: which of its lines has changed */
+  wire(chip, role, level) {
+    const { c, does, state, at } = chip, m = c.p.mem, s = m[state] ||= { bits: 0, in: 0, out: 0 };
+    if (role === 'cs') { m[state] = { bits: 0, in: 0, out: does.select?.(c.p, level === 0, c.api) ?? 0 }; if (does.answers) this.out(c, at.miso, level === 0 ? m[state].out >> 7 & 1 : null); return; }
+    if (role !== 'sck' || !this.selected(chip)) return;
+    if (level === 1) { s.in = (s.in << 1 | (c.net[at.mosi]?.level === 1 ? 1 : 0)) & 255; if (++s.bits === 8) { s.bits = 0; s.out = does.byte(c.p, s.in, c.api) ?? 0; } } else if (does.answers) this.out(c, at.miso, s.out >> (7 - s.bits) & 1);
   }
-  selected(c) { return !c.pins.cs || c.net.cs?.level === 0; }
+  selected({ c, at }) { return !c.pins[at.cs] || c.net[at.cs]?.level === 0; }
   /** Bytes of the SPI hardware. Returns what comes back on MISO. */
   spi(sck, miso, mosi, data, wanted) {
     const clock = this.gpio.get(sck), line = this.gpio.get(mosi), back = this.gpio.get(miso), answer = wanted ? Buffer.alloc(data.length, back?.level === 1 ? 255 : 0) : null;
     if (!clock) return answer;
     let single = false;
-    for (const { c, pin } of clock.ears) {
+    for (const { c, chip, role } of clock.ears) {
       if (!c.kind.spi) { single = true; continue; }
-      if (pin !== 'sck' || !this.selected(c)) continue;
-      const heard = c.net.mosi === line && line, s = c.p.mem.spi ||= { bits: 0, in: 0, out: 0 };
-      if (!heard && !c.kind.spi.answers) { this.board.hint(`The data pin of the ${c.kind.label} is not connected with MOSI (GPIO ${mosi}).`); continue; }
-      if (!wanted && c.kind.spi.bytes) { c.kind.spi.bytes(c.p, data, c.api); continue; }
-      const talks = answer && c.kind.spi.answers && c.net.miso === back;
-      for (let i = 0; i < data.length; i++) { if (talks) answer[i] = s.out; s.out = c.kind.spi.byte(c.p, heard ? data[i] : 255, c.api) ?? 0; }
+      if (role !== 'sck' || !this.selected(chip)) continue;
+      const { does, state, at } = chip, heard = c.net[at.mosi] === line && line, s = c.p.mem[state] ||= { bits: 0, in: 0, out: 0 };
+      if (!heard && !does.answers) { this.board.hint(`The data pin of the ${c.kind.label} is not connected with MOSI (GPIO ${mosi}).`); continue; }
+      if (!wanted && does.bytes) { does.bytes(c.p, data, c.api); continue; }
+      const talks = answer && does.answers && c.net[at.miso] === back;
+      for (let i = 0; i < data.length; i++) { if (talks) answer[i] = s.out; s.out = does.byte(c.p, heard ? data[i] : 255, c.api) ?? 0; }
     }
     if (single) for (let i = 0; i < data.length; i++) for (let b = 7; b >= 0; b--) {   // simple chips see single clocks
       if (line) { line.g = data[i] >> b & 1; this.settle(line); }

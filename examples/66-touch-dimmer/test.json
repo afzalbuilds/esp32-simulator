@@ -1,0 +1,19 @@
+{
+  "libraries": ["Adafruit ILI9341"],
+  "steps": [
+    { "wait": "Ready" },
+    { "part": "led1.light", "above": 0.2 },
+    { "set": "tft1.finger", "to": "130 157" },
+    { "wait": "50 %" },
+    { "set": "tft1.finger", "to": "130 10" },
+    { "wait": "100 %" },
+    { "part": "led1.light", "above": 0.7, "within": 1500 },
+    { "pixel": "tft1", "at": [130, 25], "is": "#ffff00", "within": 1500 },
+    { "set": "tft1.finger", "to": "130 310" },
+    { "wait": "\n0 %" },
+    { "part": "led1.light", "below": 0.02, "within": 1500 },
+    { "set": "tft1.finger", "to": "20 157" },
+    { "never": "%", "for": 500 },
+    { "set": "tft1.finger", "to": "" }
+  ]
+}

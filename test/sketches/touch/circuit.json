@@ -1,0 +1,3 @@
+{"title": "test", "parts": [{"id": "board", "type": "board", "x": 40, "y": 60}, {"id": "tft1", "type": "tft-touch", "x": 420, "y": 90, "props": {"position": "for setRotation(1)"}}], "wires": [
+  {"from": "tft1.vcc", "to": "board.3V3"}, {"from": "tft1.gnd", "to": "board.GND.2"}, {"from": "tft1.led", "to": "board.3V3"}, {"from": "tft1.cs", "to": "board.D5"}, {"from": "tft1.reset", "to": "board.D4"}, {"from": "tft1.dc", "to": "board.D2"},
+  {"from": "tft1.mosi", "to": "board.D23"}, {"from": "tft1.sck", "to": "board.D18"}, {"from": "tft1.miso", "to": "board.D19"}, {"from": "tft1.tclk", "to": "board.D18"}, {"from": "tft1.tdin", "to": "board.D23"}, {"from": "tft1.tdo", "to": "board.D19"}, {"from": "tft1.tcs", "to": "board.D22"}, {"from": "tft1.tirq", "to": "board.D21"}]}

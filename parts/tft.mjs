@@ -6,8 +6,9 @@ const models = {
   'ST7789 240×240': { w: 240, h: 240, rows: 320, up: true, bgr: 0, invert: true },
   'ST7735 128×160': { w: 128, h: 160, rows: 160, up: true, bgr: 0, invert: false }
 };
+const usual = 'ILI9341 240×320', modelOf = p => models[p.props.model] || models[usual];   // a display with a touch panel has no choice, see tft-touch.mjs
 const pins = row({ vcc: 'VCC', gnd: 'GND', cs: 'CS', reset: 'RST', dc: 'DC', mosi: 'MOSI', sck: 'SCK', led: 'LED', miso: 'MISO' }, 'left', 8, 40, 30);
-const start = p => { const m = models[p.props.model]; return { model: m, frame: new Uint16Array(m.w * m.rows), now: 0, args: [], x0: 0, x1: m.w - 1, y0: 0, y1: m.rows - 1, x: 0, y: 0, turn: 0, three: false, lit: false, awake: false, invert: false, scroll: 0, half: [] }; };
+const start = p => { const m = modelOf(p); return { model: m, frame: new Uint16Array(m.w * m.rows), now: 0, args: [], x0: 0, x1: m.w - 1, y0: 0, y1: m.rows - 1, x: 0, y: 0, turn: 0, three: false, lit: false, awake: false, invert: false, scroll: 0, half: [] }; };
 /** Where a point of the sketch is in the frame, for the direction that the sketch has set. */
 function geometry(d) {
   const { w, rows } = d.model, mx = d.turn & 0x40, my = d.turn & 0x80, swap = d.turn & 0x20;
@@ -42,8 +43,8 @@ function pixels(d, bytes) {
   }
 }
 export default {
-  type: 'tft', label: 'TFT color display (SPI)', group: 'Displays', size: p => { const m = models[p.props.model]; return m.w === 128 ? [330, 372] : m.h === 240 ? [350, 312] : [350, 392]; }, pins,
-  props: { model: { label: 'Type', options: Object.keys(models), value: 'ILI9341 240×320' } },
+  type: 'tft', label: 'TFT color display (SPI)', group: 'Displays', size: p => { const m = modelOf(p); return m.w === 128 ? [330, 372] : m.h === 240 ? [350, 312] : [350, 392]; }, pins,
+  props: { model: { label: 'Type', options: Object.keys(models), value: usual } },
   solve(c, p) { c.resistor('vcc', 'gnd', p.mem.on ? 330 : 5000); c.diode('light', 'led', 'gnd', 2.7, 30); c.resistor('reset', 'vcc', 10000); },
   after: (c, p) => power(c, p, 2.9),
   measure: c => ({ mA: c.current('light') * 1000 }),
@@ -76,9 +77,9 @@ export default {
     return { image: p.mem.image, light, warn: warn || (light < 0.05 ? 'The light is off. Connect LED with 3V3.' : '') };
   },
   /** For the tests: the color of one point, as the eye sees it. */
-  pixel: (p, x, y) => p.view.image ? `#${p.mem.points.toString('hex', (y * models[p.props.model].w + x) * 3, (y * models[p.props.model].w + x) * 3 + 3)}` : '',
+  pixel(p, x, y) { const at = (y * modelOf(p).w + x) * 3; return p.view.image ? `#${p.mem.points.toString('hex', at, at + 3)}` : ''; },
   draw(p) {
-    const [w, h] = this.size(p), m = models[p.props.model], big = m.w === 128 ? 2 : 1, sw = m.w * big, sh = m.h * big, x = w - sw - 12, y = m.w === 128 ? 26 : (h - sh) / 2;
+    const [w, h] = this.size(p), m = modelOf(p), big = m.w === 128 ? 2 : 1, sw = m.w * big, sh = m.h * big, x = w - sw - 12, y = m.w === 128 ? 26 : (h - sh) / 2;
     return `${pcb(w, h, '#9b2226')}<rect x="${x - 6}" y="${y - 10}" width="${sw + 12}" height="${sh + 20}" rx="3" fill="#e9ecea"/>${screen(x, y, sw, sh, '#10171a')}<rect x="${x}" y="${y}" width="${sw}" height="${sh}" fill="#0b1114" data-id="dark" pointer-events="none"/>${pads(pins)}`;
   },
   update(root, p) { showScreen(root, p.view.image); root.querySelector('[data-id=dark]').style.opacity = 1 - (p.view.image ? p.view.light ?? 0 : 0.12); }
