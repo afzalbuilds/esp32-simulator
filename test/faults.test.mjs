@@ -121,7 +121,7 @@ test('wrong names and numbers get an answer that helps', async () => {
   assert.match(badStep({ set: 'pot.value', to: 1, how: 'silent' }), /belongs to break/);
   assert.match(badStep({ break: true }), /needs a text/);
   assert.match(badStep({ wait: 'x', real: 5 }), /"real" has the words/); for (const real of [true, false, { wait: 'y' }]) assert.equal(badStep({ wait: 'x', real }), '');
-  await b.do({ wait: 'this text never comes', real: true });   // a step only for real hardware mode
+  await b.do({ wait: 'this text never comes', real: !real });   // a step only for the other mode
   b.s.stop();
   await refused(b, { break: 'power' }, /the board is not running/);
 });

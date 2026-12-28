@@ -33,7 +33,7 @@ export const reed = {
   solve(c, p) { if (!p.input.open) c.resistor('a', 'b', 0.2); },
   measure: () => ({}), view: (m, p) => ({ open: !!p.input.open }),
   draw: () => `${legs(reed.pins, 62)}<rect x="6" y="8" width="102" height="44" rx="6" fill="#f2f4f2" stroke="#8b9a94" stroke-width="2"/><circle cx="18" cy="30" r="5" fill="#b9c2be"/><circle cx="96" cy="30" r="5" fill="#b9c2be"/>${text(57, 35, 'Switch', { class: 'part-text small' })}
-    ${press({ toggle: 'open' }, 'Door: open or close', `<g data-id="magnet"><rect x="114" y="8" width="102" height="44" rx="6" fill="#f2f4f2" stroke="#8b9a94" stroke-width="2"/><circle cx="126" cy="30" r="5" fill="#b9c2be"/><circle cx="204" cy="30" r="5" fill="#b9c2be"/>${text(165, 35, 'Magnet', { class: 'part-text small' })}</g>
+    ${press({ toggle: 'open' }, 'Door: open or close', `<rect x="114" y="8" width="142" height="96" fill="transparent"/><g data-id="magnet"><rect x="114" y="8" width="102" height="44" rx="6" fill="#f2f4f2" stroke="#8b9a94" stroke-width="2"/><circle cx="126" cy="30" r="5" fill="#b9c2be"/><circle cx="204" cy="30" r="5" fill="#b9c2be"/>${text(165, 35, 'Magnet', { class: 'part-text small' })}</g>
     <rect x="114" y="68" width="142" height="36" rx="10" class="pill" data-id="pill"/>${text(185, 91, '', { class: 'part-text strong', id: 'state' })}`)}`,
   update(root, p) { set(root, 'state', p.view.open ? 'Door open' : 'Door closed'); root.querySelector('[data-id=pill]').classList.toggle('on', !!p.view.open); root.querySelector('[data-id=magnet]').setAttribute('transform', p.view.open ? 'translate(40 0)' : ''); }
 };
@@ -91,7 +91,7 @@ export const vibration = {
   onInput(p, key, api) { if (p.input.shaken) shake(p, api); },
   tick(p, api) { if (p.input.shaken && Date.now() - (p.mem.sent || 0) >= 90) shake(p, api); },
   measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, shaken: !!p.input.shaken, warn: weak(p, 2.9, enough) }),
-  draw: () => `${pcb(196, 150, '#1f5f9e')}${press({ hold: 'shaken' }, 'Vibration sensor: shake it', `<rect x="24" y="24" width="34" height="78" rx="10" fill="#5fb0ff" stroke="#17458f" stroke-width="2"/><path d="M25 38h32M25 88h32" stroke="#2f76c4" stroke-width="3"/><path data-id="waves" d="M16 44q-6 9 0 18t0 18M66 44q6 9 0 18t0 18" fill="none" stroke="#ffd55c" stroke-width="4" stroke-linecap="round"/><rect x="84" y="26" width="92" height="36" rx="12" class="pill" data-id="pill"/>${text(130, 49, 'Shake', { class: 'part-text strong' })}`)}
+  draw: () => `${pcb(196, 150, '#1f5f9e')}${press({ hold: 'shaken' }, 'Vibration sensor: shake it', `<rect x="24" y="24" width="152" height="78" fill="transparent"/><rect x="24" y="24" width="34" height="78" rx="10" fill="#5fb0ff" stroke="#17458f" stroke-width="2"/><path d="M25 38h32M25 88h32" stroke="#2f76c4" stroke-width="3"/><path data-id="waves" d="M16 44q-6 9 0 18t0 18M66 44q6 9 0 18t0 18" fill="none" stroke="#ffd55c" stroke-width="4" stroke-linecap="round"/><rect x="84" y="26" width="92" height="36" rx="12" class="pill" data-id="pill"/>${text(130, 49, 'Shake', { class: 'part-text strong' })}`)}
     ${light(170, 90, 'DO')}${pads(vibration.pins)}`,
   update(root, p) { lamp(root, !p.view.off && !p.view.shaken); show(root, 'waves', p.view.shaken); root.querySelector('[data-id=pill]').classList.toggle('on', p.view.shaken); }
 };
