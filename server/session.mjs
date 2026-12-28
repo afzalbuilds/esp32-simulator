@@ -20,6 +20,7 @@ import { FlashFiles } from './real/flashfs.mjs';
 import { find } from './real/install.mjs';
 import { Port } from './real/port.mjs';
 import { loadSecrets } from './secrets.mjs';
+import { Sound } from './sound.mjs';
 
 const reasons = { power: 1, button: 1, software: 3, crash: 4, interrupts: 5, watchdog: 6, deepsleep: 8, brownout: 9 };
 const wakes = { ext0: 2, ext1: 3, timer: 4, touch: 5, gpio: 7 };
@@ -58,7 +59,7 @@ export class Session extends EventEmitter {
     boards.add(this);
     const session = this;
     this.phone = new Phone({ number: this.number, send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, cover: b => session.secrets ? session.secrets.cover(b) : b, pieces: show => session.secrets ? session.secrets.pieces(show) : show, changed: () => this.show(), real: () => !!this.job });
-    this.faults = new Faults(this);
+    this.faults = new Faults(this); this.sound = new Sound(this);
     this.connectLogic();
   }
   setCircuit(json) {
@@ -81,6 +82,7 @@ export class Session extends EventEmitter {
       level: (n, level) => { if (this.sent[n]?.level !== level) { this.toSketch(`D ${n} ${level}`); this.sent[n] = { ...this.sent[n], level }; } } });
     this.unwired = new Set([...this.circuit.gpioAt].filter(([k]) => !this.logic.wired(k)).flatMap(([, list]) => list).filter(n => !this.circuit.model.own.has(n)));
     if (this.child) this.tellExact();
+    this.sound.fresh = true;
   }
   /** Which pins must report every change, and if a chip answers on an SPI bus. */
   tellExact(all = false) {
@@ -156,7 +158,7 @@ export class Session extends EventEmitter {
   async start(reason, wake = {}) {
     this.circuit.reset(reason === 'power' || reason === 'brownout');
     this.connectLogic();
-    this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.usb = false; this.wifi = 'off'; this.uarts.clear(); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset();
+    this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.usb = false; this.wifi = 'off'; this.uarts.clear(); this.sound.clear(); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset();
     const mine = this.beginning = {};   // only the last start counts, also when somebody clicks EN two times
     let child, rest = '', next = null;
     // The sketch checks its own Wi-Fi state. Asking for it here would be too early: that message may still be on the way.
@@ -202,7 +204,7 @@ export class Session extends EventEmitter {
     this.setStatus('running', { reason });
     this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n`, true);
     clearInterval(this.ticker);
-    this.ticker = setInterval(() => this.logic.tick(), 50);
+    this.ticker = setInterval(() => { this.logic.tick(); this.sound.check(); }, 50);
   }
   /** Windows reports a program that a security program blocks at once, as an exception. Other problems come a moment later. */
   refused(e) {
@@ -359,6 +361,8 @@ export class Session extends EventEmitter {
     else if (kind === 'Z') { if (!this.logic.colors(board.nodeOf(n), Buffer.from(b || '', 'hex'))) this.otherLight(n); this.show(); }
     else if (kind === 'U') { if (+d) this.uarts.set(n, { number: n, rx: +b, tx: +c, baud: +d }); else this.uarts.delete(n); }
     else if (kind === 'u') { const port = this.uarts.get(n); if (port) { this.logic.toUart(port, Buffer.from(b || '', 'hex')); this.show(); } }
+    else if (kind === 'i') this.sound.port(n, line.split(' ').slice(2));
+    else if (kind === 'a') this.sound.play(n, +b, c);
     else if (kind === 'Q') this.toSketch(`J ${a} ${this.answer(b, line.split(' ').slice(3))}`);
     else if (kind === 'B') { if (!this.port?.upload) { this.usb = a === 'usb'; this.sketchBaud = this.usb ? 115200 : n; this.checkBaud(); } }   // a USB socket has no speed: every number is right
     else if (kind === 'H') this.hint(line.slice(2));
@@ -439,6 +443,7 @@ export class Session extends EventEmitter {
   changed() { this.dirty = true; if (this.pending) return; this.pending = true; setImmediate(() => { this.pending = false; if (this.dirty) this.solve(); }); }
   solve(all = false) {
     this.dirty = false;
+    if (all) this.sentDevices = new Map();   // the sketch has just started. What was sent before did not reach it
     const { pins, devices, faults } = this.circuit.solve();
     this.logic.volts(this.circuit);
     if (this.child) {
@@ -461,6 +466,7 @@ export class Session extends EventEmitter {
       if (d.kind === 'dht22') now.set(`T ${d.pin}`, [`T ${d.pin} ${d.values.map(v => (+v).toFixed(1)).join(' ')} ${d.old ? 11 : 22}`, `U ${d.pin}`]);
       else if (d.kind === 'ds18b20') { const key = `O ${d.pin}`; now.set(key, [`${now.get(key)?.[0] || key} ${d.id}:${(+d.celsius).toFixed(4)}`, `${key} -`]); }
       else if (d.kind === 'hcsr04') now.set(`Q ${d.trigger}`, [`Q ${d.trigger} ${d.echo} ${(+d.centimeters).toFixed(1)}`, `Q ${d.trigger} -1 0`]);
+      else if (d.kind === 'microphone') now.set(`M ${d.data} ${d.side}`, [`M ${d.data} ${d.side} ${d.clk} ${d.ws} ${d.pdm} ${d.db} ${d.hz} ${d.offset} ${d.claps}`, `M ${d.data} ${d.side}`]);
       else if (d.kind === 'touch') now.set(`C ${d.pin}`, [`C ${d.pin} ${d.value}`, `C ${d.pin} -1`]);
     }
     if (this.job) now.set('s', [this.cards(), 's']);

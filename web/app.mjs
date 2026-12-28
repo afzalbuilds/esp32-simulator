@@ -468,7 +468,24 @@ function beep(hz) {
   if (!tone) { const osc = audio.createOscillator(), gain = audio.createGain(); osc.type = 'square'; gain.gain.value = 0; osc.connect(gain).connect(audio.destination); gain.gain.setTargetAtTime(0.05, audio.currentTime, 0.004); osc.start(); tone = { osc, gain }; }
   tone.osc.frequency.value = hz;
 }
-$('#sound').addEventListener('change', () => beep(0));
+/** What the speaker of an I2S amplifier plays. It comes in pieces of about 20 milliseconds, and "at" is the place of a piece in time. Every speaker has an own clock with the speed of its sketch, so the pieces fit together without a noise. */
+const speakers = new Map();
+function hear({ part, rate, at, data }) {
+  if (!$('#sound').checked || !isOn()) return;
+  let s = speakers.get(part);
+  if (s?.rate !== rate) {
+    s?.audio.close();
+    const own = new AudioContext(rate >= 8000 && rate <= 96000 ? { sampleRate: rate } : {}), gain = own.createGain();
+    gain.gain.value = 0.5; gain.connect(own.destination);
+    speakers.set(part, s = { audio: own, gain, rate, zero: -Infinity });
+  }
+  const numbers = new Int16Array(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer), piece = s.audio.createBuffer(1, numbers.length, rate), source = s.audio.createBufferSource(), now = s.audio.currentTime, early = s.zero + at / rate - now;
+  if (early < 0 || early > 1) s.zero = now + 0.12 - at / rate;   // a little time in front, because the pieces do not come regularly
+  piece.copyToChannel(Float32Array.from(numbers, v => v / 32768), 0);
+  source.buffer = piece; source.connect(s.gain); source.start(s.zero + at / rate);
+}
+function silence() { beep(0); for (const s of speakers.values()) s.audio.close(); speakers.clear(); }
+$('#sound').addEventListener('change', silence);
 
 // ---------- events from the server ----------
 const hintAt = text => [...$('#hints').children].find(p => p.firstChild.textContent === text);
@@ -486,7 +503,7 @@ function setStatus(s) {
   $('#status').className = s; $('#status span').textContent = words();
   $('#run').className = isBusy() ? 'stop' : ''; $('#run span').textContent = isBusy() ? 'Stop' : 'Start'; $('#restart').disabled = !isOn(); real.lock(isBusy());
   if (s === 'building') began = Date.now();
-  if (!isOn()) beep(0);
+  if (!isOn()) silence();
   for (const it of items.values()) refresh(it);
 }
 /** The two numbers that the Arduino IDE shows, too. Only the real firmware has them. */
@@ -496,7 +513,7 @@ const handle = {
   progress: e => { if (status === 'building' && !real.on()) $('#status span').textContent = e.count ? `Building… ${e.count} files` : 'Building…'; },
   build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- ${e.same ? 'Nothing has changed, so the firmware is ready' : `${real.on() ? 'The real firmware was built' : 'Built'} in ${e.seconds.toFixed(1)} seconds`} ---\n${uses(e.sizes)}${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
   project: e => { if (!saved) return hint('The agent has changed this project. This window still shows your version, because it is not saved.'); events.close(); fillPicker().then(() => openProject(e.folder, e.name)); },
-  serial: e => print(e.text), hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text), real: e => real.show(e),
+  serial: e => print(e.text), sound: hear, hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text), real: e => real.show(e),
   state: e => {   // only the parts that changed are in it
     for (const [id, s] of Object.entries(e.parts)) {
       const it = itemOf(id);

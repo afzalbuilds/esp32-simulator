@@ -55,7 +55,7 @@ export const knownHeaders = Object.fromEntries(Object.entries({
   OneButton: 'OneButton', ezButton: 'ezButton', TaskScheduler: 'TaskScheduler', Time: 'TimeLib', Blynk: 'BlynkSimpleEsp32', ThingSpeak: 'ThingSpeak', UniversalTelegramBot: 'UniversalTelegramBot', FirebaseClient: 'FirebaseClient', ArduinoWebsockets: 'ArduinoWebsockets'
 }).flatMap(([name, headers]) => headers.split(' ').map(h => [h.endsWith('.hpp') ? h : `${h}.h`, name])));
 /** Headers of the ESP32 that are not in this simulator. */
-const notYet = /^(esp_|driver\/|hal\/|soc\/|rom\/|lwip\/|mbedtls\/|freertos\/|BLEHID|BLEBeacon|BLEEddystone|USB|ETH|PPP|I2S|ESP_I2S|SD_MMC|Matter|Zigbee|OpenThread|ESP32_NOW|WiFiProv|SimpleBLE|NetBIOS|ESP_SR)/;
+const notYet = /^(esp_|driver\/|hal\/|soc\/|rom\/|lwip\/|mbedtls\/|freertos\/|BLEHID|BLEBeacon|BLEEddystone|USB|ETH|PPP|SD_MMC|Matter|Zigbee|OpenThread|ESP32_NOW|WiFiProv|SimpleBLE|NetBIOS|ESP_SR)/;
 const isSource = f => /\.(cpp|cc|cxx|c)$/.test(f);
 const hash = (...parts) => createHash('sha1').update(parts.join('\0')).digest('hex').slice(0, 20);
 

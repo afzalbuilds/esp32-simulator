@@ -149,7 +149,7 @@ export async function serve(port) {
   await prepareSecrets();
   for (const place of ['projects', 'libraries']) await mkdir(join(home, place), { recursive: true });   // so that people find them, see docs/DOCKER.md
   const server = createServer(async (req, res) => {
-    const reply = (code, body, type = types['.json'], more = {}) => { res.writeHead(code, { ...more, 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
+    const reply = (code, body, type = types['.json'], more = {}) => { res.writeHead(code, { ...more, 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
     try {
       if (!allowed(req, server.address().port)) return reply(403, { error: 'Only pages of this simulator may do this. Open it with the address http://localhost, and see docs/DOCKER.md.' });
       const url = new URL(req.url, `http://${req.headers.host}`), q = url.searchParams;

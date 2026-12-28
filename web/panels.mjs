@@ -105,8 +105,19 @@ export function makePanels(sim) {
     if (open) {
       const r = await fetch(address(open.place, open.path)).catch(() => null), bytes = r?.ok ? new Uint8Array(await r.arrayBuffer()) : null, paper = $('#paper');
       if (!bytes) { open = null; if (paper) paper.hidden = true; return; }
+      if (paper && /\.(wav|mp3)$/i.test(open.path) && bytes.length) return player(paper, bytes, open.path);
       if (paper) paper.textContent = bytes.slice(0, 2000).includes(0) ? 'This file is not a text.' : new TextDecoder().decode(bytes.slice(0, 40000)) || '(empty)';
     }
+  }
+  /** A sound file gets a player. The first 44 bytes of a WAV file say what is in it. A sketch often writes them itself, so a mistake in them must be easy to find. */
+  let heard = '';
+  function player(paper, bytes, path) {
+    const about = new DataView(bytes.buffer), word = at => String.fromCharCode(...bytes.slice(at, at + 4)), wav = /wav$/i.test(path), good = bytes.length >= 44 && word(0) === 'RIFF' && word(8) === 'WAVE', sound = document.createElement('audio');
+    paper.textContent = !wav ? '' : !good ? 'This is no WAV file: it does not begin with RIFF and WAVE.' : (([sides, rate, bits]) => `${((bytes.length - 44) / (rate * sides * bits / 8)).toFixed(1)} s, ${rate} Hz, ${bits} bit, ${sides === 1 ? 'mono' : 'stereo'}`)([about.getUint16(22, true), about.getUint32(24, true), about.getUint16(34, true)]);
+    URL.revokeObjectURL(heard);
+    if (wav && !good) return;
+    sound.controls = true; sound.src = heard = URL.createObjectURL(new Blob([bytes], { type: wav ? 'audio/wav' : 'audio/mpeg' })); sound.setAttribute('aria-label', `Play ${path}`);
+    paper.prepend(sound);
   }
   place.addEventListener('click', async e => {
     const b = e.target.closest('button'), p = e.target.closest('[data-place]')?.dataset.place, path = e.target.closest('[data-path]')?.dataset.path;

@@ -74,7 +74,7 @@ function complete(b) {
   const board = { macro: b.arduino, options: '', usb: false, schemes: 'default default_ffat min_spiffs no_ota huge_app', ...b, ...(light ? { carries: [...(b.carries || []), light], rgb: { builtin: b.rgb.gpio, ...b.rgb } } : {}),
     chip, chipId: b.chip, numbered, numbers, names, pins, gpio, printed, twins, grounds, plus3, plus5, reset, size: [b.width, b.height],
     own: new Set([b.boot, ...(b.led && !b.led.on ? [b.led.gpio] : []), ...(b.trio ? [b.trio.red, b.trio.green, b.trio.blue] : []), ...Object.keys(b.pulls || {}).map(Number)]) };   // GPIOs with a level from the board itself: the button BOOT, lights at 3.3 V, and resistors
-  return b.positions ? { ...lie(board, 0), lying: Object.fromEntries(Object.entries(lying).map(([name, quarters]) => [name, lie(board, quarters)])) } : board;
+  return b.positions ? { ...lie(board, 0), lying: Object.fromEntries(Object.entries(lying).map(([name, quarters]) => [name, lie(board, quarters)])) } : b.above ? lie(board, 0) : board;
 }
 /** The same board, turned to the right. Only its picture and the places of its pins are others. */
 function lie(b, quarters) {

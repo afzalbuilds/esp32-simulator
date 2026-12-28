@@ -20,6 +20,7 @@ struct Board {
   int i2cs; int8_t sda, scl;                        // i2cs: how many I2C buses
   int spis; int8_t spiBus, spi[4], otherSpi[4];     // spis: bus numbers below this one exist. spiBus: the number of SPI. spi: SCK, MISO, MOSI, SS. otherSpi: the usual pins of the other bus
   int8_t slowUart, slowI2c, slowSda, slowScl;       // ports that work only at some pins
+  int i2s; bool pdm;                                // i2s: how many ports for sound. pdm: it can make numbers out of the bits of a PDM microphone
   int pwmChannels, pwmBits; uint32_t pwmClock; int pwmFrequencies; bool fadeHangs;   // pwmFrequencies: so many different ones at the same time. fadeHangs: ledcFade() never comes back on the real board
   int rmt, counters, timers; uint32_t timerHz[2];   // how many there are. timerHz: the lowest and the highest frequency for timerBegin()
   int16_t rgb, rgbName, rgbAt;                      // a light with a chip inside: the GPIO and the number that belong to RGB_BUILTIN, and the GPIO where the light really is. -1: there is none

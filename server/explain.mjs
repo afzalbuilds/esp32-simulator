@@ -58,7 +58,7 @@ export function explainAll(errors, files, board, troubles = []) {
 
 // These libraries do not work on a real board with one of the newer chips. TFT_eSPI does work here in the usual way, because runtime/compat helps it. Nothing may pretend to work, so the page says it.
 // Each line was tried as real firmware with the ESP32 package 3.3.7: [library, newest version with this trouble, chip, what to say, the lines in the sketch that repair it].
-// "numbers" instead of a chip: every board where a sketch writes other numbers than those of the GPIOs. A pattern instead of a library: a function of the ESP32 package itself.
+// "numbers" instead of a chip: every board where a sketch writes other numbers than those of the GPIOs. "every": all boards. A pattern instead of a library: a function of the ESP32 package itself.
 const refused = (chip, more = '') => `does not know the ${chip}. The Arduino IDE cannot make a program for a real board with it.${more}`;
 const troubles = [
   ['OneWire', '2.3.8', 'esp32c6', refused('ESP32-C6', ' Choose another board, for example the XIAO ESP32C3.')],
@@ -67,18 +67,20 @@ const troubles = [
   ['TFT_eSPI', '2.5.43', 'esp32c3', 'does not work on a real ESP32-C3 without four more lines in the file tft_setup.h. They are in docs/BOARDS.md, in the part about libraries.', [/^\s*#\s*define\s+REG_SPI_BASE\b/m, /^\s*#\s*define\s+TFT_MISO\b/m]],
   ['TFT_eSPI', '2.5.43', 'numbers', `mixes the numbers of the pins with the GPIOs, so the display shows nothing on a real <BOARD>. ${legacy}`, [/(?!)/]],   // no line in the sketch repairs it
   ['Adafruit NeoPixel', '1.16.0', 'numbers', `cannot be built for a real <BOARD> with the usual setting. ${legacy}`],
-  ...[['OneWire', '2.3.8'], ['ESP32Servo', '6.0.0'], [/\bshift(Out|In)(?=\s*\()/, '']].map(([name, version]) => [name, version, 'numbers', `wants the GPIO, and not the number of the pin. ${legacy}`, [/\bdigitalPinToGPIONumber\s*\(/]])
+  ...[['OneWire', '2.3.8'], ['ESP32Servo', '6.0.0'], [/\bshift(Out|In)(?=\s*\()/, '']].map(([name, version]) => [name, version, 'numbers', `wants the GPIO, and not the number of the pin. ${legacy}`, [/\bdigitalPinToGPIONumber\s*\(/]]),
+  [/\bi2s_driver_install(?=\s*\()/, '', 'every', 'belongs to the older driver for sound, driver/i2s.h. The ESP32 package 3.x still has it, and 4.0 does not. For a new sketch, ESP_I2S.h is the better way.', [/(?!)/]]   // the compiler of the ESP32 package says this, too
 ];
 const older = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)), i = x.findIndex((n, k) => n !== y[k]); return i < 0 || x[i] < (y[i] ?? 0); };   // or the same version
 /** What somebody must know about the libraries of a sketch before they buy a board with this chip. libraries: [{ name, version }]. */
 export const knownTroubles = (libraries, files, board) => troubles.flatMap(([name, version, chip, text, repair]) => {
-  if (chip === 'numbers' ? !board.numbers : chip !== board.chipId) return [];
+  if (chip === 'numbers' ? !board.numbers : chip !== 'every' && chip !== board.chipId) return [];
   const code = Object.values(files).join('\n'), used = name instanceof RegExp, [file, at] = used && Object.entries(files).map(([f, t]) => [f, blank(t)]).find(([, t]) => name.test(t)) || ['', ''], l = used ? file && { name: `${name.exec(at)[0]}()` } : libraries.find(l => l.name === name && older(l.version, version));
   if (!l || repair?.every(line => line.test(code))) return [];
   return [{ file, line: used ? at.slice(0, name.exec(at).index).split('\n').length : 0, kind: 'warning', text: `${l.name} ${l.version ? `${l.version} ` : ''}${text.replace('<MISO>', written(board.names.MISO, board)).replace('<BOARD>', board.name)}`, ...(repair ? {} : { refuses: name }) }];
 });
 
 const headers = {
+  'I2S.h': 'The ESP32 package 3.x does not have I2S.h any more. Its new name is ESP_I2S.h, and its functions are different: I2S.setPins(), and I2S.begin(I2S_MODE_STD, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO).',
   'analogWrite.h': 'The ESP32 package has analogWrite() itself. Delete this line.', 'Tone32.h': 'The ESP32 package has tone() itself. Delete this line.',
   'ESP8266WiFi.h': 'This sketch is for the ESP8266. For the ESP32 write #include <WiFi.h>.', 'ESP8266WebServer.h': 'This sketch is for the ESP8266. For the ESP32 write #include <WebServer.h>, and WebServer instead of ESP8266WebServer.',
   'ESP8266HTTPClient.h': 'This sketch is for the ESP8266. For the ESP32 write #include <HTTPClient.h>.', 'ESP8266mDNS.h': 'This sketch is for the ESP8266. For the ESP32 write #include <ESPmDNS.h>.', 'ESPAsyncTCP.h': 'This sketch is for the ESP8266. For the ESP32 write #include <AsyncTCP.h>.',

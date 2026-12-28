@@ -6,6 +6,8 @@
 //                     F pin share frequency: it switches faster than the page draws, F pin: not any more
 //                     w pin level time: one change of a pin that a chip listens to (microseconds since the start)
 //                     k id: answer when everything before it is done     V pin millivolts: analog output, V pin: not any more
+//                     i id out|in|pdm-out|pdm-in clk ws data rate bits sides: an I2S port works at these pins, i id: not any more. bits: clocks for each side. sides: 1 left, 2 right, 3 both
+//                     a id count data: sound that goes out. For each step left and right with 16 bits. Without data: silence
 //                     S sck miso mosi mode data: bytes on an SPI bus. "18+25": two pins have this signal. The same in Q id spi and Q id sd
 //                     Z pin data: colors for a chain of NeoPixels
 //                     U number rx tx baud | u number data: the serial ports that go to pins
@@ -22,6 +24,7 @@
 //                     O pin id:celsius ...: DS18B20 sensors             Q trigger echo centimeters: distance sensor
 //                     C pin value: touch pin                            I pin delay time time ...;pin ...: pulses on inputs, LOW first. i: HIGH first
 //                     V number data: serial ports at pins               C port id: somebody wants to talk to a server of the sketch (sent as "c")
+//                     M data side clk ws pdm dB hertz offset claps: a microphone with I2S, or with PDM. M data side: not any more
 //                     s cs,sck,name,gigabytes ...: memory cards, v: the voltage falls for a moment. Only for real hardware mode, see server/real/core.mjs
 // Data is always written in hex.
 #pragma once
@@ -65,6 +68,9 @@ std::string ask(const std::string &question);                              // wa
 void outputsChanged();                                                     // the next reading of a pin must wait for the server
 void sync();                                                               // now the server knows everything, and its news are here
 void spiLoses(uint8_t pin, const char *function);   // this function gives the pin another task
+void soundLoses(uint8_t pin, const char *function);
+void busTakes(uint8_t pin, const char *bus);        // digitalWrite() does nothing at this pin until the next pinMode()
+void microphone(const char *line);
 void hint(const char *format, ...) __attribute__((format(printf, 1, 2)));  // shown in the page once, not in Serial
 void clockTick(bool internet);
 void wifiTick();                                                           // called every few milliseconds

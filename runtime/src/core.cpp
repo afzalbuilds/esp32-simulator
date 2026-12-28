@@ -152,6 +152,7 @@ static void received(const std::string &text) {
   if (line[0] == 'b') { bluetoothLine(line + 1); return; }
   if (line[0] == 'n') { boardLine(line + 1); return; }
   if (line[0] == 'I' || line[0] == 'i') { pulsesLine(line + 1, line[0] == 'i'); return; }
+  if (line[0] == 'M') { microphone(line + 1); return; }
   if (line[0] == 'J') {
     unsigned id = 0;
     if (sscanf(line, "J %u %n", &id, &used) < 1) return;
@@ -554,6 +555,8 @@ static void setMode(uint8_t pin, uint8_t mode) {
   outputsChanged();
 }
 
+void sim::busTakes(uint8_t pin, const char *bus) { if (!among(board.gpio, pin)) return; spiLoses(pin, bus); measured[pin] = false; setMode(pin, 0); }
+
 volatile uint32_t simPortOut[2];
 std::atomic<uint32_t> sim::portKnown[2];
 volatile uint32_t *simPortInput(int group) { return &portIn[group]; }
@@ -592,7 +595,7 @@ void pinMode(uint8_t pin, uint8_t mode) {
   checkpoint();
   if (among(board.readOnly, pin) && (mode & OUTPUT) == OUTPUT) { hint("GPIO %d can only read. It cannot be an OUTPUT.", pin); return; }
   measured[pin] = false;
-  spiLoses(pin, "pinMode");
+  spiLoses(pin, "pinMode"); soundLoses(pin, "pinMode");
   if (among(board.readOnly, pin) && (mode & (PULLUP | PULLDOWN)) && mode != ANALOG) hint("GPIO %d has no internal pull-up or pull-down. Add a resistor.", pin);
   setMode(pin, mode);
 }
@@ -690,7 +693,7 @@ static int convert(uint8_t pin) {
     if (!isOutput(pin) && pins[pin].mode & (PULLUP | PULLDOWN)) hint("analogRead() switched the resistor of pinMode() at GPIO %d off. Use a real resistor in your circuit.", pin);
     setMode(pin, ANALOG);
   }
-  if (!measured[pin]) { measured[pin] = true; attenuation[pin] = usualAttenuation; spiLoses(pin, "analogRead"); }
+  if (!measured[pin]) { measured[pin] = true; attenuation[pin] = usualAttenuation; spiLoses(pin, "analogRead"); soundLoses(pin, "analogRead"); }
   uint64_t start = realMicros();
   sync();
   int mv = pins[pin].millivolts;
@@ -755,7 +758,7 @@ static bool attachPwm(uint8_t pin, uint32_t frequency, uint8_t bits, int channel
   if (badPin(pin, "ledcAttach")) return false;
   if (among(board.readOnly, pin)) { hint("GPIO %d can only read. It cannot make PWM.", pin); return false; }
   if (!possible(frequency, bits)) return false;
-  spiLoses(pin, "analogWrite() or ledcAttach");
+  spiLoses(pin, "analogWrite() or ledcAttach"); soundLoses(pin, "analogWrite() or ledcAttach");
   int busy = 0;   // each pin needs a channel of its own, if the sketch does not give the same one to several pins
   std::set<std::pair<uint32_t, int>> clocks{{frequency, bits}};   // pins with the same frequency and as many bits share a clock
   for (int i = 0; i < kPins; i++) {

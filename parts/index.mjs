@@ -23,23 +23,24 @@ import resistor from './resistor.mjs';
 import rgb from './rgb-led.mjs';
 import { ds18b20, gas, hcsr04, hx711, ldr, lightSensor, ntc } from './sensors.mjs';
 import soil from './soil.mjs';
+import { inmp441, max98357a, pdmMicrophone } from './sound.mjs';
 import supply from './supply.mjs';
 import tftTouch, { display } from './tft-touch.mjs';
 import tft from './tft.mjs';
 
 export const parts = Object.fromEntries([board,
-  led, rgb, neopixel, buzzer,
+  led, rgb, neopixel, buzzer, max98357a,
   resistor, supply, transistor, diode,
   button, slideSwitch, potentiometer, joystick, keypad, encoder, touch,
   dht22, dht11, ds18b20, ntc, bme280, gas,
   hcsr04, pir, obstacle, line, reed, hall, tilt, vibration, mpu6050,
-  lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, hx711, ds3231,
+  lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, inmp441, hx711, ds3231,
   relay, fan, pump,
   servo, dcMotor, l298n, stepper, stepDriver,
   oled, lcd, lcdWires, tft, tftTouch, sevenSegment, tm1637, max7219,
   hc595, hc165,
   sdCard, rfid, gps, infrared, terminal,
-  display, photocell, amplifier].map(p => [p.type, p]));   // the last ones belong to a board: they have no group, and no circuit.json can name them
+  display, photocell, amplifier, pdmMicrophone].map(p => [p.type, p]));   // the last ones belong to a board: they have no group, and no circuit.json can name them
 /** The types for a circuit.json. */
 export const types = Object.keys(parts).filter(t => t === 'board' || parts[t].group);
 

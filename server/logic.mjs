@@ -11,6 +11,7 @@
 //                                     A list of them: the part has several chips, for example a display and its touch panel
 //   uart: { baud(p), receive(p, bytes, api) }                            pins rx and tx
 //   colors(p, data, api)              a chain of NeoPixels at the pin din. Returns the colors for the next one, at dout
+//   sound: { way, pins, ... }         an amplifier or a microphone with I2S, see sound.mjs
 //   tick(p, api)                      about 20 times a second
 //   onInput(p, key, api)              the user changed p.input[key]
 //   joins: ['r1', 'c1']               it can connect one pin of the board with another, like a keypad, or a button in a home-made one. The sketch writes to one and reads the other at once,
@@ -30,10 +31,10 @@ export class Logic {
     this.circuit = circuit; this.board = board; this.time = 0;
     this.nets = new Map();
     this.gpio = new Map();   // GPIO number → its net
-    this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.colors || kind.tick || kind.onInput);
+    this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.colors || kind.sound || kind.tick || kind.onInput);
     for (const c of this.chips) c.spi = [c.kind.spi || []].flat().map((does, i) => ({ c, does, state: i ? `spi${i + 1}` : 'spi', at: { sck: 'sck', mosi: 'mosi', miso: 'miso', cs: 'cs', ...does.pins } }));
     // Pins that only carry a signal. A change of it cannot change any voltage elsewhere.
-    const quiet = new Set(this.chips.flatMap(({ p, kind, spi }) => [...(kind.listens || []), ...spi.flatMap(s => Object.values(s.at)), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...(kind.quiet || [])].map(pin => `${p.id}.${pin}`)));
+    const quiet = new Set(this.chips.flatMap(({ p, kind, spi }) => [...(kind.listens || []), ...spi.flatMap(s => Object.values(s.at)), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...Object.values(kind.sound?.pins || {}), ...(kind.quiet || [])].map(pin => `${p.id}.${pin}`)));
     const isGpio = end => end.startsWith(`${circuit.board.id}.`) && gpioOf(end.slice(circuit.board.id.length + 1), circuit.model) !== null;
     this.same = resistorsInLines(circuit, end => quiet.has(end) || isGpio(end));
     const at = (p, pin) => {
