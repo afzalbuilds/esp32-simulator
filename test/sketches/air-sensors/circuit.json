@@ -1,0 +1,30 @@
+{
+  "title": "air-sensors",
+  "parts": [
+    {"id": "board", "type": "board", "x": 300, "y": 60},
+    {"id": "one", "type": "sht31", "x": 700, "y": 60, "input": {"celsius": 21, "humidity": 40}},
+    {"id": "two", "type": "sht31", "x": 700, "y": 260, "input": {"celsius": -10, "humidity": 90}},
+    {"id": "aht", "type": "aht20", "x": 700, "y": 460, "input": {"celsius": 22, "humidity": 48}},
+    {"id": "bme", "type": "bme680", "x": 700, "y": 650}
+  ],
+  "wires": [
+    {"from": "one.vin", "to": "board.3V3"},
+    {"from": "one.gnd", "to": "board.GND.1"},
+    {"from": "one.sda", "to": "board.D21"},
+    {"from": "one.scl", "to": "board.D22"},
+    {"from": "two.vin", "to": "board.3V3"},
+    {"from": "two.gnd", "to": "board.GND.1"},
+    {"from": "two.sda", "to": "board.D21"},
+    {"from": "two.scl", "to": "board.D22"},
+    {"from": "two.ad", "to": "board.3V3"},
+    {"from": "aht.vin", "to": "board.3V3"},
+    {"from": "aht.gnd", "to": "board.GND.1"},
+    {"from": "aht.sda", "to": "board.D21"},
+    {"from": "aht.scl", "to": "board.D22"},
+    {"from": "bme.vcc", "to": "board.3V3"},
+    {"from": "bme.gnd", "to": "board.GND.1"},
+    {"from": "bme.sda", "to": "board.D21"},
+    {"from": "bme.scl", "to": "board.D22"},
+    {"from": "bme.sdo", "to": "board.GND.1"}
+  ]
+}

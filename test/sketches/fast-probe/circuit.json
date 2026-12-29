@@ -1,0 +1,14 @@
+{
+  "title": "fast-probe",
+  "parts": [
+    {"id": "board", "type": "board", "x": 300, "y": 60},
+    {"id": "probe", "type": "max6675", "x": 700, "y": 60, "input": {"celsius": 231}}
+  ],
+  "wires": [
+    {"from": "probe.vcc", "to": "board.3V3"},
+    {"from": "probe.gnd", "to": "board.GND.1"},
+    {"from": "probe.sck", "to": "board.D18"},
+    {"from": "probe.cs", "to": "board.D5"},
+    {"from": "probe.so", "to": "board.D19"}
+  ]
+}

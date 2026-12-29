@@ -1,0 +1,15 @@
+{
+  "title": "laser-modes",
+  "parts": [
+    {"id": "board", "type": "board", "x": 300, "y": 60},
+    {"id": "laser", "type": "vl53l0x", "x": 700, "y": 60, "input": {"mm": 1600}}
+  ],
+  "wires": [
+    {"from": "laser.vin", "to": "board.3V3"},
+    {"from": "laser.gnd", "to": "board.GND.1"},
+    {"from": "laser.sda", "to": "board.D21"},
+    {"from": "laser.scl", "to": "board.D22"},
+    {"from": "laser.xshut", "to": "board.D18"},
+    {"from": "laser.gpio1", "to": "board.D19"}
+  ]
+}

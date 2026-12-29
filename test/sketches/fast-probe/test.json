@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {"wait": "first 231.00"},
+    {"set": "probe.celsius", "to": 500},
+    {"type": "s"},
+    {"wait": "slow 500.00, off 0"},
+    {"set": "probe.celsius", "to": 600},
+    {"type": "f"},
+    {"wait": "fast 500.00", "within": 3000},
+    {"hint": "The MAX6675 needs 0.22 seconds"},
+    {"set": "probe.loose", "to": true},
+    {"type": "s"},
+    {"wait": "off 1"}
+  ]
+}

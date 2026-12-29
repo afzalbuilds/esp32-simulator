@@ -2,16 +2,22 @@ import { moveSlider, pads, pcb, power, round, row, SENSORS, set, slider, text, w
 import { lux } from './sensors.mjs';
 // Sensors on the I2C bus. Each one is a list of numbered memory places ("registers"). The sketch writes the number first, and then reads.
 const pins = row({ vcc: 'VCC', gnd: 'GND', scl: 'SCL', sda: 'SDA' }, 'left', 8, 36, 28);
-const address = (...options) => ({ label: 'Address', options, value: options[0] });
-const bus = (c, ohms) => { c.resistor('vcc', 'gnd', ohms); c.resistor('sda', 'vcc', 10000); c.resistor('scl', 'vcc', 10000); };
-const common = { group: SENSORS.more, pins, measure: () => ({}), after: (c, p) => power(c, p, 2.7), view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 2.7, 'The sensor needs 3.3 V.') }) };
+export const address = (...options) => ({ label: 'Address', options, value: options[0] });
+/** Milliseconds for a chip that needs time for a measurement. An emulated board has its own clock, and tells it with every message on the I2C bus. Between two messages we have only the clock of the computer. */
+export function clock(p, api, message = true) {
+  if (!api.exact) return Date.now();
+  if (message || !p.mem.clock) p.mem.clock = { chip: api.time / 1000, here: Date.now() };
+  return p.mem.clock.chip + (message ? 0 : Date.now() - p.mem.clock.here);
+}
+export const bus = (c, ohms, plus = 'vcc') => { c.resistor(plus, 'gnd', ohms); c.resistor('sda', plus, 10000); c.resistor('scl', plus, 10000); };
+export const common = { group: SENSORS.more, pins, measure: () => ({}), after: (c, p) => power(c, p, 2.7), view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 2.7, 'The sensor needs 3.3 V.') }) };
 /** A chip with registers. get(p, n, i) reads one, i counts from 0 in one reading. put(p, n, value) writes one. */
-const registers = (get, put) => ({
+export const registers = (get, put) => ({
   address: p => Number(p.props.address),
   write(p, bytes, api) { if (bytes.length) p.mem.at = bytes[0]; for (const b of bytes.slice(1)) { put(p, p.mem.at, b, api); p.mem.at = (p.mem.at + 1) & 255; } },
   read: (p, count) => Array.from({ length: count }, (_, i) => { const v = get(p, p.mem.at || 0, i); p.mem.at = ((p.mem.at || 0) + 1) & 255; return v & 255; })
 });
-const chip = (x, y, name) => `<rect x="${x}" y="${y}" width="26" height="26" rx="3" fill="#c9d0d2"/><circle cx="${x + 13}" cy="${y + 13}" r="3" fill="#22282b"/>${text(x + 34, y + 18, name, { anchor: 'start', class: 'part-text light strong' })}`;
+export const chip = (x, y, name) => `<rect x="${x}" y="${y}" width="26" height="26" rx="3" fill="#c9d0d2"/><circle cx="${x + 13}" cy="${y + 13}" r="3" fill="#22282b"/>${text(x + 34, y + 18, name, { anchor: 'start', class: 'part-text light strong' })}`;
 
 /** The BME280 gives raw numbers, and the library calculates with constants from the chip. These constants are chosen so that the way back is short. */
 const t1 = 27504, t2 = 26435, p1 = 36477, h2 = 370;

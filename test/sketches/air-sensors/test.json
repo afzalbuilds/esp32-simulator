@@ -1,0 +1,25 @@
+{
+  "libraries": ["Adafruit BME680 Library", "Adafruit SHT31 Library", "Adafruit BusIO", "Adafruit Unified Sensor"],
+  "steps": [
+    {"wait": "sht 1 1"},
+    {"wait": "one 21.0 40.0 two -10.0 90.0"},
+    {"wait": "heater 1 0"},
+    {"wait": "nothing 0:", "real": {"wait": "nothing 6: FF"}},
+    {"wait": "raw 6:"},
+    {"wait": "again 0:", "real": {"wait": "again 6: FF"}},
+    {"wait": "often 6:"},
+    {"wait": "aht 1: 18"},
+    {"wait": "busy 1: 98"},
+    {"wait": "ready 7: 18"},
+    {"wait": "bme 0 1"},
+    {"wait": "no heater: gas 0, 22.0 C"},
+    {"wait": "heater: gas 120 kOhm", "within": 3000},
+    {"wait": "Ready"},
+    {"set": "bme.gas", "to": 5},
+    {"type": "g"},
+    {"wait": "gas 5 kOhm", "within": 2000},
+    {"set": "bme.gas", "to": 500},
+    {"type": "g"},
+    {"wait": "gas 500 kOhm", "within": 2000}
+  ]
+}

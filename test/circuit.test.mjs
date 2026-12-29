@@ -89,6 +89,28 @@ test('BME280 and MPU-6050: every reading has fresh values, also when it begins i
   const long = read(m, 0x3A, 15); assert.equal(long.length, 15); assert.ok(Math.abs(short(long.slice(5, 7)) - 16384) < 40, 'a long reading that begins earlier: 1 g to the ground');
 });
 
+test('BMP180: the formula of the data sheet gives back the values of the sliders', () => {
+  const p = create({ id: 'p', type: 'bmp180' }), { write, read } = parts.bmp180.i2c, get = (from, count) => { write(p, [from], {}); return read(p, count); };
+  const short = n => { const [a, b] = get(n, 2); return (a << 8 | b) << 16 >> 16; }, [ac1, ac2, ac3, ac4, ac5, ac6, b1, b2, , mc, md] = [0xAA, 0xAC, 0xAE, 0xB0, 0xB2, 0xB4, 0xB6, 0xB8, 0xBA, 0xBC, 0xBE].map(n => n >= 0xB0 && n <= 0xB4 ? short(n) & 0xFFFF : short(n));
+  for (const fine of [0, 3]) for (let c = -40; c <= 85; c += 12.5) for (let h = 300; h <= 1100; h += 100) {
+    p.input.celsius = c; p.input.pressure = h;
+    write(p, [0xF4, 0x2E], {}); const [t1, t2] = get(0xF6, 2), y1 = (t1 * 256 + t2 - ac6) * ac5 >> 15, b5 = y1 + Math.trunc((mc << 11) / (y1 + md));
+    assert.equal((b5 + 8 >> 4) / 10, c, 'temperature');
+    write(p, [0xF4, 0x34 + (fine << 6)], {}); const [u1, u2, u3] = get(0xF6, 3), up = (u1 << 16 | u2 << 8 | u3) >> 8 - fine, b6 = b5 - 4000, sq = b6 * b6 >> 12;
+    const b3 = Math.trunc(((ac1 * 4 + (b2 * sq >> 11) + (ac2 * b6 >> 11) << fine) + 2) / 4), b4 = Math.floor(ac4 * (((ac3 * b6 >> 13) + (b1 * sq >> 16) + 2 >> 2) + 32768) / 32768), b7 = (up - b3) * (50000 >> fine);
+    let q = b7 < 0x80000000 ? Math.floor(b7 * 2 / b4) : Math.floor(b7 / b4) * 2; q += ((q >> 8) ** 2 * 3038 >> 16) + (-7357 * q >> 16) + 3791 >> 4;
+    assert.ok(Math.abs(q / 100 - h) < 0.1, `${c} degrees, ${h} hPa: ${q / 100}`);
+  }
+});
+
+test('MAX6675: a reading that comes too early gives the old value', () => {
+  const p = create({ id: 'p', type: 'max6675' }), { select, byte } = parts.max6675.spi, hints = [], api = { time: 0, hint: t => hints.push(t) }; p.mem.on = true;
+  const get = wait => { api.time += wait * 1000; const v = select(p, true, api) << 8 | byte(p); select(p, false, api); return v & 4 ? null : (v >> 3) / 4; };
+  assert.equal(get(50), 0, 'nothing is measured yet'); assert.equal(get(250), 25); p.input.celsius = 400;
+  assert.equal(get(0), 25, 'Celsius and then Fahrenheit: the same measurement'); assert.equal(get(100), 25); assert.deepEqual(hints, []); assert.equal(get(230), 400);
+  p.input.loose = true; assert.equal(get(230), null); p.input.loose = false; for (let i = 0; i < 12; i++) assert.equal(get(100), null); assert.ok(hints.length);
+});
+
 test('the scale HX711: a pulse that a busy computer made longer is no sleep', () => {
   const p = create({ id: 's', type: 'hx711' }), { edge, tick } = parts.hx711, api = { time: 0, exact: false, out(pin, level) { p.mem.out.dt = level; } };
   p.mem.on = true; p.mem.out = { dt: 1 }; p.input.grams = 500;

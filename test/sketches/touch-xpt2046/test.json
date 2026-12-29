@@ -1,0 +1,16 @@
+{
+  "libraries": ["XPT2046_Touchscreen"],
+  "steps": [
+    { "wait": "Ready 0 0" },
+    { "set": "tft1.finger", "to": "120 160" },
+    { "wait": "one 1955 2013 1495" },
+    { "wait": "three 2140 2082 1495" },
+    { "set": "tft1.finger", "to": "" },
+    { "wait": "Let go" },
+    { "set": "tft1.finger", "to": "10 300" },
+    { "wait": "one 3487 3644 1495" },
+    { "wait": "three 608 451 1495" },
+    { "set": "tft1.finger", "to": "" },
+    { "wait": "Let go" }
+  ]
+}

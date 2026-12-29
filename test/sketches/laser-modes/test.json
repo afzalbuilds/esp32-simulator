@@ -1,0 +1,20 @@
+{
+  "libraries": ["Adafruit_VL53L0X"],
+  "steps": [
+    {"wait": "begin 1", "within": 12000},
+    {"wait": "usual 4"},
+    {"wait": "long 1"},
+    {"wait": "far 0 1600"},
+    {"wait": "new address 1"},
+    {"wait": "old 2 new 0"},
+    {"wait": "asleep 2"},
+    {"wait": "again 1", "within": 12000},
+    {"wait": "ten in a second: yes", "within": 4000},
+    {"wait": "Watching"},
+    {"never": "Too near", "for": 400},
+    {"set": "laser.mm", "to": 250},
+    {"never": "Too near", "for": 400},
+    {"set": "laser.mm", "to": 150},
+    {"wait": "Too near: 150", "within": 2000}
+  ]
+}
