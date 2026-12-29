@@ -1,6 +1,6 @@
 // What the boards say to each other. This file must be the same in both projects.
 #pragma once
-#include <stdint.h>
+#include <Arduino.h>
 
 struct Report {          // from a room to the display
   char room[12];

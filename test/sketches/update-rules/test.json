@@ -1,6 +1,8 @@
 {
   "answers": {"updates.example:80": {"pages": {"/same": {"status": 304}, "/text": {"text": "This is no program"}, "/nothing": {"text": ""}, "/broken": {"text": "\u00e9 this is no program"}}}},
   "steps": [
+    { "erase": true },
+    { "run": true },
     { "wait": "running: app0, type 0.16, 0x10000, 1280 KB", "within": 20000 },
     { "wait": "next: app1, type 0.17, 0x150000, 1280 KB" },
     { "wait": "files: spiffs, type 1.130, 0x290000, 1408 KB" },

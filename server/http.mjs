@@ -61,11 +61,14 @@ async function pack({ name, files, circuit, folder }) {
   for (const f of ['data', 'sd']) for (const x of await walk(join(dir, f))) out[`${name}/${f}${x.path}`] = await readFile(join(dir, f, ...x.path.split('/')));
   return writeZip(out);
 }
-/** Builds a sketch and returns it as a .bin file, for an upload over Wi-Fi. The boards of the windows do not notice it. { image } or { errors } */
-export async function programOf({ name, files, circuit, real: chip }) {
+/** Builds a sketch and returns it as a .bin file, for an upload over Wi-Fi. The boards of the windows do not notice it. { image } or { errors }
+ *  One after the other: each one has its folder for itself, and the folder goes away at the end. */
+let lastProgram = Promise.resolve();
+export const programOf = what => lastProgram = lastProgram.catch(() => {}).then(() => makeProgram(what));
+async function makeProgram({ name, files, circuit, real: chip }) {
   const s = new Session(`program-${name}`, `program-${name}`);
   s.keys = name; s.real = !!chip; s.setCircuit(circuit);
-  try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image() } : { errors: r.errors }; } finally { s.close(); }
+  try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image() } : { errors: r.errors }; } finally { await s.close(); }
 }
 /** Opens a ZIP file of this program, a ZIP file of an Arduino sketch, or a single .ino file. */
 async function unpack(file, data) {

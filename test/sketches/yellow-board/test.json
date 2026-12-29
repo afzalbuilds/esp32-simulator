@@ -33,6 +33,7 @@
     { "type": "a" },
     { "wait": "Light sensor bright" },
     { "set": "board-light.light", "to": 0 },
+    { "pause": 200 },
     { "type": "a" },
     { "wait": "Light sensor dark" },
     { "type": "c" },

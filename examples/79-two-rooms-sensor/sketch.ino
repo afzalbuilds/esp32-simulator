@@ -28,6 +28,7 @@ void sendReport(bool open) {
   strlcpy(report.room, ROOM, sizeof(report.room));
   report.celsius = dht.readTemperature();   // "not a number" when the sensor does not answer
   report.humidity = dht.readHumidity();
+  delay(2);   // on this chip, a text can get stuck right after the DHT library
   report.open = open;
   report.number = ++number;
   esp_now_send(EVERYBODY, (const uint8_t *)&report, sizeof(report));

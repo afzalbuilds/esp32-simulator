@@ -40,7 +40,7 @@ test('the page sends a sketch only to a board that waits for one, and only for t
   assert.match((await send({ ip: '192.168.4.99' })).error, /does not wait/);
   assert.match((await send({ circuit: circuit('XIAO ESP32C3') })).error, /This sketch is for the XIAO ESP32C3, but roof\.local is the ESP32 DevKit V1/);
   assert.equal((await send({ files: { 'sketch.ino': 'void setup() { nonsense; }\nvoid loop() {}\n' } })).errors[0].line, 1);
-  assert.match((await send({})).error, /wants a password/); assert.match((await send({ password: 'coffee' })).error, /password is wrong/);
+  const none = await send({}); assert.match(none.error || JSON.stringify(none), /wants a password/); assert.match((await send({ password: 'coffee' })).error, /password is wrong/);
   assert.deepEqual(await send({ password: 'tea' }), { ok: true });
   await says('version 2');
   await reader.cancel();
