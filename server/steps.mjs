@@ -1,11 +1,14 @@
 // The steps of a test.json: what a hand does with a board, and what an eye sees there.
 // test/run.mjs tests the examples with them, and agent.mjs gives them to AI agents. docs/MCP.md has the list.
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import { changeBoard } from '../parts/boards/change.mjs';
 import { behind, gpioOf } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
+import { fits, openBroker } from './broker.mjs';
 import { ways } from './faults.mjs';
 import { getFile } from './files.mjs';
+import { cleanName, open } from './http.mjs';
 import { send, waiting } from './ota.mjs';
 import { Session } from './session.mjs';
 
@@ -55,10 +58,12 @@ export class Board {
   async until(ok, ms, say) { for (const end = Date.now() + ms * this.patience; !await ok();) { this.look(true, say); if (Date.now() > end) throw new Error(say()); await pause(10); } }
 }
 
-/** A server of the internet, played by the test: { "api.example.com:80": { "text": "the answer" } }. Also with "status", and with "pages": { "/news": { "text": "…" } }: then all other pages are 404. */
+/** A server of the internet, played by the test: { "api.example.com:80": { "text": "the answer" } }. Also with "status", and with "pages": { "/news": { "text": "…" } }: then all other pages are 404.
+ * Or a broker: { "broker.example.com:1883": { "mqtt": true } }. */
 export async function answers(list, servers) {
   const open = [];
   for (const [name, site] of Object.entries(list || {})) {
+    if (site.mqtt) { const broker = await openBroker(); servers[name] = { host: '127.0.0.1', port: broker.port, broker }; open.push(broker); continue; }
     const server = createServer((req, res) => {
       const path = req.url.split('?')[0], { text = '', status = 200, headers } = !site.pages ? site : Object.hasOwn(site.pages, path) ? site.pages[path] : { status: 404 };
       res.writeHead(status, { 'Content-Type': 'application/json', Connection: 'close', 'Content-Length': Buffer.byteLength(text), ...headers }).end(text);
@@ -69,6 +74,7 @@ export async function answers(list, servers) {
   return open;
 }
 
+const brokerOf = b => { const all = Object.values(b.s.servers).find(s => s.broker); if (!all) throw new Error('this test has no broker. Write for example "answers": { "broker.example.com:1883": { "mqtt": true } }'); return all.broker; };
 /** The part that a step names, for example "led1.light" → its part and "light". */
 function partOf(b, path) {
   const [id, ...key] = String(path).split('.'), p = b.s.circuit.byId.get(id);
@@ -150,6 +156,18 @@ export const kinds = {
     const problem = await send(find(), step.image || await b.s.image(), step.password, b.patience).then(() => '', e => e.message);
     if (step.has ? !problem.includes(step.has) : problem) throw new Error(problem || 'the board took the sketch, but it must not');
   },
+  /** A message that came to the broker of the test: { "mqtt": "plant/soil", "has": "12" }. After it, only newer messages count. */
+  async mqtt(b, step, within) {
+    const broker = brokerOf(b), fresh = () => broker.messages.slice(broker.seen || 0);
+    const i = await b.until(() => fresh().findIndex(m => fits(step.mqtt, m.topic) && m.text.includes(step.has ?? '')) + 1, within, () => `no message "${step.has ?? ''}" came for ${step.mqtt}. New messages: ${fresh().map(m => `${m.topic} = ${m.text}`).slice(-6).join(' · ') || 'none'}`);
+    broker.seen = (broker.seen || 0) + i;
+  },
+  /** Somebody else sends a message: { "publish": "plant/pump", "text": "on" }. It waits until a board listens. "keep": true: the broker keeps it for boards that come later. */
+  async publish(b, step, within) {
+    const broker = brokerOf(b);
+    if (!step.keep) await b.until(() => broker.listens(step.publish), within, () => `no board has subscribed to ${step.publish}`);
+    broker.publish(step.publish, String(step.text ?? ''), !!step.keep);
+  },
   /** Somebody opens the web page of the board, or sends it a form or a file. */
   async visit(b, step, within) {
     if (!String(step.visit).startsWith('/')) throw new Error('visit needs a path on the board, for example "/" or "/data"');
@@ -187,7 +205,7 @@ async function openedDoor(b, step, within) {
 }
 
 /** The words that can stand next to the name of a step. */
-const details = new Set(['within', 'for', 'after', 'is', 'above', 'below', 'to', 'keep', 'area', 'at', 'led', 'has', 'status', 'form', 'upload', 'user', 'password', 'browser', 'port', 'protocol', 'send', 'board', 'how', 'by', 'real']), times = ['within', 'for', 'after', 'pause'];
+const details = new Set(['within', 'for', 'after', 'is', 'above', 'below', 'to', 'keep', 'area', 'at', 'led', 'has', 'text', 'status', 'form', 'upload', 'user', 'password', 'browser', 'port', 'protocol', 'send', 'board', 'how', 'by', 'real']), times = ['within', 'for', 'after', 'pause'];
 /** What is wrong with the form of a step, or ''. longest: the most milliseconds that one step may take. */
 export function badStep(step, { more = [], longest = 6e5 } = {}) {
   const all = [...Object.keys(kinds), ...more];
@@ -200,7 +218,7 @@ export function badStep(step, { more = [], longest = 6e5 } = {}) {
   if (named[0] === 'lit' && !(Array.isArray(step.area) && step.area.length === 4)) return 'lit needs "area": [x, y, width, height]';
   if (named[0] === 'pixel' && !(Array.isArray(step.at) && step.at.length === 2)) return 'pixel needs "at": [x, y]';
   if (named[0] === 'colors' && !Number.isInteger(step.led)) return 'colors needs "led", the number of the light, from 0';
-  if (['wait', 'never', 'part', 'pin', 'hint', 'set', 'press', 'pulse', 'type', 'visit', 'socket', 'file', 'cut', 'break', 'repair'].includes(named[0]) && (typeof step[named[0]] !== 'string' || !step[named[0]]) && !(named[0] === 'pin' && typeof step.pin === 'number')) return `${named[0]} needs a text`;
+  if (['wait', 'never', 'part', 'pin', 'hint', 'set', 'press', 'pulse', 'type', 'visit', 'socket', 'mqtt', 'publish', 'file', 'cut', 'break', 'repair'].includes(named[0]) && (typeof step[named[0]] !== 'string' || !step[named[0]]) && !(named[0] === 'pin' && typeof step.pin === 'number')) return `${named[0]} needs a text`;
   const how = Object.values(ways).flatMap(Object.keys);
   if ('how' in step && !(named[0] === 'break' && how.includes(step.how))) return named[0] === 'break' ? `"how" is one of: ${names(how)}` : '"how" belongs to break';
   if ('real' in step && typeof step.real !== 'boolean' && (typeof step.real !== 'object' || !step.real || Array.isArray(step.real))) return '"real" has the words that are different in real hardware mode, or it is false: then this mode leaves the step out, or it is true: then only this mode does the step';
@@ -240,12 +258,23 @@ export async function runTest({ id, name = id, Kind = Board, project, source, te
   // "model" tests the project on another board, a list has one name for each board. The wires move as in the page, see parts/boards/change.mjs.
   const models = [test.model ?? []].flat(), circuitFor = i => models.length ? changeBoard(project.circuit, models[i] ?? models.at(-1)).circuit : project.circuit;
   try { models.map((_, i) => circuitFor(i)); } catch (e) { return { ok: false, error: `"model": ${e.message}` }; }
-  const boards = Array.from({ length: Math.min(4, test.boards || 1) }, (_, i) => { const n = i ? `-${i + 1}` : ''; return new Kind(`${id}${n}`, { ...project, circuit: circuitFor(i), name: `${name}${n}` }, source); });
+  // "others": the other boards run other projects. Their folders are next to the one of this project.
+  const others = [];
+  for (const other of [test.others ?? []].flat()) {
+    const dir = join(source, '..', cleanName(other)), p = await open('projects', other, dir);
+    if (!p) return { ok: false, error: `"others": there is no project "${other}" next to this one` };
+    others.push({ dir, project: { ...project, ...p, folder: project.folder } });
+  }
+  const boards = Array.from({ length: Math.min(4, test.boards || 1 + others.length) }, (_, i) => {
+    const n = i ? `-${i + 1}` : '', o = others[i - 1];
+    return new Kind(`${id}${n}`, { ...project, ...o?.project, circuit: o ? o.project.circuit : circuitFor(i), name: `${name}${n}` }, o?.dir || source);
+  });
   const hints = () => { const all = boards.flatMap(b => b.s.hints); return all.length ? ` Hints: ${all.join(' | ')}` : ''; };
   let servers = [], began = Date.now();
   try {
     await made(boards);
     servers = await answers(test.answers, boards[0].s.servers);
+    for (const b of boards.slice(1)) b.s.servers = boards[0].s.servers;
     if (fresh) for (const b of boards) await b.s.eraseFlash(true);
     if (!steps[0].erase) for (const b of boards) await b.start();
     began = Date.now();

@@ -150,7 +150,7 @@ const STEPS = `Look and wait:
 part, pin, lit, pixel and colors compare with is, above or below. Without them the value comes back in "values".
 {"lit":"oled1","area":[x,y,w,h]} points that are on · {"pixel":"tft1","at":[x,y]} · {"colors":"strip1","led":0} · {"file":"littlefs/log.txt","has":"text"} · {"phone":"text"} the phone shows this text
 Do something:
-{"press":"button1.pressed","for":150} press and let go, a key with "to":"5" · {"set":"dht1.celsius","to":30} · {"pulse":"pir1.motion"} · {"type":"on\\n"} into the Serial Monitor · {"visit":"/led?on=1","has":"text"} open the web page of the board (also "form":{}, "status":404, and "upload":{"name":"a.bin","field":"update","firmware":true} the program of this project as a file) · {"ota":true} send the program to a sketch with ArduinoOTA (also "password") · {"socket":"/ws","send":"text","has":"text"}
+{"press":"button1.pressed","for":150} press and let go, a key with "to":"5" · {"set":"dht1.celsius","to":30} · {"pulse":"pir1.motion"} · {"type":"on\\n"} into the Serial Monitor · {"visit":"/led?on=1","has":"text"} open the web page of the board (also "form":{}, "status":404, and "upload":{"name":"a.bin","field":"update","firmware":true} the program of this project as a file) · {"mqtt":"plant/soil","has":"60"} a message that came to the broker of a test, and {"publish":"plant/limit","text":"50"} somebody sends one: only in a test.json with "answers":{"broker.example.com:1883":{"mqtt":true}} · {"ota":true} send the program to a sketch with ArduinoOTA (also "password") · {"socket":"/ws","send":"text","has":"text"}
 {"router":{"on":false}} the Wi-Fi (also "internet":false, "rssi":-85, "ssid", "password") · {"cut":"led1.anode"} take off the wires of a pin until the next start · {"restart":true} the EN button · {"erase":true} stop and delete the flash memory · {"baud":9600} speed of the Serial Monitor · {"phone":{"what":"connect","kind":"ble"}} also say, read, write, listen, disconnect; for Wi-Fi {"what":"join"} the own network of the board, {"what":"open","value":"http://esp32.local"}
 Break something, to see how the sketch deals with it:
 {"break":"dht1","how":"silent"} a part: silent (no answer), loose (comes and goes), stuck (keeps its value), noisy (jumps, "by":5) · {"break":"wifi","how":"off"} also drops (again and again), "no internet", slow ("by" milliseconds) · {"break":"power","how":"dip"} the board restarts, or low ("by":2.8 volts) · {"repair":"dht1"} or "all". With "for":2000 it repairs itself after that time
@@ -159,7 +159,7 @@ Break something, to see how the sketch deals with it:
 export const tools = {
   list_projects: {
     title: 'List projects', readOnly: true,
-    about: 'Lists the examples and the projects of the user. With "search" it finds those that use a part or are about something, for example "oled" or "mqtt". Every example is tested, so it is a good start for a new project.',
+    about: 'Lists the examples and the projects of the user. With "search" it finds those that use a part or are about something, for example "oled" or "mqtt". "guide": true is a complete project that joins several topics. Every example is tested, so it is a good start for a new project.',
     input: object({ search: text('Words that must be in the name, the description or the parts.') }),
     async run({ search: words = '' }) {
       const wanted = words.toLowerCase().split(/\s+/).filter(Boolean), out = {};
@@ -167,7 +167,7 @@ export const tools = {
         out[folder] = [];
         for (const p of await list(folder)) {
           const project = folder === 'examples' ? `examples/${p.name}` : p.name;
-          if (!wanted.length) { out[folder].push({ project, title: p.title }); continue; }
+          if (!wanted.length) { out[folder].push({ project, title: p.title, ...(p.guide ? { guide: true } : {}) }); continue; }
           const circuit = JSON.parse(await readFile(join(base(folder), p.name, 'circuit.json'), 'utf8').catch(() => '{}')), types = [...new Set((circuit.parts || []).map(q => q.type))].filter(t => t !== 'board');
           const all = `${p.name} ${p.title} ${p.about} ${types.map(t => `${t} ${parts[t]?.label}`).join(' ')}`.toLowerCase();
           if (wanted.every(w => all.includes(w))) out[folder].push({ project, title: p.title, about: p.about, parts: types });
@@ -184,7 +184,7 @@ export const tools = {
       const p = await load(project), { title, about, parts: all, wires } = p.circuit;
       this.known.set(p.name, p.stamp);
       const head = short({ project: p.ref, title, about, files: Object.keys(p.files), other_files: p.extra.map(x => `${x.file} (${x.size} bytes)`), names_of_keys: Object.values(p.files).some(t => t.includes('SECRET_')) ? p.keys : [], ...(p.folder === 'examples' ? { note: 'Examples cannot be changed. write_project makes a copy with "copy_from".' } : {}) });
-      return { blocks: [quote(head), ...Object.entries(p.files).map(([f, t]) => `--- ${f} ---\n${cut(call.mask(t), 60000)}`), `--- circuit.json ---\n${quote({ parts: all, wires })}`, ...(p.test ? [`--- test.json ---\n${cut(quote(p.test), 20000)}`] : [])] };
+      return { blocks: [quote(head), ...Object.entries(p.files).map(([f, t]) => `--- ${f} ---\n${cut(call.mask(t), 60000)}`), `--- circuit.json ---\n${quote({ parts: all, wires })}`, ...(p.test ? [`--- test.json ---\n${cut(quote(p.test), 20000)}`] : []), ...(p.guide ? [`--- guide.md ---\n${cut(p.guide, 20000)}`] : [])] };
     }
   },
   write_project: {

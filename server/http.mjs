@@ -28,7 +28,7 @@ export async function list(folder) {
   const out = [];
   for (const e of (await readdir(base(folder), { withFileTypes: true }).catch(() => [])).filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     const c = JSON.parse(await readFile(join(base(folder), e.name, 'circuit.json'), 'utf8').catch(() => 'null'));
-    if (c) out.push({ name: e.name, title: c.title || e.name, about: c.about || '' });
+    if (c) out.push({ name: e.name, title: c.title || e.name, about: c.about || '', ...(existsSync(join(base(folder), e.name, 'guide.md')) ? { guide: true } : {}) });
   }
   return out;
 }
@@ -36,7 +36,8 @@ export async function open(folder, name, dir = join(base(folder), cleanName(name
   const files = {};
   if (!existsSync(join(dir, 'circuit.json'))) return null;
   for (const f of await readdir(dir)) if (/\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f)) files[f] = await readFile(join(dir, f), 'utf8');
-  return { name: cleanName(name), folder, files, circuit: JSON.parse(await readFile(join(dir, 'circuit.json'), 'utf8')), secrets: (await loadSecrets(cleanName(name))).page };
+  const guide = await readFile(join(dir, 'guide.md'), 'utf8').catch(() => '');   // the explanation of a complete project, for the tab Guide
+  return { name: cleanName(name), folder, files, ...(guide ? { guide } : {}), circuit: JSON.parse(await readFile(join(dir, 'circuit.json'), 'utf8')), secrets: (await loadSecrets(cleanName(name))).page };
 }
 export const isCode = f => /^[\w-][\w.-]*\.(ino|h|hpp|cpp|c)$/.test(f) && !notCode.has(f);
 export async function save({ name, files, circuit, from }) {
@@ -46,7 +47,7 @@ export async function save({ name, files, circuit, from }) {
   await mkdir(dir, { recursive: true });
   for (const [f, text] of Object.entries(files)) if (isCode(f)) await writeFile(join(dir, f), String(text));
   await writeFile(join(dir, 'circuit.json'), `${JSON.stringify(circuit, null, 2)}\n`);
-  if (old && old !== dir) for (const f of ['data', 'sd']) if (existsSync(join(old, f))) await cp(join(old, f), join(dir, f), { recursive: true });   // files for the memory of the board
+  if (old && old !== dir) for (const f of ['data', 'sd', 'guide.md']) if (existsSync(join(old, f))) await cp(join(old, f), join(dir, f), { recursive: true });   // files for the memory of the board
   return { name };
 }
 /** The project as a ZIP file. The Arduino IDE can open it, too: there the sketch must have the name of its folder. */
@@ -56,16 +57,17 @@ async function pack({ name, files, circuit, folder }) {
   for (const [f, text] of Object.entries(files)) if (isCode(f)) out[`${name}/${f === main ? `${name}.ino` : f}`] = String(text);
   if (/\bSECRET_\w/.test(Object.values(files).join())) out[`${name}/arduino_secrets.h`] = await readFile(join(root, 'secrets.example.h'));   // the empty form, never the keys
   out[`${name}/circuit.json`] = `${JSON.stringify(circuit, null, 2)}\n`;
+  if (existsSync(join(dir, 'guide.md'))) out[`${name}/guide.md`] = await readFile(join(dir, 'guide.md'));
   for (const f of ['data', 'sd']) for (const x of await walk(join(dir, f))) out[`${name}/${f}${x.path}`] = await readFile(join(dir, f, ...x.path.split('/')));
   return writeZip(out);
 }
-/** Opens a ZIP file of this program, a ZIP file of an Arduino sketch, or a single .ino file. */
 /** Builds a sketch and returns it as a .bin file, for an upload over Wi-Fi. The boards of the windows do not notice it. { image } or { errors } */
 export async function programOf({ name, files, circuit, real: chip }) {
   const s = new Session(`program-${name}`, `program-${name}`);
   s.keys = name; s.real = !!chip; s.setCircuit(circuit);
   try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image() } : { errors: r.errors }; } finally { s.close(); }
 }
+/** Opens a ZIP file of this program, a ZIP file of an Arduino sketch, or a single .ino file. */
 async function unpack(file, data) {
   let all = /\.ino$/i.test(file) ? [{ name: 'sketch.ino', data: () => data }] : readZip(data, { most: 2000, size: 40e6 });
   const main = all.filter(f => f.name.endsWith('.ino') && !f.name.startsWith('__MACOSX')).sort((a, b) => a.name.split('/').length - b.name.split('/').length)[0];
@@ -76,6 +78,7 @@ async function unpack(file, data) {
   for (const f of all) {
     if (f.name === 'circuit.json') circuit = JSON.parse(f.data().toString('utf8'));
     else if (isCode(f.name)) files[top + f.name === main.name ? 'sketch.ino' : f.name] = f.data().toString('utf8').replace(/^\uFEFF/, '');
+    else if (f.name === 'guide.md') extra[f.name] = f.data();
     else if (/^(data|sd)\/./.test(f.name) && f.name.split('/').every(p => /^[^\\:*?"<>|]+$/.test(p) && !/^\.+$/.test(p))) extra[f.name] = f.data();
   }
   const wanted = cleanName((top ? basename(top) : basename(file, extname(file))).replace(/\s+/g, '-')) || 'project';

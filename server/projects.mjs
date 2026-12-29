@@ -56,7 +56,7 @@ export async function load(ref) {
   for (const f of ['data', 'sd']) extra.push(...(await walk(join(dir, f))).map(x => ({ file: `${f}${x.path}`, size: x.size })));
   let test = null;
   try { test = text && JSON.parse(text); } catch (e) { throw new Error(`test.json of "${ref}" is not correct JSON: ${e.message}`); }
-  const out = { ref: folder === 'examples' ? `examples/${name}` : name, folder, name, dir, files: p.files, circuit: p.circuit, test, extra, keys: [...p.secrets.matchAll(/#define (\w+)/g)].map(m => m[1]) };
+  const out = { ...(p.guide ? { guide: p.guide } : {}), ref: folder === 'examples' ? `examples/${name}` : name, folder, name, dir, files: p.files, circuit: p.circuit, test, extra, keys: [...p.secrets.matchAll(/#define (\w+)/g)].map(m => m[1]) };
   return { ...out, stamp: stampOf(out) };
 }
 

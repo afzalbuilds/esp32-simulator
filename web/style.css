@@ -43,6 +43,11 @@ main { display: grid; grid-template: minmax(0, 1fr) var(--lower, clamp(190px, 25
 #tabs button[aria-selected=true] { background: var(--paper); color: var(--ink); font-weight: 700; box-shadow: 0 0 0 1px var(--line), 0 2px 0 var(--paper); }
 #editor { display: grid; grid-template-columns: auto minmax(0, 1fr); overflow: hidden; }
 #editor pre, #editor textarea { font: 19px/29px var(--mono); margin: 0; padding: 14px 0; tab-size: 2; letter-spacing: 0; }
+#guide { overflow: auto; padding: 18px 26px 40px; line-height: 1.5; }
+#guide > * { max-width: 760px; } #guide h2 { font-size: 26px; } #guide h3 { font-size: 20px; margin: 26px 0 8px; } #guide h4 { font-size: 17px; margin: 18px 0 6px; } #guide p { margin: 8px 0; }
+#guide ul, #guide ol { margin: 8px 0; padding-left: 26px; } #guide li { margin: 6px 0; }
+#guide table { border-collapse: collapse; margin: 10px 0; width: 100%; } #guide th, #guide td { text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); } #guide th { color: var(--soft); font-weight: 600; }
+#guide code { font: .94em var(--mono); background: var(--bar); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
 #lines { text-align: right; color: #75858c; padding: 14px 14px 14px 18px !important; user-select: none; overflow: hidden; background: var(--bar); }
 #lines b { color: #fff; background: var(--stop); border-radius: 4px; padding: 0 5px; margin-right: -5px; }
 #page { position: relative; overflow: hidden; }

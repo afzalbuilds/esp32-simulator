@@ -6,6 +6,7 @@ import { esc, lying, usualPosition } from '/parts/shared.mjs';
 import { curve, hides, layWires, makeRoom } from '/parts/wires.mjs';
 import { makeEditor } from '/web/editor.mjs';
 import { makePanels } from '/web/panels.mjs';
+import { draw as drawGuide } from '/web/guide.mjs';
 import { makePort } from '/web/port.mjs';
 import { makeReal } from '/web/real.mjs';
 import { makeSend } from '/web/send.mjs';
@@ -50,12 +51,13 @@ function showFaults(now) {
 
 // ---------- code ----------
 const editor = makeEditor(value => { project.files[current] = value; saved = false; });
-const secretTab = 'arduino_secrets.h';
+const secretTab = 'arduino_secrets.h', guideTab = 'guide.md', tabNames = { [secretTab]: 'Keys (hidden)', [guideTab]: 'Guide' };
 function showFile(name) {
   current = name;
-  editor.show(name === secretTab ? project.secrets : project.files[name] ?? '', name === secretTab);
-  $('#tabs').innerHTML = [...Object.keys(project.files).sort((a, b) => b.endsWith('.ino') - a.endsWith('.ino')), secretTab]
-    .map(f => `<button role="tab" aria-selected="${f === name}" data-file="${esc(f)}">${f === secretTab ? 'Keys (hidden)' : esc(f)}</button>`).join('') + '<button data-new aria-label="New file">+</button>';
+  $('#guide').hidden = name !== guideTab; $('#editor').hidden = name === guideTab;
+  if (name !== guideTab) editor.show(name === secretTab ? project.secrets : project.files[name] ?? '', name === secretTab);
+  $('#tabs').innerHTML = [...(project.guide ? [guideTab] : []), ...Object.keys(project.files).sort((a, b) => b.endsWith('.ino') - a.endsWith('.ino')), secretTab]
+    .map(f => `<button role="tab" aria-selected="${f === name}" data-file="${esc(f)}">${tabNames[f] || esc(f)}</button>`).join('') + '<button data-new aria-label="New file">+</button>';
 }
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -599,7 +601,7 @@ $('#delete-project').addEventListener('click', async () => {
 });
 async function fillPicker() {
   const l = await (await fetch('/api/list')).json(), group = (label, folder, list) => list.length ? `<optgroup label="${label}">${list.map(p => `<option value="${folder}/${esc(p.name)}">${esc(p.title)}</option>`).join('')}</optgroup>` : '';
-  $('#project').innerHTML = group('Examples', 'examples', l.examples) + group('My projects', 'projects', l.projects);
+  $('#project').innerHTML = group('Examples: one topic each', 'examples', l.examples.filter(p => !p.guide)) + group('Complete projects', 'examples', l.examples.filter(p => p.guide)) + group('My projects', 'projects', l.projects);
   return l;
 }
 async function openProject(folder, name) {
@@ -613,7 +615,8 @@ async function openProject(folder, name) {
   address();
   panels.empty(); $('#hints').replaceChildren(); problems([], '');
   $('#about').textContent = $('#about').title = project.circuit.about || ''; if (project.circuit.about) print(`${project.circuit.about}\n`, 'said');
-  showFile(Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();
+  $('#guide').innerHTML = drawGuide(project.guide || ''); $('#guide').scrollTop = 0;
+  showFile(project.guide ? guideTab : Object.keys(project.files).find(f => f.endsWith('.ino'))); drawAll();
   past = []; undone = []; last = JSON.stringify(circuit()); hasPort(); real.fit();
   if (watching) { print('You watch the board of an AI agent. You can use its buttons and sensors, too.\n', 'said'); listen(); } else { quiet('circuit', { circuit: circuit() }); port.project(); }
   panels.project();

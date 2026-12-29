@@ -36,6 +36,21 @@ test('finds projects by folder and by name, starts each test with an empty board
   assert.deepEqual(readdirSync(join(work, 'starts')).sort(), ['starts.ino', 'test.json']);
 });
 
+test('two boards run two projects, and a broker of the test brings their messages', async () => {
+  const mqtt = (topic, loop) => `#include <ArduinoMqttClient.h>\n#include <WiFi.h>\nWiFiClient net; MqttClient mqtt(net);\nvoid take(int) { String t = mqtt.messageTopic(); Serial.println(t + " = " + mqtt.readString()); }\nvoid setup() {\n  Serial.begin(115200); mqtt.onMessage(take); WiFi.begin("Simulator-WiFi", "12345678"); while (WiFi.status() != WL_CONNECTED) delay(50);\n  Serial.println(mqtt.connect("broker.example.com", 1883) ? "connected" : "no broker"); mqtt.subscribe("${topic}");\n}\nvoid loop() { mqtt.poll(); ${loop} delay(20); }\n`;
+  put('pair/ask/ask.ino', mqtt('pair/+/answer', 'static bool said; if (!said && millis() > 1500) { said = true; mqtt.beginMessage("pair/ask", true); mqtt.print("how warm"); mqtt.endMessage(); }'));
+  put('pair/reply/sketch.ino', mqtt('pair/#', '')); put('pair/reply/circuit.json', { parts: [{ id: 'board', type: 'board', x: 0, y: 0, props: { model: 'XIAO ESP32C3' } }], wires: [] });
+  const more = { others: ['reply'], answers: { 'broker.example.com:1883': { mqtt: true } } };
+  put('pair/ask/test.json', { ...more, tests: [
+    { name: 'talk', steps: [{ wait: 'connected', within: 9000 }, { board: 2, wait: 'connected', within: 9000 }, { board: 2, wait: 'pair/ask = how warm', within: 9000 }, { mqtt: 'pair/+', has: 'warm' }, { publish: 'pair/7/answer', text: '21' }, { wait: 'pair/7/answer = 21' }, { never: 'pair/ask', for: 300 }] },
+    { name: 'kept', steps: [{ publish: 'pair/old', text: 'from before', keep: true }, { board: 2, wait: 'pair/old = from before', within: 12000 }] },
+    { name: 'nobody listens', steps: [{ publish: 'other/topic', within: 300 }] },
+    { name: 'no such project', others: ['nothing'], steps: [{ pause: 1 }] }] });
+  const r = await run(['--test', join(top, 'pair', 'ask')]);
+  assert.match(r.out, /ok {6}ask: talk/, r.out + r.err); assert.match(r.out, /ok {6}ask: kept/, r.out);
+  assert.match(r.out, /FAILED {2}ask: nobody listens: .*no board has subscribed to other\/topic/); assert.match(r.out, /FAILED {2}ask: no such project: .*there is no project "nothing" next to this one/);
+});
+
 test('a test begins with an empty memory card, too, and the memory of other projects stays', async () => {
   cpSync(join(root, 'examples', '36-data-logger'), join(work, 'card'), { recursive: true });
   put('work/card/sketch.ino', `#include <SD.h>\nvoid setup() {\n  Serial.begin(115200); SD.begin(5);\n  File f = SD.open("/a.txt", FILE_APPEND); f.println("x"); f.close();\n  f = SD.open("/a.txt"); Serial.printf("lines %u\\n", (unsigned)f.size() / 3); f.close();\n}\nvoid loop() { delay(10); }\n`);

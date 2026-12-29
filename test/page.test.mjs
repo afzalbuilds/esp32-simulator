@@ -316,6 +316,19 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.equal(await page.js(`!!document.querySelector('option[value="projects/my-files"]')`), false);
   });
 
+  await t.test('a complete project has its own group and opens with its guide, a copy has the guide too, and a guide cannot bring code into the page', async () => {
+    await page.open('02-button'); assert.equal(await page.js(`document.querySelector('#guide').hidden`), true); assert.equal(await page.js(`document.querySelectorAll('[data-file="guide.md"]').length`), 0);
+    const groups = await page.js(`[...document.querySelectorAll('#project optgroup')].map(g => [g.label, g.children.length])`); assert.equal(groups[1][0], 'Complete projects'); assert.ok(groups[0][1] > 70 && groups[1][1] >= 6, JSON.stringify(groups));
+    await page.open('76-weather-with-web-page'); assert.match(await page.text('#guide h2'), /Weather station/); assert.equal(await page.js(`document.querySelector('#editor').hidden`), true);
+    for (const [w, h] of [[1280, 720], [1920, 1080]]) { await page.width(w, h); assert.ok(await page.js(`document.querySelector('#guide').scrollWidth <= document.querySelector('#guide').clientWidth`), `the guide fits, ${w}`); }
+    assert.ok(await page.js(`Math.min(...[...document.querySelectorAll('#guide *')].map(e => parseFloat(getComputedStyle(e).fontSize)))`) >= 14);
+    await page.click('[data-file="sketch.ino"]'); assert.equal(await page.js(`document.querySelector('#guide').hidden && !document.querySelector('#editor').hidden && document.querySelector('#text').value.includes('Adafruit_BME280')`), true);
+    page.answers.push('my-weather'); await page.click('#save'); await page.until(`document.querySelector('#project').value === 'projects/my-weather'`); assert.match(await page.text('#guide h2'), /Weather station/);
+    await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').value.startsWith('examples/')`);
+    const html = await page.js(`import('/web/guide.mjs').then(m => m.draw('# A <img src=x onerror=alert(1)>\\n\\n- one <b>\\n- \`<i>\` **two**\\n\\n| a | b |\\n|---|---|\\n| <u> | 2 |'))`);
+    assert.equal(html, '<h2>A &#60;img src=x onerror=alert(1)&#62;</h2><ul><li>one &#60;b&#62;</li><li><code>&#60;i&#62;</code> <b>two</b></li></ul><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>&#60;u&#62;</td><td>2</td></tr></tbody></table>');
+  });
+
   await t.test('a sketch over Wi-Fi: the window finds the board, sends the changed sketch, and the field for the Serial Monitor still works', async () => {
     assert.deepEqual(await page.js(`[...document.querySelectorAll('[id]')].map(e => e.id).filter((id, i, all) => all.indexOf(id) !== i)`), [], 'no name twice');
     await page.open('04-serial'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Type on or off')`, 90000);
