@@ -85,7 +85,7 @@ async function check(name) {
     if (trouble) throw new Error(`the sketch says "${trouble}"`);
     if (warnings.length) throw new Error(`compiler warning: ${warnings[0]}`);
     // The page would show this hint to everybody who tries the example.
-    const hint = boards.flatMap(b => b.s.hints).find(h => !all.some(s => s.hint && h.includes(s.hint)));
+    const hint = boards.flatMap(b => b.s.hints).find(h => !all.some(s => s.hint && h.includes(s.hint)) && !(process.platform === 'win32' && h.includes('this computer cannot copy such a name')));   // the sketch "files" writes a name with a question mark
     if (hint) throw new Error(`a hint that no step waits for: "${hint}"`);
   };
   const cases = casesOf(await withFirmware(test));
@@ -111,7 +111,9 @@ const building = all.values(), make = async () => {
   for (const name of building) {
     const project = await load(name), s = new Session(`test-${name}`, `test-${name}`), models = new Set(casesOf(JSON.parse(readFileSync(join(dirOf(name), 'test.json')))).flatMap(t => t.model ?? ''));
     s.real = real;
-    for (const model of models) { s.setCircuit(model ? changeBoard(project.circuit, model).circuit : project.circuit); const r = await s.run(project.files, { start: false }); if (live) console.log(`built   ${name}${model && ` for ${model}`}${r.ok ? '' : `: it does not compile. ${(r.errors || []).map(e => `${e.file}:${e.line} ${e.text}`).join(' | ').slice(0, 400)}`}`); }
+    for (const model of models) { s.setCircuit(model ? changeBoard(project.circuit, model).circuit : project.circuit); const r = await s.run(project.files, { start: false }), own = (r.errors || []).find(e => e.file && existsSync(join(root, 'runtime', 'src', e.file)));
+      if (own) { console.log(`FAILED  The simulator itself does not compile on this computer: ${own.file}, line ${own.line}: ${own.text}`); process.exit(1); }   // then every test would fail, and that takes hours
+      if (live) console.log(`built   ${name}${model && ` for ${model}`}${r.ok ? '' : `: it does not compile. ${(r.errors || []).map(e => `${e.file}:${e.line} ${e.text}`).join(' | ').slice(0, 400)}`}`); }
     s.close(true);
   }
 };
@@ -129,15 +131,18 @@ if (!names.length) {
   for (const [, name, why] of r.stdout.matchAll(/^\s*﹣ (.+?) \([\d.]+ms\) # (.+)$/gm)) console.log(`skip    ${name}: ${why}`);
 }
 const results = [], waiting = all.entries(), lane = async () => { for (const [i, name] of waiting) { results[i] = await check(name); show(); } };
-let shown = 0;
+let shown = 0, second = 0;
+const again = [];   // failed at the first try
+const say = r => console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}${r.log && !r.error.includes('Last text') ? ` The board says: ${JSON.stringify(r.log.slice(-400))}` : ''}`);
 /** Prints what is done, in the order of the list. */
-function show() {
-  for (let r; (r = results[shown]); shown++) {
-    if (!r.ok && !r.skipped) bad++;
-    console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}${r.log && !r.error.includes('Last text') ? ` The board says: ${JSON.stringify(r.log.slice(-400))}` : ''}`);
-  }
-}
+function show() { for (let r; (r = results[shown]); shown++) if (r.ok || r.skipped) say(r); else { again.push(shown); console.log(`again   ${r.name}: ${r.error}`); } }
 await Promise.all(Array.from({ length: real ? small ? 1 : 3 : small ? 3 : all.length }, lane));
+// Many tests at the same time make a slow computer miss a moment. So a failed one gets a second try, alone, and the result says so. When a lot fails, that is not the reason.
+for (const i of again) {
+  if (again.length <= 12) results[i] = await check(all[i]);
+  if (results[i].ok) second++; else bad++;
+  say(results[i]);
+}
 // Two tasks of a sketch or of a library may share a variable of their own, as on the real board. Only our own code must not do that.
 const ours = new Set(readdirSync(join(root, 'runtime'), { recursive: true }).map(f => basename(f)));
 const notOurs = report => { const first = [...report.matchAll(/^\s+#0 .*$/gm)].slice(0, 2).map(m => /[ /]([\w.-]+\.(?:ino|cpp|c)):\d+/.exec(m[0])?.[1]); return first.length === 2 && first.every(f => f && !ours.has(f)); };
@@ -148,5 +153,5 @@ for (const file of watch ? readdirSync(found) : []) {
   console.log(`FAILED  ${watch}: ${file}\n${reports.join('\n').split('\n').filter(l => /ERROR|WARNING|runtime error|^\s+#\d|SUMMARY/.test(l)).slice(0, 14).join('\n')}`);
 }
 const skipped = results.filter(r => r.skipped).length;
-console.log(`\n${bad ? `${bad} failed.` : 'Everything that ran passed.'}${skipped ? ` ${skipped} not tested.` : ''}`);
+console.log(`\n${bad ? `${bad} failed.` : 'Everything that ran passed.'}${second ? ` ${second} needed a second try.` : ''}${skipped ? ` ${skipped} not tested.` : ''}`);
 process.exit(bad ? 1 : 0);

@@ -57,6 +57,17 @@ test('a missing library is named', async () => {
   assert.match(r.errors[0].text, /"NoSuchLibrary\.h" was not found/);
 });
 
+test('strlcpy() and strlcat() for Windows do the same as the real ones', async () => {
+  const b = board('t-strlcpy');
+  const r = await b.run(`template <class F> void show(F copy, F join) {
+  for (size_t size : {0, 1, 3, 4, 8}) { char a[9] = "########", c[9] = "ab"; size_t n = copy(a, "cats", size), m = join(c, "cats", size); a[8] = 0; Serial.printf("%u %s %u %s, ", (unsigned)n, a, (unsigned)m, c); }
+}
+void setup() { Serial.begin(115200); using F = size_t (*)(char *, const char *, size_t); show<F>(boardStrlcpy, boardStrlcat); Serial.println("end"); }
+void loop() { delay(10); }`);
+  assert.ok(r.ok, JSON.stringify(r.errors)); await b.until(() => b.all.log.includes('end'));
+  assert.ok(b.all.log.includes('4 ######## 4 ab, 4  5 ab, 4 ca 6 ab, 4 cat 6 abc, 4 cats 6 abcats, end'), b.all.log);   // both return the length that they wanted to make
+});
+
 test('a simulator that answers late does not blame the wires', async () => {
   const b = board('t-late'), wires = [{ from: 'board.D5', to: 'board.D4' }];
   b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }], wires });

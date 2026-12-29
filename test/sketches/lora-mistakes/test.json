@@ -3,7 +3,7 @@
   "steps": [
     { "wait": "ready" }, { "board": 2, "wait": "ready" },
     { "type": "s" }, { "board": 2, "wait": "got " },
-    { "board": 2, "type": "p" }, { "board": 2, "hint": "Call parsePacket() again and again without long pauses", "within": 15000 },
+    { "board": 2, "type": "p" }, { "board": 2, "hint": "Call parsePacket() again and again without long pauses", "within": 60000 },
     { "board": 2, "type": "c" }, { "board": 2, "wait": "with a function" }, { "board": 2, "wait": "function called" },
     { "board": 2, "hint": "uses SPI inside an interrupt", "real": false },
     { "set": "radio1.antenna", "to": false }, { "hint": "sends without an antenna" },

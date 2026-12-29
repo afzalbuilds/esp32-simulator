@@ -149,6 +149,7 @@ In the usual way:
 
 - When the computer stands still for a moment, a sketch does not read an old level of a pin any more. Before, a keypad could report a key twice, or miss one.
 - The hint "Call pinMode first" does not come any more when the sketch does call `pinMode()`. In 0.2.0 it came once in a while, on every computer.
+- On Windows and on older Linux systems, a sketch can use `strlcpy()` and `strlcat()`, as on the board.
 - On a very busy computer, the hint "is not connected to HIGH or LOW" does not come any more for a pin with correct wires.
 - For tests: the time of `within` does not run while the computer stands still.
 - `analogRead` has the curve of a real converter. On the ESP32, that is 0 below about 0.14 V and 4095 from about 3.1 V. The newer chips have their own curves.

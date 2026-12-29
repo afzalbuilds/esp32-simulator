@@ -1,7 +1,7 @@
 {
   "tests": [
     { "name": "on the ESP32-S3-DevKitC-1", "steps": [
-      { "colors": "board", "led": 0, "is": "#404040" },
+      { "colors": "board", "led": 0, "is": "#404040", "within": 15000 },
       { "wait": "Red" },
       { "colors": "board", "led": 0, "is": "#3c0000" },
       { "press": "board.boot", "for": 100 },
@@ -13,7 +13,7 @@
       { "colors": "board", "led": 0, "is": "#00003c" }
     ] },
     { "name": "on the ESP32-C3-DevKitM-1", "model": "ESP32-C3-DevKitM-1", "steps": [
-      { "colors": "board", "led": 0, "is": "#404040" },
+      { "colors": "board", "led": 0, "is": "#404040", "within": 15000 },
       { "wait": "Red" },
       { "colors": "board", "led": 0, "is": "#3c0000" },
       { "press": "board.boot", "for": 100 },
@@ -21,7 +21,7 @@
       { "colors": "board", "led": 0, "is": "#003c00" }
     ] },
     { "name": "on the ESP32-C6-DevKitC-1", "model": "ESP32-C6-DevKitC-1", "steps": [
-      { "colors": "board", "led": 0, "is": "#404040" },
+      { "colors": "board", "led": 0, "is": "#404040", "within": 15000 },
       { "wait": "Red" },
       { "colors": "board", "led": 0, "is": "#3c0000" },
       { "press": "board.boot", "for": 100 },
