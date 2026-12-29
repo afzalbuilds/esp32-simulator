@@ -200,7 +200,8 @@ export class Logic {
     }
     if (!found) return { status: 2 };
     if (data && found.kind.i2c.write(found.p, data, found.api, address) === false) return { status: 3 };
-    return { status: 0, data: count ? Buffer.from(found.kind.i2c.read(found.p, count, found.api, address)) : null };
+    const got = count ? found.kind.i2c.read(found.p, count, found.api, address) : null;
+    return count && !got ? { status: 2 } : { status: 0, data: got && Buffer.from(got) };   // null: the chip has nothing to say now, and refuses
   }
 
   // ---------- serial ports 1 and 2, NeoPixel ----------

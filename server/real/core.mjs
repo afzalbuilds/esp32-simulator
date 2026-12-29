@@ -228,9 +228,10 @@ function spi(route, count, low, data) {
 /** One message on an I2C bus. Returns the status, and the bytes in the reply. */
 function i2c(t, route, address, count, data) {
   const sda = pinOr(route & 255), scl = pinOr(route >>> 8 & 255), key = `${route} ${address}`;
-  if (data) { say(`Q ${++questions} i2c ${sda} ${scl} 100000 ${address} ${hex(data)} 0`); forget.add(questions); fresh = true; return 0; }   // nobody waits for this answer
+  if (data) { if (data.length === 2) bus = null;   // it may be a new address for the chip
+    say(`Q ${++questions} i2c ${sda} ${scl} 100000 ${address} ${hex(data)} 0 ${Math.round(t / US)}`); forget.add(questions); fresh = true; return 0; }   // nobody waits for this answer
   if (!count && bus?.key === key && t < bus.until) return 0;
-  const [status, bytes] = ask(`i2c ${sda} ${scl} 100000 ${address} - ${count}`);
+  const [status, bytes] = ask(`i2c ${sda} ${scl} 100000 ${address} - ${count} ${Math.round(t / US)}`);
   if (!count && status === '0') bus = { key, until: t + 20 * MS };
   const back = unhex(bytes);
   u8.set(back, reply);
@@ -298,6 +299,7 @@ const host = {
     p.level = level;
     lines(p, t); if (sonars.has(p)) { sonars.get(p).trigger(t, level); exact = t + 30 * MS; }
     if (!level) { p.down = t; cards.get(n)?.model.select(); }
+    bus = null;   // a pin can put a chip on the I2C bus to sleep
     if (p.exact) { say(`w ${n} ${p.said = level} ${Math.round(t / US)}`); fresh = true; } else if (p.out && !(p.sensor instanceof OneWire)) changed(p, t);   // a pin that the chip lets go has a new level, too, but that is no pulse
     return taken();
   },

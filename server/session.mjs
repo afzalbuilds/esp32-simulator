@@ -442,7 +442,8 @@ export class Session extends EventEmitter {
       if (words[1] !== 's') return text === datagrams.computer(this) ? text : names.find(this, text)?.ip || '';
       return names.services(this, text).slice(0, 20).map(s => [hex(s.name), hex(s.host), s.ip, s.port, hex(s.text.flat().map(t => `${t}\0`).join('')) || '-'].join(',')).join(' ');
     }
-    if (kind === 'i2c') {   // sda scl clock address data|- count
+    if (kind === 'i2c') {   // sda scl clock address data|- count, and the time of an emulated chip in microseconds
+      if (words[6]) this.logic.time = +words[6];
       const [sda, scl, , address, data, count] = words, r = this.logic.i2c(+sda, +scl, +address, data === '-' ? null : Buffer.from(data, 'hex'), +count);
       this.show();
       return `${r.status} ${r.data ? r.data.toString('hex') : ''}`;
