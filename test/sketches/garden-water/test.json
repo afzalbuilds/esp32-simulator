@@ -1,0 +1,63 @@
+{
+  "network": true,
+  "cloud": {},
+  "onlyUsual": "it needs the stand-in for Arduino Cloud, and real firmware accepts only the real server",
+  "sketch": "smart-garden",
+  "tests": [
+    { "name": "dry soil waters itself", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"arrives": "auto_mode", "is": true, "within": 5000},
+      {"wait": "waiting", "within": 15000},
+      {"never": "watering", "for": 6000},
+      {"set": "probe1.moisture", "to": 12},
+      {"wait": "watering", "within": 15000},
+      {"part": "pump1.on", "is": true},
+      {"arrives": "pump", "is": true, "within": 3000},
+      {"wait": "resting", "within": 15000},
+      {"part": "pump1.on", "is": false},
+      {"arrives": "pump", "is": false, "within": 3000},
+      {"arrives": "soil_moisture", "is": 12, "within": 15000}
+    ] },
+    { "name": "frost", "steps": [
+      {"baud": 9600},
+      {"set": "probe1.celsius", "to": -1.5},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"dashboard": {"auto_mode": true}},
+      {"wait": "waiting", "within": 20000},
+      {"set": "probe1.moisture", "to": 10},
+      {"never": "watering", "for": 8000},
+      {"arrives": "soil_temperature", "is": -1.5, "within": 4000},
+      {"set": "probe1.celsius", "to": 9},
+      {"wait": "watering", "within": 15000}
+    ] },
+    { "name": "probe wire falls off while watering", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"dashboard": {"auto_mode": true}},
+      {"wait": "waiting", "within": 15000},
+      {"set": "probe1.moisture", "to": 12},
+      {"wait": "watering", "within": 15000},
+      {"cut": "probe1.b"},
+      {"part": "pump1.on", "is": false, "within": 6000},
+      {"wait": "FAULT", "within": 30000}
+    ] },
+    { "name": "water helps", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"dashboard": {"auto_mode": true}},
+      {"wait": "waiting", "within": 15000},
+      {"set": "probe1.moisture", "to": 12},
+      {"wait": "watering", "within": 15000},
+      {"set": "probe1.moisture", "to": 14},
+      {"wait": "watering", "within": 17000},
+      {"set": "probe1.moisture", "to": 16},
+      {"wait": "watering", "within": 17000},
+      {"set": "probe1.moisture", "to": 18},
+      {"wait": "watering", "within": 17000},
+      {"set": "probe1.moisture", "to": 21},
+      {"wait": "waiting", "within": 17000},
+      {"never": "watering", "for": 7000}
+    ] }
+  ]
+}

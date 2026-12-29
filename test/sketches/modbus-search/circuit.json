@@ -1,0 +1,30 @@
+{
+  "title": "Search for a probe",
+  "about": "Asks every address.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 40, "y": 60},
+    {"id": "rs1", "type": "rs485", "x": 400, "y": 290},
+    {"id": "probe1", "type": "soilprobe", "x": 700, "y": 300, "input": {"moisture": 32, "celsius": 18}},
+    {"id": "relay1", "type": "relay", "x": 400, "y": 60, "props": {"active": "HIGH"}},
+    {"id": "supply1", "type": "supply", "x": 640, "y": 40},
+    {"id": "pump1", "type": "pump", "x": 860, "y": 40}
+  ],
+  "wires": [
+    {"from": "board.RX2", "to": "rs1.tx", "color": "green", "via": [[310, 365], [310, 324]]},
+    {"from": "board.TX2", "to": "rs1.rx", "color": "blue", "via": [[340, 338], [340, 414]]},
+    {"from": "board.D5", "to": "rs1.re", "color": "purple", "via": [[372, 311], [372, 354]]},
+    {"from": "rs1.re", "to": "rs1.de", "color": "purple", "via": [[390, 354], [390, 384]]},
+    {"from": "board.3V3", "to": "rs1.vcc", "color": "red", "via": [[646, 500], [646, 324]]},
+    {"from": "rs1.gnd", "to": "board.GND.2", "color": "black", "via": [[628, 414], [628, 473]]},
+    {"from": "rs1.a", "to": "probe1.a", "color": "yellow", "via": [[684, 384], [684, 284], [754, 284]]},
+    {"from": "rs1.b", "to": "probe1.b", "color": "white", "via": [[666, 354], [666, 262], [798, 262]]},
+    {"from": "board.VIN", "to": "probe1.vcc", "color": "red", "via": [[8, 500], [8, 620], [995, 620], [995, 240], [842, 240]]},
+    {"from": "probe1.gnd", "to": "board.GND.2", "color": "black", "via": [[886, 284], [972, 284], [972, 604], [310, 604], [310, 473]]},
+    {"from": "board.VIN", "to": "relay1.vcc", "color": "red", "via": [[8, 500], [8, 24], [388, 24], [388, 94]]},
+    {"from": "board.GND.1", "to": "relay1.gnd", "color": "black", "via": [[24, 473], [24, 42], [370, 42], [370, 122]]},
+    {"from": "board.D18", "to": "relay1.in", "color": "orange", "via": [[340, 284], [340, 150]]},
+    {"from": "supply1.plus", "to": "relay1.com", "color": "red", "via": [[685, 144], [606, 144], [606, 122]]},
+    {"from": "relay1.no", "to": "pump1.plus", "color": "orange", "via": [[622, 94], [622, 206], [902, 206]]},
+    {"from": "pump1.minus", "to": "supply1.minus", "color": "black", "via": [[938, 190], [725, 190]]}
+  ]
+}

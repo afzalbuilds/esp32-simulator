@@ -33,6 +33,7 @@ LiquidCrystal@1.0.7
 LoRa@0.8.0
 MAX6675 library@1.1.2
 MFRC522@1.4.12
+ModbusMaster@2.0.1
 OneWire@2.3.8
 RTClib@2.1.4
 SparkFun MAX3010x Pulse and Proximity Sensor Library@1.1.2

@@ -1,0 +1,8 @@
+{"steps":[
+  {"baud":9600},{"pin":"D18","is":"low","within":8000},
+  {"wait":"Pump on","within":8000},{"part":"pump1.on","is":true},
+  {"wait":"Pump off","within":4000},{"part":"pump1.on","is":false},
+  {"wait":"Water 32.00 %, soil 18.00 C","within":6000},
+  {"set":"probe1.celsius","to":-2.51},{"set":"probe1.moisture","to":18.21},
+  {"wait":"Water 18.21 %, soil -2.51 C","within":6000},
+  {"break":"probe1"},{"wait":"No answer, code E2","within":9000}]}

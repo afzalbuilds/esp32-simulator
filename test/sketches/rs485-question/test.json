@@ -1,0 +1,5 @@
+{"steps":[
+  {"baud":9600},
+  {"set":"probe1.celsius","to":17.94},{"set":"probe1.moisture","to":18.21},
+  {"wait":"Answer: 01 03 04 07 02 07 1D 98 BE","within":9000},
+  {"break":"probe1"},{"wait":"Answer:\nAnswer:\n","within":12000}]}

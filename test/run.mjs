@@ -20,7 +20,9 @@ import { Cloud } from './cloud.mjs';
 const args = process.argv.slice(2), offline = args.includes('--offline'), real = args.includes('--real'), names = args.filter(a => !a.startsWith('--')), slower = +(args.find(a => a.startsWith('--slower=')) || '').slice(9) || 1;
 const watch = args.includes('--memory') ? 'memory' : args.includes('--threads') ? 'threads' : '', found = join(home, '.cache', 'checks');
 if (watch) { process.env.SIMULATOR_CHECK = watch; rmSync(found, { recursive: true, force: true }); mkdirSync(found, { recursive: true }); }
-const places = [join(root, 'examples'), join(root, 'test', 'sketches')], dirOf = name => join(places.find(p => existsSync(join(p, name, 'test.json'))), name), load = name => open('examples', name, dirOf(name));
+const places = [join(root, 'examples'), join(root, 'test', 'sketches')], dirOf = name => join(places.find(p => existsSync(join(p, name, 'test.json'))), name), testOf = name => JSON.parse(readFileSync(join(dirOf(name), 'test.json')));
+/** "sketch": this test uses the sketch and the circuit of another one. So a long test has several folders that run at the same time. */
+const load = name => { const from = testOf(name).sketch || name; return open('examples', from, dirOf(from)); };
 // Many tests look at the time. A small computer, like the ones of GitHub, must not do everything at once, or they come too late.
 const small = availableParallelism() < 6;
 if (slower > 1) process.env.SIM_CHIP_SLOWER = slower;
@@ -67,7 +69,7 @@ const cloudSteps = cloud => ({
 });
 
 async function check(name) {
-  const project = await load(name), test = JSON.parse(readFileSync(join(dirOf(name), 'test.json')));
+  const project = await load(name), test = testOf(name);
   if (test.network && offline) return { name, skipped: 'needs the internet' };
   // The real firmware only accepts the certificate of the real server, so the stand-in is no help there. The real server must refuse the placeholder keys.
   const cloud = test.cloud && !real ? await new Cloud({ things: test.cloud.things }).start() : null;
@@ -98,9 +100,9 @@ async function check(name) {
   } finally { cloud?.stop(); }
 }
 
-const onlyReal = dir => JSON.parse(readFileSync(join(dir, 'test.json'))).onlyReal;   // for example the texts of a crash, which come from the real firmware
-const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && (real || !onlyReal(join(p, n))) && (!names.length || names.includes(n))).sort());
-for (const n of names.filter(n => !all.includes(n))) { console.error(places.some(p => existsSync(join(p, n, 'test.json'))) ? `${n} is only for real hardware mode. Add --real.` : `There is no example ${n}.`); process.exitCode = 1; }
+const only = dir => { const t = JSON.parse(readFileSync(join(dir, 'test.json'))); return t.onlyReal ? 'real' : t.onlyUsual ? 'usual' : ''; };   // for example the texts of a crash, which come from the real firmware, or a long test with the stand-in for Arduino Cloud
+const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && only(join(p, n)) !== (real ? 'usual' : 'real') && (!names.length || names.includes(n))).sort());
+for (const n of names.filter(n => !all.includes(n))) { console.error(places.some(p => existsSync(join(p, n, 'test.json'))) ? `${n} is only for ${real ? 'the usual way. Leave --real out.' : 'real hardware mode. Add --real.'}` : `There is no example ${n}.`); process.exitCode = 1; }
 if (process.exitCode) process.exit();
 
 // First only the compiler works, and then the tests. What it made stays in .cache, so the tests do not wait for it.

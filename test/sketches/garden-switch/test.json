@@ -1,0 +1,56 @@
+{
+  "network": true,
+  "cloud": {},
+  "onlyUsual": "it needs the stand-in for Arduino Cloud, and real firmware accepts only the real server",
+  "sketch": "smart-garden",
+  "tests": [
+    { "name": "switch on the dashboard", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"wait": "waiting", "within": 30000},
+      {"dashboard": {"pump": true}},
+      {"wait": "watering", "within": 3000},
+      {"part": "pump1.on", "is": true},
+      {"wait": "resting", "within": 30000},
+      {"arrives": "pump", "is": false, "within": 3000}
+    ] },
+    { "name": "switch off early", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"wait": "waiting", "within": 15000},
+      {"dashboard": {"pump": true}},
+      {"wait": "watering", "within": 3000},
+      {"pause": 1000},
+      {"dashboard": {"pump": false}},
+      {"wait": "resting", "within": 1500},
+      {"part": "pump1.on", "is": false}
+    ] },
+    { "name": "wifi lost while watering", "steps": [
+      {"baud": 9600},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"wait": "waiting", "within": 15000},
+      {"dashboard": {"pump": true}},
+      {"wait": "watering", "within": 3000},
+      {"router": {"on": false}},
+      {"part": "pump1.on", "is": false, "within": 6000},
+      {"hint": "There is no Wi-Fi network with the name", "within": 30000},
+      {"router": {"on": true}},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"never": "watering", "for": 15000},
+      {"arrives": "pump", "is": false, "within": 3000}
+    ] },
+    { "name": "schedule", "steps": [
+      {"baud": 9600},
+      {"set": "probe1.moisture", "to": 45},
+      {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
+      {"dashboard": {"auto_mode": false}},
+      {"wait": "waiting", "within": 30000},
+      {"never": "watering", "for": 6000},
+      {"dashboard": {"watering": {"frm": 1700000000, "to": 0, "len": 2000000000, "msk": 0}}},
+      {"wait": "watering", "within": 12000},
+      {"part": "pump1.on", "is": true},
+      {"wait": "resting", "within": 9000},
+      {"part": "pump1.on", "is": false}
+    ] }
+  ]
+}

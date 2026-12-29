@@ -241,11 +241,11 @@ const RESET = 2, BOOT = 1;   // the chip starts: the addresses of the old progra
 let starting = BOOT;
 const forget = { add: id => later.push({ forget: id }) };
 /** Serial ports. On a board without a USB port of its own the first one is the Serial Monitor. */
-function uart(number, speed, rx, tx, data) {
+function uart(t, number, speed, rx, tx, data) {
   if (number || board.usb) {
     const u = { rx: pinOr(rx), tx: pinOr(tx), baud: nearest(speed) }, old = uarts.get(number);
     if (old?.baud !== u.baud || old?.rx !== u.rx || old?.tx !== u.tx) { uarts.set(number, u); say(`U ${number} ${u.rx} ${u.tx} ${u.baud}`); }
-    if (data.length) say(`u ${number} ${hex(data)}`);
+    if (data.length) say(`u ${number} ${hex(data)} ${Math.round(t / US)}`);   // the chip tells this at the end of a slice, so the time can be too late by the length of one, and pins that changed after the bytes can come before them
     return;
   }
   // The built-in program of the chip always starts with 115200. While the start changes the clocks, the number has no meaning.
@@ -259,7 +259,7 @@ const event = {
   1: (t, pin, share, hz) => { bits[0] = hz; pwm(pins[pin], share, float[0]); },
   2: (t, pin, mv) => { say(mv === 0xffffffff ? `V ${pin}` : `V ${pin} ${mv}`); fresh = true; },
   3: (t, pin, count, c, d, data) => say(`Z ${pin} ${hex(data)}`),
-  4: (t, number, speed, rx, tx, data) => uart(number, speed, rx, tx, data),
+  4: (t, number, speed, rx, tx, data) => uart(t, number, speed, rx, tx, data),
   5: (t, route, count, low, high, data) => { const back = spi(route, count, [low, high], data); if (back) u8.set(back, reply); return back ? back.length : 0; },
   6: (t, route, address, count, some, data) => i2c(t, route, address, count, some ? data : null),
   7: (t, state) => radio.station(state),

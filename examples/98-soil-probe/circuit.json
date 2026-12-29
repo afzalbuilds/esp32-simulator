@@ -1,0 +1,21 @@
+{
+  "title": "Soil probe with RS485",
+  "about": "A probe on a long cable says how wet and how warm the soil is. Drag its sliders. When the soil is dry, the blue light of the board goes on.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 40, "y": 40 },
+    { "id": "rs1", "type": "rs485", "x": 400, "y": 250 },
+    { "id": "probe1", "type": "soilprobe", "x": 700, "y": 250, "input": { "moisture": 32, "celsius": 18 } }
+  ],
+  "wires": [
+    { "from": "board.RX2", "to": "rs1.tx", "color": "green", "via": [[320, 345], [320, 284]] },
+    { "from": "board.TX2", "to": "rs1.rx", "color": "blue", "via": [[345, 318], [345, 374]] },
+    { "from": "board.D5", "to": "rs1.re", "color": "purple", "via": [[370, 291], [370, 314]] },
+    { "from": "rs1.re", "to": "rs1.de", "color": "purple", "via": [[392, 314], [392, 344]] },
+    { "from": "board.3V3", "to": "rs1.vcc", "color": "red", "via": [[646, 480], [646, 284]] },
+    { "from": "rs1.gnd", "to": "board.GND.2", "color": "black", "via": [[628, 374], [628, 453]] },
+    { "from": "rs1.a", "to": "probe1.a", "color": "yellow", "via": [[682, 344], [682, 234], [754, 234]] },
+    { "from": "rs1.b", "to": "probe1.b", "color": "white", "via": [[664, 314], [664, 212], [798, 212]] },
+    { "from": "board.VIN", "to": "probe1.vcc", "color": "red", "via": [[20, 480], [20, 20], [842, 20]] },
+    { "from": "board.GND.1", "to": "probe1.gnd", "color": "black", "via": [[32, 453], [32, 32], [886, 32]] }
+  ]
+}
