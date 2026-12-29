@@ -75,7 +75,8 @@ function arrived(p, r, api) {
   for (const [high, low] of [[0x14, 0x15], [0x16, 0x17]]) { const n = (reg[high] << 8 | reg[low]) + 1; reg[high] = n >> 8; reg[low] = n; }
   const failed = checks && (bad || a.plain && !a.crc);
   flag(r, GOT | HEADER | (failed ? WRONG : 0));
-  p.mem.news = failed ? `Broken, ${Math.round(a.level)} dBm` : `Got ${length} bytes, ${Math.round(a.level)} dBm`; api.show();
+  const dbm = `${Math.round(a.level)} dBm`.replace('-', '−');
+  p.mem.news = failed ? `Broken, ${dbm}` : `Got ${length} bytes, ${dbm}`; api.show();
   if (mode(r) === ONCE) rest(r);
 }
 function send(p, r, now, api) {
