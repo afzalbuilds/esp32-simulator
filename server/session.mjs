@@ -501,8 +501,8 @@ export class Session extends EventEmitter {
     this.logic.volts(this.circuit);
     if (this.child) {
       for (const [n, p] of Object.entries(pins)) {
-        const old = this.sent[n], mv = p.floating ? -1 : Math.max(0, Math.round(p.mv));
-        const level = this.real && this.unwired.has(+n) ? 2 : p.level;   // nothing is connected: the emulated chip knows its own pull resistors, and must not wait for us
+        const old = this.sent[n], answer = this.logic.answer(+n), mv = answer !== undefined ? answer * 3300 : p.floating ? -1 : Math.max(0, Math.round(p.mv));
+        const level = answer ?? (this.real && this.unwired.has(+n) ? 2 : p.level);   // nothing is connected: the emulated chip knows its own pull resistors, and must not wait for us
         if (all || !old || old.level !== level) this.toSketch(`D ${n} ${level}`);
         if (all || !old || old.mv !== mv) this.toSketch(`A ${n} ${mv}`);
         this.sent[n] = { level, mv };

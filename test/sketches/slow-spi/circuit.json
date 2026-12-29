@@ -1,0 +1,16 @@
+{
+  "title": "slow-spi",
+  "parts": [
+    {"id": "board", "type": "board", "x": 300, "y": 60},
+    {"id": "probe", "type": "max6675", "x": 700, "y": 60, "input": {"celsius": 500}},
+    {"id": "led", "type": "led", "x": 700, "y": 400}, {"id": "r", "type": "resistor", "x": 560, "y": 400, "props": {"ohms": 220}}
+  ],
+  "wires": [
+    {"from": "probe.vcc", "to": "board.3V3"},
+    {"from": "probe.gnd", "to": "board.GND.1"},
+    {"from": "probe.sck", "to": "board.D18"},
+    {"from": "probe.cs", "to": "board.D5"},
+    {"from": "probe.so", "to": "board.D19"},
+    {"from": "board.D26", "to": "r.a"}, {"from": "r.b", "to": "led.anode"}, {"from": "led.cathode", "to": "board.GND.2"}
+  ]
+}

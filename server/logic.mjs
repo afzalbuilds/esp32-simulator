@@ -58,6 +58,8 @@ export class Logic {
       Object.defineProperties(c.api, { time: { get: () => this.time }, exact: { get: () => !!board.exact?.() } });
       p.mem.out ||= {};
     }
+    // The calculation of the voltages does not know the data line of a chip on an SPI bus: see answer().
+    this.back = this.chips.flatMap(c => c.spi.filter(s => s.does.answers && c.net[s.at.miso]).map(s => ({ mem: c.p.mem, pin: s.at.miso, net: c.net[s.at.miso] })));
     const rest = circuit.atRest();
     for (const net of this.nets.values()) { net.level = net.rest = rest(net.k); for (const n of net.gpios) this.gpio.set(n, net); }
     // A line is pure when it only joins the board with chips.
@@ -167,6 +169,8 @@ export class Logic {
     if (role !== 'sck' || !this.selected(chip)) return;
     if (level === 1) { s.in = (s.in << 1 | (c.net[at.mosi]?.level === 1 ? 1 : 0)) & 255; if (++s.bits === 8) { s.bits = 0; s.out = does.byte(c.p, s.in, c.api) ?? 0; } } else if (does.answers) this.out(c, at.miso, s.out >> (7 - s.bits) & 1);
   }
+  /** The level that a chip on an SPI bus gives to this pin of the board now. undefined: no chip answers there. */
+  answer(n) { const net = this.gpio.get(n); return net && net.g === null && this.back.some(b => b.net === net && b.mem.out[b.pin] != null) ? net.level : undefined; }
   selected({ c, at }) { return !c.pins[at.cs] || c.net[at.cs]?.level === 0; }
   /** Bytes of the SPI hardware. sck and mosi: "18", or "18+25" when more pins have this signal. Returns what comes back on MISO. */
   spi(sck, miso, mosi, data, wanted) {
