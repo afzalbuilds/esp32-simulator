@@ -2,7 +2,7 @@
 #include <SPI.h>
 #include <LoRa.h>
 
-int pause = 0, count = 0;
+int gap = 0, count = 0;
 bool sending = false, callback = false;
 volatile int arrived = 0;
 
@@ -18,8 +18,8 @@ void loop() {
   if (Serial.available()) {
     char c = Serial.read();
     if (c == 's') sending = !sending;
-    if (c == 'p') pause = 1500;
-    if (c == 'c') { pause = 0; callback = true; LoRa.onReceive(onMessage); LoRa.receive(); Serial.println("with a function"); }
+    if (c == 'p') gap = 1500;
+    if (c == 'c') { gap = 0; callback = true; LoRa.onReceive(onMessage); LoRa.receive(); Serial.println("with a function"); }
     if (c == 'u') { LoRa.begin(868E6); Serial.println("868 MHz"); }
     if (c == '6') { LoRa.setSpreadingFactor(6); Serial.println("factor 6"); }
   }
@@ -33,5 +33,5 @@ void loop() {
   }
   if (!sending && !callback && LoRa.parsePacket()) Serial.printf("got %s\n", LoRa.readString().c_str());
   if (arrived) { arrived = 0; Serial.println("function called"); }
-  delay(pause);
+  delay(gap);
 }
