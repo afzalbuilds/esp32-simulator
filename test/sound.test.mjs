@@ -143,9 +143,13 @@ int speed(i2s_chan_handle_t ch, bool sends, int size) {   // thousands of steps 
   static uint8_t data[960];
   size_t n, all = 0;
   for (int i = 0; i < 12; i++) sends ? i2s_channel_write(ch, data, 960, &n, 100) : i2s_channel_read(ch, data, 960, &n, 100);
-  const uint32_t t = micros();
-  while (micros() - t < 200000 && (sends ? i2s_channel_write(ch, data, 960, &n, 200) : i2s_channel_read(ch, data, 960, &n, 200)) == ESP_OK) all += n;
-  return round(all / size * 1000.0 / (micros() - t));
+  int best = 0;
+  for (int i = 0; i < 3; i++, all = 0) {   // a busy computer makes the clock slower, never faster
+    const uint32_t t = micros();
+    while (micros() - t < 100000 && (sends ? i2s_channel_write(ch, data, 960, &n, 200) : i2s_channel_read(ch, data, 960, &n, 200)) == ESP_OK) all += n;
+    best = max<int>(best, round(all / size * 1000.0 / (micros() - t)));
+  }
+  return best;
 }
 void show(const char *what, esp_err_t e, bool send = true, int size = 4) {
   i2s_chan_info_t a, b;

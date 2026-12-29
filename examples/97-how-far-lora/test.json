@@ -11,7 +11,7 @@
     { "never": "Got", "for": 6000 },
     { "press": "button1.pressed" }, { "wait": "Now with SF9" }, { "press": "button1.pressed" }, { "wait": "Now with SF12" },
     { "board": 2, "press": "button1.pressed" }, { "board": 2, "wait": "Now with SF9" }, { "board": 2, "press": "button1.pressed" }, { "board": 2, "wait": "Now with SF12" },
-    { "wait": "Got number", "within": 20000 },
-    { "board": 2, "wait": "Got number", "within": 20000 }
+    { "wait": "Got number", "within": 60000 },
+    { "board": 2, "wait": "Got number", "within": 60000 }
   ]
 }

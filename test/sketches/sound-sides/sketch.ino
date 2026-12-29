@@ -18,14 +18,13 @@ void put(int place, int32_t value) { for (int i = 0; i < bytes(); i++) out[place
 int32_t get(int place) { uint32_t v = 0; for (int i = 0; i < bytes(); i++) v |= (uint32_t)in[place * bytes() + i] << (8 * (4 - bytes() + i)); return v; }
 
 float sum[2];
-int count;
-uint32_t since;
+int count, silent;
 void change() {
   for (int n = 0; n < STEPS; n++) for (int w = 0; w < words; w++) put(n * words + w, sin(2 * PI * n * (w ? 1000 : 500) / RATE) * 6e8);
   soundOff();
   if (!soundOn(RATE, bits, words, sides)) Serial.println("This does not work.");
   sum[0] = sum[1] = count = 0;
-  since = millis();
+  silent = 9600;   // steps. The microphones need up to 8192 of them after the clock starts, and a busy computer makes fewer in the same time
 }
 const char *who(float level) { return level < 1e-5 ? "nothing" : level < 0.01 ? "right" : "left"; }
 
@@ -43,7 +42,7 @@ void loop() {
   size_t n = 0;
   soundOut(out, STEPS * words * bytes());
   n = soundIn(in, STEPS * 2 * bytes()) / bytes();
-  if (millis() - since < 400) return;   // the microphones need a moment after the clock starts
+  if (silent > 0) { silent -= n / 2; return; }
   for (size_t i = 0; i < n; i++) sum[i & 1] += sq(get(i) / 2147483648.0f);
   if (count < 3200 && (count += n) >= 3200) Serial.printf("%d %d %d: the first is %s, the second is %s\n", bits, words, sides, who(sqrt(sum[0] / count)), who(sqrt(sum[1] / count)));
 }
