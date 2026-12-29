@@ -513,6 +513,7 @@ static void endFast(uint8_t pin) {
   fast[pin] = Fast();
 }
 
+static const uint64_t kStep = 20000;   // who waits in small steps counts at most this many microseconds for one. More means that the computer stood still
 void sim::outputsChanged() { stale = true; }
 void sim::sync() {
   ports();
@@ -520,17 +521,27 @@ void sim::sync() {
   dacTick();
   uint32_t id;
   { std::lock_guard<std::mutex> lock(sendMutex); id = ++ackNext; append("k " + std::to_string(id)); sendOutbox(); }
-  uint64_t start = realMicros();
-  for (uint64_t t = start; ackSeen < id && t < start + 200000; t = realMicros()) if (t < start + 60) std::this_thread::yield(); else port::sleep(20);
+  // The answer takes less than a millisecond. When the whole computer stood still, it still comes, and an old level would look like a key that somebody let go.
+  uint64_t waited = 0;
+  for (uint64_t t = realMicros(), now; ackSeen < id && waited < 200000; t = now) {
+    if (waited < 60) std::this_thread::yield(); else port::sleep(20);
+    now = realMicros();
+    waited += min<uint64_t>(now - t, kStep);
+  }
 }
 
 /** When digitalWrite() came before pinMode(). That is right if pinMode() follows soon: some libraries do it, and it keeps a relay quiet at the start. */
 static std::atomic<uint64_t> tooEarly[kPins];
+static std::atomic<uint64_t> awake{1};   // microseconds in which this program could work. When the whole computer stands still, pinMode() cannot come, so that time does not count
 static std::atomic<bool> wasOutput[kPins];   // a library changes the direction all the time, for example for a sensor with one data wire
 static void writeTick() {
+  static uint64_t last = 0;
+  uint64_t now = realMicros();
+  if (now > last) awake += min<uint64_t>(now - last, kStep);   // this comes every 10 ms, or more often
+  last = now;
   for (int pin = 0; pin < kPins; pin++) {
-    uint64_t since = tooEarly[pin];   // it can be a microsecond in the future, so never calculate "now - since"
-    if (!since || realMicros() < since + 500000 || !tooEarly[pin].compare_exchange_strong(since, 0)) continue;
+    uint64_t since = tooEarly[pin];
+    if (!since || awake < since + 500000 || !tooEarly[pin].compare_exchange_strong(since, 0)) continue;
     if (strict() && taken[pin]) { hint("digitalWrite on GPIO %d has no effect, because analogWrite(), ledcAttach() or tone() took the pin. Call pinMode(%d, OUTPUT) again.", pin, numberOf(pin)); continue; }
     if (isOutput(static_cast<uint8_t>(pin))) continue;
     if (pins[pin].mode == INPUT && pins[pin].output) hint("digitalWrite on GPIO %d has no effect, because the pin is an input. For the pull-up resistor use pinMode(%d, INPUT_PULLUP).", pin, numberOf(pin));
@@ -610,7 +621,7 @@ void digitalWrite(uint8_t pin, uint8_t value) {
   bool refused = strict() && (taken[pin] || pins[pin].mode == ANALOG);
   if (!refused) setLevel(pin, value ? HIGH : LOW);
   uint64_t never = 0;
-  if (refused || (!isOutput(pin) && !wasOutput[pin])) tooEarly[pin].compare_exchange_strong(never, realMicros() + 1);
+  if (refused || (!isOutput(pin) && !wasOutput[pin])) tooEarly[pin].compare_exchange_strong(never, awake);
 }
 
 static double shareOf(const Pwm &p) { return p.duty >= (1u << p.bits) - 1 ? 1.0 : p.duty / static_cast<double>(1u << p.bits); }
