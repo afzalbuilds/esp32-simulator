@@ -1,0 +1,17 @@
+{
+  "steps": [
+    { "wait": "50 km/h, 2000 rpm, 88 C" },
+    { "part": "led1.light", "is": 0 },
+    { "set": "car1.speed", "to": 130 },
+    { "set": "car1.rpm", "to": 5600 },
+    { "wait": "130 km/h, 5600 rpm, 88 C" },
+    { "part": "led1.light", "above": 0.4, "within": 800 },
+    { "set": "car1.coolant", "to": -10 },
+    { "wait": "130 km/h, 5600 rpm, -10 C" },
+    { "set": "car1.on", "to": false },
+    { "wait": "The car does not answer" },
+    { "hint": "Nobody else is on the CAN bus" },
+    { "set": "car1.on", "to": true },
+    { "wait": "130 km/h, 5600 rpm, -10 C" }
+  ]
+}

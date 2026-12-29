@@ -32,7 +32,7 @@ export const chips = {
     name: 'ESP32', model: 'ESP32-D0WD-V3', revision: 301, cores: 2, mhz: [240, 160, 80, 40, 20, 10], apb: 80, arch: 'xtensa',
     gpio: '0-19 21-23 25-27 32-36 39', readOnly: '34-39', flash: '6-11', usb: '', up: '0 5 14 15',
     adc1: '32-39', adc2: { pins: '0 2 4 12-15 25-27', why: 'wifi' }, touch: '4 0 2 15 13 12 14 27 33 32', touchUp: false, dac: '25 26',
-    uart: [[3, 1], [26, 27], [4, 25]], i2c: 2, spi: { number: 3, count: 4, other: '14 12 13 15' }, ledc: [16, 20, 80, 8], fadeHangs: true, rmt: 8, counters: 8, i2s: 2, pdm: true, timers: 4, timerHz: [1221, 40000000], baud: [1, 80],
+    uart: [[3, 1], [26, 27], [4, 25]], i2c: 2, spi: { number: 3, count: 4, other: '14 12 13 15' }, ledc: [16, 20, 80, 8], fadeHangs: true, rmt: 8, counters: 8, i2s: 2, pdm: true, can: [1, 80, 128], timers: 4, timerHz: [1221, 40000000], baud: [1, 80],
     wake: { ext0: '0 2 4 12-15 25-27 32-39', ext1: '0 2 4 12-15 25-27 32-39', ext1Low: 'all', touch: true }, classic: true,
     boot: 0, start: '2 5 12 15', heap: [377700, 333528, 327744, 110580], real: true
   },
@@ -41,7 +41,7 @@ export const chips = {
     gpio: '0-21', readOnly: '', flash: '12-17', usb: '18 19', open: '2-10 12-17 20 21',
     adc1: '0-4', adc2: { pins: '5', why: 'never' }, touch: '', touchUp: false, dac: '',
     curve: [[0, 108, 215, 322, 429, 536, 642, 748, 853], [0, 143, 286, 429, 571, 713, 855, 996, 1137], [1, 203, 404, 604, 802, 999, 1195, 1390, 1583], [1, 381, 754, 1125, 1494, 1859, 2218, 2565, 2892]],
-    uart: [[20, 21], [18, 19]], i2c: 1, spi: { number: 0, count: 1 }, ledc: [6, 14, 40, 4], rmt: 2, counters: 0, i2s: 1, pdm: false, timers: 2, timerHz: [611, 40000000], baud: [40, 40],
+    uart: [[20, 21], [18, 19]], i2c: 1, spi: { number: 0, count: 1 }, ledc: [6, 14, 40, 4], rmt: 2, counters: 0, i2s: 1, pdm: false, can: [1, 80, 16384], timers: 2, timerHz: [611, 40000000], baud: [40, 40],
     wake: { gpio: '0-5' }, classic: false,
     boot: 9, start: '2 8', heap: [334940, 303012, 298036, 155636], real: true
   },
@@ -50,7 +50,7 @@ export const chips = {
     gpio: '0-21 26-48', readOnly: '', flash: '26-32', usb: '19 20', open: '0-3 9-14 17 18 26-48',
     adc1: '1-10', adc2: { pins: '11-20', why: 'wifi' }, touch: '- 1-14', touchUp: true, dac: '',
     curve: [[3, 124, 245, 365, 485, 605, 725, 844, 963], [3, 164, 325, 485, 645, 804, 963, 1121, 1278], [2, 234, 463, 691, 916, 1138, 1359, 1577, 1793], [1, 443, 864, 1281, 1701, 2118, 2515, 2865, 3126]],
-    uart: [[44, 43], [15, 16], [19, 20]], i2c: 2, spi: { number: 0, count: 2 }, ledc: [8, 14, 40, 4], rmt: 4, counters: 4, i2s: 2, pdm: true, timers: 4, timerHz: [611, 40000000], baud: [40, 40],
+    uart: [[44, 43], [15, 16], [19, 20]], i2c: 2, spi: { number: 0, count: 2 }, ledc: [8, 14, 40, 4], rmt: 4, counters: 4, i2s: 2, pdm: true, can: [1, 80, 16384], timers: 4, timerHz: [611, 40000000], baud: [40, 40],
     wake: { ext0: '0-21', ext1: '0-21', ext1Low: 'any', touch: true }, classic: false,
     boot: 0, start: '3 45 46', heap: [397224, 361384, 356236, 303092], real: true
   },
@@ -59,7 +59,7 @@ export const chips = {
     gpio: '0-30', readOnly: '', flash: '24-30', usb: '12 13', open: '2-30',
     adc1: '0-6', adc2: null, touch: '', touchUp: false, dac: '',
     curve: [[0, 138, 276, 414, 552, 690, 828, 966, 1104], [0, 183, 366, 548, 731, 914, 1097, 1280, 1462], [1, 271, 540, 810, 1079, 1348, 1617, 1886, 2155], [0, 516, 1032, 1547, 2061, 2574, 3087, 3599, 4109]],
-    uart: [[17, 16], [4, 5], [4, 5]], i2c: 2, slow: { uart: 2, i2c: 1, sda: 6, scl: 7 }, spi: { number: 0, count: 1 }, ledc: [6, 20, 40, 4], rmt: 2, counters: 4, i2s: 1, pdm: false, timers: 2, timerHz: [268, 40000000], baud: [40, 40],
+    uart: [[17, 16], [4, 5], [4, 5]], i2c: 2, slow: { uart: 2, i2c: 1, sda: 6, scl: 7 }, spi: { number: 0, count: 1 }, ledc: [6, 20, 40, 4], rmt: 2, counters: 4, i2s: 1, pdm: false, can: [2, 40, 32768], timers: 2, timerHz: [268, 40000000], baud: [40, 40],
     wake: { ext1: '0-7', ext1Low: 'any', ext1Each: true, gpio: '0-7' }, classic: false,
     boot: 9, start: '4 5 8 15', heap: [473132, 440500, 435776, 417780], real: true
   }

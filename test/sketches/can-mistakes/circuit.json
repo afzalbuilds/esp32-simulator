@@ -1,0 +1,17 @@
+{
+  "title": "Rules of the CAN bus",
+  "about": "A test.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "can1", "type": "canmodule", "x": 520, "y": 60 },
+    { "id": "cable1", "type": "cancable", "x": 840, "y": 82 }
+  ],
+  "wires": [
+    { "from": "can1.vcc", "to": "board.3V3", "color": "red" },
+    { "from": "can1.gnd", "to": "board.GND.1", "color": "black" },
+    { "from": "can1.ctx", "to": "board.D5", "color": "blue" },
+    { "from": "can1.crx", "to": "board.D4", "color": "green" },
+    { "from": "can1.canh", "to": "cable1.canh", "color": "yellow" },
+    { "from": "can1.canl", "to": "cable1.canl", "color": "green" }
+  ]
+}
