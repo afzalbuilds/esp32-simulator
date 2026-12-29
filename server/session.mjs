@@ -83,7 +83,7 @@ export class Session extends EventEmitter {
     this.changed();
   }
   connectLogic() {
-    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), show: () => this.show(), ports: () => this.uarts.values(), exact: () => this.real, air: message => { for (const other of boards) if (other !== this && other.child) other.logic.air(message); },
+    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), solve: () => { if (this.dirty) this.solve(); }, show: () => this.show(), ports: () => this.uarts.values(), exact: () => this.real, air: message => { for (const other of boards) if (other !== this && other.child) other.logic.air(message); },
       level: (n, level) => { if (this.sent[n]?.level !== level) { this.toSketch(`D ${n} ${level}`); this.sent[n] = { ...this.sent[n], level }; } } });
     this.unwired = new Set([...this.circuit.gpioAt].filter(([k]) => !this.logic.wired(k)).flatMap(([, list]) => list).filter(n => !this.circuit.model.own.has(n)));
     if (this.child) this.tellExact();

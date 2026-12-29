@@ -1,0 +1,19 @@
+{
+  "steps": [
+    { "wait": "Start: FF" },
+    { "wait": "0x20: 2" },
+    { "wait": "P1 low: FD" },
+    { "wait": "INT after my own change: 1" },
+    { "wait": "INT: 0, falls: 1" },
+    { "wait": "P2 pulled down: F9, INT: 1" },
+    { "wait": "INT: 0" },
+    { "wait": "As before, INT: 1, falls: 2" },
+    { "wait": "P3 low: 0, high: 1" },
+    { "wait": "Shifted" },
+    { "part": "shift1.value", "is": 165 },
+    { "part": "led1.light", "is": 0 },
+    { "type": "l" },
+    { "wait": "P7 is high" },
+    { "part": "more1.warn", "is": "P7 is HIGH, but then it gives only 0.1 mA. So an LED between P7 and GND stays dark. Connect it between VCC and P7: LOW turns it on." }
+  ]
+}

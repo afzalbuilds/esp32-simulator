@@ -94,6 +94,10 @@
 - Five new examples: how much power, measure exactly, feel the heartbeat, wave your hand, and many servos with two pins.
 - Repaired: choosing another board did not work when a light strip in `circuit.json` had no settings.
 
+**Eight more pins with two wires.** The chip PCF8574 gives the board eight more pins over I2C, for buttons and lights, and its pin INT says when an input has changed. New example: eight more pins. The page explains the usual mistake: an LED between a pin and GND stays dark.
+
+- Repaired, for the 74HC165, too: when a chip answered at the same moment as a button, its answer could get lost.
+
 **LoRa: messages over kilometers.** A radio with the chip SX1278 (433 MHz) or SX1276 (868 or 915 MHz) sends messages to the boards in your other windows, without Wi-Fi.
 
 - It works with the usual library LoRa, without changes, in both ways to run a sketch.

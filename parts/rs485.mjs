@@ -53,6 +53,7 @@ export const rs485 = {
     const m = p.mem;
     if (pin !== 'de') return;
     if (level === 1) { finish(p, api); m.high = api.time; m.low = undefined; m.end = 0; return; }
+    if (m.high === undefined && !m.waiting) return;   // DE was never HIGH: there is nothing that could be too late
     m.low = api.time; m.high ??= -Infinity;
     if (!m.waiting) return;
     if (timeOf(m.waiting.length, m.baud) > 2 * LATE) finish(p, api); else m.timer ||= setTimeout(finish, 10, p, api);

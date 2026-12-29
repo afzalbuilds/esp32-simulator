@@ -13,7 +13,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
-| Parts | 82 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
+| Parts | 83 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
@@ -27,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 98 examples for these things.
+There are 99 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 98 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 99 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. In [real hardware mode](REAL-HARDWARE.md), Arduino Cloud also sent new sketches to the board over the air. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -143,6 +143,7 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Pulse sensor MAX30102 | A perfect finger: every heartbeat looks the same, and it never moves. How strong the light is, we had to guess. The temperature of its chip is always 27.5 °C. It has no green light. We could not read its own data sheet, so it follows the one of the MAX30105, which has the same library | The finger moves, and the numbers jump. Hold still for some seconds. Never use it for your health |
 | Gesture and color sensor APDS-9960 | Every wave of a hand is a clean one. The light around it is always the same, and how near something is, we had to guess | It misses some waves. The best distance is 5 to 20 cm, and the color changes with the lamp in the room |
 | Current meter INA219 and converter ADS1115 | They measure the circuit of the simulator exactly, without noise. The wires have no resistance | The last digits jump, and long wires change the numbers a little |
+| PCF8574 | HIGH is a resistor of 33 kΩ to VCC. A number with several digits at its pins (without a chip like the TM1637) does not look right. The address is a setting | HIGH is a current of about 0.1 mA. The address comes from three jumpers on the module |
 | Interrupt pins of the ADS1115, MAX30102 and APDS-9960 | The simulator looks 20 times in a second if something is new. When the ADS1115 measures all the time, ALRT gives at most 20 signs in a second | One sign for every measurement, up to 860 in a second |
 | Driver for 16 servos PCA9685 | Exactly the frequency that the sketch asks for. All outputs begin at the same moment, also when the sketch asks for a later start | Its clock can be some percent wrong, so a servo can stop at another angle. The library has `setOscillatorFrequency()` to correct it |
 | LoRa radio | The time of a message, the settings and the sensitivity are from the data sheet. The distance is a simple formula: free space for the first meter, and after that ten times the distance costs 35 dB, as between houses. The distances of both radios are added. A message arrives up to 0.05 seconds late | Hills, walls and the antenna change everything, so a real message can reach much further, or not even to the next street. Only a test at the place shows it |

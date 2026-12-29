@@ -12,6 +12,7 @@ import { flame, hall, line, obstacle, rain, reed, tilt, vibration, waterLevel } 
 import { vl53l0x } from './laser.mjs';
 import { ads1115, ina219 } from './meters.mjs';
 import { apds9960, max30102 } from './optical.mjs';
+import { pcf8574 } from './pcf8574.mjs';
 import { pca9685 } from './servo-driver.mjs';
 import { lcd, lcdWires } from './lcd.mjs';
 import led from './led.mjs';
@@ -46,7 +47,7 @@ export const parts = Object.fromEntries([board,
   relay, fan, pump,
   servo, pca9685, dcMotor, l298n, l293d, l9110s, stepper, stepDriver,
   oled, lcd, lcdWires, tft, tftTouch, sevenSegment, tm1637, max7219,
-  hc595, hc165,
+  hc595, hc165, pcf8574,
   sdCard, rfid, gps, infrared, lora, rs485, terminal,
   display, photocell, amplifier, pdmMicrophone].map(p => [p.type, p]));   // the last ones belong to a board: they have no group, and no circuit.json can name them
 /** The types for a circuit.json. */
