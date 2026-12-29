@@ -46,6 +46,7 @@ export class Circuit {
       this.gpioAt.set(at, [...(this.gpioAt.get(at) || []), n]);
     }
     this.nodeOfGpio = new Map([...this.gpioAt].flatMap(([k, list]) => list.map(n => [n, k])));
+    this.waveAt = new Map(this.parts.flatMap(p => (parts[p.type].waves || []).map(pin => [this.node.get(`${p.id}.${pin}`), [p, pin]])));   // a chip that makes PWM itself, for example a driver for servos
     this.sound = new Map(this.parts.flatMap(p => Object.entries(parts[p.type].passes || {}).map(([to, from]) => [this.node.get(`${p.id}.${to}`), this.node.get(`${p.id}.${from}`)])));   // behind an amplifier, the frequency is that of its input
   }
   nodeOf(gpio) { return this.nodeOfGpio.get(gpio); }
@@ -73,7 +74,8 @@ export class Circuit {
         resistor: (a, b, ohms) => elements.push({ a: at(a), b: at(b), g: 1 / Math.max(ohms, 0.001), v: 0 }),
         source: (a, b, volts, ohms) => elements.push({ a: at(a), b: at(b), g: 1 / ohms, v: volts, key: `${p.id}.${a}` }),
         diode: (name, a, b, volts, ohms) => { const key = `${p.id}:${name}`; elements.push({ a: at(a), b: at(b), g: 1 / ohms, v: volts, diode: true, on: this.lit.has(key), key }); },
-        probe: pin => probes.push(at(pin))
+        probe: pin => probes.push(at(pin)),
+        moment: this.moment ?? 0.5   // where we are in one period of PWM, from 0 to 1. For chips that make PWM
       }, p);
     }
     let volts;
@@ -138,7 +140,8 @@ export class Circuit {
   /** What a pin of the board sends to this node, when it switches fast. */
   signal(k) {
     for (const n of this.gpioAt.get(this.sound.get(k) ?? k) || []) { const io = this.board.gpio[n]; if (io?.share > 0) return { share: io.share, hertz: io.hertz }; if (io?.duty > 0) return { share: io.duty, hertz: io.frequency }; }
-    return { share: 0, hertz: 0 };
+    const [p, pin] = this.waveAt.get(this.sound.get(k) ?? k) || [];
+    return p?.mem.on && p.mem.waves?.[pin] || { share: 0, hertz: 0 };
   }
   /** Pins of the board that are connected through resistors, as in a voltage divider. */
   behindResistors(k, r) {
@@ -173,10 +176,12 @@ export class Circuit {
    *  section per different duty. The longest one comes last and decides levels and relay states. */
   average(picture, sums, weight, see) {
     const pwm = new Map(Object.entries(this.board.gpio).map(([n, io]) => [+n, picture ? io.share ?? io.duty : io.duty]).filter(([, duty]) => duty !== undefined));
-    const edges = [0, ...new Set([...pwm.values()].filter(d => d > 0 && d < 1)), 1].sort((a, b) => a - b);
+    const own = this.parts.flatMap(p => parts[p.type].waves && p.mem.on ? Object.values(p.mem.waves || {}).map(w => w.share) : []);
+    const edges = [0, ...new Set([...pwm.values(), ...own].filter(d => d > 0 && d < 1)), 1].sort((a, b) => a - b);
     const sections = edges.slice(1).map((end, i) => ({ start: edges[i], share: end - edges[i] })).sort((a, b) => a.share - b.share);
     let last;
     for (const s of sections) {
+      this.moment = s.start;
       last = this.slice(Object.fromEntries([...pwm].map(([n, duty]) => [n, duty > s.start ? 1 : 0])));
       for (const p of this.parts) {
         const m = parts[p.type].measure?.(this.reader(p, last), p) || {}, sum = sums.get(p.id);
@@ -184,6 +189,7 @@ export class Circuit {
       }
       see?.(last, s.share);
     }
+    this.moment = 0.5;
     return { last, pwm };
   }
 

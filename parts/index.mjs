@@ -10,6 +10,9 @@ import { bh1750, bme280, ds1307, ds3231, mpu6050 } from './i2c-sensors.mjs';
 import { encoder, joystick, keypad, slideSwitch, touch } from './inputs.mjs';
 import { flame, hall, line, obstacle, rain, reed, tilt, vibration, waterLevel } from './kit-sensors.mjs';
 import { vl53l0x } from './laser.mjs';
+import { ads1115, ina219 } from './meters.mjs';
+import { apds9960, max30102 } from './optical.mjs';
+import { pca9685 } from './servo-driver.mjs';
 import { lcd, lcdWires } from './lcd.mjs';
 import led from './led.mjs';
 import { gps, infrared, rfid, sdCard, terminal } from './modules.mjs';
@@ -37,9 +40,9 @@ export const parts = Object.fromEntries([board,
   button, slideSwitch, potentiometer, joystick, keypad, encoder, touch,
   dht22, dht11, ds18b20, ntc, bme280, bmp180, aht20, sht31, bme680, max6675, gas,
   hcsr04, vl53l0x, pir, obstacle, line, reed, hall, tilt, vibration, mpu6050,
-  lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, inmp441, hx711, ds3231, ds1307,
+  lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, inmp441, hx711, ina219, ads1115, max30102, apds9960, ds3231, ds1307,
   relay, fan, pump,
-  servo, dcMotor, l298n, l293d, l9110s, stepper, stepDriver,
+  servo, pca9685, dcMotor, l298n, l293d, l9110s, stepper, stepDriver,
   oled, lcd, lcdWires, tft, tftTouch, sevenSegment, tm1637, max7219,
   hc595, hc165,
   sdCard, rfid, gps, infrared, terminal,

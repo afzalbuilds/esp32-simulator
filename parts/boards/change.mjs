@@ -1,5 +1,5 @@
 // Another board for a circuit that is there already. The wires go to the pins that do the same work on the new board, so nobody has to draw them again.
-import { parts, pinsOf, sizeOf } from '../index.mjs';
+import { create, parts, pinsOf, sizeOf } from '../index.mjs';
 import { hides, layWires, makeRoom } from '../wires.mjs';
 import { range } from './chips.mjs';
 import { behind, boardOf, boards, numberOf, pinOf, usual } from './index.mjs';
@@ -52,7 +52,7 @@ export function changeBoard(circuit, model, draw = false) {
   // The others get a free pin. First those that need a special one, then those at a pin for analog values: nobody knows if a resistor there measures something. Pins with a second job come last.
   const later = [[names.SDA, names.SCL, names.RX], [names.TX, names.SCK, names.MISO, names.MOSI], [...range(`${chip.start} ${chip.boot} ${chip.usb}`), to.rgb?.gpio], readOnly, spi], weight = name => needs.get(name) ? 2 : +was.has(from.gpio[name]);
   const rank = n => later.findLastIndex(l => l.includes(n)), strange = (n, measures) => +(/^A\d/.test(pinOf(n, to)) !== measures);   // a board with pins A0, A1: they are for sensors, and the others for everything else
-  const spot = end => { const [id, ...pin] = end.split('.'), p = byId.get(id), q = p && pinsOf({ props: {}, ...p })[pin.join('.')]; return q ? [(+p.x || 0) + q.x, (+p.y || 0) + q.y] : [part.x, part.y]; };
+  const spot = end => { const [id, ...pin] = end.split('.'), p = byId.get(id), q = p && pinsOf(create(p))[pin.join('.')]; return q ? [(+p.x || 0) + q.x, (+p.y || 0) + q.y] : [part.x, part.y]; };
   const far = (pin, [x, y]) => Math.hypot(part.x + to.pins[pin].x - x, part.y + to.pins[pin].y - y);
   for (const name of signals.filter(n => !place.has(n)).sort((a, b) => weight(b) - weight(a))) {
     const all = free(order).filter(n => fits(name, n)), measure = all.filter(n => analog.includes(n)), maybe = weight(name) === 1 && measure.length;
@@ -96,7 +96,7 @@ export function numbersInstead(circuit, was, now, code) {
 export function changeInWords({ circuit, write, bus = [], lost }, code = '') {
   const lines = linesOf(code, pinLine);
   write = [...write, ...bus.filter(([old]) => has(lines, old))];
-  const label = end => { const [id, ...pin] = end.split('.'), p = circuit.parts.find(q => q.id === id); return p ? `${parts[p.type].label} ${pinsOf({ props: {}, ...p })[pin.join('.')]?.label || pin.join('.')}` : end; };
+  const label = end => { const [id, ...pin] = end.split('.'), p = circuit.parts.find(q => q.id === id); return p ? `${parts[p.type].label} ${pinsOf(create(p))[pin.join('.')]?.label || pin.join('.')}` : end; };
   const board = circuit.parts.find(p => p.type === 'board'), name = boardOf(board).name;
   const { better } = boardOf(board), silent = better && bus.some(([, now]) => now === String(better.SDA)) && !write.some(([, now]) => now === String(better.SDA));   // the sketch takes the usual pins, and does not say so
   return [write.length ? `The ${name} has other pins. In the sketch, write ${instead(write)}.` : '', silent ? `On this board, write Wire.begin(${better.SDA}, ${better.SCL}); in setup(), before the parts with I2C begin.` : '',
