@@ -33,6 +33,7 @@
       {"wait": "watering", "within": 3000},
       {"router": {"on": false}},
       {"part": "pump1.on", "is": false, "within": 6000},
+      {"hint": "There is no Wi-Fi network with the name", "within": 30000},
       {"router": {"on": true}},
       {"wait": "Connected to Arduino IoT Cloud", "within": 60000},
       {"never": "watering", "for": 15000},
