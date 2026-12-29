@@ -50,7 +50,16 @@ export class Board {
       left -= Math.min(Date.now() - from, part + 10);
     }
   }
-  async until(ok, ms, say) { for (const end = Date.now() + ms * this.patience; !await ok();) { this.look(true, say); if (Date.now() > end) throw new Error(say()); await pause(10); } }
+  async until(ok, ms, say) {
+    for (let left = ms * this.patience, from = Date.now(); !await ok();) {
+      this.look(true, say);
+      left -= Date.now() - from;
+      if (left < 0) throw new Error(say());
+      const part = Date.now();
+      await pause(10);
+      from = Date.now(); left -= Math.min(from - part, 50);   // as in sleep()
+    }
+  }
 }
 
 /** A server of the internet, played by the test: { "api.example.com:80": { "text": "the answer" } } */

@@ -30,6 +30,9 @@ In real hardware mode:
 
 In the usual way:
 
+- When the computer stands still for a moment, a sketch does not read an old level of a pin any more. Before, a keypad could report a key twice, or miss one.
+- The hint "Call pinMode first" does not come any more when the sketch does call `pinMode()`. In 0.2.0 it came once in a while, on every computer.
+- For tests: the time of `within` does not run while the computer stands still.
 - `analogRead` has the curve of a real converter: 0 below about 0.14 V, 4095 from about 3.1 V.
 - A division by zero, and a call of a function that is not there, stop the sketch as on the board. Before, a Mac with an Apple chip and Windows on ARM went on.
 - When a sketch works too long without interrupts, the interrupt watchdog restarts the board.

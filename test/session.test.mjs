@@ -636,6 +636,35 @@ test('digitalWrite() without pinMode() gives a hint, but not when pinMode() foll
     'digitalWrite on GPIO 21 has no effect, because the pin is an input. For the pull-up resistor use pinMode(21, INPUT_PULLUP).']);
 });
 
+test('a computer that stands still between digitalWrite() and pinMode() gives no hint', { skip: process.platform === 'win32' && 'Windows cannot stop a program for a moment' }, async () => {
+  const b = board('t-standstill');
+  await b.run('void setup() { Serial.begin(115200); digitalWrite(18, HIGH); Serial.println("now"); delay(900); pinMode(18, OUTPUT); digitalWrite(19, HIGH); delay(1200); Serial.println("ready"); }\nvoid loop() { delay(50); }');
+  await b.until(() => b.all.log.includes('now'));
+  b.s.child.kill('SIGSTOP'); await sleep(700); b.s.child.kill('SIGCONT');
+  await b.until(() => b.all.log.includes('ready'));
+  assert.deepEqual(b.s.hints, ['digitalWrite on GPIO 19 has no effect. Call pinMode(19, OUTPUT) first.']);   // the real mistake still gets its hint
+});
+
+test('a key that is held down stays down, also when the computer stands still', { skip: process.platform === 'win32' && 'Windows cannot stop a program for a moment' }, async () => {
+  const b = board('t-held');
+  b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }, { id: 'keys', type: 'keypad', x: 0, y: 200 }], wires: [['r1', 'D13'], ['c1', 'D26']].map(([a, z]) => ({ from: `keys.${a}`, to: `board.${z}` })) });
+  const r = await b.run(`volatile int looks = 0, lost = 0;
+    void setup() { Serial.begin(115200); pinMode(13, INPUT_PULLUP); pinMode(26, OUTPUT); Serial.println("ready"); }
+    void loop() {
+      digitalWrite(26, LOW); int down = digitalRead(13); digitalWrite(26, HIGH); int up = digitalRead(13);
+      if (Serial.available()) { if (Serial.read() == 'a') looks = lost = 0; else Serial.printf("looks %d, lost %d.\\n", looks, lost); }
+      looks++; if (down != LOW || up != HIGH) lost++;
+    }`);
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  await b.until(() => b.all.log.includes('ready'));
+  b.s.setInput('keys', 'key', '1'); await sleep(200); b.s.serialIn('a'); await sleep(100);
+  for (let i = 0; i < 12; i++) { b.s.child.kill('SIGSTOP'); await sleep(230); b.s.child.kill('SIGCONT'); await sleep(20 + i); }
+  b.s.serialIn('b'); await b.until(() => b.all.log.includes('looks '));
+  const [, looks, lost] = /looks (\d+), lost (\d+)/.exec(b.all.log);
+  assert.ok(looks > 12, `only ${looks} looks`);   // a busy computer makes fewer
+  assert.equal(+lost, 0);
+});
+
 test('an object that reads its button before setup() sees the pull-up resistor', async () => {
   const b = board('t-before');
   await b.run(`struct Button { int first; Button(int pin) { pinMode(pin, INPUT_PULLUP); first = digitalRead(pin); } } button(18);
