@@ -6,6 +6,7 @@
     { "pixel": "board-display", "at": [200, 40], "is": "#ff0000", "within": 5000 },
     { "pixel": "board-display", "at": [40, 40], "is": "#000000", "within": 5000 },
     { "colors": "board", "led": 0, "is": "#000000" },
+    { "pause": 300 },
     { "set": "board-display.finger", "to": "120 160" },
     { "wait": "Touch 159 119" },
     { "set": "board-display.finger", "to": "" },
