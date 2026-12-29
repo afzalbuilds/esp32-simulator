@@ -41,6 +41,7 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 | [LiquidCrystal](https://github.com/arduino-libraries/LiquidCrystal) | LGPL-2.1 or later, in the README |
 | [LiquidCrystal_PCF8574](https://github.com/mathertel/LiquidCrystal_PCF8574) | BSD-3-Clause |
 | [MAX6675 library](https://github.com/adafruit/MAX6675-library) | BSD-3-Clause |
+| [LoRa](https://github.com/sandeepmistry/arduino-LoRa) | MIT |
 | [MFRC522](https://github.com/miguelbalboa/rfid) | Unlicense |
 | [OneWire](https://github.com/PaulStoffregen/OneWire) | MIT, in the source |
 | [RTClib](https://github.com/adafruit/RTClib) | MIT |

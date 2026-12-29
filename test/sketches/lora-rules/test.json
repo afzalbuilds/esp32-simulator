@@ -1,0 +1,21 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "begin 1, version 12, mode 81" },
+    { "wait": "frequency 6C 7A E1, word 12" },
+    { "board": 2, "wait": "word 12" },
+    { "type": "s" }, { "wait": "sent 1, in time: yes" }, { "board": 2, "wait": "got 6: test 1, snr 10, bytes over: 0" },
+    { "type": "w" }, { "wait": "word 77" }, { "type": "s" }, { "wait": "sent 2" }, { "board": 2, "never": "test 2", "for": 700 },
+    { "board": 2, "type": "w" }, { "board": 2, "wait": "word 77" }, { "type": "s" }, { "board": 2, "wait": "test 3" },
+    { "type": "b" }, { "wait": "factor 9" }, { "type": "s" }, { "wait": "sent 4" }, { "board": 2, "never": "test 4", "for": 700 },
+    { "board": 2, "type": "b" }, { "board": 2, "wait": "factor 9" }, { "type": "s" }, { "board": 2, "wait": "test 5" },
+    { "type": "i" }, { "wait": "inverted" }, { "type": "s" }, { "wait": "sent 6" }, { "board": 2, "never": "test 6", "for": 700 },
+    { "board": 2, "type": "i" }, { "board": 2, "wait": "inverted" }, { "type": "s" }, { "board": 2, "wait": "test 7" },
+    { "type": "n" }, { "wait": "normal" }, { "board": 2, "type": "n" }, { "board": 2, "wait": "normal" },
+    { "type": "f" }, { "wait": "fixed length" }, { "type": "s" }, { "wait": "sent 8" }, { "board": 2, "never": "test 8", "for": 700 },
+    { "board": 2, "type": "f" }, { "board": 2, "wait": "fixed length" }, { "type": "s" }, { "board": 2, "wait": "got 6: test 9" },
+    { "type": "z" }, { "wait": "asleep 00, awake 55 66, pointer 9" },
+    { "type": "1" }, { "wait": "mode 86" }, { "wait": "later mode 81, flags 80, DIO1 1" }, { "wait": "cleared 00, DIO1 0" },
+    { "type": "d" }, { "wait": "searched, flags 04, mode 81" }
+  ]
+}

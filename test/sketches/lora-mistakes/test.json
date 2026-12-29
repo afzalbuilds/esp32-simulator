@@ -1,0 +1,15 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "ready" }, { "board": 2, "wait": "ready" },
+    { "type": "s" }, { "board": 2, "wait": "got " },
+    { "board": 2, "type": "p" }, { "board": 2, "hint": "Call parsePacket() again and again without long pauses", "within": 15000 },
+    { "board": 2, "type": "c" }, { "board": 2, "wait": "with a function" }, { "board": 2, "wait": "function called" },
+    { "board": 2, "hint": "uses SPI inside an interrupt", "real": false },
+    { "set": "radio1.antenna", "to": false }, { "hint": "sends without an antenna" },
+    { "set": "radio1.antenna", "to": true },
+    { "type": "u" }, { "hint": "made for 410 to 525 MHz, but the sketch uses 868 MHz" },
+    { "type": "6" }, { "hint": "Spreading factor 6 works only with messages that have a fixed length" },
+    { "board": 2, "cut": "radio1.vcc" }, { "board": 2, "restart": true }, { "board": 2, "wait": "no radio" }
+  ]
+}

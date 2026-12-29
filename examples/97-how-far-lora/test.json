@@ -1,0 +1,17 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "Ready with SF7" },
+    { "wait": "Got number", "within": 20000 },
+    { "board": 2, "wait": "Got number", "within": 20000 },
+    { "wait": "Sent number", "within": 20000 },
+    { "lit": "oled1", "area": [0,0,60,16], "above": 100 },
+    { "set": "radio1.way", "to": 3.5 },
+    { "wait": "Sent number", "within": 20000 },
+    { "never": "Got", "for": 6000 },
+    { "press": "button1.pressed" }, { "wait": "Now with SF9" }, { "press": "button1.pressed" }, { "wait": "Now with SF12" },
+    { "board": 2, "press": "button1.pressed" }, { "board": 2, "wait": "Now with SF9" }, { "board": 2, "press": "button1.pressed" }, { "board": 2, "wait": "Now with SF12" },
+    { "wait": "Got number", "within": 20000 },
+    { "board": 2, "wait": "Got number", "within": 20000 }
+  ]
+}

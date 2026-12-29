@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 95 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 97 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 The list has two groups. **Examples: one topic each** are short: a sensor, a display, a web page. **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
 
@@ -212,7 +212,7 @@ Do not copy the tab with your secrets into the page. The file in the folder `sec
 1. Open the address of the simulator in a second browser window. Each window is its own board.
 2. Choose a project there and press **Start** in both windows.
 
-The two boards can talk directly with **ESP-NOW**: try the example **Two boards with ESP-NOW**. They can also use Bluetooth LE: one board is the server, the other one searches for it with `BLEScan` and connects with `BLEClient`. Or they talk over the internet, for example with MQTT or Arduino Cloud.
+The two boards can talk directly with **ESP-NOW**: try the example **Two boards with ESP-NOW**. They can also use Bluetooth LE: one board is the server, the other one searches for it with `BLEScan` and connects with `BLEClient`. With **LoRa** radios they send small messages over kilometers: try **Messages with LoRa**, and move a radio away with its slider. Or they talk over the internet, for example with MQTT or Arduino Cloud.
 
 In Arduino Cloud, each board needs its own device ID and key. Make a second file in `secrets` with the name of the project. For the project `my-board-2` it is `secrets/my-board-2.h`. Copy the content of `arduino_secrets.h` into it and change the ID and the key.
 

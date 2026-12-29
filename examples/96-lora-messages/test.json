@@ -1,0 +1,22 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "LoRa is ready" },
+    { "board": 2, "wait": "LoRa is ready" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Sent \"lamp on\"" },
+    { "board": 2, "wait": "Got \"lamp on\", strength -5" },
+    { "board": 2, "part": "led1.light", "above": 0.4, "within": 800 },
+    { "part": "led1.light", "is": 0 },
+    { "set": "button1.pressed", "to": false },
+    { "board": 2, "wait": "Got \"lamp off\"" },
+    { "board": 2, "set": "radio1.way", "to": 3 },
+    { "board": 2, "set": "button1.pressed", "to": true },
+    { "wait": "Got \"lamp on\", strength -11" },
+    { "part": "led1.light", "above": 0.4, "within": 800 },
+    { "board": 2, "set": "radio1.way", "to": 4 },
+    { "board": 2, "set": "button1.pressed", "to": false },
+    { "board": 2, "wait": "Sent \"lamp off\"" },
+    { "never": "lamp off", "for": 800 }
+  ]
+}

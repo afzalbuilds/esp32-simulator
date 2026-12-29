@@ -1,6 +1,6 @@
 # The parts
 
-There are 79 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 80 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -182,6 +182,7 @@ Both parts need three pins of the board. One gives the clock (BCLK or SCK), one 
 | 74HC595 | as printed | Eight more outputs. OE needs GND, MR needs VCC | Seven-segment counter |
 | 74HC165 | as printed | Eight more inputs. CE needs GND | More inputs with a chip |
 | microSD card | VCC, GND, MISO, MOSI, SCK, CS | SPI. The files of the card are in the tab **Files** | Data logger |
+| LoRa radio SX1278 | 3V3, GND, RST, DIO0, DIO1, NSS, SCK, MOSI, MISO | SPI, only 3.3 V. It talks to the LoRa radios of your other windows. The setting "Frequency" chooses the radio: 433 MHz, or 868 and 915 MHz. Which one you may use depends on your country, and also how long you may send. The slider says how far away the radio is. Click on the antenna to take it off. Its library is LoRa | Messages with LoRa |
 | RFID card reader RC522 | SCK, MOSI, MISO, IRQ, GND, RST, 3.3V, SDA | SPI, only 3.3 V. Hold the card or the key ring to it with the mouse. Their numbers are settings | Door with a card |
 | GPS receiver NEO-6M | VCC, RX, TX, GND | The place is a setting. Click **Open sky** to switch it to **No sky**: then it finds nothing | Where am I? |
 | Infrared receiver with remote | OUT, GND, VCC | Click the buttons of the remote control | Remote control |

@@ -1,0 +1,65 @@
+{
+  "title": "Rules of LoRa",
+  "about": "A test.",
+  "parts": [
+    {
+      "id": "board",
+      "type": "board",
+      "x": 60,
+      "y": 60
+    },
+    {
+      "id": "radio1",
+      "type": "lora",
+      "x": 520,
+      "y": 40
+    }
+  ],
+  "wires": [
+    {
+      "from": "radio1.vcc",
+      "to": "board.3V3",
+      "color": "red"
+    },
+    {
+      "from": "radio1.gnd",
+      "to": "board.GND.1",
+      "color": "black"
+    },
+    {
+      "from": "radio1.rst",
+      "to": "board.D14",
+      "color": "white"
+    },
+    {
+      "from": "radio1.dio0",
+      "to": "board.D26",
+      "color": "yellow"
+    },
+    {
+      "from": "radio1.nss",
+      "to": "board.D5",
+      "color": "blue"
+    },
+    {
+      "from": "radio1.sck",
+      "to": "board.D18",
+      "color": "orange"
+    },
+    {
+      "from": "radio1.mosi",
+      "to": "board.D23",
+      "color": "green"
+    },
+    {
+      "from": "radio1.miso",
+      "to": "board.D19",
+      "color": "purple"
+    },
+    {
+      "from": "radio1.dio1",
+      "to": "board.D27",
+      "color": "gray"
+    }
+  ]
+}

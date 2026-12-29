@@ -94,6 +94,14 @@
 - Five new examples: how much power, measure exactly, feel the heartbeat, wave your hand, and many servos with two pins.
 - Repaired: choosing another board did not work when a light strip in `circuit.json` had no settings.
 
+**LoRa: messages over kilometers.** A radio with the chip SX1278 (433 MHz) or SX1276 (868 or 915 MHz) sends messages to the boards in your other windows, without Wi-Fi.
+
+- It works with the usual library LoRa, without changes, in both ways to run a sketch.
+- Every radio has a slider: how far away it is. Far away, a message gets weak, breaks or gets lost. A higher spreading factor reaches further, but needs more time.
+- Both radios need the same settings, as real ones. When both send at the same moment, nobody hears it.
+- Two new examples: messages with LoRa, and how far does LoRa reach.
+- New hint: SPI inside an interrupt can stop the real board. The function `LoRa.onReceive()` does that.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

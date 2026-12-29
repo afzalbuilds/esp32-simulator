@@ -1,0 +1,26 @@
+{
+  "title": "Messages with LoRa",
+  "about": "Open the simulator in two windows, and run this example in both. The button of one board switches the lamp of the other. Then move one radio away with its slider, and look at the strength.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "radio1", "type": "lora", "x": 740, "y": 60 },
+    { "id": "button1", "type": "button", "x": 760, "y": 350 },
+    { "id": "led1", "type": "led", "x": 90, "y": 90, "props": { "color": "yellow" } },
+    { "id": "r1", "type": "resistor", "x": 80, "y": 280, "props": { "ohms": "220" } }
+  ],
+  "wires": [
+    { "from": "radio1.vcc", "to": "board.3V3", "color": "red", "via": [[640,90],[640,500]] },
+    { "from": "radio1.gnd", "to": "board.GND.2", "color": "black", "via": [[712,114],[712,473]] },
+    { "from": "radio1.rst", "to": "board.D14", "color": "white", "via": [[688,138],[688,44],[292,44],[292,392]] },
+    { "from": "radio1.dio0", "to": "board.D2", "color": "yellow", "via": [[688,162],[688,392],[616,392],[616,419]] },
+    { "from": "radio1.nss", "to": "board.D5", "color": "blue", "via": [[616,210],[616,311]] },
+    { "from": "radio1.sck", "to": "board.D18", "color": "orange", "via": [[598,234],[598,284]] },
+    { "from": "radio1.mosi", "to": "board.D23", "color": "green", "via": [[664,258],[664,122]] },
+    { "from": "radio1.miso", "to": "board.D19", "color": "purple", "via": [[652,282],[652,257]] },
+    { "from": "button1.1a", "to": "board.D4", "color": "blue", "via": [[598,374],[598,392]] },
+    { "from": "button1.2a", "to": "board.GND.2", "color": "black", "via": [[652,414],[652,452],[598,452],[598,473]] },
+    { "from": "r1.b", "to": "board.D26", "color": "orange", "via": [[312,296],[312,338]] },
+    { "from": "led1.anode", "to": "r1.a", "color": "orange", "via": [[116,260],[62,260],[62,296]] },
+    { "from": "led1.cathode", "to": "board.GND.1", "color": "black", "via": [[136,260],[244,260],[244,473]] }
+  ]
+}

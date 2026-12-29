@@ -1,0 +1,26 @@
+{
+  "title": "How far does LoRa reach?",
+  "about": "Open the simulator in two windows, and run this example in both. Move one radio away until no message comes. Then press the button on both boards until they show SF12.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "radio1", "type": "lora", "x": 740, "y": 60 },
+    { "id": "oled1", "type": "oled", "x": 740, "y": 340 },
+    { "id": "button1", "type": "button", "x": 90, "y": 120 }
+  ],
+  "wires": [
+    { "from": "radio1.vcc", "to": "board.3V3", "color": "red", "via": [[710,90],[710,344],[698,344],[698,500]] },
+    { "from": "radio1.gnd", "to": "board.GND.2", "color": "black", "via": [[674,114],[674,104],[638,104],[638,380],[614,380],[614,452],[598,452],[598,473]] },
+    { "from": "radio1.rst", "to": "board.D14", "color": "white", "via": [[722,138],[722,44],[290,44],[290,392]] },
+    { "from": "radio1.dio0", "to": "board.D2", "color": "yellow", "via": [[698,162],[698,332],[598,332],[598,419]] },
+    { "from": "radio1.nss", "to": "board.D5", "color": "blue", "via": [[662,210],[662,311]] },
+    { "from": "radio1.sck", "to": "board.D18", "color": "orange", "via": [[626,234],[626,296],[598,296],[598,284]] },
+    { "from": "radio1.mosi", "to": "board.D23", "color": "green", "via": [[674,258],[674,122]] },
+    { "from": "radio1.miso", "to": "board.D19", "color": "purple", "via": [[598,282],[598,257]] },
+    { "from": "oled1.vcc", "to": "board.3V3", "color": "red", "via": [[650,412],[650,488],[598,488],[598,500]] },
+    { "from": "oled1.gnd", "to": "board.GND.2", "color": "black", "via": [[638,384],[638,473]] },
+    { "from": "oled1.scl", "to": "board.D22", "color": "yellow", "via": [[722,440],[722,149]] },
+    { "from": "oled1.sda", "to": "board.D21", "color": "blue", "via": [[674,468],[674,260],[614,260],[614,230]] },
+    { "from": "button1.1b", "to": "board.D27", "color": "blue", "via": [[312,144],[312,365]] },
+    { "from": "button1.2b", "to": "board.GND.1", "color": "black", "via": [[242,184],[242,473]] }
+  ]
+}
