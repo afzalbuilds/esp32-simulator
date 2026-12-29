@@ -1085,15 +1085,15 @@ bool sim::pulsesMeasure(int pin, int state, uint64_t timeout, unsigned long *wid
 int8_t simTouchChannel(int pin) { if (pin >= 0) for (int8_t i = 0; i < 16; i++) if (board.touch[i] == pin) return i; return -1; }
 static struct Touch { std::function<void()> f; uint32_t threshold = 0; bool touched = false; } touches[16];
 static float touchShare = 0.015f;
-static constexpr int kRest = 70, kStep = 27, kRestUp = 30000, kStepUp = 1500;
+static constexpr int kRest = 70, kStepDown = 27, kRestUp = 30000, kStepUp = 1500;
 static uint32_t touchValue(uint8_t pin) {
   int v = pins[pin].touch, noise = static_cast<int>(realMicros() / 7000 % 13) - 6;
   if (v < 0) v = kRest;
-  return static_cast<uint32_t>(max(0, board.touchUp ? kRestUp + (kRest - v) * kStepUp + noise * 5 : v * kStep + noise));
+  return static_cast<uint32_t>(max(0, board.touchUp ? kRestUp + (kRest - v) * kStepUp + noise * 5 : v * kStepDown + noise));
 }
 /** The value of the page below which a pin counts as touched. A threshold is a value on the first ESP32, and a difference on the ESP32-S3. */
 uint32_t simTouchLimit(uint32_t threshold) {
-  if (!board.touchUp) return threshold ? (threshold + kStep - 1) / kStep : static_cast<uint32_t>(kRest * (1 - touchShare));
+  if (!board.touchUp) return threshold ? (threshold + kStepDown - 1) / kStepDown : static_cast<uint32_t>(kRest * (1 - touchShare));
   uint32_t steps = threshold ? threshold / kStepUp : 0;
   return steps < kRest ? kRest - steps : 0;
 }
