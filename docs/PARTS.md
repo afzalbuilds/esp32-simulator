@@ -1,6 +1,6 @@
 # The parts
 
-There are 65 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 68 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -80,6 +80,7 @@ The XIAO ESP32S3 Sense has a microphone and a slot for a memory card on the boar
 | Scale: load cell with HX711 | GND, DT, SCK, VCC | Slider | | Kitchen scale |
 | Microphone INMP441 | SCK, WS, L/R, SD, VDD, GND | Two sliders: how loud, and which tone. Click **Clap** | I2S, only 3.3 V. Connect L/R with GND or with 3V3. [More below](#sound-with-i2s) | Clap switch: microphone |
 | DS3231 clock | VCC, GND, SCL, SDA | | I2C. It keeps the time when the board is off | Digital clock |
+| DS1307 clock | SQ, SCL, SDA, VCC, GND | | I2C, **needs 5 V** at VCC, for example from VIN. With 3.3 V it does not answer. A new one stands still until your sketch sets the time. 56 bytes of memory that the battery keeps. SQ gives one wave in a second, and needs `INPUT_PULLUP` | Clock with its own battery |
 
 ### Boards that look the same
 
@@ -99,6 +100,8 @@ Many companies make the small sensor boards of the kits, and they are not all th
 | Servo motor | GND, 5V, PWM | Needs 5 V | Door lock with a code |
 | DC motor | A, B | For 3, 5, 6 or 12 V. With minus and plus swapped it turns the other way | Robot car |
 | Motor driver L298N | ENA, IN1 to IN4, ENB, OUT1 to OUT4, 12V, GND, 5V | Loses about 1.5 V, as the real one | Robot car |
+| Motor driver chip L293D | EN1, IN1, O1, GND, GND, O2, IN2, VS (legs 1 to 8), EN2, IN3, O3, GND, GND, O4, IN4, VCC (legs 9 to 16) | VCC needs 5 V for the chip, VS 4.5 to 36 V for the motors. O1 to O4 are the outputs. It loses about 2.6 V, so take 6 V or more for a 5 V motor. 0.6 A for each output | Motor with a chip |
+| Motor driver L9110S (HG7881) | B-IA, B-IB, GND, VCC, A-IA, A-IB, and two screws for each motor | 2.5 to 12 V. Two pins for each motor: one gets the speed, the other one stays LOW. 0.8 A for each motor. On your board, the pins can be in another order | Small robot |
 | Stepper motor 28BYJ-48 with driver | IN1 to IN4, −, + | 4096 half steps for one turn. Too fast, and it stands still | Stepper motors |
 | Stepper motor with driver A4988 | EN, STEP, DIR, VDD, GND, VMOT | VMOT needs its own supply of 8 V or more | Stepper motors |
 

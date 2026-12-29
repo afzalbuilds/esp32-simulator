@@ -73,6 +73,12 @@
 - Your own projects can have a guide, too: the file `guide.md` in the folder of the project.
 - Tests: two boards can run two different projects (`"others"`). A small MQTT broker for tests (`"mqtt": true` under `"answers"`), with the steps `mqtt` and `publish`.
 
+**Three more parts from the starter kits.** The clock DS1307, the motor driver chip L293D, and the small motor driver L9110S (HG7881).
+
+- The DS1307 needs 5 V, as the real one, and a new one stands still until the sketch sets the time. Its battery also keeps 56 bytes for your sketch.
+- Both drivers lose some voltage inside, and warn you when the motor takes too much current.
+- Three new examples: a clock with its own battery, a motor with a chip, and a small robot.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

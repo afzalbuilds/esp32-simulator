@@ -13,7 +13,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
-| Parts | 65 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
+| Parts | 68 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
@@ -27,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 81 examples for these things.
+There are 84 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 81 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 84 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -135,6 +135,8 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | The functions for sound | Real firmware with Espressif's drivers ran on the emulated chips, and answered the same: errors, times, sizes, ports, clocks. What goes to the left and to the right side follows Espressif's documents: the [guide for I2S](https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32/api-reference/peripherals/i2s.html), and the technical reference manuals of the ESP32 (chapter 22) and of the ESP32-C3 (chapter 29) | Nobody has measured it here with a real board |
 | Vibration sensor | It always sends the same pulses, 1 to 11 milliseconds long. Nobody measured them at a real one | Every knock looks different |
 | Buttons, switches, the tilt switch and the door sensor | They open and close cleanly | They jump between open and closed for some milliseconds (they "bounce") |
+| Clock DS1307 | The pin SQ gives only the slow wave, one in a second. The fast ones (4, 8 and 32 kHz) stay HIGH, and a hint tells you. `Wire.setClock(400000)` works. The memory chip that many small boards also have is not there. When you load the page again, the clock is new | SQ gives all four waves. The data sheet allows only 100 kHz for I2C. A new clock should stand still, but the shop may have set it already. SDA and SCL are at 5 V through the resistors of its board: use a level converter |
+| Motor drivers L293D and L9110S | They always lose the voltage that their data sheets give for 0.6 and 0.75 A. An open input of the L293D is HIGH, one of the L9110S is LOW | With a small motor they lose less. An open input can be anything: connect all of them |
 | Motors | They always have enough power | A motor or servo needs its own supply. The USB port is often too weak |
 | Error messages of the compiler | From the compiler of your computer. The words can be different from the Arduino IDE | From the ESP32 compiler |
 | Wi-Fi | One simulated router, 2.4 GHz | Your router |
