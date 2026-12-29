@@ -89,6 +89,41 @@ const int BUTTON = 18;
 #endif
 ```
 
+### Two boards with two projects
+
+`"others"` names more projects. Each one runs on a board of its own, and its folder must be next to the folder of this project. Board 1 is this project. A step for another board says so with `"board"`:
+
+```json
+{
+  "others": ["my-display"],
+  "steps": [
+    { "set": "sensor1.celsius", "to": 30 },
+    { "board": 2, "wait": "30.0 C", "within": 8000 }
+  ]
+}
+```
+
+`"boards": 2` starts the same project two times. A test can have four boards.
+
+### Servers of the internet
+
+`"answers"` puts a small server on your computer in the place of a real one. So your test needs no internet, and it gets the same answer every time. The sketch does not change.
+
+```json
+{
+  "answers": {
+    "api.example.com:80": { "text": "{\"celsius\": 21}" },
+    "broker.example.com:1883": { "mqtt": true }
+  },
+  "steps": [
+    { "mqtt": "my-plant/soil", "has": "60", "within": 10000 },
+    { "publish": "my-plant/limit", "text": "50" }
+  ]
+}
+```
+
+The broker for MQTT is simple: version 3.1.1, without encryption, without user names, and QoS 0 or 1.
+
 ## All steps
 
 The steps run one after the other. When a step fails, the test ends. A step waits until it is true: for a text at most 4 seconds, for a value 0.4 seconds. `"within": 10000` makes that longer. All times are in milliseconds.
@@ -106,6 +141,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "colors": "strip1", "led": 0, "is": "#00ff00" }` | The color of one light of a strip |
 | `{ "file": "littlefs/log.txt", "has": "start" }` | A file in the flash memory or on a memory card (`sd-card1/log.csv`) |
 | `{ "visit": "/led?on=1", "has": "The light is on" }` | Opens a web page of the board. Also with `"form": { … }` or `"status": 404`. `"upload": { "name": "a.txt", "field": "file", "text": "hello" }` sends a file. With `"firmware": true` instead of `"text"`, the file is the program of this project, for a sketch that uses `Update` |
+| `{ "mqtt": "plant/soil", "has": "60" }` | A message that came to the broker of the test, see [above](#servers-of-the-internet). `+` and `#` work as in MQTT |
 | `{ "socket": "/ws", "send": "on", "has": "ok" }` | Opens a WebSocket of the board |
 | `{ "hint": "INPUT_PULLUP" }` | A hint of the simulator, as in the yellow bar of the page |
 | `{ "pause": 500 }` | Just waits. On a busy computer it takes a little longer, so that the sketch gets its time |
@@ -122,6 +158,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "phone": { "what": "join" } }` | The phone joins the own Wi-Fi of the board, and looks for a page that opens by itself. The next step can be `{ "phone": "so the phone opened it" }` |
 | `{ "phone": { "what": "open", "value": "http://lamp.local" } }` | Writes an address into the browser of the phone. To read a page, use `visit` |
 | `{ "ota": true, "password": "secret" }` | Sends the program of this project over Wi-Fi to the board, for a sketch with `ArduinoOTA`. Without a password in the sketch, leave it out. With `"has": "The password is wrong"`, this error must come |
+| `{ "publish": "plant/limit", "text": "50" }` | Somebody else sends this message. The step waits until a board has subscribed. With `"keep": true`, the broker keeps the message for later (retain) |
 | `{ "restart": true }` | Presses the EN button |
 | `{ "erase": true }` | Stops the board and deletes its flash memory. `{ "run": true }` starts it again |
 | `{ "router": { "on": false } }` | Changes the router. Also `"internet"`, `"ssid"`, `"password"`, `"rssi"` |

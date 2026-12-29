@@ -67,6 +67,12 @@
 - Tests: a step can send a file to a page of the board (`"upload"`), and a sketch over Wi-Fi (`"ota"`).
 - Three new examples: a new program over Wi-Fi, one switch for all lamps, and a sketch over Wi-Fi.
 
+**Complete projects.** Six bigger projects show how the short examples work together: a weather station with a web page and a memory card, a plant that waters itself and sleeps, a door with cards and a code, a sensor and a display in two rooms, and a lamp that listens.
+
+- They have their own group in the list, and open with a **Guide**: what to try, parts and pins, how it works, what to do when something does not work, and ideas for your own version.
+- Your own projects can have a guide, too: the file `guide.md` in the folder of the project.
+- Tests: two boards can run two different projects (`"others"`). A small MQTT broker for tests (`"mqtt": true` under `"answers"`), with the steps `mqtt` and `publish`.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

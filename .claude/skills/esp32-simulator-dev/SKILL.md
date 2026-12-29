@@ -35,7 +35,7 @@ This usual way is **not** an emulator: the machine code is not ESP32 code. Say s
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
 | `server/faults.mjs`, `inputs.mjs` | Faults on purpose: what can break and how, and what a hand can set. The steps, the page and AI agents use them |
 | `server/testing.mjs`, `action.yml` | The command `--test` with its reports, and the GitHub Action around it. See `docs/TESTING.md` |
-| `examples/` | One folder per example: `sketch.ino`, `circuit.json`, `test.json` |
+| `examples/` | One folder per example: `sketch.ino`, `circuit.json`, `test.json`. A complete project also has a `guide.md`: that file puts it into its own group in the page, with the tab Guide. `test/check-release.mjs` looks at its titles and at the examples that it names |
 | `test/` | Runs every example for real and checks the result. `test/sketches/` has more sketches, only for tests |
 | `Dockerfile`, `docker-compose.yml`, `server/container.sh` | The image for Docker Hub. See `docs/DOCKER.md` |
 | `libraries/`, `secrets/`, `projects/`, `local/`, `engine/` | Git-ignored. Downloads, keys, the user's own work, private notes, the programs for real hardware mode |
@@ -134,6 +134,7 @@ Read [references/page-design.md](references/page-design.md) first. The page is r
 | `break`, `repair` | A part, the Wi-Fi or the power goes wrong on purpose, and is good again |
 | `restart`, `erase`, `run`, `pause` | Restarts the board, deletes its flash, starts the sketch again, waits |
 | `visit`, `socket`, `file` | Opens the web page of the board (`browser`: like a real browser), opens a WebSocket, looks into a file in the flash or on the card |
+| `mqtt`, `publish` | A message that came to the broker of the test (`server/broker.mjs`), or that somebody else sends |
 | `arrives`, `dashboard` | A value that came to the stand-in for Arduino Cloud, or that somebody changes there |
 | `fails`, `warns`, `scheme`, `numbering` | The sketch must not compile, and the reason. A warning of the compiler. Another Partition Scheme. Another Pin Numbering, for the Arduino Nano ESP32 |
 
