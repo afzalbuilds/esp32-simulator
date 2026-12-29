@@ -216,7 +216,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 ## It is still not a real board
 
 - **Speed.** The chip has 240 MHz, or 160 MHz in the C3 and the C6. Your computer has to imitate every step of it. A sketch that waits with `delay()` runs in real time. A `loop()` without any `delay()`, or a long calculation, is slower than on the board. On a Mac with an M1 Pro chip, the ESP32 and the ESP32-S3 get about a quarter of their speed, the C3 and the C6 about half. The clock of the chip stays right, but it does less in that time. There are two exceptions. While a sketch reads a sensor with exact times (DHT22, DS18B20, HC-SR04), or switches the interrupts off, the chip does not slow down: its clock can be late for a moment, but the values are right. And on a very slow computer the clock is late as long as the chip has much to do, for example while it connects to the Wi-Fi.
-- **Exact timing.** Pulses for the parts are exact. But the emulated chip does not count every single step like the real one, so do not measure how fast your code is. On the newer chips, a serial port sends its text in no time. On a real board, one letter at 9600 baud needs one millisecond.
+- **Exact timing.** Pulses for the parts are exact. But the emulated chip does not count every single step like the real one, so do not measure how fast your code is.
 - **The radio** has one router, no distance and no disturbance.
 - **Electricity** is the same calculation as in the usual way: nothing breaks and nothing gets hot.
 
