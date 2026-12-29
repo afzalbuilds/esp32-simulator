@@ -1,0 +1,25 @@
+{
+  "libraries": ["ModbusMaster"],
+  "tests": [
+    { "name": "water and temperature", "steps": [
+      { "wait": "Water: 32.0 %   Soil: 18.0 C   good", "within": 8000 },
+      { "pin": "D2", "is": "low" },
+      { "set": "probe1.moisture", "to": 12 },
+      { "set": "probe1.celsius", "to": -3 },
+      { "wait": "Water: 12.0 %   Soil: -3.0 C   dry", "within": 5000 },
+      { "pin": "D2", "is": "high" }
+    ] },
+    { "name": "the probe breaks and comes back", "steps": [
+      { "wait": "Water: 32.0 %", "within": 8000 },
+      { "break": "probe1" },
+      { "wait": "No answer. Check the wires", "within": 8000 },
+      { "repair": "probe1" },
+      { "wait": "Water: 32.0 %", "within": 8000 }
+    ] },
+    { "name": "a wire gets loose", "steps": [
+      { "wait": "Water: 32.0 %", "within": 8000 },
+      { "cut": "probe1.b" },
+      { "wait": "No answer. Check the wires", "within": 8000 }
+    ] }
+  ]
+}

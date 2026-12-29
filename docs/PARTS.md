@@ -1,6 +1,6 @@
 # The parts
 
-There are 80 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 82 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -84,6 +84,7 @@ On the newer boards in these tables (BMP180, AHT20, SHT31, BME680, MAX6675, VL53
 | BH1750 light sensor | VCC, GND, SCL, SDA | Slider | I2C, address 0x23 or 0x5C | Weather station |
 | Flame sensor | AO, DO, GND, VCC | Slider: the fire | DO is **LOW when there is fire**, and AO falls. The limit is a setting | Flame alarm |
 | Soil moisture sensor | GND, VCC, AOUT | Slider | **Wet soil gives a low value**, as with the real capacitive sensor | Watering a plant |
+| Soil probe with RS485 | A, B, V+, GND | Two sliders | It measures water and temperature, and speaks Modbus over two wires, see [RS485](#rs485). It needs 3.6 V or more. The address and the speed are settings | Soil probe with RS485 |
 | Rain sensor | AO, DO, GND, VCC | Slider: the rain | DO is **LOW when it is wet**, and AO falls. The limit is a setting | Rain and water tank |
 | Water level sensor | S, +, − | Slider: the water | S rises with the water, but not in a straight line. With 3.3 V it ends at about 1.5 V | Rain and water tank |
 | Scale: load cell with HX711 | GND, DT, SCK, VCC | Slider | | Kitchen scale |
@@ -187,6 +188,29 @@ Both parts need three pins of the board. One gives the clock (BCLK or SCK), one 
 | GPS receiver NEO-6M | VCC, RX, TX, GND | The place is a setting. Click **Open sky** to switch it to **No sky**: then it finds nothing | Where am I? |
 | Infrared receiver with remote | OUT, GND, VCC | Click the buttons of the remote control | Remote control |
 | Serial terminal | RX, TX, GND | A small window that stands for another device with a serial port | Two boards talk |
+| RS485 module | RO, RE, DE, DI, VCC, B, A, GND | For long cables. With the chip MAX3485 it works with 3.3 V. The MAX485 needs 5 V, and then RO gives 5 V: too much for the ESP32, and it warns you. See [RS485](#rs485) | Soil probe with RS485 |
+
+### RS485
+
+RS485 is a serial line over two wires, A and B. All devices share these two wires, so only one can talk at a time. **DE** and **RE** choose the direction: HIGH is for talking, LOW is for listening.
+
+The module does here what a real one does:
+
+- **`flush()` before you listen.** `Serial2.write()` comes back before the bytes are gone. If DE goes LOW too early, the message is cut, and the page says so.
+- **Listen in time.** If DE and RE are still HIGH when the answer comes, the answer is lost.
+- **A to A, B to B.** If the two are swapped, nobody understands anything.
+- With RE at GND, the board also hears what it says itself.
+
+The soil probe has the registers of the **Seeed Studio S-Soil MT-02**, from its user manual V2.1. A sketch can read water and temperature, and can change the address, the speed and the delay of the answer. As with the real one, a new address counts only after the power was off and on. Here, that is **Stop** and **Start**. The settings stay until you change the address or the speed of the part, or open the project again.
+
+Not the same as the real probe:
+
+- It always answers after 30 ms, plus the delay that you set. The manual only says "less than 1 second".
+- Parity, two stop bits, Modbus ASCII and sending without a question are not here. The probe refuses such settings.
+- The manual does not say how it refuses something. Here it uses the error codes of the Modbus standard.
+- The two extra wires of the real probe for a voltage output are not here.
+- A resistor at the end of the cable changes nothing, and a cable is never too long.
+- We have not yet compared it with a real probe.
 
 ## Basics
 

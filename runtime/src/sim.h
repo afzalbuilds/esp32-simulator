@@ -10,7 +10,7 @@
 //                     a id count data: sound that goes out. For each step left and right with 16 bits. Without data: silence
 //                     S sck miso mosi mode data: bytes on an SPI bus. "18+25": two pins have this signal. The same in Q id spi and Q id sd
 //                     Z pin data: colors for a chain of NeoPixels
-//                     U number rx tx baud | u number data: the serial ports that go to pins
+//                     U number rx tx baud | u number data time: the serial ports that go to pins
 //                     O port, o port: the sketch opened or closed a server
 //                     Q id question: the server answers with J. Q id i2c ..., Q id spi ..., Q id sd ...
 //                     A ssid password: own network, A: not any more      b ...: Bluetooth, see bluetooth.cpp

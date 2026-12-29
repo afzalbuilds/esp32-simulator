@@ -151,6 +151,7 @@ In the usual way:
 
 Also new, in both modes:
 
+- **RS485:** a module (MAX3485 or MAX485) and a soil probe that speaks Modbus, with the registers of the Seeed Studio S-Soil MT-02. The page says what goes wrong most often: `flush()` is missing, A and B are swapped, the speed is not the same. The new example **Soil probe with RS485** uses the library ModbusMaster. See [RS485](docs/PARTS.md#rs485). Not yet compared with a real probe.
 - Other boards see a board under the Bluetooth address that it prints itself. Before, the two were different.
 - Tests: on a busy computer, `pause` could be over before the sketch had worked. Then a key press got lost. Now that time does not count.
 - Your keys are covered better: also a key that has another key in it, and keys in the errors of the compiler.

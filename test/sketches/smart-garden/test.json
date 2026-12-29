@@ -1,0 +1,24 @@
+{
+  "libraries": ["ModbusMaster"],
+  "tests": [
+    { "name": "start without internet", "steps": [
+      {"baud": 9600},
+      {"router": {"on": false}},
+      {"set": "probe1.moisture", "to": 10},
+      {"restart": true},
+      {"wait": "watering", "within": 90000},
+      {"part": "pump1.on", "is": true},
+      {"wait": "resting", "within": 15000},
+      {"part": "pump1.on", "is": false}
+    ] },
+    { "name": "probe wire comes loose", "steps": [
+      {"baud": 9600},
+      {"router": {"on": false}},
+      {"restart": true},
+      {"wait": "waiting", "within": 90000},
+      {"cut": "probe1.a"},
+      {"wait": "FAULT", "within": 30000},
+      {"part": "pump1.on", "is": false}
+    ] }
+  ]
+}

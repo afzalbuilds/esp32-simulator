@@ -43,6 +43,7 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 | [MAX6675 library](https://github.com/adafruit/MAX6675-library) | BSD-3-Clause |
 | [LoRa](https://github.com/sandeepmistry/arduino-LoRa) | MIT |
 | [MFRC522](https://github.com/miguelbalboa/rfid) | Unlicense |
+| [ModbusMaster](https://github.com/4-20ma/ModbusMaster) | Apache-2.0 |
 | [OneWire](https://github.com/PaulStoffregen/OneWire) | MIT, in the source |
 | [RTClib](https://github.com/adafruit/RTClib) | MIT |
 | [SparkFun MAX3010x Pulse and Proximity Sensor Library](https://github.com/sparkfun/SparkFun_MAX3010x_Sensor_Library) | MIT for the code. The parts by Maxim Integrated have their own short license, similar to MIT |
