@@ -14,7 +14,7 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 - Before you put your project on a real board. The memory is as small as on the board, and the compiler is the one of the board.
 - When a library does not work in the usual way, because it needs the real ESP32 code.
 - To learn what a crash, a watchdog or a full memory looks like on a real board.
-- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md). This works only with the ESP32 DevKit V1.
+- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md), only with the ESP32 DevKit V1. Or from Arduino Cloud, [over the air](UPLOAD.md#with-arduino-cloud).
 - As the last check of a [test](TESTING.md#with-the-real-firmware), or of a project that an [AI agent](MCP.md#what-the-agent-can-do) wrote.
 
 ## Switch it on
@@ -87,6 +87,7 @@ Every file is checked: a file that is not exactly the one that its makers publis
 | The voltage falls for a moment ([a fault](TESTING.md#break-things-on-purpose)) | The board restarts, with a short text of ours | The real text `Brownout detector was triggered`, then the restart |
 | A new sketch over Wi-Fi (OTA) | Works. The file `.bin` is not a real firmware, it only stands for your sketch | The board writes the real firmware into its flash memory and starts it |
 | Upload from the Arduino IDE | Not possible | Works with the ESP32 DevKit V1, see [the port of the board](UPLOAD.md) |
+| Upload from Arduino Cloud | Not possible | Works [over the air](UPLOAD.md#with-arduino-cloud) |
 | An I2C chip that refuses a reading, for example an SHT31 without a new measurement | `requestFrom()` gives 0, as on the board | `requestFrom()` gives bytes with the value 255. The usual libraries see that it is wrong |
 | Analog inputs | The curve of the real converter, calculated | The real functions of Espressif, with the same curve. It is different for each chip, see [Analog inputs](#analog-inputs) |
 | `digitalWrite()` after `analogWrite()` or `tone()` at the same pin | On the ESP32, it works. On the newer chips, it has no effect until the next `pinMode()` | It has no effect until the next `pinMode()`, on every chip |
@@ -150,6 +151,8 @@ With **No OTA**, **Huge APP** and **Maximum APP**, a board cannot get a new firm
 
 Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · sound with I2S, out and in · all 74 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network, a page that opens by itself on the phone (captive portal), names such as `esp32.local` · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over Wi-Fi, from a web page of the board, from a server, or from the window **Send the sketch over Wi-Fi…**.
 
+Arduino Cloud was tested by hand, with the real one: the login, and [new sketches over the air](UPLOAD.md#with-arduino-cloud).
+
 A board in real hardware mode can talk with a board in the usual way, for example with ESP-NOW, Bluetooth or a name such as `esp32.local`.
 
 **XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6:** Their own nine examples pass on the same Mac, and also our test sketches for pins, buses, sound, Wi-Fi, Bluetooth LE, ESP-NOW between two of these boards, Arduino Cloud up to the login, deep sleep, light sleep and crashes. Then we took the first 51 examples of the ESP32 DevKit V1, chose a XIAO, and wrote the pins into the sketch that the page names. Without another change, 45 of them pass on the XIAO ESP32S3, 41 on the XIAO ESP32C3 and 39 on the XIAO ESP32C6. Two of these wait for the message that a DHT22 does not answer. On the C3 and the C6, they pass only now and then, because [text can get stuck there](BOARDS.md#on-the-xiao-boards-and-the-supermini). With one more `delay(2);` they passed every time. We looked at each of the others. They use something that the chip does not have, for example Bluetooth Serial, voltage outputs or a second core, or a library that does not know the chip, or their test waits for an exact number of the ESP32.
@@ -187,8 +190,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 - Parts on a real board, side by side. Nothing was connected to the board in our comparison
 - A Windows or Linux computer at home, with a virus scanner, and a Mac with an Intel chip at home. Only GitHub's computers have run it there
 - The newer chips on Windows, on Linux, on a Mac with an Intel chip, and on a slow computer
-- Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one
-- Updates over Wi-Fi from the real Arduino Cloud. With a stand-in for it they work, see [And Arduino Cloud?](UPLOAD.md#and-arduino-cloud)
+- Other versions of the ESP32 package than 3.3.7. The page tells you when your Arduino IDE has another one. Only small sketches from Arduino Cloud were tried, which were compiled there with version 2.0.17. They work
 
 ## What does not work
 

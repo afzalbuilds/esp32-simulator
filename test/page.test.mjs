@@ -380,7 +380,7 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.width(1280, 720); await page.open('01-blink');
     assert.equal(await page.js(`document.querySelector('#port').hidden`), true, 'the usual way has no port');
     await page.click('.real'); await page.until(`!document.querySelector('#port').hidden`); assert.equal(await page.js(`document.querySelector('#port').ariaLabel`), 'Port of the board: off'); assert.deepEqual(await page.js('asked'), [], 'it is off at first');
-    for (const font of Object.keys(fonts)) for (const width of [1280, 1366, 1512, 1920]) {
+    for (const font of Object.keys(fonts)) for (const width of [1024, 1279, 1280, 1366, 1512, 1920]) {
       await write(font); await page.width(width, 720);
       const r = await page.js(`(() => {
         const word = document.querySelector('#status span'), all = {}, save = new Set(), tall = new Set(), at = e => e.getBoundingClientRect(), before = word.textContent;

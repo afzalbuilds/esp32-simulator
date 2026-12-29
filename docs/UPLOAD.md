@@ -6,6 +6,8 @@ In [real hardware mode](REAL-HARDWARE.md), the simulated board can have a **port
 
 **It works only with the ESP32 DevKit V1.** When your project has another board, the button **Port** is not there.
 
+Do you write your sketches in Arduino Cloud? Then you do not need the port: go to [With Arduino Cloud](#with-arduino-cloud).
+
 The port is off until you switch it on. It is good for you when
 
 - you like to write your sketches in the Arduino IDE, and want to try them without a board,
@@ -87,15 +89,36 @@ This writes the complete flash memory. The files and settings that were on the b
 
 Other programs work too, when they know addresses that begin with `rfc2217://`. We have not tested any others, and also not PlatformIO.
 
-## And Arduino Cloud?
+## With Arduino Cloud
 
-Arduino Cloud has two ways to bring a sketch to a board.
+Arduino Cloud can send a sketch to a board **over the air**, that means over Wi-Fi. The simulated board gets it like a real one. You need no port, no cable, and no program of Arduino on your computer.
 
-**Over the USB cable, with the Arduino Cloud Agent: this does not work.** The agent is a small program on your computer, and it only shows devices that are really on USB. The simulated board is not one. To look like one, it would need a driver deep inside of your system. On a Mac, Apple has to allow such a driver. We tried agent 1.7.0 on a Mac, with different kinds of ports.
+You need:
 
-**Over Wi-Fi ("over the air"): the board can do it, but nobody has tried it with the real Arduino Cloud yet.** This way needs no cable, no agent and no port. The board logs in to Arduino Cloud, and Arduino Cloud sends it the new sketch. We tested the way of the update with a stand-in for Arduino Cloud on our own computer: the board loaded the new sketch, started it, and was online again. These updates are [not included in the free plan of Arduino Cloud](https://docs.arduino.cc/arduino-cloud/spaces-plans-account/plans-limits-quotas/).
+- [real hardware mode](REAL-HARDWARE.md),
+- a device of its own for the simulated board in Arduino Cloud, with the type **DOIT ESP32 DEVKIT V1**,
+- a plan of Arduino Cloud with updates over the air. They are [not included in the free plan](https://docs.arduino.cc/arduino-cloud/spaces-plans-account/plans-limits-quotas/).
 
-What works for sure in both modes: [copy your sketch from Arduino Cloud into the page](USE.md#a-sketch-from-arduino-cloud).
+**Only once: bring the board online.** Arduino Cloud can only reach a board that is online. A real board gets its first sketch over the USB cable. The simulated board gets it from the page.
+
+1. In Arduino Cloud, open your Thing, and there its device. Press **Change Network**. The name of the Wi-Fi is `Simulator-WiFi`, and the password is `12345678`. Type your secret key there, too. Arduino Cloud puts these three into every sketch that it sends, and the simulated board cannot see your own Wi-Fi.
+2. [Copy the sketch from Arduino Cloud into the page](USE.md#a-sketch-from-arduino-cloud).
+3. Switch on **Real hardware**, and press **Start**. Wait for `Connected to Arduino IoT Cloud` in the Serial Monitor.
+
+**For every change:**
+
+1. Change your sketch in Arduino Cloud.
+2. Next to the two round buttons is a small switch with a USB plug and a cloud. Choose the **cloud**. You see this switch only while the board is online. Look at it before every upload, because it can be back at the USB plug.
+3. Press the button with the arrow. Arduino Cloud compiles the sketch and sends it, and the board restarts with it. In our tests, the board was online again after one to one and a half minutes.
+
+Good to know:
+
+- **Your sketch in the page** does not change. After **EN** and **Restart**, the board still has the sketch from Arduino Cloud. Press **Start**, and it gets the one from the page back.
+- **`Over-The-Air upload pending...`** in Arduino Cloud means: the board runs in the usual way, and not in real hardware mode. There it cannot get an update. In our tests, a waiting update also did not come later. Press the **×** next to **Pending...**, switch on **Real hardware**, press **Start**, wait until the board is online, and upload again.
+- **Arduino Cloud compiles with an older ESP32 package** than the simulator: 2.0.17 in our tests, and 3.3.7 here. A few functions have other names there. For example, Arduino Cloud has `ledcSetup` and `ledcAttachPin`, where the simulator has `ledcAttach`. `analogWrite` works with both.
+- The board needs a **Partition Scheme** with two places for a sketch. **No OTA** and **Huge APP** have only one.
+
+**Over the USB cable, with the Arduino Cloud Agent, it does not work.** The agent is a small program on your computer, and it only shows devices that are really on USB. The simulated board is not one. To look like one, it would need a driver deep inside of your system. On a Mac, Apple has to allow such a driver. We tried agent 1.7.0 on a Mac, with different kinds of ports.
 
 ## Is it safe?
 
@@ -108,12 +131,13 @@ What works for sure in both modes: [copy your sketch from Arduino Cloud into the
 
 | | Mac with an Apple chip | Windows, Linux, Mac with an Intel chip |
 |---|---|---|
+| Our automatic tests: the port, an upload, the Serial Monitor, and the small programs that the Arduino IDE starts for them | Pass | Pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) |
 | Arduino IDE 2.3.8: find the board, upload, Serial Monitor | Works | **Not tested yet** |
 | arduino-cli 1.4.1: the same | Works | **Not tested yet** |
 | esptool 3.0 for Python | Works | **Not tested yet** |
-| Arduino Cloud over Wi-Fi | Only with a stand-in | **Not tested yet** |
+| Arduino Cloud, over the air | Works | **Not tested yet** |
 
-With **Docker**, there is no port. The board is inside of the container, and programs on your computer cannot reach it there.
+With **Docker**, there is no port. The board is inside of the container, and programs on your computer cannot reach it there. Updates from Arduino Cloud need no port, but nobody has tried them with Docker yet.
 
 ## If it does not work
 
@@ -128,6 +152,9 @@ With **Docker**, there is no port. The board is inside of the container, and pro
 | The sketch runs, but no light goes on | Does the circuit in the page use the same pins as your sketch? |
 | The sketch does not get into the Wi-Fi | Use the name and the password of the simulated router, see above |
 | "All addresses for the port of a board … are in use" | Close other windows of the simulator |
+| Arduino Cloud does not show the switch with the cloud | Is the board online? Does your plan have updates over the air? |
+| Arduino Cloud says `Over-The-Air upload pending...` | The board does not run in real hardware mode, see [With Arduino Cloud](#with-arduino-cloud) |
+| After an update from Arduino Cloud, the board does not get into the Wi-Fi | Press **Change Network** in Arduino Cloud. The name must be `Simulator-WiFi`. Then press **Start** in the page, wait until the board is online, and upload again |
 | After an upload, the phone does not find the board, or a crash has no line number | The simulator does not know the inside of a sketch that it did not build. The sketch in the page has both |
 
 ## For developers

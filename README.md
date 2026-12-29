@@ -11,7 +11,7 @@ Runs Arduino sketches for the ESP32 on your own computer. You see the board, the
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
 - **Real hardware mode:** if you want, the same firmware that goes onto a real board runs on an emulated ESP32 chip. [More about it](docs/REAL-HARDWARE.md).
-- **Upload from the Arduino IDE:** in real hardware mode, the board can have a port, like a board on a USB cable. [How to do it](docs/UPLOAD.md).
+- **Upload from the Arduino IDE:** in real hardware mode, the board can have a port, like a board on a USB cable. Arduino Cloud can send sketches to it over the air. [How to do it](docs/UPLOAD.md).
 - It finds typical mistakes: a missing resistor, a missing `pinMode`, a wrong Serial speed.
 - It works with the real Arduino libraries, without changes. You install more of them in the page.
 - **Test your projects with one command**, also on GitHub after every change. **Break things on purpose:** a silent sensor, a lost Wi-Fi, a weak battery.
@@ -60,7 +60,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 
 **[Real hardware mode](docs/REAL-HARDWARE.md)**: what it is, what it downloads, and what is different.
 
-**[Upload from the Arduino IDE](docs/UPLOAD.md)**: the port of the board, also for arduino-cli and esptool, and what is possible with Arduino Cloud.
+**[Upload from the Arduino IDE](docs/UPLOAD.md)**: the port of the board, also for arduino-cli and esptool, and updates over the air from Arduino Cloud.
 
 | System | State |
 |---|---|
@@ -69,7 +69,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 | [Real hardware mode](docs/REAL-HARDWARE.md) | The ESP32 DevKit V1 was compared with a real one, and tested on a Mac with an Apple chip, in the Docker image for ARM, and on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, Linux and a Mac with an Intel chip. Nobody has used it on a normal computer with these systems yet. The other boards were tested only on the Mac with an Apple chip, and nobody has compared them with real ones |
-| [Upload from the Arduino IDE](docs/UPLOAD.md) | Only with the ESP32 DevKit V1. Tested on a Mac with an Apple chip. **Not tested yet** on Windows, Linux and Intel computers. Not possible with Docker |
+| [Upload from the Arduino IDE](docs/UPLOAD.md) | Only with the ESP32 DevKit V1. Tested on a Mac with an Apple chip. On Windows, Linux and a Mac with an Intel chip, the automatic tests of the port pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions), but nobody has tried the Arduino IDE there yet. Not possible with Docker |
 
 ## The examples
 
