@@ -62,7 +62,7 @@ void loop() {
     case 's': tone(CYD_AUDIO_OUT, 440); Serial.println("Sound"); break;
     case 'q': noTone(CYD_AUDIO_OUT); Serial.println("Quiet"); break;
     case 'a': Serial.printf("Light sensor %s\n", analogReadMilliVolts(CYD_LDR) > 110 ? "dark" : "bright"); break;
-    case 'c': touchBus.end(); Serial.printf("Card %s, %llu MB\n", SD.begin(CYD_SD_SS) ? "works" : "is not there", SD.cardSize() >> 20); break;
+    case 'c': { touchBus.end(); bool there = SD.begin(CYD_SD_SS); Serial.printf("Card %s, %llu MB\n", there ? "works" : "is not there", SD.cardSize() >> 20); break; }
   }
   delay(10);
 }

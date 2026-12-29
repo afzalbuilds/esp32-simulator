@@ -13,7 +13,7 @@ void setup() {
   send(0x44, {0x24, 0x00}); delay(20); show("raw", 0x44, 6); show("again", 0x44, 6);
   send(0x44, {0x20, 0x32}); delay(20); send(0x44, {0xE0, 0x00}); show("often", 0x44, 6); send(0x44, {0x30, 0x93});
   send(0x38, {0xBE, 0x08, 0x00}); show("aht", 0x38, 1); send(0x38, {0xAC, 0x33, 0x00}); show("busy", 0x38, 1); delay(100); show("ready", 0x38, 7);
-  Serial.printf("bme %d %d\n", bme.begin(0x77), bme.begin(0x76));   // SDO is at GND: 0x76
+  bool wrong = bme.begin(0x77), right = bme.begin(0x76); Serial.printf("bme %d %d\n", wrong, right);   // SDO is at GND: 0x76
   bme.setGasHeater(0, 0); bme.performReading(); Serial.printf("no heater: gas %d, %.1f C\n", bme.gas_resistance, bme.temperature);
   bme.setGasHeater(320, 150); for (int i = 0; i < 2; i++) bme.performReading(); Serial.printf("heater: gas %d kOhm\n", (bme.gas_resistance + 500) / 1000);
   Serial.println("Ready");

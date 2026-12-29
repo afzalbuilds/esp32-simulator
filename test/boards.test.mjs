@@ -245,6 +245,8 @@ test('a library that does not work on a real board with this chip: the page says
   // The words of the compiler of the Arduino IDE get the same explanations, each one only once.
   const errors = explainAll([4, 5].map(line => ({ file: 'sketch.ino', line, text: "'BluetoothSerial' does not name a type" })), { 'sketch.ino': '' }, c3);
   assert.match(errors[0].text, /The ESP32-C3 has only Bluetooth LE/); assert.doesNotMatch(errors[1].text, /only Bluetooth LE/);
+  // GCC guesses another name. The explanation belongs to the name in the sketch, not to the guess.
+  const [guess] = explainAll([{ file: 'sketch.ino', line: 1, text: "'D4' was not declared in this scope; did you mean 'T4'?" }], { 'sketch.ino': '' }, boards.get(usual)); assert.match(guess.text, /did you mean 'T4'\?\. These names of pins/); assert.doesNotMatch(guess.text, /touch/);
   // A library that does not know the chip has errors inside of itself. Nobody can repair them in the sketch, so only the sentence about the library stays.
   const inside = readErrors('/a b/libraries/OneWire/util/OneWire_direct_gpio.h:174:5: error: no viable overloaded\nC:\\A\\libraries\\DHT\\DHT.h:3:1: error: another library\nsketch.ino:2:1: error: my own mistake\n', 'OneWire.cpp'), texts = b => explainAll(inside, {}, b, knownTroubles([{ name: 'OneWire', version: '2.3.8' }], {}, b)).map(e => e.text);
   assert.deepEqual(texts(c6).slice(1), ['another library', 'my own mistake']); assert.match(texts(c6)[0], /Choose another board, for example the XIAO ESP32C3\.$/); assert.equal(texts(c3).length, 3);

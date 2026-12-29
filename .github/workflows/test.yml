@@ -77,8 +77,8 @@ jobs:
 
       - name: Run all tests
         run: node test/run.mjs | tee result.txt
-      - name: Nothing was skipped
-        run: if grep '^skip' result.txt; then exit 1; fi
+      - name: Nothing was skipped, only the test that needs arduino-cli. It runs in real.yml
+        run: if grep '^skip' result.txt | grep -v 'there is no arduino-cli'; then exit 1; fi
 
   guide:
     name: Windows, with the steps of the install guide

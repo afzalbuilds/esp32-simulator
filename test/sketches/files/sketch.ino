@@ -12,7 +12,7 @@ void list(const char *folder, int deep = 0) {
 
 void setup() {
   Serial.begin(115200);
-  Serial.printf("without formatting: %d, with it: %d\n", LittleFS.begin(), LittleFS.begin(true));
+  bool plain = LittleFS.begin(), formatted = LittleFS.begin(true); Serial.printf("without formatting: %d, with it: %d\n", plain, formatted);
   File f = LittleFS.open("/log.txt", FILE_APPEND);
   f.println("line");
   f.printf("%d\n", 5);

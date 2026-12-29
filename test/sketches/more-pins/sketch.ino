@@ -25,7 +25,7 @@ void setup() {
   digitalWrite(25, LOW);
   delay(5);
   Serial.printf("INT: %d, falls: %d\n", digitalRead(INT_PIN), falls);
-  Serial.printf("P2 pulled down: %02X, INT: %d\n", get(), digitalRead(INT_PIN));
+  int pins = get(); Serial.printf("P2 pulled down: %02X, INT: %d\n", pins, digitalRead(INT_PIN));
   digitalWrite(25, HIGH);
   delay(5);
   Serial.printf("INT: %d\n", digitalRead(INT_PIN));
