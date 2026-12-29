@@ -1,0 +1,25 @@
+{
+  "libraries": ["ArduinoMqttClient"],
+  "answers": { "broker.hivemq.com:1883": { "mqtt": true } },
+  "steps": [
+    { "wait": "Look number 1: the soil has " },
+    { "mqtt": "tuts/my-plant-1/soil", "within": 15000 },
+    { "mqtt": "tuts/my-plant-1/watered", "has": "0" },
+    { "wait": "Good night" },
+    { "set": "soil1.moisture", "to": 10 },
+    { "part": "pump1.on", "is": false },
+    { "part": "pump1.on", "is": true, "within": 16000 },
+    { "set": "soil1.moisture", "to": 70 },
+    { "part": "pump1.on", "is": false, "within": 2000 },
+    { "mqtt": "tuts/my-plant-1/watered", "has": "1", "within": 15000 },
+    { "publish": "tuts/my-plant-1/limit", "text": "50", "keep": true },
+    { "wait": "New limit: 50 %", "within": 25000 },
+    { "set": "soil1.moisture", "to": 40 },
+    { "part": "pump1.on", "is": true, "within": 16000 },
+    { "part": "pump1.on", "is": false, "within": 6000 },
+    { "mqtt": "tuts/my-plant-1/watered", "has": "2", "within": 15000 },
+    { "router": { "on": false } },
+    { "hint": "There is no Wi-Fi network", "within": 30000, "real": false },
+    { "wait": "No connection. The plant is fine without it.", "within": 30000 }
+  ]
+}

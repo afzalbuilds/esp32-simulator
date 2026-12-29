@@ -1,0 +1,19 @@
+{
+  "title": "Lamp that listens",
+  "about": "Clap once, twice or three times. The lamp answers with a melody.",
+  "parts": [
+    { "id": "amp1", "type": "max98357a", "x": 40, "y": 60 },
+    { "id": "board", "type": "board", "x": 430, "y": 60, "props": { "model": "XIAO ESP32S3 Sense" } },
+    { "id": "ring1", "type": "neopixel", "x": 740, "y": 60, "props": { "shape": "ring of 16" } }
+  ],
+  "wires": [
+    { "from": "ring1.din", "to": "board.D0", "color": "green", "via": [[897,572],[384,572],[384,308]] },
+    { "from": "ring1.vcc", "to": "board.5V", "color": "red", "via": [[853,404],[696,404],[696,308]] },
+    { "from": "ring1.gnd", "to": "board.GND", "color": "black", "via": [[809,378],[708,378],[708,335]] },
+    { "from": "amp1.bclk", "to": "board.D1", "color": "yellow", "via": [[104,360],[412,360],[412,335]] },
+    { "from": "amp1.lrc", "to": "board.D2", "color": "green", "via": [[64,416],[412,416],[412,362]] },
+    { "from": "amp1.din", "to": "board.D3", "color": "blue", "via": [[144,389]] },
+    { "from": "amp1.vin", "to": "board.5V", "color": "red", "via": [[304,524],[648,524],[648,308]] },
+    { "from": "amp1.gnd", "to": "board.GND", "color": "black", "via": [[264,548],[672,548],[672,335]] }
+  ]
+}

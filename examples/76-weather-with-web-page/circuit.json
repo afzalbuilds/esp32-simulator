@@ -1,0 +1,29 @@
+{
+  "title": "Weather station with a page",
+  "about": "It measures, shows, saves on a card, and draws a curve in the browser.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "oled1", "type": "oled", "x": 470, "y": 40 },
+    { "id": "weather1", "type": "bme280", "x": 470, "y": 270 },
+    { "id": "card1", "type": "sd", "x": 520, "y": 490 },
+    { "id": "button1", "type": "button", "x": 870, "y": 330 }
+  ],
+  "wires": [
+    { "from": "oled1.sda", "to": "board.D21", "color": "blue", "via": [[328,168],[328,230]] },
+    { "from": "oled1.scl", "to": "board.D22", "color": "yellow" },
+    { "from": "oled1.vcc", "to": "board.3V3", "color": "red", "via": [[452,112],[452,500]] },
+    { "from": "oled1.gnd", "to": "board.GND.2", "color": "black", "via": [[392,84],[392,432],[328,432],[328,473]] },
+    { "from": "weather1.sda", "to": "board.D21", "color": "blue", "via": [[440,390],[440,230]] },
+    { "from": "weather1.scl", "to": "board.D22", "color": "yellow", "via": [[356,362],[356,149]] },
+    { "from": "weather1.vcc", "to": "board.3V3", "color": "red", "via": [[416,306],[416,444],[380,444],[380,500]] },
+    { "from": "weather1.gnd", "to": "board.GND.2", "color": "black", "via": [[320,334],[320,456],[328,456],[328,473]] },
+    { "from": "card1.cs", "to": "board.D5", "color": "green", "via": [[404,647],[404,408],[344,408],[344,311]] },
+    { "from": "card1.sck", "to": "board.D18", "color": "yellow", "via": [[368,622],[368,284]] },
+    { "from": "card1.miso", "to": "board.D19", "color": "orange", "via": [[428,572],[428,257]] },
+    { "from": "card1.mosi", "to": "board.D23", "color": "blue", "via": [[20,597],[20,48],[328,48],[328,122]] },
+    { "from": "card1.gnd", "to": "board.GND.2", "color": "black", "via": [[344,547],[344,473]] },
+    { "from": "card1.vcc", "to": "board.VIN", "color": "red", "via": [[320,522],[320,552],[42,552],[42,500]] },
+    { "from": "button1.1a", "to": "board.D4", "color": "green", "via": [[800,354],[800,240],[404,240],[404,392]] },
+    { "from": "button1.2a", "to": "board.GND.2", "color": "black", "via": [[800,394],[800,473]] }
+  ]
+}

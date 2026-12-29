@@ -1,0 +1,9 @@
+{
+  "libraries": ["Adafruit ILI9341"],
+  "others": ["79-two-rooms-sensor"],
+  "steps": [
+    { "wait": "Waiting for the rooms", "within": 6000 },
+    { "wait": "New room: Kitchen", "within": 12000 },
+    { "wait": "Kitchen: 24.0 C, window closed", "within": 6000 }
+  ]
+}

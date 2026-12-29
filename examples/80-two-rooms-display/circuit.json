@@ -1,0 +1,8 @@
+{
+  "title": "Two rooms: display",
+  "about": "It shows the rooms and calls them. Open \"Two rooms: sensor\" in a second window.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 260, "y": 70, "props": { "model": "Cheap Yellow Display (ESP32-2432S028R)" } }
+  ],
+  "wires": []
+}

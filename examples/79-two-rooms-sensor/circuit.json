@@ -1,0 +1,19 @@
+{
+  "title": "Two rooms: sensor",
+  "about": "It sends the values of a room. Open \"Two rooms: display\" in a second window.",
+  "parts": [
+    { "id": "sensor1", "type": "dht22", "x": 40, "y": 60 },
+    { "id": "window1", "type": "reed", "x": 30, "y": 340 },
+    { "id": "board", "type": "board", "x": 420, "y": 90, "props": { "model": "XIAO ESP32C3" } },
+    { "id": "buzzer1", "type": "buzzer", "x": 740, "y": 120 }
+  ],
+  "wires": [
+    { "from": "sensor1.data", "to": "board.D2", "color": "yellow", "via": [[135,272],[374,272],[374,206]] },
+    { "from": "sensor1.vcc", "to": "board.3V3", "color": "red", "via": [[100,320],[374,320],[374,380],[662,380],[662,206]] },
+    { "from": "sensor1.gnd", "to": "board.GND", "color": "black", "via": [[170,250],[350,250],[350,80],[638,80],[638,179]] },
+    { "from": "window1.a", "to": "board.GND", "color": "black", "via": [[66,500],[686,500],[686,179]] },
+    { "from": "window1.b", "to": "board.D3", "color": "green", "via": [[106,476],[402,476],[402,233]] },
+    { "from": "buzzer1.plus", "to": "board.D10", "color": "orange", "via": [[780,266],[710,266],[710,233]] },
+    { "from": "buzzer1.minus", "to": "board.GND", "color": "black", "via": [[810,284],[638,284],[638,179]] }
+  ]
+}

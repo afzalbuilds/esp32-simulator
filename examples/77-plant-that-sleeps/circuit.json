@@ -1,0 +1,26 @@
+{
+  "title": "Plant that waters itself",
+  "about": "It looks at the soil, gives water, sends the values, and sleeps.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60, "props": { "model": "XIAO ESP32C6" } },
+    { "id": "soil1", "type": "soil", "x": 50, "y": 330, "input": { "moisture": 60 } },
+    { "id": "r1", "type": "resistor", "x": 620, "y": 200, "props": { "ohms": "1000" } },
+    { "id": "t1", "type": "transistor", "x": 640, "y": 330 },
+    { "id": "d1", "type": "diode", "x": 830, "y": 60 },
+    { "id": "pump1", "type": "pump", "x": 830, "y": 140 },
+    { "id": "supply1", "type": "supply", "x": 840, "y": 400 }
+  ],
+  "wires": [
+    { "from": "soil1.out", "to": "board.D0", "color": "yellow", "via": [[200,136]] },
+    { "from": "soil1.vcc", "to": "board.3V3", "color": "red", "via": [[155,312],[310,312],[310,344],[548,344],[548,190]] },
+    { "from": "soil1.gnd", "to": "board.GND", "color": "black", "via": [[110,44],[548,44],[548,163]] },
+    { "from": "board.D10", "to": "r1.a", "color": "green" },
+    { "from": "r1.b", "to": "t1.b", "color": "green", "via": [[748,216],[748,320],[622,320],[622,472],[675,472]] },
+    { "from": "t1.e", "to": "supply1.minus", "color": "black", "via": [[725,524],[925,524]] },
+    { "from": "supply1.minus", "to": "board.GND", "color": "black", "via": [[925,548],[574,548],[574,163]] },
+    { "from": "pump1.minus", "to": "t1.c", "color": "blue", "via": [[908,356],[778,356],[778,472],[700,472]] },
+    { "from": "pump1.plus", "to": "supply1.plus", "color": "red", "via": [[872,380],[826,380],[826,504],[885,504]] },
+    { "from": "d1.k", "to": "supply1.plus", "color": "red", "via": [[982,76],[982,504],[885,504]] },
+    { "from": "d1.a", "to": "pump1.minus", "color": "blue", "via": [[812,76],[812,300],[908,300]] }
+  ]
+}

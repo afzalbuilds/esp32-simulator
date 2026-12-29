@@ -1,0 +1,22 @@
+{
+  "libraries": ["Adafruit BME280 Library", "Adafruit SSD1306"],
+  "steps": [
+    { "wait": "The station works", "within": 6000 },
+    { "wait": "The page is ready: http://", "within": 9000 },
+    { "wait": " C, ", "within": 9000 },
+    { "lit": "oled1", "area": [0,0,72,24], "above": 200, "within": 2000 },
+    { "visit": "/", "has": "<polyline points=\"0," },
+    { "set": "weather1.celsius", "to": 31 },
+    { "wait": "31.0 C, ", "within": 11000 },
+    { "visit": "/", "has": "<b>31.0 °C</b>" },
+    { "visit": "/", "has": "to 31.0 °C" },
+    { "visit": "/weather.csv", "has": "seconds,celsius,humidity,pressure" },
+    { "file": "sd-card1/weather.csv", "has": ",31.0," },
+    { "lit": "oled1", "area": [90,16,24,8], "is": 0 },
+    { "press": "button1.pressed", "for": 300 },
+    { "lit": "oled1", "area": [90,16,24,8], "above": 20, "within": 2000 },
+    { "cut": "weather1.sda" },
+    { "wait": "No sensor at 0x76", "within": 11000 },
+    { "visit": "/", "has": "<b>31.0 °C</b>" }
+  ]
+}

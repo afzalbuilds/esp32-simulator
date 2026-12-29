@@ -1,0 +1,20 @@
+{
+  "libraries": ["DHT sensor library"],
+  "others": ["80-two-rooms-display"],
+  "steps": [
+    { "wait": "This is the room Kitchen" },
+    { "board": 2, "wait": "New room: Kitchen", "within": 12000 },
+    { "board": 2, "wait": "Kitchen: 24.0 C, window closed", "within": 6000 },
+    { "set": "sensor1.celsius", "to": 19.5 },
+    { "board": 2, "wait": "Kitchen: 19.5 C, window closed", "within": 9000 },
+    { "set": "window1.open", "to": true },
+    { "board": 2, "wait": "window open", "within": 1500 },
+    { "board": 2, "pixel": "board-display", "at": [200, 200], "is": "#a40000", "within": 3000 },
+    { "board": 2, "set": "board-display.finger", "to": "160 270" },
+    { "board": 2, "wait": "Calling Kitchen" },
+    { "wait": "The display calls: 2 beeps", "within": 2000 },
+    { "board": 2, "set": "board-display.finger", "to": "" },
+    { "cut": "sensor1.data" },
+    { "board": 2, "wait": "Kitchen: nan C", "within": 9000 }
+  ]
+}
