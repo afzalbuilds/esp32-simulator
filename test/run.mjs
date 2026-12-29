@@ -23,8 +23,8 @@ if (watch) { process.env.SIMULATOR_CHECK = watch; rmSync(found, { recursive: tru
 const places = [join(root, 'examples'), join(root, 'test', 'sketches')], dirOf = name => join(places.find(p => existsSync(join(p, name, 'test.json'))), name), testOf = name => JSON.parse(readFileSync(join(dirOf(name), 'test.json')));
 /** "sketch": this test uses the sketch and the circuit of another one. So a long test has several folders that run at the same time. */
 const load = name => { const from = testOf(name).sketch || name; return open('examples', from, dirOf(from)); };
-// Many tests look at the time. A small computer, like the ones of GitHub, must not do everything at once, or they come too late.
-const small = availableParallelism() < 6;
+// Many tests look at the time. No computer must do everything at once, or they come too late: half of the cores stay free for other programs, and a small computer, like the ones of GitHub, does three.
+const cores = availableParallelism(), small = cores < 6, atOnce = real ? small ? 1 : 3 : small ? 3 : cores >> 1;
 if (slower > 1) process.env.SIM_CHIP_SLOWER = slower;
 await prepareSecrets();
 
@@ -119,7 +119,7 @@ await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
 let bad = 0;
 if (!names.length) {
   const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs'))).map(f => join(root, 'test', f));
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : []), ...files], { encoding: 'utf8', env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } });
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : real ? [] : [`--test-concurrency=${atOnce}`]), ...files], { encoding: 'utf8', env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } });
   if (r.status) { bad++; console.log(r.stdout, r.stderr); }
   console.log(`${r.status ? 'FAILED' : 'ok    '}  ${real ? 'Start, Stop and EN at bad moments, uploads through the port, faults, sound, AI agents' : `small tests of the parts (${files.length} files)`}`);
   for (const [, name, why] of r.stdout.matchAll(/^\s*﹣ (.+?) \([\d.]+ms\) # (.+)$/gm)) console.log(`skip    ${name}: ${why}`);
@@ -133,7 +133,7 @@ function show() {
     console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}${r.log && !r.error.includes('Last text') ? ` The board says: ${JSON.stringify(r.log.slice(-400))}` : ''}`);
   }
 }
-await Promise.all(Array.from({ length: real ? small ? 1 : 3 : small ? 3 : all.length }, lane));
+await Promise.all(Array.from({ length: atOnce }, lane));
 // Two tasks of a sketch or of a library may share a variable of their own, as on the real board. Only our own code must not do that.
 const ours = new Set(readdirSync(join(root, 'runtime'), { recursive: true }).map(f => basename(f)));
 const notOurs = report => { const first = [...report.matchAll(/^\s+#0 .*$/gm)].slice(0, 2).map(m => /[ /]([\w.-]+\.(?:ino|cpp|c)):\d+/.exec(m[0])?.[1]); return first.length === 2 && first.every(f => f && !ours.has(f)); };
