@@ -17,14 +17,15 @@ export function color(source) {
   return out + esc(source.slice(at)) + '\n';
 }
 export function makeEditor(changed) {
-  const text = document.querySelector('#text'), colors = document.querySelector('#colors'), lines = document.querySelector('#lines');
+  const text = document.querySelector('#text'), colors = document.querySelector('#colors'), lines = document.querySelector('#lines'), marks = document.querySelector('#marks');
   let bad = new Set();
   const paint = () => {
     colors.innerHTML = color(text.value);
     lines.innerHTML = text.value.split('\n').map((_, i) => bad.has(i + 1) ? `<b>${i + 1}</b>` : i + 1).join('\n') + '\n\n';
+    marks.innerHTML = bad.size ? text.value.split('\n').map((_, i) => bad.has(i + 1) ? '<b></b>' : '').join('\n') + '\n\n' : '';
     scroll();
   };
-  const scroll = () => { colors.scrollTop = lines.scrollTop = text.scrollTop; colors.scrollLeft = text.scrollLeft; };
+  const scroll = () => { colors.scrollTop = lines.scrollTop = marks.scrollTop = text.scrollTop; colors.scrollLeft = text.scrollLeft; };
   text.addEventListener('scroll', scroll);
   text.addEventListener('input', () => { paint(); changed(text.value); });
   text.addEventListener('keydown', e => {
@@ -38,6 +39,7 @@ export function makeEditor(changed) {
   return {
     show(value, readOnly = false) { bad = new Set(); text.value = value; text.readOnly = readOnly; text.scrollTop = text.scrollLeft = 0; paint(); },
     mark(numbers) { bad = new Set(numbers); paint(); },
-    go(line) { text.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(text).lineHeight)); text.focus({ preventScroll: true }); }
+    /** Puts the cursor at the start of a line and shows it. */
+    go(line) { const start = text.value.split('\n').slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0); text.focus({ preventScroll: true }); text.setSelectionRange(start, start); text.scrollTop = Math.max(0, (line - 4) * parseFloat(getComputedStyle(text).lineHeight)); }
   };
 }

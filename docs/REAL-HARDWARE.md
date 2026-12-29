@@ -19,7 +19,7 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 
 ## Switch it on
 
-1. Press the switch **Real hardware** at the top of the page.
+1. Press **Real hardware** at the top of the page. **Quick** is the usual way.
 2. The first time, a window says what is missing for your board, and how big it is. Press **Download**. You can go on working while it loads. The sizes are in the table below.
 3. Press **Start**. The compiler works longer than in the usual way. These are the times on a Mac with an M1 Pro chip:
 
@@ -200,7 +200,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 - On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), except on the Arduino Nano ESP32, and USB as a keyboard or a mouse
 - The camera of the XIAO ESP32S3 Sense
 - Two libraries on some of the newer chips, [as on the real board](BOARDS.md#libraries-on-the-newer-chips)
-- `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **More**, **Send the sketch over Wi-Fi**, or [the port of the board](UPLOAD.md)
+- `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **…**, **Send the sketch over Wi-Fi**, or [the port of the board](UPLOAD.md)
 - Bluetooth and the line numbers of a crash, after the board got a firmware over Wi-Fi or through its port that the simulator did not build. The simulator does not know where the functions of that firmware are. The page tells you so. Press **Start** to bring your own sketch back
 - On Windows, the tab **Files** cannot show a file with a name that Windows does not allow, for example `12:30.txt`. The sketch itself can use it
 - SPIFFS allows only 31 letters for a name, together with its folders. The tab **Files** cannot bring a file with a longer name onto the board, and tells you so. LittleFS has room for longer names

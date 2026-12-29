@@ -29,7 +29,7 @@ export function makePlotter({ canvas, legend, tip }) {
     if (!w || !h) return;
     if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) { canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); }
     pen.setTransform(sharp, 0, 0, sharp, 0, 0); pen.clearRect(0, 0, w, h);
-    pen.font = '500 15px "Avenir Next", "Segoe UI", system-ui, sans-serif'; pen.textBaseline = 'middle';
+    pen.font = '500 15px Barlow, "Avenir Next", "Segoe UI", system-ui, sans-serif'; pen.textBaseline = 'middle';
     const all = held || rows, on = names.map((_, i) => i).filter(i => !hidden.has(names[i]));
     if (!names.length) { pen.fillStyle = '#c3d0d4'; pen.textAlign = 'center'; pen.fillText('The plotter draws the numbers that a sketch prints, for example  temperature:24.5,humidity:40', w / 2, h / 2); tip.hidden = true; return; }
     let low = Infinity, high = -Infinity;

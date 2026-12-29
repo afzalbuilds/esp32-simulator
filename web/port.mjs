@@ -10,7 +10,7 @@ export function makePort(sim) {
   let mode = false, now = null, place = null, trouble = '', busy = false, asking = false;
   const words = () => trouble || (!now ? 'Off. No other program can reach this board.' : now.upload === 'runs' ? 'On. A program uploads a sketch.' : now.upload ? 'On. The board waits for an upload. EN on the board ends that.' : now.used ? 'On. A program is connected.' : 'On. No program is connected.');
   function draw() {
-    button.hidden = !mode; button.className = `quiet${now ? ' on' : ''}`;
+    button.hidden = !mode; button.className = `dark${now ? ' on' : ''}`;
     button.setAttribute('aria-label', `Port of the board: ${now ? 'on' : 'off'}`);
     if (!busy) box.checked = !!now;
     $('#port-address').value = now?.address || ''; $('#port-copy').disabled = !now;

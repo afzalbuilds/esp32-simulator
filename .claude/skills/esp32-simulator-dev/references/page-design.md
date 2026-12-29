@@ -4,11 +4,14 @@ It is recorded at 1920x1080 and often watched on a phone or in a small window. R
 
 ## Layout
 - Code left, board and parts right, Serial Monitor below the board. Start and Stop are always in the same place.
-- Nothing is wider than the window, at every width from 1280 to 1920. The row above the circuit is the tightest place: try it with the longest Wi-Fi state ("network not found") and with the settings of the soil sensor. Other systems have other fonts, so leave some room.
+- Nothing is wider than the window, at every width from 1280 to 1920. The header is the tightest place: try it with the button **Port** and the state "Building… 100 s". It must still work at 1024. Other systems have other fonts, so leave some room.
+- The parts, the boards and the code take turns on the left, so the circuit stays visible. The settings of a part are beside the circuit, and below 1400 they lie over the code. They open when the mouse lets go, because the circuit gets another size then.
 - Nothing moves when a text changes while a sketch runs.
 - Code and Serial text at least 18 px at 1920x1080. No text under 14 px.
 
 ## Look
+- The look is the one of the website tuts.cc: a dark header and a dark lower area, Barlow for text, Barlow Condensed for titles, JetBrains Mono for code. The icons are `<symbol>`s in `web/index.html`, drawn for this page.
+- `web/drawing.css` has the look of the circuit, `web/style.css` the rest. The small pictures come from `server/pictures.mjs`, which uses only `drawing.css`.
 - Own look: do not imitate another simulator. No logos of Arduino or Espressif.
 - One accent color for "running". Red only for errors. Color is never the only signal: an LED also shows "on" in its label.
 - Wires: red for 3V3, VIN and 5V, black for GND, other colors for signals. A wire must not hide a pin label.

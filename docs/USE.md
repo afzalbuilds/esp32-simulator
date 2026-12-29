@@ -6,26 +6,26 @@ The page has three areas: the **code** on the left, the **board with its parts**
 
 ## Your first sketch
 
-1. Choose **Blink** at the top and press **Start**. The word **Building…** appears, then **Running**. The LED blinks.
+1. Press the button with the name of the project at the top, choose **Blink**, and press **Start**. The word **Building…** appears, then **Running**. The LED blinks.
 2. Change `delay(1000)` to `delay(200)`. It is there two times, change both.
 3. Press **Stop**, then **Start**. The LED blinks faster.
 
 A change in the code works only after the next **Start**, as on a real board after the next upload.
 
-If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
+If the sketch has an error, a red box below the code says what is wrong, and the line is marked. **Go to line** brings you there.
 
-There are 97 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 97 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
 
-The list has two groups. **Examples: one topic each** are short: a sensor, a display, a web page. **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
+Most examples are short and have one topic: a sensor, a display, a web page. The **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
 
-With **Save as…** you get your own copy of a project, also with its guide. The guide is the file `guide.md` in the folder of the project. You can write one for your own projects, too.
+With **Save** you get your own copy of a project, also with its guide. The guide is the file `guide.md` in the folder of the project. You can write one for your own projects, too.
 
 ## Your own circuit
 
-1. Press **Stop**. Press **Add part** and choose a part, for example **LED**. You can also type its name there. Drag it to its place.
+1. Press **Stop**. Press **Add part** and choose a part, for example **LED**. You can also type its name there. Or pull its picture into the circuit. Then drag it to its place. **Back to the sketch** shows your code again.
 2. Add a **Resistor**. An LED needs one.
 3. Draw a wire: press the mouse on a pin, move to another pin, and let go.
-4. Click a part or a wire to change or remove it. Its settings appear above the circuit.
+4. Click a part or a wire to change or remove it. Its settings appear beside the circuit, in a small window over the code. There you also see where each wire of a part goes.
 5. Press **Start**.
 
 The colors of the pins show what happens: red is HIGH, gray is LOW, orange is PWM or a pin that switches very fast. The page also tells you about typical mistakes, for example a missing resistor. All parts are in [PARTS.md](PARTS.md).
@@ -35,7 +35,7 @@ The colors of the pins show what happens: red is HIGH, gray is LOW, orange is PW
 | Undo, and undo the undo | Ctrl+Z and Ctrl+Shift+Z |
 | One more of the same part | Click the part, then Ctrl+D |
 | Remove a part or a wire | Click it, then the Delete key |
-| Make the drawing bigger or smaller | The buttons **+** and **−** in the corner, or hold Ctrl and turn the mouse wheel. **100 %** shows everything |
+| Make the drawing bigger or smaller | The buttons **+** and **−** above the circuit, or hold Ctrl and turn the mouse wheel. **100 %** shows everything |
 | Move the whole drawing | Drag an empty place |
 | Turn a board with a display | The button **Turn** on the board |
 | Use a part without a mouse | Go to it with the Tab key, then use the arrow keys or the space bar |
@@ -44,21 +44,21 @@ On a Mac, use Command instead of Ctrl.
 
 ## Another board
 
-The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, an Arduino Nano ESP32, a Cheap Yellow Display, a SuperMini or a XIAO? Press **Add part** and choose it at the end of the list, or type its name. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
+The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, an Arduino Nano ESP32, a Cheap Yellow Display, a SuperMini or a XIAO? Press the button with the name of the board above the circuit, then **Choose another board**. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
 
 [BOARDS.md](BOARDS.md) has the pins of all boards, helps you to [find out which one you have](BOARDS.md#which-one-do-i-have), and names the surprises that a sketch for another ESP32 can bring.
 
 ## Your own sketch
 
 1. Choose an example that is close to your idea, for example **Blink**.
-2. Press **Save as…** and give it a name, for example `my-lamp`. Now you work on your own copy, and the example stays as it is.
+2. Press **Save** and give it a name, for example `my-lamp`. Now you work on your own copy, and the example stays as it is.
 3. Click into the code, select everything (Ctrl+A, on a Mac Command+A) and paste your sketch. The main file is always called `sketch.ino` here.
 4. Does your sketch have more files, for example `settings.h`? Press **+** next to the file names, type the name, and paste the text.
-5. Press **Save as…** again and keep the name, or press Ctrl+S. **Nothing is saved automatically.**
+5. Press **Save** again and keep the name, or press Ctrl+S. **Nothing is saved automatically.**
 
-Your projects are in the folder `projects`. In the list at the top they are under **My projects**.
+Your projects are in the folder `projects`. When you press the button with the name of the project, they are under **My projects**.
 
-The button **More** has three other functions:
+The button **…** (More) next to **Save** has other functions:
 
 - **Download as a ZIP file:** the sketch with its circuit, for example to send it to a friend. Your keys are not in it.
 - **Open a ZIP or .ino file…:** a file that you got from somebody, or a sketch from the Arduino IDE.
@@ -87,7 +87,7 @@ The simulated board sees one router:
 
 Use these two values in your sketch. Do not use the name and password of your own router. The internet connection behind it is the real one of your computer, so the sketch can reach real servers.
 
-Switch off **Wi-Fi router** or **Internet**, or move **Signal**, to see what your sketch does in a bad network.
+Press **Wi-Fi** above the circuit. Switch off **Router** or **Internet**, or move **Signal**, to see what your sketch does in a bad network.
 
 ### A web page on the board
 
@@ -107,8 +107,8 @@ A board on the roof or in a wall has no cable to your computer. It can get its n
 
 | Way | What you do here | On a real board |
 |---|---|---|
-| **The computer sends it.** The sketch uses `ArduinoOTA`. Example: **A sketch over Wi-Fi** | Change your sketch while the old one runs. Then **More**, **Send the sketch over Wi-Fi…**. Choose the board, and write the password if the sketch on the board has one | The Arduino IDE shows the board in its list of ports, with its name |
-| **The board has a page for it.** The sketch uses `Update`. Example: **A new program over Wi-Fi** | **More**, **Save the program (.bin)**. Then open the web page of the board, choose the file and send it | In the Arduino IDE: **Sketch**, **Export Compiled Binary** |
+| **The computer sends it.** The sketch uses `ArduinoOTA`. Example: **A sketch over Wi-Fi** | Change your sketch while the old one runs. Then **…**, **Send the sketch over Wi-Fi…**. Choose the board, and write the password if the sketch on the board has one | The Arduino IDE shows the board in its list of ports, with its name |
+| **The board has a page for it.** The sketch uses `Update`. Example: **A new program over Wi-Fi** | **…**, **Save the program (.bin)**. Then open the web page of the board, choose the file and send it | In the Arduino IDE: **Sketch**, **Export Compiled Binary** |
 
 - The new sketch must also have the lines for `ArduinoOTA` or `Update`. Without them it was the last one over Wi-Fi.
 - **Start** brings back the sketch in the window. As after an upload with a cable, the sketch from the Wi-Fi is gone then.
@@ -131,7 +131,7 @@ Move the signal to make the phone go away. The box **Visible for boards** is for
 
 The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. A sound file (`.wav` or `.mp3`) gets a player. You can also add and delete files there. In [real hardware mode](REAL-HARDWARE.md), a board that runs gets such a change when it starts the next time: press **EN**.
 
-The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Erase flash**. In real hardware mode and on the Arduino Nano ESP32, this button is in the menu **Tools**.
+The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Tools** and **Erase flash**.
 
 Should a project bring its own files? Put them into two folders of the project: `data` for the flash memory, `sd` for the memory card. For a real board, a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) copies the folder `data`.
 
@@ -191,11 +191,11 @@ The simulated board logs in to the real Arduino Cloud. Then your dashboard works
 
 1. Install the library `ArduinoIoTCloud` in the tab **Libraries**. The other libraries that it needs come with it. With Docker it is already there.
 2. Put your device ID and your secret key into `secrets/arduino_secrets.h`, as above.
-3. Choose an example that has your parts, for example **Blink** for a light on pin 2. Press **Save as…** and give it a name.
+3. Choose an example that has your parts, for example **Blink** for a light on pin 2. Press **Save** and give it a name.
 4. In Arduino Cloud, open your sketch. Copy the main file (it ends with `.ino`) into the tab `sketch.ino`, in place of the old text.
 5. Press **+** next to the tabs, type the name `thingProperties.h`, and copy this file too.
 6. Look at the names in your `thingProperties.h` that begin with `SECRET_`. The same names must be in `secrets/arduino_secrets.h`. If one is different, change it there.
-7. Press **Save as…** with the same name. Choose the speed **9600** at the Serial Monitor, because the sketches from Arduino Cloud use it. Then press **Start**.
+7. Press **Save** with the same name. Choose the speed **9600** at the Serial Monitor, because the sketches from Arduino Cloud use it. Then press **Start**.
 
 The first lines say `Connection to "Simulator-WiFi" failed` and `Retrying`. This is normal. A few seconds later you see `Connected to Arduino IoT Cloud`.
 
@@ -220,7 +220,7 @@ One browser can have about five windows open.
 
 ## Real hardware mode
 
-Usually, your sketch becomes a program for your computer. With the switch **Real hardware** at the top, it becomes the same firmware that the Arduino IDE sends to a board, and it runs on an emulated ESP32 chip. So you also see the limits of a real board: its memory, its tasks, and the text of a crash.
+Usually, your sketch becomes a program for your computer. With **Real hardware** at the top, it becomes the same firmware that the Arduino IDE sends to a board, and it runs on an emulated ESP32 chip. So you also see the limits of a real board: its memory, its tasks, and the text of a crash.
 
 The first time, it needs a big download. The page shows how big it is, and asks before it starts. Everything about it is in **[Real hardware mode](REAL-HARDWARE.md)**.
 
@@ -234,8 +234,8 @@ In this mode, the board can also have a port, like a board on a USB cable. Then 
 | Restart the board | Press **EN** on the board (**RST** or **R** on others), or **Restart** |
 | Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN`. The Arduino Nano ESP32 has no such button |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
-| Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Erase flash**. In real hardware mode and on the Arduino Nano ESP32: **Tools**, then **Erase flash** |
+| Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Tools** and **Erase flash** |
 | Get more room for a big sketch, only in real hardware mode | Click the board, then **Tools**, and choose a **Partition Scheme** |
-| Hear the buzzer and the speaker, or not | Switch **Sound** on or off |
+| Hear the buzzer and the speaker, or not | The button with the speaker above the circuit |
 
 A sketch runs as a normal program on your computer. **Run only sketches that you trust.** And try your project on a real board at the end: [the differences](LIMITS.md#different-from-a-real-board).

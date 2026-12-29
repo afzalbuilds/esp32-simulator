@@ -18,7 +18,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
 | Board to board | ESP-NOW, Bluetooth Low Energy and LoRa between two browser windows. Over the Wi-Fi: web pages, TCP, and messages with UDP, also to all boards at once or to a group |
-| A new sketch over Wi-Fi | `ArduinoOTA`, `Update` with a web page of the board, `HTTPUpdate`, `HTTPUpdateServer`. The files `.bin` come from the menu **More** |
+| A new sketch over Wi-Fi | `ArduinoOTA`, `Update` with a web page of the board, `HTTPUpdate`, `HTTPUpdateServer`. The files `.bin` come from the button **…** |
 | Bluetooth | Bluetooth Serial and Bluetooth Low Energy (BLE), with a simulated phone in the page |
 | Memory | `Preferences`, `EEPROM`, files in the flash (LittleFS, SPIFFS, FFat), microSD card |
 | Many things at once | FreeRTOS tasks, queues, semaphores, event groups, timers |
@@ -88,7 +88,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 - **Boards that are not in [the list](BOARDS.md)**, for example Arduino Uno or ESP32-S2
 - Camera, Ethernet, a USB keyboard or mouse, Matter, Zigbee
 - Some kinds of sound: MP3 files with `playMP3()` (they work in [real hardware mode](REAL-HARDWARE.md)), more than two sides (TDM), another chip that gives the clock (`I2S_ROLE_SLAVE`), raw PDM data, and sound at the two analog outputs of the first ESP32. The simulator tells you so
-- `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **More**, **Send the sketch over Wi-Fi**
+- `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **…**, **Send the sketch over Wi-Fi**
 - New files for LittleFS or SPIFFS over Wi-Fi (`U_SPIFFS`), signed updates, and `httpUpdate` with `https`: not tested
 - Updates from Arduino Cloud over Wi-Fi in the usual way. In [real hardware mode](REAL-HARDWARE.md) they [work](UPLOAD.md#with-arduino-cloud)
 - Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It is only there for the ESP32 DevKit V1. So far, these programs were tried with it only on a Mac with an Apple chip. With Docker it is not possible
@@ -166,7 +166,7 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | `long` | 64 bits on a Mac and on Linux, 32 bits on Windows | 32 bits |
 | Time from the internet | As on the board, the clock starts in 1970 and is right a moment after `configTime`, when Wi-Fi is on. The time comes from your computer, also where the network blocks time servers. On Windows it is right at once | Needs some seconds after `configTime`. If the network blocks time servers (port 123), the board gets no time and cannot connect to Arduino Cloud |
 | UDP | Works between the boards in all windows, and to a server in the internet, also with its answers. A message to everybody (`255.255.255.255`) or to a group stays inside of the simulator. No other device in your home can call the board, and no message gets lost | Every device in your home can send messages to the board. Now and then one gets lost, and nobody tells you |
-| A new sketch over Wi-Fi | The file `.bin` from the menu **More** is not a real firmware. It has a number, and the simulator keeps the program for it, on this computer, for the 30 newest files. It is 512 KB big, whatever your sketch is. A file for a real board, or for another chip, gets a hint and the error of the real library | The file is the firmware itself. In [real hardware mode](REAL-HARDWARE.md), too |
+| A new sketch over Wi-Fi | The file `.bin` from the button **…** is not a real firmware. It has a number, and the simulator keeps the program for it, on this computer, for the 30 newest files. It is 512 KB big, whatever your sketch is. A file for a real board, or for another chip, gets a hint and the error of the real library | The file is the firmware itself. In [real hardware mode](REAL-HARDWARE.md), too |
 | Summer time (`configTzTime`) | On Windows it can be wrong, because Windows does not know rules like `M3.5.0` | Right, also with such rules |
 
 ## Good to know

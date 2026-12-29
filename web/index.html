@@ -5,47 +5,95 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tuts ESP32 Simulator</title>
   <link rel="icon" href="/web/icon.svg">
+  <link rel="preload" href="/web/fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/web/drawing.css">
   <link rel="stylesheet" href="/web/style.css">
 </head>
 <body>
+  <!-- The icons, drawn for this page. All have 24 x 24 points and lines of the same width. -->
+  <svg id="icons" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 4h12.5L20 7.5V20H4z"/><path d="M8 4v5h7V4M8 20v-6.5h8V20"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V5.5h6.2l2 2.5H20v3M3 19l3-8h15.5l-3 8z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.8L12 15.3l4.5-4.5M4 19.5h16"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9.5 6V3M14.5 6V3M9.5 21v-3M14.5 21v-3M6 9.5H3M6 14.5H3M21 9.5h-3M21 14.5h-3"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.8 9.6a13.4 13.4 0 0 1 18.4 0M6.2 13.4a8.5 8.5 0 0 1 11.6 0M9.5 17a3.8 3.8 0 0 1 5 0"/><path d="M12 20.2h.01" stroke-width="2.6"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3.5h9l5 5V20.5H5z"/><path d="M13.5 3.8V9H19M8.5 13h7M8.5 16.5h5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9 6.5V4h6v2.5M6 6.5l1 14h10l1-14M10 10.5v6M14 10.5v6"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8.5 3v5M15.5 3v5M6 8h12v3.5a6 6 0 0 1-12 0zM12 17.5V21"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5L20 9"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.3 4.3 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.3 15.3L20.5 20.5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4.5"/><path d="M11.3 12.3L20 3.7M16 7.7l3 3"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 17.2c0-2.7-3-3.7-3-7.7a6 6 0 0 1 12 0c0 4-3 5-3 7.7zM9.7 20.5h4.6"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="1.5"/><path d="M3.5 7h3M3.5 12h3M3.5 17h3M17.5 7h3M17.5 12h3M17.5 17h3"/><rect x="9.5" y="6" width="5" height="5"/></symbol>
+    <symbol id="i-router" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 16.5h.01M10.5 16.5h.01" stroke-width="2.4"/><path d="M16.5 13V9.5M13.5 6.7a4.3 4.3 0 0 1 6 0"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.3v4.7"/><path d="M12 8h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-error" viewBox="0 0 24 24"><path d="M8.3 3.5h7.4l4.8 4.8v7.4l-4.8 4.8H8.3l-4.8-4.8V8.3z"/><path d="M12 8v4.8"/><path d="M12 16h.01" stroke-width="2.4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.8l4.5 4.5L19 7.5"/></symbol>
+  </svg>
   <header>
+    <img src="/web/icon.svg" alt="" width="30" height="30">
     <h1>Tuts ESP32 Simulator</h1>
-    <label class="picker"><span class="hidden">Project</span><select id="project"></select></label>
-    <button id="save" class="quiet" title="Ctrl+S">Save as…</button>
-    <div class="menu"><button id="more" class="quiet" aria-expanded="false" aria-controls="more-list">More</button>
-      <div id="more-list" class="drop" hidden><button id="download">Download as a ZIP file</button><button id="program" title="For an upload over Wi-Fi. The Arduino IDE calls it: Export Compiled Binary">Save the program (.bin)</button><button id="send-sketch" title="To a board whose sketch uses ArduinoOTA. In the Arduino IDE it is a network port">Send the sketch over Wi-Fi…</button><button id="open-file">Open a ZIP or .ino file…</button><button id="delete-project" class="bad">Delete this project…</button></div>
+    <button id="project" class="dark" aria-haspopup="dialog" title="Open another project"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Project</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+    <button id="save" class="dark" aria-label="Save" title="Save as your own project: Ctrl+S"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span class="wide">Save</span></button>
+    <div class="menu"><button id="more" class="dark" aria-label="More" title="More" aria-expanded="false" aria-controls="more-list"><svg class="icon" aria-hidden="true"><use href="#i-dots"/></svg></button>
+      <div id="more-list" class="drop" hidden><button id="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download as a ZIP file</button><button id="program" title="For an upload over Wi-Fi. The Arduino IDE calls it: Export Compiled Binary"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg>Save the program (.bin)</button><button id="send-sketch" title="To a board whose sketch uses ArduinoOTA. In the Arduino IDE it is a network port"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg>Send the sketch over Wi-Fi…</button><button id="open-file"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a ZIP or .ino file…</button><button id="delete-project" class="bad"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete this project…</button></div>
       <input type="file" id="file" accept=".zip,.ino" hidden></div>
-    <p id="about"></p>
     <p id="status" role="status"><i></i><span>Stopped</span></p>
     <div class="run">
-      <button id="port" class="quiet" aria-haspopup="dialog" title="Other programs, for example the Arduino IDE, can upload a sketch to this board" hidden><i></i>Port</button>
-      <label class="real" title="Your sketch becomes the same firmware that a real board gets, and it runs on an emulated ESP32 chip. The start takes longer." data-about="Your sketch becomes the same firmware that a real board gets, and it runs on an emulated ESP32 chip. The start takes longer."><input type="checkbox" id="real"> Real hardware <span id="real-now"></span></label>
-      <button id="restart" class="quiet" disabled>Restart</button>
+      <fieldset id="modes"><legend class="hidden">How the sketch runs</legend>
+        <label class="quick" title="Starts fast. Good for learning"><input type="radio" name="mode" id="quick" checked>Quick</label>
+        <label class="real" title="Your sketch becomes the same firmware that a real board gets, and it runs on an emulated ESP32 chip. The start takes longer."><input type="radio" name="mode" id="real">Real hardware <span id="real-now"></span></label></fieldset>
+      <button id="port" class="dark" aria-haspopup="dialog" title="Other programs, for example the Arduino IDE, can upload a sketch to this board" hidden><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><span class="wide">Port</span><i></i></button>
+      <button id="restart" class="dark" aria-label="Restart" title="Restart the board" disabled><svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg></button>
       <button id="run" title="Ctrl+Enter"><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg><span>Start</span></button>
     </div>
   </header>
   <main>
     <section id="code" aria-label="Sketch">
       <div id="tabs" role="tablist"></div>
-      <div id="editor"><pre id="lines" aria-hidden="true"></pre><div id="page"><pre id="colors" aria-hidden="true"></pre><textarea id="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code" wrap="off"></textarea></div></div>
+      <p id="about"><svg class="icon" aria-hidden="true"><use href="#i-bulb"/></svg><span></span></p>
+      <div id="editor"><pre id="lines" aria-hidden="true"></pre><div id="page"><pre id="marks" aria-hidden="true"></pre><pre id="colors" aria-hidden="true"></pre><textarea id="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Code" wrap="off"></textarea></div></div>
       <article id="guide" tabindex="0" aria-label="Guide of this project" hidden></article>
       <div id="problems" hidden></div>
     </section>
+    <section id="parts" class="shelf" aria-labelledby="parts-title" hidden>
+      <div class="top"><div class="title"><h2 id="parts-title">Add a part</h2><button class="quiet" data-back><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Back to the sketch</button></div>
+        <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="find-part" placeholder="Search, for example DHT22 or servo" aria-label="Search a part" autocomplete="off"></label>
+        <div id="part-groups" class="chips" role="group" aria-label="Kind of part"></div></div>
+      <div id="part-box" class="box"><div id="part-list" class="cards"></div><p id="no-part" hidden>No part has this name. Try a shorter word.</p></div>
+      <p id="part-note" class="foot" role="status"></p>
+    </section>
+    <section id="boards" class="shelf" aria-labelledby="boards-title" hidden>
+      <div class="top"><div class="title"><h2 id="boards-title">Choose a board</h2><button class="quiet" data-back><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>Back to the sketch</button></div>
+        <div id="board-chips" class="chips" role="group" aria-label="Chip of the board"></div></div>
+      <div class="box" id="board-list"></div>
+      <p class="foot">The wires go to the right pins of the new board. Ctrl+Z brings the old board back.</p>
+    </section>
     <section id="bench" aria-label="Board and parts">
       <div id="tools">
-        <div class="menu"><button id="add" class="quiet" aria-expanded="false" aria-controls="parts">Add part</button><div id="parts" class="drop" hidden><input type="search" id="find-part" placeholder="Search a part" aria-label="Search a part" autocomplete="off"><div id="part-box"><div id="part-list"></div></div></div></div>
-        <div id="inspector" role="group" aria-label="Settings of the selected part" hidden></div>
-        <fieldset id="router"><legend class="hidden">Wi-Fi router</legend>
-          <label><input type="checkbox" id="wifi-on" checked> Wi-Fi router</label>
-          <label><input type="checkbox" id="internet-on" checked> Internet</label>
-          <label class="signal">Signal <input type="range" id="rssi" min="-95" max="-30" value="-52"> <output id="rssi-text">−52 dBm</output></label>
-          <span id="wifi-state"><span>Board: Wi-Fi</span> <span id="wifi-now">off</span></span>
-        </fieldset>
-        <label class="sound"><input type="checkbox" id="sound" checked> Sound</label>
+        <button id="add" class="ink" aria-expanded="false" aria-controls="parts"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add part</button>
+        <button id="pick-board" class="quiet" aria-expanded="false" aria-controls="inspector"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg><span class="wide">Board</span><span class="narrow">Board</span></button>
+        <div class="menu"><button id="wifi" class="quiet" aria-expanded="false" aria-controls="router"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span class="wide">Wi-Fi</span><span id="wifi-now">on</span></button>
+          <fieldset id="router" class="drop" hidden><legend class="hidden">Wi-Fi of the simulator</legend>
+            <label><svg class="icon" aria-hidden="true"><use href="#i-router"/></svg>Router<input type="checkbox" id="wifi-on" checked></label>
+            <label><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>Internet<input type="checkbox" id="internet-on" checked></label>
+            <label class="signal"><span>Signal <output id="rssi-text">−52 dBm</output></span><input type="range" id="rssi" min="-95" max="-30" value="-52"></label>
+            <p id="wifi-state"></p>
+          </fieldset></div>
+        <span id="doors"></span>
+        <div id="zoom" role="group" aria-label="Size of the drawing"><button data-zoom="out" aria-label="Smaller" title="Smaller: key −"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button><button data-zoom="fit" title="Show everything: key 0">100 %</button><button data-zoom="in" aria-label="Bigger" title="Bigger: key +"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+        <button id="sound" class="quiet" aria-pressed="true" aria-label="Sound" title="Sound of the buzzer and the speaker"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg><span>on</span></button>
       </div>
-      <svg id="circuit" role="group" aria-label="Circuit"><g id="layer-parts"></g><g id="layer-wires"></g><g id="layer-pins"></g><g id="layer-notes"></g></svg>
-      <div id="zoom" role="group" aria-label="Size of the drawing"><button data-zoom="out" aria-label="Smaller" title="Smaller: key −">−</button><button data-zoom="fit" title="Show everything: key 0">100 %</button><button data-zoom="in" aria-label="Bigger" title="Bigger: key +">+</button></div>
       <div id="hints" role="status" aria-live="polite"></div>
+      <svg id="circuit" role="group" aria-label="Circuit"><g id="layer-parts"></g><g id="layer-wires"></g><g id="layer-pins"></g><g id="layer-notes"></g></svg>
+      <aside id="inspector" aria-label="Settings" hidden></aside>
     </section>
     <section id="serial" aria-label="Output, phone, files and libraries">
       <div id="edge" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the lower area: arrow keys" aria-valuemin="15" aria-valuemax="75" aria-valuenow="25"></div>
@@ -58,7 +106,6 @@
           <button role="tab" id="tab-libraries" aria-controls="view-libraries" aria-selected="false" tabindex="-1" data-view="libraries">Libraries</button>
         </div>
         <div class="tools" data-for="serial">
-          <form id="send"><input id="line" autocomplete="off" aria-label="Text for the board" placeholder="Text for the board"><button class="quiet">Send</button></form>
           <label><span class="wide">Speed </span><select id="baud" aria-label="Speed in baud"><option>9600</option><option>19200</option><option>57600</option><option selected>115200</option></select><span class="wide"> baud</span></label>
           <button id="clear" class="quiet">Clear</button></div>
         <div class="tools" data-for="plotter" hidden><button id="hold" class="quiet">Pause</button><button id="wipe" class="quiet">Clear</button></div>
@@ -67,12 +114,20 @@
         <form class="tools" data-for="libraries" id="find" hidden><input type="search" id="wanted" autocomplete="off" aria-label="Search a library" placeholder="Name or header, for example DHT.h"><button class="quiet">Search</button></form>
       </div>
       <pre id="log" role="tabpanel" tabindex="0" aria-label="Output"></pre>
+      <form id="send" data-for="serial"><input id="line" autocomplete="off" aria-label="Text for the board" placeholder="Text for the board"><button class="quiet">Send</button></form>
       <div id="view-plotter" class="view" role="tabpanel" aria-labelledby="tab-plotter" hidden><div id="legend"></div><div id="plot"><canvas aria-label="Curves of the numbers that the sketch prints. The Serial Monitor shows the same numbers as text."></canvas><div id="tip" hidden></div></div></div>
       <div id="view-phone" class="view" role="tabpanel" aria-labelledby="tab-phone" hidden></div>
       <div id="view-files" class="view" role="tabpanel" aria-labelledby="tab-files" hidden></div>
       <div id="view-libraries" class="view" role="tabpanel" aria-labelledby="tab-libraries" hidden></div>
     </section>
   </main>
+  <dialog id="gallery" aria-labelledby="gallery-title">
+    <div class="top"><h2 id="gallery-title">Open a project</h2>
+      <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="find-project" placeholder="Search an example" aria-label="Search a project" autocomplete="off" autofocus></label>
+      <button id="gallery-file" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a file…</button><button id="gallery-close" class="quiet" aria-label="Close" title="Close: Esc"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <nav id="topics" aria-label="Topics"></nav>
+    <div id="projects" class="box"><div id="project-list" class="cards"></div><p id="no-project" hidden></p></div>
+  </dialog>
   <dialog id="phone-screen" aria-label="Browser of the phone">
     <form id="phone-go"><input id="phone-address" aria-label="Address" autocomplete="off" spellcheck="false"><button class="quiet">Go</button><button type="button" id="phone-close" class="quiet">Close</button></form>
     <iframe id="phone-page" title="Page of the board" sandbox="allow-scripts allow-forms allow-same-origin allow-modals"></iframe>

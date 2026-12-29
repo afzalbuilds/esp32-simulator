@@ -52,7 +52,7 @@ Count the pins, and read the metal cover on your board.
 
 ## Choose a board
 
-**In the page:** press **Add part**, and choose a board at the end of the list, or type its name. Or click the board in the circuit and choose another one there.
+**In the page:** press the button with the name of the board above the circuit, then **Choose another board**. All boards are there with a picture. Or press **Add part** and type the name of your board.
 
 The wires go with it. An analog sensor gets an analog pin again, a display with I2C gets the pins SDA and SCL, and so on. They take new ways around the parts, so they do not hide the names of the pins.
 

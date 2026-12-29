@@ -8,6 +8,20 @@ export function curve(a, b) {
   const k = Math.min(150, 26 + Math.hypot(a.x - b.x, a.y - b.y) * 0.38), [ax, ay] = toward[heading[a.side] ?? 1], [bx, by] = b.side ? toward[heading[b.side]] : [0, 0];
   return [[a.x, a.y], [a.x + ax * k, a.y + ay * k], [b.x + bx * k, b.y + by * k], [b.x, b.y]];
 }
+/** A wire with corner points ("via" in circuit.json) has straight lines and round corners. Other wires are curves. The answer is the "d" of an SVG path. */
+export function wirePath(a, b, via) {
+  if (via?.length) {
+    const all = [a, ...via.map(([x, y]) => ({ x, y })), b]; let d = `M${a.x} ${a.y}`;
+    for (let i = 1; i < all.length - 1; i++) {
+      const p = all[i - 1], q = all[i], r = all[i + 1], l1 = Math.hypot(q.x - p.x, q.y - p.y) || 1, l2 = Math.hypot(r.x - q.x, r.y - q.y) || 1, c = Math.min(14, l1 / 2, l2 / 2);
+      d += `L${q.x - (q.x - p.x) / l1 * c} ${q.y - (q.y - p.y) / l1 * c}Q${q.x} ${q.y} ${q.x + (r.x - q.x) / l2 * c} ${q.y + (r.y - q.y) / l2 * c}`;
+    }
+    return `${d}L${b.x} ${b.y}`;
+  }
+  const [p, q, r, s] = curve(a, b).map(c => c.join(' '));
+  return `M${p}C${q} ${r} ${s}`;
+}
+export const wireColors = { green: '#2fae5b', yellow: '#f0b429', blue: '#3c7ff0', orange: '#ee7d22', purple: '#9b5de0', white: '#eef2f0', red: '#e23b32', black: '#2a3237' };
 
 // A net of lines lies over the circuit, and every piece of it has a price: 1 for each unit of its length, and more for what does not look good.
 const STEP = 12, FIRST = 18;   // from one line to the next one, and how far a wire goes straight on before its first corner

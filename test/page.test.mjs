@@ -81,7 +81,10 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   // Some Linux computers have only a font with very wide letters. Then a row may need a second line, but nothing may stick out of the window.
   const fonts = { 'own font': '', 'wide font': 'Verdana, "DejaVu Sans"' }, write = font => page.js(`document.documentElement.style.fontFamily = ${JSON.stringify(fonts[font])}`);
 
-  const takeBoard = name => page.js(`(() => { const s = document.querySelector('[data-prop=model]'); s.value = '${name}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  /** The settings of the board. In a small window the list of boards closes them. */
+  const settings = async () => { await page.js(`document.querySelector('#pick-board').ariaExpanded === 'true' || document.querySelector('#pick-board').click()`); await page.until(`!!document.querySelector('#inspector [data-boards]')`); };
+  const takeBoard = async name => { if (await page.js(`document.querySelector('#boards').hidden`)) { await settings(); await page.js(`document.querySelector('#inspector [data-boards]').click()`); } await page.js(`document.querySelector('#board-list [data-model="${name}"]').click()`); };
+  const box = async name => { await settings(); await page.click(`#box-${name}`); await page.until(`document.querySelector('#box-${name}').ariaSelected === 'true' && !document.querySelector('#inside-${name}').hidden`); };
   for (const font of Object.keys(fonts)) await t.test(`the row above the circuit fits into every window from 1280 to 1920, ${font}`, async () => {
     await page.open('09-watering'); await write(font);
     const inside = async what => { const r = await page.js(`(() => { const last = Math.max(...[...document.querySelectorAll('#tools *')].map(e => e.getBoundingClientRect().right)); return { last, page: document.documentElement.scrollWidth, window: innerWidth }; })()`); assert.ok(r.last <= r.window && r.page <= r.window, `${what}: ${JSON.stringify(r)}`); };
@@ -91,15 +94,16 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
       await page.js(`document.querySelector('#wifi-now').textContent = 'network not found'`); await inside(`long Wi-Fi state, ${width}`);
       await page.click('[data-part^=soil] text'); await page.until(`document.querySelector('#inspector').textContent.includes('Volts when dry')`); await inside(`settings of the soil sensor, ${width}`);
       await page.click('[data-part=board] .board-name'); await page.until(`document.querySelector('#inspector').textContent.includes('Short dip')`); await inside(`settings of the board, ${width}`);
-      await page.click(await corner()); await page.until(`!document.querySelector('#router').hidden`);
+      assert.ok(await page.js(`(() => { const a = document.querySelector('#inspector').getBoundingClientRect(), b = document.querySelector('#circuit').getBoundingClientRect(); return a.right <= b.left + 1 || a.left >= b.right - 1; })()`), `the settings cover the circuit, ${width}`);
+      await page.click(await corner()); await page.until(`document.querySelector('#inspector').hidden`);
     }
-    const boxes = async names => { for (const box of names) { await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('#inspector summary')].find(s => s.textContent === '${box}').getBoundingClientRect(); return { x: r.x + 10, y: r.y + 10 }; })()`)); await page.until(`[...document.querySelectorAll('#inspector details')].some(d => d.open && d.firstChild.textContent === '${box}')`); await inside(`the box ${box}`); } };
+    const boxes = async names => { for (const name of names) { await box(name); await inside(`the box ${name}`); } };
     await page.width(1280, 787); await page.click('[data-part=board] .board-name'); await takeBoard('XIAO ESP32S3 Sense'); await inside('settings of the board with the longest name');
     await boxes(['About', 'Faults']); await takeBoard('Arduino Nano ESP32'); await inside('settings of a board with numbers of its own'); await boxes(['About', 'Tools', 'Faults']);
-    // Real hardware mode has one box more. Only the switch is on here: this computer may not have the files for this mode.
+    // Real hardware mode. Only the switch is on here: this computer may not have the files for this mode.
     for (const width of [1280, 1512, 1920]) {
-      await page.width(width, 787); await page.click(await corner()); await page.until(`!document.querySelector('#router').hidden`); await page.js(`document.querySelector('#real').checked = true`);
-      const before = await high(); await page.click('[data-part=board] .board-name'); await page.until(`!!document.querySelector('#inspector .tools [data-prop=scheme]')`); await inside(`settings of the board in real hardware mode, ${width}`);
+      await page.width(width, 787); await page.click(await corner()); await page.until(`document.querySelector('#inspector').hidden`); await page.js(`document.querySelector('#real').checked = true`);
+      const before = await high(); await page.click('[data-part=board] .board-name'); await page.until(`!!document.querySelector('#inspector [data-prop=scheme]')`); await inside(`settings of the board in real hardware mode, ${width}`);
       if (!font.startsWith('wide') && process.platform !== 'linux') assert.equal(await high(), before, `the circuit does not jump when the board is clicked, ${width}`);
       await boxes(['Tools', 'Faults']);
     }
@@ -137,10 +141,10 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.click('#run'); await page.until(`document.querySelector('#status').textContent === 'Stopped'`);
   });
 
-  await t.test('Arduino Nano ESP32: the menu Tools says what a number in the sketch means, and stays open', async () => {
+  await t.test('Arduino Nano ESP32: the box Tools says what a number in the sketch means, and stays open', async () => {
     await page.width(1512, 787); await page.open('59-arduino-nano-esp32'); await page.click('[data-part=board] .board-name');
-    await page.click(await page.js(`(() => { const r = [...document.querySelectorAll('#inspector summary')].find(s => s.textContent === 'Tools').getBoundingClientRect(); return { x: r.x + 10, y: r.y + 10 }; })()`));
-    const says = text => page.until(`(() => { const p = document.querySelector('#inspector .tools p'); return !!p?.getClientRects().length && p.textContent.includes('${text}'); })()`);
+    await box('About'); await box('Tools');
+    const says = text => page.until(`(() => { const p = document.querySelector('#inside-Tools p'); return !!p?.getClientRects().length && p.textContent.includes('${text}'); })()`);
     await says('5 is D5');
     await page.js(`(() => { const s = document.querySelector('[data-prop=numbering]'); s.focus(); s.value = 'By GPIO number (legacy)'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await says('5 is D2, and D5 is 8.'); assert.equal(await page.js('document.activeElement.dataset.prop'), 'numbering', 'the keyboard stays at the setting');
@@ -152,16 +156,64 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await choose('By Arduino pin (default)'); await page.until(`!document.querySelector('#hints').textContent.includes('instead of 4')`);
   });
 
-  await t.test('the list of parts and the facts of every board fit into the smallest window', async () => {
+  await t.test('the lists of parts and boards, and the facts of every board, fit into the smallest window', async () => {
     await page.width(1280, 720); await page.open('02-button');
     const fits = async (box, what) => { const r = await page.js(`(() => { const r = document.querySelector('${box}').getBoundingClientRect(); return { left: r.left, right: innerWidth - r.right, bottom: innerHeight - r.bottom, high: r.height }; })()`); assert.ok(r.left >= 0 && r.right >= 0 && r.bottom >= 0 && r.high > 50, `${what}: ${JSON.stringify(r)}`); };
     await page.click('#add'); await fits('#parts', 'the list of parts');
-    assert.deepEqual(await page.js(`[...document.querySelectorAll('#part-list h3')].map(h => h.textContent).filter(t => t.startsWith('Board'))`), ['Board: many makers', 'Board: Arduino', 'Board: Espressif', 'Board: Seeed Studio']);
+    assert.equal(await page.js('document.activeElement.id'), 'find-part', 'the search is ready');
     // The last part of the list can be reached with the wheel of the mouse.
-    await page.wheel('#part-box', 3000); await page.until(`(() => { const b = [...document.querySelectorAll('#part-list button')].map(e => [e, e.getBoundingClientRect()]).sort((x, y) => y[1].bottom - x[1].bottom)[0], r = b[1]; return document.elementFromPoint(r.x + 10, r.y + r.height / 2) === b[0]; })()`);
+    await page.wheel('#part-box', 3000); await page.until(`(() => { const b = [...document.querySelectorAll('#part-list button')].map(e => [e, e.getBoundingClientRect()]).sort((x, y) => y[1].bottom - x[1].bottom)[0], r = b[1]; return document.elementFromPoint(r.x + 10, r.y + r.height / 2)?.closest('button') === b[0]; })()`);
     await page.type('s3-devkit'); await page.key('Enter'); await page.until(`document.querySelector('[data-part=board]').textContent.includes('S3 DevKitC-1')`);
-    await page.click('[data-part=board] .board-name'); const names = await page.js(`[...document.querySelectorAll('[data-prop=model] option')].map(o => o.textContent)`); assert.ok(names.length > 10);
-    for (const name of names) { await takeBoard(name); await page.until(`document.querySelector('#inspector .facts h3')?.textContent === '${name}'`); await page.js(`document.querySelector('#inspector .facts').closest('details').open = true`); await fits('#inspector .facts', name); }
+    await page.key('Escape'); await page.key('Escape'); await page.until(`!document.querySelector('#code').hidden`);
+    await takeBoard('ESP32 DevKit V1'); await fits('#boards', 'the list of boards');
+    assert.deepEqual(await page.js(`[...document.querySelectorAll('#board-list h3')].map(h => h.textContent)`), ['Many makers', 'Arduino', 'Espressif', 'Seeed Studio']);
+    const names = await page.js(`[...document.querySelectorAll('#board-list [data-model]')].map(o => o.dataset.model)`); assert.ok(names.length > 10);
+    for (const name of names) { await takeBoard(name); assert.equal(await page.js(`document.querySelector('#board-list [aria-pressed=true]').dataset.model`), name); await box('About'); await page.until(`document.querySelector('#inspector h2')?.textContent === '${name}' && document.querySelectorAll('#inside-About li').length > 2`); await fits('#inspector', name); assert.ok(await page.js(`document.querySelector('#inspector').scrollWidth <= document.querySelector('#inspector').clientWidth`), name); }
+  });
+
+  await t.test('the gallery: topics, search, pictures, the mouse and the keys', async () => {
+    await page.width(1512, 787); await page.open('01-blink'); const cards = () => page.js(`[...document.querySelectorAll('#project-list [data-open]')].map(e => e.dataset.open)`), now = () => page.js(`document.querySelector('#project').dataset.open`);
+    const list = await page.js(`fetch('/api/list').then(r => r.json())`); assert.ok(list.examples.every(e => list.topics.includes(e.topic)), 'every example has a topic');
+    await page.click('#project'); await page.until(`document.querySelector('#gallery').open`); assert.equal(await page.js('document.activeElement.id'), 'find-project'); assert.equal((await cards()).filter(c => c.startsWith('examples/')).length, list.examples.length);
+    await page.click('[data-topic="Complete projects"]'); assert.deepEqual(await cards(), list.examples.filter(e => e.topic === 'Complete projects').map(e => `examples/${e.name}`));
+    await page.until(`[...document.querySelectorAll('#project-list img')].slice(0, 4).every(i => i.complete && i.naturalWidth > 0)`);
+    await page.click('#find-project'); await page.type('sense'); assert.ok((await cards()).includes('examples/54-xiao-esp32s3-sense'), 'the name of a board finds its examples');
+    await page.js(`document.querySelector('#find-project').value = ''`); await page.type('door lock'); await page.key('Enter'); await page.until(`document.querySelector('#project').dataset.open === 'examples/23-door-lock' && !document.querySelector('#gallery').open`);
+    assert.equal(await page.text('#project span'), 'Door lock with a code');
+    await page.click('#project'); await page.key('Escape'); await page.until(`!document.querySelector('#gallery').open`); assert.equal(await now(), 'examples/23-door-lock');
+    await page.click('#project'); await page.click('#gallery-close'); await page.until(`!document.querySelector('#gallery').open`);
+    const broken = await page.js(`(async () => { const { parts } = await import('/parts/index.mjs'), { boards } = await import('/parts/boards/index.mjs'), l = await (await fetch('/api/list')).json(), all = [...Object.values(parts).filter(p => p.group).map(p => 'part=' + p.type), ...[...boards.keys()].map(b => 'board=' + encodeURIComponent(b)), ...l.examples.map(e => 'folder=examples&name=' + e.name)];
+      return (await Promise.all(all.map(q => new Promise(ok => { const i = new Image(); i.onload = () => ok(i.naturalWidth > 0 ? '' : q); i.onerror = () => ok(q); i.src = '/api/picture?' + q; })))).filter(Boolean); })()`);
+    assert.deepEqual(broken, [], 'every part, board and example has a picture');
+  });
+
+  await t.test('a part from the list goes where the mouse lets it go, and its settings stay beside the circuit', async () => {
+    await page.open('06-temperature'); await page.click('#add'); await page.click('#find-part'); await page.type('servo'); const c = await page.at('#circuit'), to = { x: c.x + 260, y: c.y + 130 }, count = () => page.js(`document.querySelectorAll('#circuit .part').length`), before = await count();
+    await page.pull('#part-list [data-type=servo]', to); assert.equal(await count(), before + 1); assert.equal(await page.js(`!!document.querySelector('#ghost')`), false);
+    const r = await page.js(`(() => { const r = [...document.querySelectorAll('[data-part^=servo] .frame')].at(-1).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`); assert.ok(Math.hypot(r.x - to.x, r.y - to.y) < 12, JSON.stringify([r, to]));
+    await page.pull('#part-list [data-type=servo]', '#log'); assert.equal(await count(), before + 1, 'beside the circuit it is not added');
+    await page.click('#parts [data-back]'); assert.equal(await page.js('document.activeElement.id'), 'add'); assert.equal(await page.js(`document.querySelector('#inspector').hidden`), true, 'nothing opens by itself');
+    const dht = await page.js(`document.querySelector('[data-part^=dht]').dataset.part`); await page.click(`[data-part="${dht}"] text`); await page.until(`!document.querySelector('#inspector').hidden && document.querySelectorAll('#inspector .wires li').length === 3`);
+    await sleep(200);   // the circuit gets its new size
+    const place = () => page.js(`document.querySelector('#circuit').getAttribute('viewBox')`), view = await place(), slider = await page.at(`[data-part="${dht}"] [role=slider]`); await page.pull(slider, { x: slider.x + 20, y: slider.y }); assert.equal(await place(), view, 'a slider moves nothing else'); assert.equal(await page.js(`document.querySelector('#inspector').hidden`), false);
+    await page.click('#inspector .wires button'); await page.until(`document.querySelector('#inspector h2').textContent === 'Wire'`); await page.key('Escape'); assert.equal(await page.js(`document.querySelector('#inspector').hidden`), true);
+  });
+
+  await t.test('an error: its line is marked, and a button goes there', async () => {
+    await page.open('01-blink'); const line = await page.js(`(() => { const t = document.querySelector('#text'), l = t.value.split('\\n'), i = l.findIndex(x => /pinMode\\(/.test(x)); l[i] = l[i].replace(';', ''); t.value = l.join('\\n'); t.dispatchEvent(new Event('input')); return i + 1; })()`);
+    await page.click('#add'); await page.click('#run'); await page.until(`!document.querySelector('#problems').hidden`, 60000); assert.equal(await page.js(`document.querySelector('#code').hidden`), false, 'the code is there again');
+    assert.equal(await page.text('#problems h2'), 'The sketch has 1 error'); assert.equal(await page.text('#problems [data-i]'), `Go to line ${line}`);
+    assert.ok(Math.abs(await page.js(`document.querySelector('#marks b').getBoundingClientRect().top - document.querySelector('#lines b').getBoundingClientRect().top`)) < 6, 'the mark is behind its line');
+    await page.click('#problems [data-i]'); assert.equal(await page.js(`(() => { const t = document.querySelector('#text'); return document.activeElement === t && t.value.slice(0, t.selectionStart).split('\\n').length; })()`), line);
+  });
+
+  await t.test('small and large windows: nothing sticks out, and no text is too small', async () => {
+    for (const [w, h] of [[1024, 700], [1280, 720], [1400, 800], [1401, 800], [1920, 1080]]) {
+      await page.width(w, h); await page.open('76-weather-with-web-page');
+      const look = async what => { const r = await page.js(`(() => { const all = [...document.querySelectorAll('body *')].filter(e => !e.closest('svg, .hidden, #modes input') && e.getClientRects().length), e = document.documentElement; return { page: [e.scrollWidth - innerWidth, e.scrollHeight - innerHeight], out: all.filter(e => e.matches('button, a, select, input, h1, h2') && !e.closest('#tabs, .box, #topics')).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).map(e => e.id || e.textContent), small: [...new Set(all.filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14).map(e => e.id || e.textContent))] }; })()`); assert.ok(r.page.every(x => x <= 0), `${what}, ${w}: ${JSON.stringify(r)}`); assert.deepEqual([r.out, r.small], [[], []], `${what}, ${w}`); };
+      await look('the page'); await settings(); await look('the settings'); await page.js(`document.querySelector('#inspector [data-boards]').click()`); await look('the boards'); await page.click('#add'); await look('the parts'); await page.click('#wifi'); await look('the Wi-Fi'); await page.click('#wifi'); await page.click('#project'); await page.until(`document.querySelector('#gallery').open`); await look('the gallery'); await page.key('Escape');
+    }
+    assert.ok(await page.js(`document.fonts.check('600 16px Barlow') && document.fonts.check('16px "JetBrains Mono"')`), 'the fonts are there'); await page.width(1512, 787);
   });
 
   await t.test('pulling a wire or a part works, and marks no text', async () => {
@@ -169,7 +221,7 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     const wires = () => page.js(`document.querySelectorAll('#layer-wires [data-wire]').length`), before = await wires();
     assert.equal(await page.pull('[data-pin="board.D4"]', '[data-pin="r1.a"]'), '', 'a wire marks text');
     assert.ok(await wires() > before, 'the wire is there');
-    await page.click('#add'); await page.click('[data-type=led]');
+    await page.click('#add'); await page.click('[data-group="Lights and sound"]'); await page.click('[data-type=led]'); assert.match(await page.text('#part-note'), /is in your circuit now/); await page.click('#parts [data-back]');
     const led = `[...document.querySelectorAll('[data-part^=led]')].at(-1)`, name = await page.js(`${led}.dataset.part`), place = () => page.js(`${led}.getAttribute('transform')`), old = await place();
     const from = await page.at(`[data-part="${name}"] .frame`);
     assert.equal(await page.pull(from, { x: from.x - 260, y: from.y + 90 }), '', 'a part marks text');
@@ -273,8 +325,8 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   });
 
   await t.test('the web page of the board opens in the browser and switches the lamp', async () => {
-    await page.open('40-web-server'); await page.click('#run'); await page.until(`document.querySelector('#wifi-now a')`, 90000);
-    const address = await page.js(`document.querySelector('#wifi-now a').href`), visit = async path => (await fetch(new URL(path, address), { signal: AbortSignal.timeout(8000) })).text();
+    await page.open('40-web-server'); await page.click('#run'); await page.until(`document.querySelector('#doors a')`, 90000);
+    const address = await page.js(`document.querySelector('#doors a').href`), visit = async path => (await fetch(new URL(path, address), { signal: AbortSignal.timeout(8000) })).text();
     assert.match(await visit('/'), /The lamp is off/); assert.match(await visit('/on'), /The lamp is on/);
     await page.until(`+document.querySelector('[data-part^=led] [data-id=glow]').style.opacity > 0.2`);
     // This computer cannot reach the address that the board prints, for example 192.168.4.20. A page of the board may use it all the same.
@@ -308,23 +360,23 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
 
   await t.test('save, download, open again, and delete a project', async () => {
     await page.open('47-files'); page.answers.push('my-files'); await page.click('#save');
-    await page.until(`document.querySelector('#project').value === 'projects/my-files'`);
+    await page.until(`document.querySelector('#project').dataset.open === 'projects/my-files'`);
     await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('I am a file from the folder')`, 90000);
     const zip = await page.js(`(async () => { const p = await (await fetch('/api/open?folder=projects&name=my-files')).json(), r = await fetch('/api/export', { method: 'POST', body: JSON.stringify({ ...p }) }), b = new Uint8Array(await r.arrayBuffer()); const i = await fetch('/api/import?name=again.zip', { method: 'POST', body: b }); return { size: b.length, start: String.fromCharCode(b[0], b[1]), name: (await i.json()).name }; })()`);
     assert.equal(zip.start, 'PK'); assert.equal(zip.name, 'my-files-2');
-    await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').value === 'examples/01-blink'`);
-    assert.equal(await page.js(`!!document.querySelector('option[value="projects/my-files"]')`), false);
+    await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').dataset.open === 'examples/01-blink'`);
+    await page.click('#project'); await page.until(`document.querySelector('#gallery').open && !!document.querySelector('[data-open^="examples/"]')`); await page.click('[data-topic="My projects"]'); assert.equal(await page.js(`!!document.querySelector('[data-open="projects/my-files"]')`), false); await page.key('Escape');
   });
 
   await t.test('a complete project has its own group and opens with its guide, a copy has the guide too, and a guide cannot bring code into the page', async () => {
     await page.open('02-button'); assert.equal(await page.js(`document.querySelector('#guide').hidden`), true); assert.equal(await page.js(`document.querySelectorAll('[data-file="guide.md"]').length`), 0);
-    const groups = await page.js(`[...document.querySelectorAll('#project optgroup')].map(g => [g.label, g.children.length])`); assert.equal(groups[1][0], 'Complete projects'); assert.ok(groups[0][1] > 70 && groups[1][1] >= 6, JSON.stringify(groups));
+    const topics = await page.js(`fetch('/api/list').then(r => r.json()).then(l => l.topics)`); assert.equal(topics[0], 'Complete projects');
     await page.open('76-weather-with-web-page'); assert.match(await page.text('#guide h2'), /Weather station/); assert.equal(await page.js(`document.querySelector('#editor').hidden`), true);
     for (const [w, h] of [[1280, 720], [1920, 1080]]) { await page.width(w, h); assert.ok(await page.js(`document.querySelector('#guide').scrollWidth <= document.querySelector('#guide').clientWidth`), `the guide fits, ${w}`); }
     assert.ok(await page.js(`Math.min(...[...document.querySelectorAll('#guide *')].map(e => parseFloat(getComputedStyle(e).fontSize)))`) >= 14);
     await page.click('[data-file="sketch.ino"]'); assert.equal(await page.js(`document.querySelector('#guide').hidden && !document.querySelector('#editor').hidden && document.querySelector('#text').value.includes('Adafruit_BME280')`), true);
-    page.answers.push('my-weather'); await page.click('#save'); await page.until(`document.querySelector('#project').value === 'projects/my-weather'`); assert.match(await page.text('#guide h2'), /Weather station/);
-    await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').value.startsWith('examples/')`);
+    page.answers.push('my-weather'); await page.click('#save'); await page.until(`document.querySelector('#project').dataset.open === 'projects/my-weather'`); assert.match(await page.text('#guide h2'), /Weather station/);
+    await page.click('#more'); await page.click('#delete-project'); await page.until(`document.querySelector('#project').dataset.open.startsWith('examples/')`);
     const html = await page.js(`import('/web/guide.mjs').then(m => m.draw('# A <img src=x onerror=alert(1)>\\n\\n- one <b>\\n- \`<i>\` **two**\\n\\n| a | b |\\n|---|---|\\n| <u> | 2 |'))`);
     assert.equal(html, '<h2>A &#60;img src=x onerror=alert(1)&#62;</h2><ul><li>one &#60;b&#62;</li><li><code>&#60;i&#62;</code> <b>two</b></li></ul><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>&#60;u&#62;</td><td>2</td></tr></tbody></table>');
   });
@@ -358,9 +410,9 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.deepEqual(await page.js(`[document.querySelector('#real-window').open, document.querySelector('#real').checked, location.search.includes('real')]`), [false, false, false]);
     await page.click('#run');   // the usual way still works
     await page.until(`document.querySelector('#status').textContent.includes('Running')`, 60000);
-    assert.equal(await page.js(`document.querySelector('#real').disabled`), true);
+    assert.equal(await page.js(`document.querySelector('#real').matches(':disabled')`), true);
     await page.click('#run');
-    await page.until(`!document.querySelector('#real').disabled`);
+    await page.until(`!document.querySelector('#real').matches(':disabled')`);
   });
 
   await t.test('the port of the board: its window with the mouse and the keys. The server is pretended here, port.test.mjs has the real one', async () => {
@@ -401,9 +453,9 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.js(`tell({ used: true, upload: 'runs' })`); assert.equal(await status(), 'Upload…'); assert.match(await now(), /uploads a sketch/);
     await page.js(`tell({ used: false, upload: 'waits' })`); assert.equal(await status(), 'Waiting'); assert.equal(await page.js(broken), true); assert.match(await now(), /EN on the board/);
     await page.js(`tell({ used: true, upload: 'waits' })`); assert.equal(await status(), 'Waiting', 'a Serial Monitor is no upload'); await page.js(`tell({ upload: '' })`); assert.equal(await status(), 'Running'); assert.equal(await page.js(broken), false, 'the hint goes away'); await page.js(`tell({ used: false }, 'stopped')`);
-    await page.js(`(() => { const p = document.querySelector('#project'); p.value = 'examples/02-button'; p.dispatchEvent(new Event('change')); })()`); await page.until(`asked.at(-1) === 'true examples/02-button'`);
+    await page.click('#project'); await page.click('[data-open="examples/02-button"]'); await page.until(`asked.at(-1) === 'true examples/02-button'`);
     await page.open('01-blink'); await page.click('.real'); await page.until(`asked.at(-1) === 'true examples/01-blink'`);   // the window was loaded again: its port goes on by itself
-    await page.click('.real'); await page.until(`document.querySelector('#port').hidden && asked.at(-1) === 'false examples/01-blink' && sessionStorage.getItem('port') === null`);
+    await page.click('.quick'); await page.until(`document.querySelector('#port').hidden && asked.at(-1) === 'false examples/01-blink' && sessionStorage.getItem('port') === null`);
     await end(); await page.open('01-blink');
   });
 
@@ -425,8 +477,8 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.open('29-gas-alarm'); await page.click('#run'); await says('The light is on');
     await page.click('[data-part=light1] .frame, [data-part=light1] text'); await choose('light1', 'silent'); await page.until(`document.querySelector('[data-part=light1]').classList.contains('broken') && document.querySelector('[data-note=light1]').textContent.includes('no answer')`);
     await choose('light1', ''); await page.until(`!document.querySelector('.broken') && !document.querySelector('[data-note=light1]').textContent`);
-    await page.click('[data-part=board] .board-name'); await page.click('#inspector details:has(.faults) summary'); await page.click('[data-dip]'); await says('the voltage was too low');
-    await choose('power', 'low'); await choose('wifi', 'slow'); await page.until(`document.querySelector('[data-fault=power]').value === 'low' && document.querySelector('[data-part=board]').isConnected`);
+    await page.click('[data-part=board] .board-name'); await box('Faults'); await page.click('[data-dip]'); await says('the voltage was too low');
+    await choose('power', 'low'); assert.ok(await page.js(`document.querySelector('#box-Faults').classList.contains('broken')`), 'a point at the box'); await choose('wifi', 'slow'); await page.until(`document.querySelector('[data-fault=power]').value === 'low' && document.querySelector('[data-part=board]').isConnected`);
     await page.open('29-gas-alarm'); await page.click('[data-part=board] .board-name'); assert.equal(await page.js(`document.querySelector('[data-fault=power]').value`), '');
   });
 

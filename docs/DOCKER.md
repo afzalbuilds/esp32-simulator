@@ -81,7 +81,7 @@ Now there is a folder `simulator-data` next to it:
 
 ## Real hardware mode
 
-The switch **Real hardware** at the top of the page works here too. The first time, it downloads about 480 MB for the ESP32 DevKit V1, after it asked you. Other boards [need more](REAL-HARDWARE.md#how-big-is-the-download). It is not in the image, because the image would then be nearly four times as big. The files need 1.4 GB in your storage `tuts-esp32-simulator`, in the folder `engine`, and they stay there when you update. [Real hardware mode](REAL-HARDWARE.md) explains what it is good for.
+The button **Real hardware** at the top of the page works here too. The first time, it downloads about 480 MB for the ESP32 DevKit V1, after it asked you. Other boards [need more](REAL-HARDWARE.md#how-big-is-the-download). It is not in the image, because the image would then be nearly four times as big. The files need 1.4 GB in your storage `tuts-esp32-simulator`, in the folder `engine`, and they stay there when you update. [Real hardware mode](REAL-HARDWARE.md) explains what it is good for.
 
 [The port of the board](UPLOAD.md), with which the Arduino IDE uploads a sketch, does not work with Docker. The board is inside of the container, and other programs on your computer cannot reach it. For that, use the simulator [without Docker](INSTALL.md).
 

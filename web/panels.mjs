@@ -12,7 +12,7 @@ export function makePanels(sim) {
     view = name;
     for (const t of tabs) { const on = t.dataset.view === name; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; if (on) { delete t.dataset.news; if (focus) t.focus(); } }
     for (const [id, panel] of [['serial', $('#log')], ...['plotter', 'phone', 'files', 'libraries'].map(n => [n, $(`#view-${n}`)])]) panel.hidden = id !== name;
-    for (const t of document.querySelectorAll('#serial .tools')) t.hidden = t.dataset.for !== name;
+    for (const t of document.querySelectorAll('#serial [data-for]')) t.hidden = t.dataset.for !== name;
     plotter.show(name === 'plotter');
     if (name === 'serial') log.scrollTop = log.scrollHeight;
     if (name === 'files') files(true);

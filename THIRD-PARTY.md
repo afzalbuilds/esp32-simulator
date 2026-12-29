@@ -1,6 +1,6 @@
 # Software from other people
 
-**This repository contains no code of other projects.** It has no npm packages. The drawings are our own.
+**This repository contains no code of other projects.** It has no npm packages. The drawings and the icons are our own. Only the letters of the page come from somebody else, see [the fonts](#the-fonts-of-the-page).
 
 The simulator uses the real Arduino libraries, without changes. They are not in this repository. There are two ways to get them, and they are not the same for the licenses:
 
@@ -54,6 +54,15 @@ If you share a **compiled** sketch, you also share these libraries (on Windows a
 ## Libraries that only the tests use
 
 They are not in the image: [Async TCP](https://github.com/ESP32Async/AsyncTCP) and [ESP Async WebServer](https://github.com/ESP32Async/ESPAsyncWebServer) (LGPL-3.0), [FastLED](https://github.com/FastLED/FastLED) (MIT), [LiquidCrystal I2C](https://github.com/marcoschwartz/LiquidCrystal_I2C) (no license), [TFT_eSPI](https://github.com/Bodmer/TFT_eSPI) (MIT, BSD and FreeBSD for its parts), [WebSockets](https://github.com/Links2004/arduinoWebSockets) (LGPL-2.1), [WiFiManager](https://github.com/tzapu/WiFiManager) (MIT), [XPT2046_Touchscreen](https://github.com/PaulStoffregen/XPT2046_Touchscreen) (MIT, in the source).
+
+## The fonts of the page
+
+They are in `web/fonts`, without changes, together with their license. So the page needs no other server for them.
+
+| Font | License |
+|---|---|
+| [Barlow and Barlow Condensed](https://github.com/jpt/barlow) | [OFL-1.1](web/fonts/OFL-Barlow.txt) |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | [OFL-1.1](web/fonts/OFL-JetBrains-Mono.txt) |
 
 ## The Docker image
 

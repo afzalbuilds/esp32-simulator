@@ -8,13 +8,14 @@ import { cache, home, root } from './build.mjs';
 import { deleteFile, getFile, listFiles, putFile, walk } from './files.mjs';
 import { install, installed, remove, search } from './libraries.mjs';
 import * as ota from './ota.mjs';
+import { pictureOf } from './pictures.mjs';
 import * as real from './real/install.mjs';
 import * as platform from './real/platform.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
 import { readZip, writeZip } from './zip.mjs';
 
-const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8' };
+const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2' };
 const sessions = new Map();
 export const cleanName = n => String(n || '').replace(/[^\w-]/g, '').slice(0, 60);
 const notCode = new Set(['circuit.json', 'test.json', 'arduino_secrets.h']);
@@ -24,11 +25,14 @@ export const host = process.env.SIMULATOR_HOST || '127.0.0.1';
 const alsoAllowed = (process.env.SIMULATOR_NAMES || '').split(/[\s,]+/).filter(Boolean);
 
 export const base = folder => join(folder === 'projects' ? home : root, folder === 'projects' ? 'projects' : 'examples');
+/** The topics of the gallery and their examples: { topic: [folder, …] }. */
+const topics = async () => JSON.parse(await readFile(join(root, 'examples', 'topics.json'), 'utf8').catch(() => '{}'));
 export async function list(folder) {
-  const out = [];
+  const out = [], all = folder === 'examples' ? Object.entries(await topics()) : [];
   for (const e of (await readdir(base(folder), { withFileTypes: true }).catch(() => [])).filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     const c = JSON.parse(await readFile(join(base(folder), e.name, 'circuit.json'), 'utf8').catch(() => 'null'));
-    if (c) out.push({ name: e.name, title: c.title || e.name, about: c.about || '', ...(existsSync(join(base(folder), e.name, 'guide.md')) ? { guide: true } : {}) });
+    const topic = all.find(([, names]) => names.includes(e.name))?.[0], model = c?.parts?.find?.(p => p?.type === 'board')?.props?.model;
+    if (c) out.push({ name: e.name, title: c.title || e.name, about: c.about || '', ...(topic ? { topic } : {}), ...(model ? { board: model } : {}), ...(existsSync(join(base(folder), e.name, 'guide.md')) ? { guide: true } : {}) });
   }
   return out;
 }
@@ -210,7 +214,8 @@ export async function serve(port) {
         const data = (await loadSecrets(project(q))).cover(await getFile(memory(q.get('session'), project(q)), q.get('place'), q.get('path')));
         return reply(200, data, 'application/octet-stream', { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(q.get('path')))}` });
       }
-      if (url.pathname === '/api/list') return reply(200, { examples: await list('examples'), projects: await list('projects') });
+      if (url.pathname === '/api/list') return reply(200, { topics: Object.keys(await topics()), examples: await list('examples'), projects: await list('projects') });
+      if (url.pathname === '/api/picture') { const name = cleanName(q.get('name')); return reply(200, pictureOf(q.has('part') ? { part: q.get('part') } : q.has('board') ? { board: q.get('board') } : JSON.parse(await readFile(join(base(q.get('folder')), name, 'circuit.json'), 'utf8'))), types['.svg']); }
       if (url.pathname === '/api/open') { const p = await open(q.get('folder'), q.get('name')); return p ? reply(200, p) : reply(404, { error: 'This project does not exist.' }); }
       if (url.pathname === '/api/events') {
         const s = session(q.get('session'), q.get('project'));

@@ -2,6 +2,16 @@
 
 ## Next version (not released yet)
 
+**A new look.** The page looks like the website now, and it is easier to find things.
+
+- **Projects with pictures:** the button with the name of the project opens all examples, sorted by topic, with a picture of each circuit and a search.
+- **Parts with pictures:** **Add part** opens in place of the code, so you still see the circuit. Click a part, or pull it to its place.
+- **Boards with pictures:** the name of your board is above the circuit. Click it for its settings, or to choose another board.
+- **Settings beside the circuit:** they do not cover it, and nothing in the row above moves any more. For a part you also see where each of its wires goes.
+- **Wi-Fi:** the router, the internet and the signal have one button together.
+- **Errors:** the wrong line is marked in the code, and a button puts the cursor there.
+- **Quick** and **Real hardware** are next to each other at the top. **Save as…** is now **Save**.
+
 **Twelve more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. By Arduino: the Arduino Nano ESP32. With a touch display: the Cheap Yellow Display (ESP32-2432S028R). Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
 
 - Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, on new ways around the parts, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).

@@ -223,7 +223,7 @@ At the end it says `Everything that ran passed.` An example is skipped if you do
 
 This is an extra. The simulator works without it. In [real hardware mode](REAL-HARDWARE.md), the same firmware that goes onto a real board runs on an emulated chip.
 
-Press the switch **Real hardware** at the top of the page. A window shows what is missing, how big the download is, and where it comes from. Nothing starts before you press **Download**. You can also do it in the terminal:
+Press **Real hardware** at the top of the page. A window shows what is missing, how big the download is, and where it comes from. Nothing starts before you press **Download**. You can also do it in the terminal:
 
 ```bash
 node simulator.mjs --install real

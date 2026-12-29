@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), size = n => n < 1e8 ? `${(n / 1e6).toF
 
 /** sim: { api, hint, changed(), board(): the one of the project, refuse(): why this mode cannot run it, or '' } */
 export function makeReal(sim) {
-  const box = $('#real'), label = $('#real-now'), window_ = $('#real-window'), get = $('#real-get'), close = $('#real-close'), bar = $('#real-bar');
+  const box = $('#real'), usual = $('#quick'), label = $('#real-now'), window_ = $('#real-window'), get = $('#real-get'), close = $('#real-close'), bar = $('#real-bar');
   let now = null, busy = false, seen = false;
   const chip = () => sim.board().chipId, state = more => sim.api('real', { chip: chip(), ...more });   // every chip needs other files
   function draw() {
@@ -27,11 +27,11 @@ export function makeReal(sim) {
     if (now.ready && worked) {
       window_.close();
       if (open) turn(true);
-      sim.hint(open ? 'Real hardware mode is ready. Press Start.' : 'Real hardware mode is ready. You can switch it on now.');
+      sim.hint(open ? 'Real hardware mode is ready. Press Start.' : 'Real hardware mode is ready. You can choose it now.');
     }
     draw();
   }
-  function turn(on) { box.checked = on; sim.changed(); }
+  function turn(on) { (on ? box : usual).checked = true; sim.changed(); }
   async function ask() {
     if (sim.refuse()) return sim.hint(`${sim.refuse()} Use the usual way for this board.`);
     try { now = await state(); } catch (e) { return sim.hint(e.message); }
@@ -41,7 +41,8 @@ export function makeReal(sim) {
       sim.hint(now.version === now.tested ? 'Real hardware mode is on. The next Start makes the real firmware. The first time needs up to a minute.' : `Real hardware mode is on. It was tested with version ${now.tested} of the ESP32 package. Your Arduino IDE has version ${now.version}, so some things may not work.`);
     } else if (!window_.open) window_.showModal();
   }
-  box.addEventListener('change', () => { if (!box.checked) return sim.changed(); box.checked = false; ask(); });
+  usual.addEventListener('change', () => sim.changed());
+  box.addEventListener('change', () => { usual.checked = true; ask(); });   // it goes on only when everything is there
   get.addEventListener('click', () => state({ do: now.work ? 'stop' : 'install' }).then(show, e => sim.hint(e.message)));
   close.addEventListener('click', () => window_.close());
   return {
@@ -49,12 +50,12 @@ export function makeReal(sim) {
     /** Another board came into the circuit. Its chip may need more files. */
     async fit() {
       if (!box.checked) return;
-      const why = sim.refuse() || (await state().then(s => s.ready, () => true) ? '' : `Real hardware mode needs more files for the ${sim.board().chip.name}. Switch it on again to see them.`);
+      const why = sim.refuse() || (await state().then(s => s.ready, () => true) ? '' : `Real hardware mode needs more files for the ${sim.board().chip.name}. Choose it again to see them.`);
       if (why && box.checked) { turn(false); sim.hint(`${why} So this mode is off now.`); }
     },
     /** The page watches the board of somebody else, who chooses the mode. */
     follow(on) { if (on !== seen) turn(seen = on); },
     /** The mode of a sketch that runs cannot change. */
-    lock(yes) { if (yes === busy) return; busy = yes; box.disabled = yes; box.parentElement.title = yes ? 'Press Stop first' : box.parentElement.dataset.about; }
+    lock(yes) { if (yes === busy) return; busy = yes; $('#modes').disabled = yes; $('#modes').title = yes ? 'Press Stop first' : ''; }
   };
 }

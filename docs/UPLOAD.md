@@ -16,7 +16,7 @@ The port is off until you switch it on. It is good for you when
 
 ## Switch it on
 
-1. Switch on **Real hardware** at the top of the page. The first time, it needs [a download](REAL-HARDWARE.md#switch-it-on).
+1. Press **Real hardware** at the top of the page. The first time, it needs [a download](REAL-HARDWARE.md#switch-it-on).
 2. Press the button **Port** next to it.
 3. Switch on **The port is on**. Now the board has an address, for example `rfc2217://127.0.0.1:8090`.
 
@@ -103,7 +103,7 @@ You need:
 
 1. In Arduino Cloud, open your Thing, and there its device. Press **Change Network**. The name of the Wi-Fi is `Simulator-WiFi`, and the password is `12345678`. Type your secret key there, too. Arduino Cloud puts these three into every sketch that it sends, and the simulated board cannot see your own Wi-Fi.
 2. [Copy the sketch from Arduino Cloud into the page](USE.md#a-sketch-from-arduino-cloud).
-3. Switch on **Real hardware**, and press **Start**. Wait for `Connected to Arduino IoT Cloud` in the Serial Monitor.
+3. Press **Real hardware**, then **Start**. Wait for `Connected to Arduino IoT Cloud` in the Serial Monitor.
 
 **For every change:**
 
@@ -114,7 +114,7 @@ You need:
 Good to know:
 
 - **Your sketch in the page** does not change. After **EN** and **Restart**, the board still has the sketch from Arduino Cloud. Press **Start**, and it gets the one from the page back.
-- **`Over-The-Air upload pending...`** in Arduino Cloud means: the board runs in the usual way, and not in real hardware mode. There it cannot get an update. In our tests, a waiting update also did not come later. Press the **×** next to **Pending...**, switch on **Real hardware**, press **Start**, wait until the board is online, and upload again.
+- **`Over-The-Air upload pending...`** in Arduino Cloud means: the board runs in the usual way, and not in real hardware mode. There it cannot get an update. In our tests, a waiting update also did not come later. Press the **×** next to **Pending...**, press **Real hardware**, then **Start**, wait until the board is online, and upload again.
 - **Arduino Cloud compiles with an older ESP32 package** than the simulator: 2.0.17 in our tests, and 3.3.7 here. A few functions have other names there. For example, Arduino Cloud has `ledcSetup` and `ledcAttachPin`, where the simulator has `ledcAttach`. `analogWrite` works with both.
 - The board needs a **Partition Scheme** with two places for a sketch. **No OTA** and **Huge APP** have only one.
 

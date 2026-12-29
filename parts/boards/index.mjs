@@ -1,6 +1,7 @@
 // The boards. One board is one small file of data in this folder. To add one, write its file and put it into the list below:
 //
 //   name               in the page, and in circuit.json as the setting "model" of the board
+//   inShort            what makes this board special, in a few words: for the list of boards in the page
 //   maker, from        who makes it, and the page with its pins. The page shows the boards of a maker together
 //   chip               see chips.mjs. arduino: its name for the Arduino IDE (esp32:esp32:...). macro: ARDUINO_... for the sketch, if that is another word
 //   flash, psram       megabytes. slowFlash: ESP.getFlashChipMode() says DIO, not QIO. psramOn: the Arduino IDE always switches the PSRAM of this board on. schemes: how the flash memory can be shared, see schemes.mjs. Without it: what all boards with 4 MB can do
@@ -135,6 +136,8 @@ export function numbersInWords(board) {
 export const numberingOf = board => board.numbers ? `A sketch writes the number of the pin on the board, and not the GPIO: 5 is D5, and A0 to A7 are ${numberOf(board.names.A0, board)} to ${numberOf(board.names.A7, board)}.`
   : board.byGpio ? `A number in the sketch is a GPIO now: 5 is ${pinOf(5, board)}, and D5 is ${board.names.D5}.` : '';
 
+/** The chip and the memory of a board in one line, for the list of boards. */
+export const chipInWords = board => `${board.chip.name}, ${board.chip.cores === 1 ? 'one core' : 'two cores'}, ${board.flash} MB flash`;
 /** What is special about a board, in short sentences: for the settings in the page, and for AI agents. */
 export function factsOf(board) {
   const { chip, led, rgb, trio, names } = board, there = pins => board.sockets ? range(pins).filter(n => pinOf(n, board)).join(' ') : pins;   // a board with a few sockets: only the pins that somebody can reach

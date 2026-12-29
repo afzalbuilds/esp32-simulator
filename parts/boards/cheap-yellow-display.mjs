@@ -19,7 +19,7 @@ const defines = {
   ...Object.fromEntries(Object.entries({ RED: [4], GREEN: [16], BLUE: [17], RGB: [4, 16, 17], WHITE: [4, 16, 17] }).flatMap(([name, pins]) => ['ON', 'OFF'].map((way, level) => [`CYD_LED_${name}_${way}()`, `(${pins.map(n => `digitalWrite(${n},${level})`).join(',')})`])))
 };
 export default {
-  name: 'Cheap Yellow Display (ESP32-2432S028R)', maker: 'many makers', chip: 'esp32', arduino: 'jczn_2432s028r', macro: 'ESP32_2432S028R', flash: 4, psram: 0,
+  name: 'Cheap Yellow Display (ESP32-2432S028R)', inShort: 'Touch display, light sensor and card slot on the board. Few free pins.', maker: 'many makers', chip: 'esp32', arduino: 'jczn_2432s028r', macro: 'ESP32_2432S028R', flash: 4, psram: 0,
   sockets: [{ side: 'bottom', x: 216, y: 509, pins: 'GND.1 IO22.1=22 IO27=27 3V3' }, { side: 'bottom', x: 83, y: 509, pins: 'GND.2 IO35=35 IO22.2=22 IO21=21' }, { side: 'right', x: 707, y: 116, gap: 22, pins: 'VIN TX=1 RX=3 GND.3' }, { side: 'top', x: 476, y: 20, pins: 'SPEAK.1 SPEAK.2' }],
   prints: { '3V3': '3.3V', SPEAK: '' }, positions: true, above: 44, dark: true,
   hidden: Object.fromEntries('0 2 4 5 12 13 14 15 16 17 18 19 23 25 26 32 33 34 36 39'.split(' ').map(n => [`IO${n}`, { gpio: +n, x: 0, y: 0 }])),

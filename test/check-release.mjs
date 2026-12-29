@@ -29,6 +29,10 @@ const { types } = await import('../parts/index.mjs'), used = new Set(examples.fl
 for (const t of types) if (!used.has(t)) problems.push(`the part ${t} has no example`);
 const readme = readFileSync(join(root, 'README.md'), 'utf8');
 for (const n of examples) { const { title } = JSON.parse(readFileSync(join(root, 'examples', n, 'circuit.json'))); if (!readme.includes(title)) problems.push(`README.md: the list of examples has no "${title}"`); }
+// The gallery of the page shows the examples by topic. Each one must be there exactly once.
+const listed = Object.values(JSON.parse(readFileSync(join(root, 'examples', 'topics.json')))).flat();
+for (const n of examples) if (listed.filter(x => x === n).length !== 1) problems.push(`examples/topics.json: ${n} must be there exactly once`);
+for (const n of listed) if (!examples.includes(n)) problems.push(`examples/topics.json: there is no example ${n}`);
 // A complete project has a guide. A beginner must find the same titles in each one, and the examples that it names must be there.
 const titles = examples.map(n => JSON.parse(readFileSync(join(root, 'examples', n, 'circuit.json'))).title);
 for (const n of examples) {

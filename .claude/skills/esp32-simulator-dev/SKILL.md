@@ -35,7 +35,7 @@ This usual way is **not** an emulator: the machine code is not ESP32 code. Say s
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |
 | `server/faults.mjs`, `inputs.mjs` | Faults on purpose: what can break and how, and what a hand can set. The steps, the page and AI agents use them |
 | `server/testing.mjs`, `action.yml` | The command `--test` with its reports, and the GitHub Action around it. See `docs/TESTING.md` |
-| `examples/` | One folder per example: `sketch.ino`, `circuit.json`, `test.json`. A complete project also has a `guide.md`: that file puts it into its own group in the page, with the tab Guide. `test/check-release.mjs` looks at its titles and at the examples that it names |
+| `examples/` | `topics.json` has the topics of the gallery: a new example needs a line there. One folder per example: `sketch.ino`, `circuit.json`, `test.json`. A complete project also has a `guide.md`: that file puts it into its own group in the page, with the tab Guide. `test/check-release.mjs` looks at its titles and at the examples that it names |
 | `test/` | Runs every example for real and checks the result. `test/sketches/` has more sketches, only for tests |
 | `Dockerfile`, `docker-compose.yml`, `server/container.sh` | The image for Docker Hub. See `docs/DOCKER.md` |
 | `libraries/`, `secrets/`, `projects/`, `local/`, `engine/` | Git-ignored. Downloads, keys, the user's own work, private notes, the programs for real hardware mode |
@@ -166,7 +166,7 @@ Rules:
 - **The compiler gets paths with `/` on every system.** Its answers use the backslash for something else.
 - **Compilers and linkers say the same thing in different words.** `test/systems.test.mjs` has samples from four of them. Add yours there.
 - **The messages of the sketch and its internet connections use two channels.** Do not expect the order "Wi-Fi is connected" first, connection second.
-- **Settings of a part must not float over the circuit.** They always hide something. They are in the tool row.
+- **Settings of a part must not float over the circuit.** They always hide something. They are in the panel beside it (`#inspector`).
 - **A tap on a trackpad is shorter than one `loop()`.** The page holds every press for at least 120 ms.
 - **A `loop()` without `delay()`** would use a whole processor core. The runtime rests 0.1 ms between short loops.
 - **Browsers allow six connections to one address.** Each window keeps one open, so tests with many windows hang.

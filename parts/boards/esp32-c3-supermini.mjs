@@ -5,7 +5,7 @@ import { press, text } from '../shared.mjs';
 const width = 200, height = 292, word = { class: 'part-text light small' };
 const button = (what, name, label, x) => press(what, label, `<rect x="${x - 14}" y="86" width="28" height="24" rx="4" fill="#d7dddd" stroke="#8d989c"/><circle cx="${x}" cy="98" r="7" fill="#2c3438"/>`) + text(x, 128, name, word);
 export default {
-  name: 'ESP32-C3 SuperMini', maker: 'many makers', chip: 'esp32c3', arduino: 'nologo_esp32c3_super_mini', macro: 'NOLOGO_ESP32C3_SUPER_MINI', usb: true, flash: 4, psram: 0, schemes: 'default default_ffat no_ota huge_app',
+  name: 'ESP32-C3 SuperMini', inShort: 'Very small. The Serial Monitor uses the USB socket.', maker: 'many makers', chip: 'esp32c3', arduino: 'nologo_esp32c3_super_mini', macro: 'NOLOGO_ESP32C3_SUPER_MINI', usb: true, flash: 4, psram: 0, schemes: 'default default_ffat no_ota huge_app',
   left: '5 6 7 8 9 10 20 21', right: '5V GND 3V3 4 3 2 1 0', prints: { GND: 'G', '3V3': '3.3' },
   names: 'TX=21 RX=20 SDA=8 SCL=9 SS=7 MOSI=6 MISO=5 SCK=4 A0=0 A1=1 A2=2 A3=3 A4=4 A5=5',
   led: { gpio: 8, on: 0, volts: 2.7, ohms: 5100, colors: ['#21466f', '#8fc1ff'] }, boot: 9,

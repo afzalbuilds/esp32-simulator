@@ -24,7 +24,7 @@ A project is a folder with these files:
 | `circuit.json` | The parts and the wires. Without this file there is only the board |
 | `test.json` | The test |
 
-You do not write `circuit.json` by hand. Draw the circuit in the page, press **Save as…**, and take the file from the folder `projects`. Or press **More**, then **Download**: the ZIP file has it, too.
+You do not write `circuit.json` by hand. Draw the circuit in the page, press **Save**, and take the file from the folder `projects`. Or press **…**, then **Download as a ZIP file**: the file is in there, too.
 
 This `test.json` tests a button that switches a light:
 
@@ -246,7 +246,7 @@ node simulator.mjs --install libraries.txt
 node simulator.mjs --test my-lamp --real
 ```
 
-This is [real hardware mode](REAL-HARDWARE.md): the same firmware that goes onto a real board runs on an emulated chip. It finds more: a sketch that needs too much memory, a crash with the text of the board, a task that forgets the watchdog. Get this mode once with the switch **Real hardware** in the page, or with `node simulator.mjs --install real`. Another board than the ESP32 DevKit V1 [needs its name there](REAL-HARDWARE.md#switch-it-on).
+This is [real hardware mode](REAL-HARDWARE.md): the same firmware that goes onto a real board runs on an emulated chip. It finds more: a sketch that needs too much memory, a crash with the text of the board, a task that forgets the watchdog. Get this mode once with the button **Real hardware** in the page, or with `node simulator.mjs --install real`. Another board than the ESP32 DevKit V1 [needs its name there](REAL-HARDWARE.md#switch-it-on).
 
 It is slower. The first build of a project needs 10 to 40 seconds. So a test may take 600 seconds here, and all steps may wait 3 times longer.
 

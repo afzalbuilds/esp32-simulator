@@ -8,7 +8,7 @@ This board looks at the soil, gives water, sends its values, and sleeps. In deep
 2. Make the soil dry with the slider. At its next look, the board starts the pump.
 3. Make the soil wet. The pump stops at once.
 4. Leave the soil dry. The pump stops after 4 seconds, so the room stays dry when the sensor is broken.
-5. Switch the **Wi-Fi router** off. The plant still gets its water.
+5. Press **Wi-Fi** above the circuit and switch the **Router** off. The plant still gets its water.
 
 ## Parts and pins
 
