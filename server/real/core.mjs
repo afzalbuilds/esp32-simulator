@@ -245,7 +245,7 @@ function uart(t, number, speed, rx, tx, data) {
   if (number || board.usb) {
     const u = { rx: pinOr(rx), tx: pinOr(tx), baud: nearest(speed) }, old = uarts.get(number);
     if (old?.baud !== u.baud || old?.rx !== u.rx || old?.tx !== u.tx) { uarts.set(number, u); say(`U ${number} ${u.rx} ${u.tx} ${u.baud}`); }
-    if (data.length) say(`u ${number} ${hex(data)} ${Math.round(t / US)}`);   // the chip tells this at the end of a slice, so the time can be too late by the length of one, and pins that changed after the bytes can come before them
+    if (data.length) say(`u ${number} ${hex(data)} ${Math.round(t / US)}${starting ? ' start' : ''}`);   // the chip tells this at the end of a slice, so the time can be too late by the length of one, and pins that changed after the bytes can come before them
     return;
   }
   // The built-in program of the chip always starts with 115200. While the start changes the clocks, the number has no meaning.

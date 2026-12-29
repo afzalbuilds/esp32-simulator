@@ -1,0 +1,30 @@
+{
+  "tests": [
+    { "name": "ESP32 DevKit V1", "model": "ESP32 DevKit V1", "steps": [
+      { "wait": "Port 1: write comes back at once, flush waits" },
+      { "wait": "Port 1: 200 bytes good, write waits" },
+      { "wait": "Port 2: write comes back at once, flush waits" },
+      { "wait": "Port 2: 200 bytes good, write waits" },
+      { "wait": "End" }
+    ] },
+    { "name": "ESP32-S3-DevKitC-1", "model": "ESP32-S3-DevKitC-1", "steps": [
+      { "wait": "Port 1: write comes back at once, flush waits" },
+      { "wait": "Port 1: 200 bytes good, write waits" },
+      { "wait": "Port 2: write comes back at once, flush waits" },
+      { "wait": "Port 2: 200 bytes good, write waits" },
+      { "wait": "End" }
+    ] },
+    { "name": "XIAO ESP32C3", "model": "XIAO ESP32C3", "steps": [
+      { "wait": "Port 1: write comes back at once, flush waits" },
+      { "wait": "Port 1: 200 bytes good, write waits" },
+      { "wait": "End" }
+    ] },
+    { "name": "ESP32-C6-DevKitC-1", "model": "ESP32-C6-DevKitC-1", "steps": [
+      { "wait": "Port 1: write comes back at once, flush waits" },
+      { "wait": "Port 1: 200 bytes good, write waits" },
+      { "wait": "Port 2: write comes back at once, flush waits" },
+      { "wait": "Port 2: 200 bytes good, write waits" },
+      { "wait": "End" }
+    ] }
+  ]
+}

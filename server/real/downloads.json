@@ -7,17 +7,17 @@
     "all": {"name": "chip.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-3/chip.wasm.gz", "size": 1060498, "sha256": "d559468d0b1c239591050d9e8e8297935293cbca9a69fc49f407c1e867b6f752"}
   } },
   "chip-4": { "version": 4, "files": {
-    "all": {"name": "chip.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip.wasm.gz", "size": 1098902, "sha256": "2a54c6fecf11f599bf8167cee439ecfdb986fdd8f0c0506961feddfee874bf9b"}
+    "all": {"name": "chip.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip.wasm.gz", "size": 1099859, "sha256": "5f74d1738f40fe1241c757a749d12f5e96346b3319576b039bce2199bf4fc42a"}
   } },
   "chips": {
     "esp32s3": { "version": 4, "rom": "esp32s3_rev0_rom.elf", "files": {
-      "all": {"name": "chip-esp32s3.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip-esp32s3.wasm.gz", "size": 1258128, "sha256": "bc64c0de5b13c8537dc18d36cde1600da07e00c340d013d2c0b8c63dd80eb9c8"}
+      "all": {"name": "chip-esp32s3.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip-esp32s3.wasm.gz", "size": 1259287, "sha256": "2f51dfb90ebb7149f2184c6bcba579654902b4cf81e27259494c3db78f7aa7d9"}
     } },
     "esp32c3": { "version": 4, "rom": "esp32c3_rev3_rom.elf", "files": {
-      "all": {"name": "chip-esp32c3.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip-esp32c3.wasm.gz", "size": 928636, "sha256": "2c8c9496c86b9a036e2eeed9519b701a45c040d534b1d65b282c73a5317c5520"}
+      "all": {"name": "chip-esp32c3.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip-esp32c3.wasm.gz", "size": 929948, "sha256": "d171b3dc25a9c2fbb54f841dbd9a1629974b99a013a030da83dea07684877bf2"}
     } },
     "esp32c6": { "version": 4, "rom": "esp32c6_rev0_rom.elf", "files": {
-      "all": {"name": "chip-esp32c6.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip-esp32c6.wasm.gz", "size": 1003972, "sha256": "c408a81f386f45e82a0999e692036ab2517657ec93ec4b33dd0c1db75ade9398"}
+      "all": {"name": "chip-esp32c6.wasm.gz", "url": "https://github.com/afzalbuilds/tuts-esp32-simulator/releases/download/chip-4/chip-esp32c6.wasm.gz", "size": 1006288, "sha256": "e5dc2c7d227df4869f3033eeb42e5c1bdf6590a8dd2a439982a8d01b4af975d6"}
     } }
   },
   "rom": { "version": "20260528", "inside": "esp32_rev300_rom.elf", "files": {
