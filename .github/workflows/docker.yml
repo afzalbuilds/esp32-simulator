@@ -32,7 +32,7 @@ jobs:
   image:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 80
     permissions:
       contents: read
       packages: write

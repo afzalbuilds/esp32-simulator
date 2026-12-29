@@ -18,7 +18,7 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180    # the official compiler needs much more time than the one of the usual way, most of all on Windows
+    timeout-minutes: 300    # the official compiler needs much more time than the one of the usual way, most of all on Windows
     strategy:
       fail-fast: false      # a problem on one system must not hide the others
       matrix:
