@@ -1,0 +1,18 @@
+{
+  "libraries": ["Adafruit SSD1306", "Adafruit GFX Library", "Adafruit BusIO", "Adafruit_VL53L0X"],
+  "steps": [
+    { "wait": "30.0 cm", "within": 4000 },
+    { "lit": "oled1", "area": [0,8,128,24], "above": 200, "within": 1500 },
+    { "set": "laser1.mm", "to": 1200 },
+    { "wait": "120.0 cm", "within": 2000 },
+    { "set": "laser1.mm", "to": 1500 },
+    { "wait": "Nothing there", "within": 2000 },
+    { "part": "laser1.state", "is": "too far away" },
+    { "set": "laser1.mm", "to": 50 },
+    { "wait": "5.0 cm", "within": 2000 },
+    { "cut": "laser1.vin" },
+    { "restart": true },
+    { "wait": "No VL53L0X found", "within": 10000 },
+    { "hint": "The Laser distance sensor VL53L0X (I2C) has no power" }
+  ]
+}

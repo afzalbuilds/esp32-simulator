@@ -1,0 +1,19 @@
+{
+  "libraries": ["Adafruit_VL53L0X"],
+  "steps": [
+    { "wait": "The door is ready.", "within": 15000 },
+    { "never": "does not answer", "for": 300 },
+    { "set": "laser1.mm", "to": 350 },
+    { "never": "Somebody", "for": 500 },
+    { "set": "laser2.mm", "to": 350 },
+    { "never": "Somebody", "for": 500 },
+    { "set": "laser1.mm", "to": 800 },
+    { "never": "Somebody", "for": 500 },
+    { "set": "laser2.mm", "to": 800 },
+    { "wait": "Somebody goes in. Inside: 1", "within": 3000 },
+    { "set": "laser2.mm", "to": 350 },
+    { "never": "Somebody", "for": 500 },
+    { "set": "laser2.mm", "to": 800 },
+    { "wait": "Somebody turned around.", "within": 3000 }
+  ]
+}

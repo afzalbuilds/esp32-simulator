@@ -13,13 +13,18 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 
 | Library | License |
 |---|---|
+| [Adafruit AHTX0](https://github.com/adafruit/Adafruit_AHTX0) | BSD-3-Clause |
 | [Adafruit BME280 Library](https://github.com/adafruit/Adafruit_BME280_Library) | BSD-3-Clause |
+| [Adafruit BME680 Library](https://github.com/adafruit/Adafruit_BME680) | No file. The source says BSD, and the part by Bosch Sensortec BSD-3-Clause |
+| [Adafruit BMP085 Library](https://github.com/adafruit/Adafruit-BMP085-Library) | No file. The source says BSD |
 | [Adafruit BusIO](https://github.com/adafruit/Adafruit_BusIO) | MIT |
 | [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | BSD-2-Clause |
 | [Adafruit ILI9341](https://github.com/adafruit/Adafruit_ILI9341) | No file. The README says MIT, the source says BSD |
 | [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) | LGPL-3.0 |
+| [Adafruit SHT31 Library](https://github.com/adafruit/Adafruit_SHT31) | BSD-3-Clause |
 | [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) | BSD-3-Clause |
 | [Adafruit Unified Sensor](https://github.com/adafruit/Adafruit_Sensor) | Apache-2.0 |
+| [Adafruit_VL53L0X](https://github.com/adafruit/Adafruit_VL53L0X) | No file. The README says MIT, the source BSD, and the part by STMicroelectronics BSD-3-Clause |
 | [ArduinoHttpClient](https://github.com/arduino-libraries/ArduinoHttpClient) | Apache-2.0, in the source |
 | [ArduinoIoTCloud](https://github.com/arduino-libraries/ArduinoIoTCloud), [Arduino_CloudUtils](https://github.com/arduino-libraries/Arduino_CloudUtils), [Arduino_ConnectionHandler](https://github.com/arduino-libraries/Arduino_ConnectionHandler), [Arduino_DebugUtils](https://github.com/arduino-libraries/Arduino_DebugUtils) | MPL-2.0 |
 | [ArduinoJson](https://arduinojson.org) | MIT |
@@ -31,6 +36,7 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 | [Keypad](https://github.com/Chris--A/Keypad) | The license file says GPL-3.0, the source says LGPL-2.1 |
 | [LiquidCrystal](https://github.com/arduino-libraries/LiquidCrystal) | LGPL-2.1 or later, in the README |
 | [LiquidCrystal_PCF8574](https://github.com/mathertel/LiquidCrystal_PCF8574) | BSD-3-Clause |
+| [MAX6675 library](https://github.com/adafruit/MAX6675-library) | BSD-3-Clause |
 | [MFRC522](https://github.com/miguelbalboa/rfid) | Unlicense |
 | [OneWire](https://github.com/PaulStoffregen/OneWire) | MIT, in the source |
 | [RTClib](https://github.com/adafruit/RTClib) | MIT |
@@ -41,7 +47,7 @@ If you share a **compiled** sketch, you also share these libraries (on Windows a
 
 ## Libraries that only the tests use
 
-They are not in the image: [Async TCP](https://github.com/ESP32Async/AsyncTCP) and [ESP Async WebServer](https://github.com/ESP32Async/ESPAsyncWebServer) (LGPL-3.0), [FastLED](https://github.com/FastLED/FastLED) (MIT), [LiquidCrystal I2C](https://github.com/marcoschwartz/LiquidCrystal_I2C) (no license), [TFT_eSPI](https://github.com/Bodmer/TFT_eSPI) (MIT, BSD and FreeBSD for its parts), [WebSockets](https://github.com/Links2004/arduinoWebSockets) (LGPL-2.1), [WiFiManager](https://github.com/tzapu/WiFiManager) (MIT).
+They are not in the image: [Async TCP](https://github.com/ESP32Async/AsyncTCP) and [ESP Async WebServer](https://github.com/ESP32Async/ESPAsyncWebServer) (LGPL-3.0), [FastLED](https://github.com/FastLED/FastLED) (MIT), [LiquidCrystal I2C](https://github.com/marcoschwartz/LiquidCrystal_I2C) (no license), [TFT_eSPI](https://github.com/Bodmer/TFT_eSPI) (MIT, BSD and FreeBSD for its parts), [WebSockets](https://github.com/Links2004/arduinoWebSockets) (LGPL-2.1), [WiFiManager](https://github.com/tzapu/WiFiManager) (MIT), [XPT2046_Touchscreen](https://github.com/PaulStoffregen/XPT2046_Touchscreen) (MIT, in the source).
 
 ## The Docker image
 

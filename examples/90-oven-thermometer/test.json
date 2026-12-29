@@ -1,0 +1,19 @@
+{
+  "libraries": ["MAX6675 library"],
+  "steps": [
+    { "wait": "25.00 C, heater on" },
+    { "pin": 26, "is": "high" },
+    { "set": "probe1.celsius", "to": 182 },
+    { "wait": "182.00 C, heater on", "within": 2500 },
+    { "set": "probe1.celsius", "to": 190 },
+    { "wait": "190.00 C, heater off", "within": 2500 },
+    { "pin": 26, "is": "low" },
+    { "set": "probe1.celsius", "to": 178 },
+    { "wait": "178.00 C, heater off", "within": 2500 },
+    { "set": "probe1.celsius", "to": 100 },
+    { "wait": "100.00 C, heater on", "within": 2500 },
+    { "set": "probe1.loose", "to": true },
+    { "wait": "The probe is off. The heater is off.", "within": 2500 },
+    { "pin": 26, "is": "low" }
+  ]
+}

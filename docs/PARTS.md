@@ -1,6 +1,6 @@
 # The parts
 
-There are 68 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 74 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -50,13 +50,21 @@ The XIAO ESP32S3 Sense has a microphone and a slot for a memory card on the boar
 | DS18B20 | GND, DATA, VCC | Slider | DATA needs a resistor of 4.7 kΩ to VCC, or it warns you. Several sensors can share one pin | Two kinds of thermometers |
 | Thermistor 10 kΩ (NTC) | two ends | Slider | Build a voltage divider with a resistor | Two kinds of thermometers |
 | BME280, BMP280 | VCC, GND, SCL, SDA | Three sliders | I2C, address 0x76 or 0x77. The BMP280 has no humidity | Weather station |
+| BMP180 (GY-68) | VIN, GND, SCL, SDA | Two sliders | I2C, address 0x77, always. It has no humidity. Its library has the name of the older BMP085 | How high am I? |
+| AHT20 | VIN, GND, SCL, SDA | Two sliders | I2C, address 0x38, always | Open the window? |
+| SHT31 | VIN, GND, SCL, SDA, AD, AL | Two sliders | I2C, address 0x44, or 0x45 with AD at 3V3 | Open the window? |
+| BME680 | VCC, GND, SCL, SDA, SDO, CS | Four sliders | I2C, address 0x77, or 0x76 with SDO at GND. It also measures the gas in the air: a high number is fresh air. Leave CS without a wire | Is the air good? |
+| Thermocouple with MAX6675 | GND, VCC, SCK, CS, SO | Slider up to 1000 °C. Click the button to take the probe off | Wait at least 250 ms between two readings. Every reading stops the measurement | Oven thermometer |
 | Gas and smoke sensor MQ-2 | VCC, GND, DO, AO | Slider | Needs 5 V. DO is LOW when there is gas | Gas alarm |
+
+On the newer boards in these two tables (BMP180, AHT20, SHT31, BME680, MAX6675 and VL53L0X), the pins can be in another order, or have a name such as VCC or 3V3 for VIN. Read what is printed on yours.
 
 ### Movement and distance
 
 | Part | Pins | With the mouse | Good to know | Example |
 |---|---|---|---|---|
 | Distance sensor HC-SR04 | VCC, TRIG, ECHO, GND | Slider | The 5 V type gives 5 V at ECHO: too much for the ESP32, and it warns you. The type HC-SR04P works with 3.3 V | Parking sensor |
+| Laser distance sensor VL53L0X | VIN, GND, SCL, SDA, GPIO1, XSHUT | Slider | I2C, address 0x29. It sees 1.2 m far, or 2 m in the mode for long distances. For two of them, [see below](#two-laser-sensors) | Laser ruler, Count people at a door |
 | Motion sensor (PIR) | VCC, OUT, GND | Click **Move** | Needs 5 V | Motion alarm |
 | Obstacle sensor (infrared, FC-51) | OUT, GND, VCC | Slider: how near something is | OUT is **LOW when something is near**. How far it sees is a setting. On the real board it is the small screw | Line robot |
 | Line sensor (TCRT5000) | G, V+, S | Click it: the black line moves | S is **HIGH on a black line**, and LOW on a white floor | Line robot |
@@ -126,6 +134,12 @@ Start the sketch, then press on the picture with the mouse and move it: this is 
 - **Its position:** `setRotation()` turns the picture. So the display must lie on the table in the same way. If not, the page tells you which position to choose.
 - **Its numbers:** the glass does not know the points of the picture. It measures numbers from about 200 to 3800, and every glass has others. So you must find the numbers of your own display. The example shows how.
 - **With the library TFT_eSPI:** add `#define TFT_MISO 19` and `#define TOUCH_CS 22` to the file [`tft_setup.h`](USE.md#libraries). `tft.calibrateTouch()` finds the numbers, `tft.setTouch()` uses them, and `tft.getTouch()` tells you where the finger is.
+
+### Two laser sensors
+
+Every VL53L0X begins with the address 0x29, and two parts with the same address cannot work together. XSHUT helps: at LOW, the sensor sleeps and does not answer. So hold both XSHUT pins at LOW, wake the first sensor, and give it a new address with `begin(0x30)`. Then do the same with the second one and 0x31. The sensor forgets its new address when it sleeps or has no power, so do this at every start. The example **Count people at a door** shows it.
+
+GPIO1 is LOW while a new measurement waits. With `setGpioConfig()` and `setInterruptThresholds()`, it can also wait until something is nearer or farther than your limit.
 
 ### Sound with I2S
 

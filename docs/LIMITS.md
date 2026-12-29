@@ -13,7 +13,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
-| Parts | 68 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
+| Parts | 74 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
@@ -27,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 84 examples for these things.
+There are 90 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 84 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 90 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -51,7 +51,7 @@ These libraries were tested, in these versions. The examples use them: [`example
 | For | Libraries |
 |---|---|
 | Displays and lights | Adafruit GFX, SSD1306, ILI9341, NeoPixel · LiquidCrystal · LiquidCrystal_PCF8574 · LiquidCrystal I2C · TM1637 |
-| Sensors | DHT sensor library · Adafruit BME280 · DallasTemperature, OneWire · HX711 Arduino Library · RTClib · TinyGPSPlus |
+| Sensors | DHT sensor library · Adafruit BME280 · Adafruit BME680 · Adafruit BMP085 (for the BMP180) · Adafruit AHTX0 · Adafruit SHT31 · Adafruit_VL53L0X · MAX6675 library · DallasTemperature, OneWire · HX711 Arduino Library · RTClib · TinyGPSPlus |
 | Input | Keypad · MFRC522 |
 | Motors | ESP32Servo |
 | Internet | ArduinoJson · ArduinoHttpClient · ArduinoMqttClient · PubSubClient · ArduinoIoTCloud with its helpers |
@@ -62,7 +62,7 @@ The examples do not use these libraries, but they were tested too, with the newe
 
 | How | Libraries |
 |---|---|
-| With an automatic test, in these versions: [`test/libraries.txt`](../test/libraries.txt) | FastLED · TFT_eSPI · ESP Async WebServer · WebSockets · WiFiManager · LiquidCrystal I2C |
+| With an automatic test, in these versions: [`test/libraries.txt`](../test/libraries.txt) | FastLED · TFT_eSPI · ESP Async WebServer · WebSockets · WiFiManager · LiquidCrystal I2C · XPT2046_Touchscreen |
 | Tried once, together with the right part on the page | Displays: U8g2 · ESP8266 and ESP32 OLED driver for SSD1306 displays · Adafruit ST7735 and ST7789 · LedControl · MD_Parola with MD_MAX72XX<br>Sensors: MPU6050 · Adafruit MPU6050 · MPU6050_light · BH1750 · NewPing · DHT sensor library for ESPx<br>Input: IRremote and IRremoteESP8266 (receiving) · ESP32Encoder · RotaryEncoder · Ai Esp32 Rotary Encoder · OneButton · Bounce2 · ezButton<br>Motors: AccelStepper · Stepper<br>Other: NTPClient · TaskScheduler · Time |
 | Only compiled, without an error | Blynk · ThingSpeak · UniversalTelegramBot · FirebaseClient (only on Linux and in Docker) · MQTT · ArduinoWebsockets · Adafruit SH110X · Adafruit BMP280 · Adafruit ADS1X15 · Adafruit PWM Servo Driver · DFRobotDFPlayerMini |
 
@@ -133,6 +133,10 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Speaker at an amplifier (I2S) | It comes out of your computer, about 0.2 seconds later | A small speaker has nearly no low tones, and it sounds worse |
 | Microphones | They hear one tone with the slider, a clap, and a little noise of their own. They do not hear your voice. How big the numbers are comes from the data sheets of the parts | They hear the whole room, with many tones at the same time |
 | The functions for sound | Real firmware with Espressif's drivers ran on the emulated chips, and answered the same: errors, times, sizes, ports, clocks. What goes to the left and to the right side follows Espressif's documents: the [guide for I2S](https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32/api-reference/peripherals/i2s.html), and the technical reference manuals of the ESP32 (chapter 22) and of the ESP32-C3 (chapter 29) | Nobody has measured it here with a real board |
+| Sensors for the air (BMP180, AHT20, SHT31, BME680) | They give the values of the sliders at once, always the same, without noise. The pin AL of the SHT31 does nothing. Nobody has compared these parts with real ones | They need minutes in a new place, their own warmth changes the temperature a little, and every measurement jumps |
+| Gas sensor of the BME680 | One slider from 5 to 500 kΩ. The start value of 120 kΩ and the range are from reports of users, not from the data sheet. It does not matter how hot the heater is, and the humidity changes nothing. Only I2C works, not SPI. The library BSEC by Bosch, which calculates an air quality number, was not tested | Every sensor has other numbers. A new one needs a day or two, and after every start up to half an hour, until the number is quiet. Damp air also changes it. So compare with your own fresh air, as the example does |
+| Laser sensor VL53L0X | It sees 1.26 m far, and 2 m in the mode for long distances, for everything in front of it. These numbers fit to the data sheet, for a white wall in a room. When nothing is there, the number is 8190. It always measures for 33 ms, also when the sketch asks for more exact measurements. When it measures all the time, a new value comes every 50 ms or later | Black things and sunlight make the distance much shorter, and the value jumps by some millimeters. It sees a cone of 25 degrees, not a point |
+| Thermocouple with MAX6675 | The value of the slider at once | The probe needs a moment until it is as hot as the thing. The chip alone can be wrong by 2 degrees, and the probe adds its own error |
 | Vibration sensor | It always sends the same pulses, 1 to 11 milliseconds long. Nobody measured them at a real one | Every knock looks different |
 | Buttons, switches, the tilt switch and the door sensor | They open and close cleanly | They jump between open and closed for some milliseconds (they "bounce") |
 | Clock DS1307 | The pin SQ gives only the slow wave, one in a second. The fast ones (4, 8 and 32 kHz) stay HIGH, and a hint tells you. `Wire.setClock(400000)` works. The memory chip that many small boards also have is not there. When you load the page again, the clock is new | SQ gives all four waves. The data sheet allows only 100 kHz for I2C. A new clock should stand still, but the shop may have set it already. SDA and SCL are at 5 V through the resistors of its board: use a level converter |

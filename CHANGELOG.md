@@ -79,6 +79,13 @@
 - Both drivers lose some voltage inside, and warn you when the motor takes too much current.
 - Three new examples: a clock with its own battery, a motor with a chip, and a small robot.
 
+**Six more sensors.** For the air: BMP180, AHT20, SHT31 and BME680, which also smells bad air. For the distance: the laser sensor VL53L0X. For very hot things: a thermocouple with the chip MAX6675.
+
+- They work with the usual libraries, without changes, in both ways to run a sketch.
+- The laser sensor has its two extra pins: XSHUT, so that two of them can work together, and GPIO1, which tells the board that something is near.
+- The touch display was also tested with the library XPT2046_Touchscreen.
+- Six new examples: is the air good, open the window, how high am I, a laser ruler, count people at a door, and an oven thermometer.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

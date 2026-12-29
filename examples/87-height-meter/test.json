@@ -1,0 +1,18 @@
+{
+  "libraries": ["Adafruit BMP085 Library", "Adafruit BusIO"],
+  "steps": [
+    { "wait": "Begin at 1013.0 hPa and 22.0 C" },
+    { "wait": "1013.0 hPa, height 0 m" },
+    { "set": "air1.pressure", "to": 1003 },
+    { "wait": "1003.0 hPa, height 84 m", "within": 3000 },
+    { "press": "button1.pressed", "for": 1200 },
+    { "wait": "This is 0 now.", "within": 3000 },
+    { "wait": "1003.0 hPa, height 0 m", "within": 3000 },
+    { "set": "air1.pressure", "to": 1013 },
+    { "wait": "1013.0 hPa, height -84 m", "within": 3000 },
+    { "cut": "air1.vin" },
+    { "restart": true },
+    { "wait": "No BMP180 found" },
+    { "hint": "The BMP180 air pressure sensor (I2C) has no power" }
+  ]
+}
