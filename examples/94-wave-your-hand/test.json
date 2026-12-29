@@ -1,0 +1,18 @@
+{
+  "libraries": ["Adafruit APDS9960 Library", "Adafruit BusIO", "Adafruit NeoPixel"],
+  "steps": [
+    { "wait": "Light 2 of 4, warm white" },
+    { "press": "eye1.swipe", "to": "up" },
+    { "wait": "Light 3 of 4, warm white", "within": 3000 },
+    { "press": "eye1.swipe", "to": "right" },
+    { "wait": "Light 3 of 4, red", "within": 3000 },
+    { "press": "eye1.swipe", "to": "down" },
+    { "wait": "Light 2 of 4, red", "within": 3000 },
+    { "press": "eye1.swipe", "to": "left" },
+    { "wait": "Light 2 of 4, warm white", "within": 3000 },
+    { "cut": "eye1.vin" },
+    { "restart": true },
+    { "wait": "No APDS-9960 found", "within": 6000 },
+    { "hint": "The Gesture and color sensor APDS-9960 (I2C) has no power" }
+  ]
+}

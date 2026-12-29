@@ -1,0 +1,19 @@
+{
+  "title": "How much power?",
+  "about": "A meter in the plus wire shows how much current a light strip needs for each color.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "strip1", "type": "neopixel", "x": 700, "y": 300 },
+    { "id": "meter1", "type": "ina219", "x": 730, "y": 70 }
+  ],
+  "wires": [
+    { "from": "meter1.vcc", "to": "board.3V3", "color": "red", "via": [[626,106],[626,500]] },
+    { "from": "meter1.gnd", "to": "board.GND.1", "color": "black", "via": [[602,134],[602,44],[312,44],[312,473]] },
+    { "from": "meter1.sda", "to": "board.D21", "color": "blue", "via": [[598,190],[598,230]] },
+    { "from": "meter1.scl", "to": "board.D22", "color": "yellow" },
+    { "from": "meter1.plus", "to": "board.VIN", "color": "red", "via": [[1038,120],[1038,20],[254,20],[254,500]] },
+    { "from": "meter1.minus", "to": "strip1.vcc", "color": "red", "via": [[1106,176],[1106,434],[876,434]] },
+    { "from": "strip1.gnd", "to": "board.GND.1", "color": "black", "via": [[832,560],[302,560],[302,473]] },
+    { "from": "strip1.din", "to": "board.D13", "color": "green", "via": [[920,584],[278,584],[278,446]] }
+  ]
+}

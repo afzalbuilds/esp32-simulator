@@ -86,6 +86,14 @@
 - The touch display was also tested with the library XPT2046_Touchscreen.
 - Six new examples: is the air good, open the window, how high am I, a laser ruler, count people at a door, and an oven thermometer.
 
+**Five more parts with I2C.** The pulse sensor MAX30102, the gesture and color sensor APDS-9960, the current meter INA219, the exact analog converter ADS1115, and the driver PCA9685 for 16 servos.
+
+- They work with the usual libraries, without changes, in both ways to run a sketch.
+- The current meter shows how much current your lights, motors and other parts really take in the circuit.
+- Servos and lights at the PCA9685 behave as at a pin of the board.
+- Five new examples: how much power, measure exactly, feel the heartbeat, wave your hand, and many servos with two pins.
+- Repaired: choosing another board did not work when a light strip in `circuit.json` had no settings.
+
 **Real hardware mode: the same firmware that goes onto a real board runs on an emulated ESP32 chip.**
 
 - The switch **Real hardware** is at the top of the page. The first time, a window shows what is missing and how big it is, and downloads it when you agree. If you have the Arduino IDE with the ESP32 package, only 6 MB are missing. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md).

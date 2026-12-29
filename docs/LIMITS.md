@@ -13,7 +13,7 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
-| Parts | 74 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
+| Parts | 79 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
@@ -27,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 90 examples for these things.
+There are 95 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 90 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 95 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. In [real hardware mode](REAL-HARDWARE.md), Arduino Cloud also sent new sketches to the board over the air. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -51,9 +51,9 @@ These libraries were tested, in these versions. The examples use them: [`example
 | For | Libraries |
 |---|---|
 | Displays and lights | Adafruit GFX, SSD1306, ILI9341, NeoPixel · LiquidCrystal · LiquidCrystal_PCF8574 · LiquidCrystal I2C · TM1637 |
-| Sensors | DHT sensor library · Adafruit BME280 · Adafruit BME680 · Adafruit BMP085 (for the BMP180) · Adafruit AHTX0 · Adafruit SHT31 · Adafruit_VL53L0X · MAX6675 library · DallasTemperature, OneWire · HX711 Arduino Library · RTClib · TinyGPSPlus |
+| Sensors | DHT sensor library · Adafruit BME280 · Adafruit BME680 · Adafruit BMP085 (for the BMP180) · Adafruit AHTX0 · Adafruit SHT31 · Adafruit_VL53L0X · Adafruit APDS9960 · SparkFun MAX3010x · Adafruit INA219 · Adafruit ADS1X15 · MAX6675 library · DallasTemperature, OneWire · HX711 Arduino Library · RTClib · TinyGPSPlus |
 | Input | Keypad · MFRC522 |
-| Motors | ESP32Servo |
+| Motors | ESP32Servo · Adafruit PWM Servo Driver |
 | Internet | ArduinoJson · ArduinoHttpClient · ArduinoMqttClient · PubSubClient · ArduinoIoTCloud with its helpers |
 
 ### Other popular libraries
@@ -64,7 +64,7 @@ The examples do not use these libraries, but they were tested too, with the newe
 |---|---|
 | With an automatic test, in these versions: [`test/libraries.txt`](../test/libraries.txt) | FastLED · TFT_eSPI · ESP Async WebServer · WebSockets · WiFiManager · LiquidCrystal I2C · XPT2046_Touchscreen |
 | Tried once, together with the right part on the page | Displays: U8g2 · ESP8266 and ESP32 OLED driver for SSD1306 displays · Adafruit ST7735 and ST7789 · LedControl · MD_Parola with MD_MAX72XX<br>Sensors: MPU6050 · Adafruit MPU6050 · MPU6050_light · BH1750 · NewPing · DHT sensor library for ESPx<br>Input: IRremote and IRremoteESP8266 (receiving) · ESP32Encoder · RotaryEncoder · Ai Esp32 Rotary Encoder · OneButton · Bounce2 · ezButton<br>Motors: AccelStepper · Stepper<br>Other: NTPClient · TaskScheduler · Time |
-| Only compiled, without an error | Blynk · ThingSpeak · UniversalTelegramBot · FirebaseClient (only on Linux and in Docker) · MQTT · ArduinoWebsockets · Adafruit SH110X · Adafruit BMP280 · Adafruit ADS1X15 · Adafruit PWM Servo Driver · DFRobotDFPlayerMini |
+| Only compiled, without an error | Blynk · ThingSpeak · UniversalTelegramBot · FirebaseClient (only on Linux and in Docker) · MQTT · ArduinoWebsockets · Adafruit SH110X · Adafruit BMP280 · DFRobotDFPlayerMini |
 
 Three of them need a word:
 
@@ -93,6 +93,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 - Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It is only there for the ESP32 DevKit V1. So far, these programs were tried with it only on a Mac with an Apple chip. With Docker it is not possible
 - Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Use updates over the air for that
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
+- Counting the PWM of a servo driver PCA9685 with a pin of the board, or measuring it with `pulseIn()`. Servos and lights at it work, and `analogRead()` gives its average
 - Interrupts from the PWM that the board makes itself. The pulse counter does count these pulses, and `pulseIn()` measures them
 - The check of a server by a fingerprint (`verify()` of `WiFiClientSecure`). It always says no. Use a certificate with `setCACert()`
 - Several `.ino` files that use functions of each other. Here, each file is compiled for itself. Put these functions into a file `.h` or `.cpp`, or use [real hardware mode](REAL-HARDWARE.md)
@@ -137,6 +138,11 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | Sensors for the air (BMP180, AHT20, SHT31, BME680) | They give the values of the sliders at once, always the same, without noise. The pin AL of the SHT31 does nothing. Nobody has compared these parts with real ones | They need minutes in a new place, their own warmth changes the temperature a little, and every measurement jumps |
 | Gas sensor of the BME680 | One slider from 5 to 500 kΩ. The start value of 120 kΩ and the range are from reports of users, not from the data sheet. It does not matter how hot the heater is, and the humidity changes nothing. Only I2C works, not SPI. The library BSEC by Bosch, which calculates an air quality number, was not tested | Every sensor has other numbers. A new one needs a day or two, and after every start up to half an hour, until the number is quiet. Damp air also changes it. So compare with your own fresh air, as the example does |
 | Laser sensor VL53L0X | It sees 1.26 m far, and 2 m in the mode for long distances, for everything in front of it. These numbers fit to the data sheet, for a white wall in a room. When nothing is there, the number is 8190. It always measures for 33 ms, also when the sketch asks for more exact measurements. When it measures all the time, a new value comes every 50 ms or later | Black things and sunlight make the distance much shorter, and the value jumps by some millimeters. It sees a cone of 25 degrees, not a point |
+| Pulse sensor MAX30102 | A perfect finger: every heartbeat looks the same, and it never moves. How strong the light is, we had to guess. The temperature of its chip is always 27.5 °C. It has no green light. We could not read its own data sheet, so it follows the one of the MAX30105, which has the same library | The finger moves, and the numbers jump. Hold still for some seconds. Never use it for your health |
+| Gesture and color sensor APDS-9960 | Every wave of a hand is a clean one. The light around it is always the same, and how near something is, we had to guess | It misses some waves. The best distance is 5 to 20 cm, and the color changes with the lamp in the room |
+| Current meter INA219 and converter ADS1115 | They measure the circuit of the simulator exactly, without noise. The wires have no resistance | The last digits jump, and long wires change the numbers a little |
+| Interrupt pins of the ADS1115, MAX30102 and APDS-9960 | The simulator looks 20 times in a second if something is new. When the ADS1115 measures all the time, ALRT gives at most 20 signs in a second | One sign for every measurement, up to 860 in a second |
+| Driver for 16 servos PCA9685 | Exactly the frequency that the sketch asks for. All outputs begin at the same moment, also when the sketch asks for a later start | Its clock can be some percent wrong, so a servo can stop at another angle. The library has `setOscillatorFrequency()` to correct it |
 | Thermocouple with MAX6675 | The value of the slider at once | The probe needs a moment until it is as hot as the thing. The chip alone can be wrong by 2 degrees, and the probe adds its own error |
 | Vibration sensor | It always sends the same pulses, 1 to 11 milliseconds long. Nobody measured them at a real one | Every knock looks different |
 | Buttons, switches, the tilt switch and the door sensor | They open and close cleanly | They jump between open and closed for some milliseconds (they "bounce") |

@@ -1,0 +1,29 @@
+{
+  "title": "Many servos, two pins",
+  "about": "A driver chip turns many servos, and the board needs only two pins for them.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "driver1", "type": "pca9685", "x": 660, "y": 170 },
+    { "id": "supply1", "type": "supply", "x": 700, "y": 20 },
+    { "id": "servo1", "type": "servo", "x": 1270, "y": 390 },
+    { "id": "servo2", "type": "servo", "x": 1270, "y": 215 },
+    { "id": "servo3", "type": "servo", "x": 1270, "y": 40 }
+  ],
+  "wires": [
+    { "from": "driver1.vcc", "to": "board.3V3", "color": "red", "via": [[598,308],[598,500]] },
+    { "from": "driver1.gnd", "to": "board.GND.2", "color": "black", "via": [[642,204],[642,473]] },
+    { "from": "driver1.sda", "to": "board.D21", "color": "blue", "via": [[598,282],[598,230]] },
+    { "from": "driver1.scl", "to": "board.D22", "color": "yellow", "via": [[614,256],[614,149]] },
+    { "from": "supply1.plus", "to": "driver1.supply", "color": "red", "via": [[745,152],[940,152]] },
+    { "from": "supply1.minus", "to": "driver1.ground", "color": "black", "via": [[785,124],[996,124]] },
+    { "from": "servo1.gnd", "to": "driver1.g0", "color": "black", "via": [[778,438]] },
+    { "from": "servo1.vcc", "to": "driver1.v0", "color": "red", "via": [[786,468],[786,326]] },
+    { "from": "servo1.sig", "to": "driver1.pwm0", "color": "orange", "via": [[770,498],[770,302]] },
+    { "from": "servo2.gnd", "to": "driver1.g1", "color": "black", "via": [[1236,263],[1236,416],[802,416]] },
+    { "from": "servo2.vcc", "to": "driver1.v1", "color": "red", "via": [[1228,293],[1228,408],[810,408],[810,326]] },
+    { "from": "servo2.sig", "to": "driver1.pwm1", "color": "orange", "via": [[1244,323],[1244,424],[794,424],[794,302]] },
+    { "from": "servo3.gnd", "to": "driver1.g2", "color": "black", "via": [[1212,88],[1212,392],[826,392]] },
+    { "from": "servo3.vcc", "to": "driver1.v2", "color": "red", "via": [[1204,118],[1204,384],[834,384],[834,326]] },
+    { "from": "servo3.sig", "to": "driver1.pwm2", "color": "orange", "via": [[1220,148],[1220,400],[818,400],[818,302]] }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "libraries": ["Adafruit SSD1306", "Adafruit GFX Library", "Adafruit BusIO", "SparkFun MAX3010x Pulse and Proximity Sensor Library"],
+  "steps": [
+    { "wait": "No finger" },
+    { "set": "pulse1.finger", "to": true },
+    { "wait": "Pulse 7", "within": 12000 },
+    { "lit": "oled1", "area": [0,8,128,24], "above": 150, "within": 1500 },
+    { "pin": "D26", "is": "high", "within": 2000 },
+    { "pin": "D26", "is": "low", "within": 2000 },
+    { "set": "pulse1.bpm", "to": 120 },
+    { "wait": "Pulse 12", "within": 20000 },
+    { "set": "pulse1.finger", "to": false },
+    { "wait": "No finger", "within": 4000 },
+    { "cut": "pulse1.vin" },
+    { "restart": true },
+    { "wait": "No MAX30102 found", "within": 6000 },
+    { "hint": "The Pulse sensor MAX30102 (I2C) has no power" }
+  ]
+}

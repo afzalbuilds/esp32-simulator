@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code shows the line and the reason. Click it to go to the line.
 
-There are 90 examples in the list at the top. Under the name of an example you can read what to do with it.
+There are 95 examples in the list at the top. Under the name of an example you can read what to do with it.
 
 The list has two groups. **Examples: one topic each** are short: a sensor, a display, a web page. **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
 

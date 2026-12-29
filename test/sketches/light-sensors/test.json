@@ -1,0 +1,14 @@
+{
+  "libraries": ["Adafruit APDS9960 Library", "SparkFun MAX3010x Pulse and Proximity Sensor Library", "Adafruit BusIO"],
+  "steps": [
+    {"wait": "begin 1 1"},
+    {"wait": "color red"},
+    {"wait": "temperature 27.5"},
+    {"wait": "signs yes"},
+    {"wait": "oxygen 97 1", "within": 9000},
+    {"set": "p.oxygen", "to": 88},
+    {"wait": "oxygen 88 1", "within": 15000},
+    {"set": "e.cm", "to": 1},
+    {"wait": "near 255", "within": 9000}
+  ]
+}

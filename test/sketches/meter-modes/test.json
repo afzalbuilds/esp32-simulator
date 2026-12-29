@@ -1,0 +1,21 @@
+{
+  "libraries": ["Adafruit ADS1X15", "Adafruit INA219", "Adafruit BusIO"],
+  "steps": [
+    {"wait": "begin 1 1"},
+    {"wait": "off: 0.0 mA 0 mW"},
+    {"wait": "on: 26.4 mA"},
+    {"wait": "fine: 26.4 mA"},
+    {"wait": "quarter: 6.6 mA"},
+    {"wait": "asleep: 6.6 mA"},
+    {"wait": "one 1.649 two 3."},
+    {"wait": "between -1.65"},
+    {"wait": "too much 32767"},
+    {"wait": "slow yes"},
+    {"wait": "again and again yes 1.6", "within": 3000},
+    {"wait": "quiet"},
+    {"set": "s.value", "to": 90},
+    {"wait": "alarm", "within": 2000},
+    {"set": "s.value", "to": 20},
+    {"wait": "quiet", "within": 2000}
+  ]
+}

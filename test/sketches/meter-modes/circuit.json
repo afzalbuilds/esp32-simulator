@@ -1,0 +1,29 @@
+{
+  "title": "meter-modes",
+  "parts": [
+    {"id": "board", "type": "board", "x": 300, "y": 60},
+    {"id": "i", "type": "ina219", "x": 700, "y": 60, "props": {"address": "0x41"}},
+    {"id": "r", "type": "resistor", "x": 700, "y": 300, "props": {"ohms": "100"}},
+    {"id": "a", "type": "ads1115", "x": 1050, "y": 60},
+    {"id": "s", "type": "potentiometer", "x": 1050, "y": 330}
+  ],
+  "wires": [
+    {"from": "i.vcc", "to": "board.3V3"},
+    {"from": "i.gnd", "to": "board.GND.1"},
+    {"from": "i.sda", "to": "board.D21"},
+    {"from": "i.scl", "to": "board.D22"},
+    {"from": "a.vcc", "to": "board.3V3"},
+    {"from": "a.gnd", "to": "board.GND.1"},
+    {"from": "a.sda", "to": "board.D21"},
+    {"from": "a.scl", "to": "board.D22"},
+    {"from": "i.plus", "to": "board.D26"},
+    {"from": "i.minus", "to": "r.a"},
+    {"from": "r.b", "to": "board.GND.1"},
+    {"from": "a.addr", "to": "board.3V3"},
+    {"from": "a.alrt", "to": "board.D27"},
+    {"from": "s.vcc", "to": "board.3V3"},
+    {"from": "s.gnd", "to": "board.GND.1"},
+    {"from": "s.sig", "to": "a.a0"},
+    {"from": "a.a1", "to": "board.3V3"}
+  ]
+}

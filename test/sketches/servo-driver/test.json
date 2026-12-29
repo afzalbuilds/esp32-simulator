@@ -1,0 +1,16 @@
+{
+  "libraries": ["Adafruit PWM Servo Driver Library", "Adafruit BusIO"],
+  "steps": [
+    {"wait": "40 0 41 0 42 2"},
+    {"wait": "begin 1 1"},
+    {"wait": "steps 121 5"},
+    {"wait": "a quarter yes"},
+    {"wait": "always on yes"},
+    {"wait": "three quarters yes"},
+    {"wait": "asleep yes"},
+    {"wait": "awake yes"},
+    {"wait": "done"},
+    {"part": "l.light", "above": 0.5, "within": 1500},
+    {"part": "s.angle", "is": 90, "within": 2000}
+  ]
+}

@@ -13,14 +13,18 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 
 | Library | License |
 |---|---|
+| [Adafruit ADS1X15](https://github.com/adafruit/Adafruit_ADS1X15) | BSD-3-Clause |
 | [Adafruit AHTX0](https://github.com/adafruit/Adafruit_AHTX0) | BSD-3-Clause |
+| [Adafruit APDS9960 Library](https://github.com/adafruit/Adafruit_APDS9960) | BSD-3-Clause |
 | [Adafruit BME280 Library](https://github.com/adafruit/Adafruit_BME280_Library) | BSD-3-Clause |
 | [Adafruit BME680 Library](https://github.com/adafruit/Adafruit_BME680) | No file. The source says BSD, and the part by Bosch Sensortec BSD-3-Clause |
 | [Adafruit BMP085 Library](https://github.com/adafruit/Adafruit-BMP085-Library) | No file. The source says BSD |
 | [Adafruit BusIO](https://github.com/adafruit/Adafruit_BusIO) | MIT |
 | [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library) | BSD-2-Clause |
 | [Adafruit ILI9341](https://github.com/adafruit/Adafruit_ILI9341) | No file. The README says MIT, the source says BSD |
+| [Adafruit INA219](https://github.com/adafruit/Adafruit_INA219) | BSD-3-Clause |
 | [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) | LGPL-3.0 |
+| [Adafruit PWM Servo Driver Library](https://github.com/adafruit/Adafruit-PWM-Servo-Driver-Library) | BSD-3-Clause |
 | [Adafruit SHT31 Library](https://github.com/adafruit/Adafruit_SHT31) | BSD-3-Clause |
 | [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) | BSD-3-Clause |
 | [Adafruit Unified Sensor](https://github.com/adafruit/Adafruit_Sensor) | Apache-2.0 |
@@ -40,6 +44,7 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 | [MFRC522](https://github.com/miguelbalboa/rfid) | Unlicense |
 | [OneWire](https://github.com/PaulStoffregen/OneWire) | MIT, in the source |
 | [RTClib](https://github.com/adafruit/RTClib) | MIT |
+| [SparkFun MAX3010x Pulse and Proximity Sensor Library](https://github.com/sparkfun/SparkFun_MAX3010x_Sensor_Library) | MIT for the code. The parts by Maxim Integrated have their own short license, similar to MIT |
 | [TM1637](https://github.com/avishorp/TM1637) | LGPL-3.0 |
 | [TinyGPSPlus](https://github.com/mikalhart/TinyGPSPlus) | LGPL-2.1 or later, in the source |
 

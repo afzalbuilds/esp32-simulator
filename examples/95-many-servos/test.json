@@ -1,0 +1,18 @@
+{
+  "libraries": ["Adafruit PWM Servo Driver Library", "Adafruit BusIO"],
+  "steps": [
+    { "wait": "All at 0 degrees" },
+    { "part": "servo1.angle", "is": 0, "within": 1500 },
+    { "part": "servo3.angle", "is": 0, "within": 1500 },
+    { "wait": "All at 90 degrees", "within": 4000 },
+    { "part": "servo2.angle", "is": 90, "within": 1500 },
+    { "wait": "All at 180 degrees", "within": 4000 },
+    { "part": "servo3.angle", "is": 180, "within": 1500 },
+    { "cut": "supply1.plus" },
+    { "part": "servo1.off", "is": true, "within": 1500 },
+    { "cut": "driver1.vcc" },
+    { "restart": true },
+    { "wait": "No PCA9685 found", "within": 6000 },
+    { "hint": "The Driver for 16 servos PCA9685 (I2C) has no power" }
+  ]
+}

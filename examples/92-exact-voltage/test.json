@@ -1,0 +1,14 @@
+{
+  "libraries": ["Adafruit ADS1X15", "Adafruit BusIO"],
+  "steps": [
+    { "wait": "ADS1115: 1.6493 V   ESP32: 1." },
+    { "set": "slider1.value", "to": 2 },
+    { "wait": "ADS1115: 0.066", "within": 2000 },
+    { "set": "slider1.value", "to": 100 },
+    { "wait": "ADS1115: 3.2", "within": 2000 },
+    { "cut": "ads1.vcc" },
+    { "restart": true },
+    { "wait": "No ADS1115 found", "within": 6000 },
+    { "hint": "The Analog converter ADS1115 (I2C) has no power" }
+  ]
+}

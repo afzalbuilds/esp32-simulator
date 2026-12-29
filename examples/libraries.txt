@@ -1,13 +1,17 @@
 # The Arduino libraries that the examples use. This command installs all of them:
 #   node simulator.mjs --install examples
+Adafruit ADS1X15@2.6.2
 Adafruit AHTX0@2.0.6
+Adafruit APDS9960 Library@1.3.1
 Adafruit BME280 Library@2.3.0
 Adafruit BME680 Library@2.0.6
 Adafruit BMP085 Library@1.2.4
 Adafruit BusIO@1.17.4
 Adafruit GFX Library@2.0.1
 Adafruit ILI9341@1.7.1
+Adafruit INA219@1.2.3
 Adafruit NeoPixel@1.16.0
+Adafruit PWM Servo Driver Library@3.0.3
 Adafruit SHT31 Library@2.2.2
 Adafruit SSD1306@2.5.18
 Adafruit Unified Sensor@1.1.15
@@ -30,5 +34,6 @@ MAX6675 library@1.1.2
 MFRC522@1.4.12
 OneWire@2.3.8
 RTClib@2.1.4
+SparkFun MAX3010x Pulse and Proximity Sensor Library@1.1.2
 TinyGPSPlus@1.0.3
 TM1637@1.2.0

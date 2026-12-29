@@ -1,0 +1,20 @@
+{
+  "title": "light-sensors",
+  "parts": [
+    {"id": "board", "type": "board", "x": 300, "y": 60},
+    {"id": "p", "type": "max30102", "x": 700, "y": 60, "input": {"finger": true}},
+    {"id": "e", "type": "apds9960", "x": 700, "y": 330, "input": {"red": 255, "green": 40, "blue": 40}}
+  ],
+  "wires": [
+    {"from": "p.vin", "to": "board.3V3"},
+    {"from": "p.gnd", "to": "board.GND.1"},
+    {"from": "p.sda", "to": "board.D21"},
+    {"from": "p.scl", "to": "board.D22"},
+    {"from": "e.vin", "to": "board.3V3"},
+    {"from": "e.gnd", "to": "board.GND.1"},
+    {"from": "e.sda", "to": "board.D21"},
+    {"from": "e.scl", "to": "board.D22"},
+    {"from": "p.int", "to": "board.D25"},
+    {"from": "e.int", "to": "board.D26"}
+  ]
+}

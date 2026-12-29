@@ -1,6 +1,6 @@
 # The parts
 
-There are 74 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 79 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -57,7 +57,7 @@ The XIAO ESP32S3 Sense has a microphone and a slot for a memory card on the boar
 | Thermocouple with MAX6675 | GND, VCC, SCK, CS, SO | Slider up to 1000 °C. Click the button to take the probe off | Wait at least 250 ms between two readings. Every reading stops the measurement | Oven thermometer |
 | Gas and smoke sensor MQ-2 | VCC, GND, DO, AO | Slider | Needs 5 V. DO is LOW when there is gas | Gas alarm |
 
-On the newer boards in these two tables (BMP180, AHT20, SHT31, BME680, MAX6675 and VL53L0X), the pins can be in another order, or have a name such as VCC or 3V3 for VIN. Read what is printed on yours.
+On the newer boards in these tables (BMP180, AHT20, SHT31, BME680, MAX6675, VL53L0X, INA219, ADS1115, MAX30102 and APDS-9960), the pins can be in another order, or have a name such as VCC or 3V3 for VIN. Read what is printed on yours.
 
 ### Movement and distance
 
@@ -72,6 +72,7 @@ On the newer boards in these two tables (BMP180, AHT20, SHT31, BME680, MAX6675 a
 | Magnet sensor (hall, 49E) | −, +, S | Slider: the magnet | S is analog. Without a magnet it has half of the supply. A south pole makes it higher, a north pole lower | Magnet |
 | Tilt switch (SW-520D) | two legs | Slider: the angle | Use `INPUT_PULLUP`: upright is LOW, on its side is HIGH | Do not touch |
 | Vibration sensor (SW-420) | DO, GND, VCC | Hold **Shake** | DO is LOW at rest, and gives very short HIGH pulses. Count them with an interrupt | Do not touch |
+| Gesture and color sensor APDS-9960 | VIN, GND, SCL, SDA, INT | Click an arrow: a hand moves over it. Sliders: how near something is, and its color | I2C, address 0x39, always. Only 3.3 V. INT needs `INPUT_PULLUP` or the resistor on its board | Wave your hand |
 | MPU-6050 motion sensor | VCC, GND, SCL, SDA | Two sliders tip it | I2C, address 0x68 or 0x69 | Which way is up? |
 
 ### Light, water and more
@@ -87,6 +88,9 @@ On the newer boards in these two tables (BMP180, AHT20, SHT31, BME680, MAX6675 a
 | Water level sensor | S, +, − | Slider: the water | S rises with the water, but not in a straight line. With 3.3 V it ends at about 1.5 V | Rain and water tank |
 | Scale: load cell with HX711 | GND, DT, SCK, VCC | Slider | | Kitchen scale |
 | Microphone INMP441 | SCK, WS, L/R, SD, VDD, GND | Two sliders: how loud, and which tone. Click **Clap** | I2S, only 3.3 V. Connect L/R with GND or with 3V3. [More below](#sound-with-i2s) | Clap switch: microphone |
+| Pulse sensor MAX30102 | VIN, GND, SCL, SDA, INT | Click **Put a finger on it**. Two sliders: pulse and oxygen | I2C, address 0x57, always. The SparkFun library for the MAX30105 works with it, but there is no green light. The first value of the library is old: throw it away. **It is not a medical device** | Feel the heartbeat |
+| Current meter INA219 | VCC, GND, SCL, SDA, VIN+, VIN− | | I2C, address 0x40, 0x41, 0x44 or 0x45. It goes **into** the plus wire: from the supply to VIN+, from VIN− to the part. Up to 3.2 A | How much power? |
+| Analog converter ADS1115 | VDD, GND, SCL, SDA, ADDR, ALRT, A0 to A3 | | I2C, 16 bits. The address is 0x48, or 0x49 with ADDR at VDD, 0x4A at SDA, 0x4B at SCL. No input may get more than VDD | Measure exactly |
 | DS3231 clock | VCC, GND, SCL, SDA | | I2C. It keeps the time when the board is off | Digital clock |
 | DS1307 clock | SQ, SCL, SDA, VCC, GND | | I2C, **needs 5 V** at VCC, for example from VIN. With 3.3 V it does not answer. A new one stands still until your sketch sets the time. 56 bytes of memory that the battery keeps. SQ gives one wave in a second, and needs `INPUT_PULLUP` | Clock with its own battery |
 
@@ -106,6 +110,7 @@ Many companies make the small sensor boards of the kits, and they are not all th
 | Relay module 5 V | VCC, GND, IN, NO, COM, NC | Needs 5 V. It switches with HIGH or with LOW: a setting | Relay and fan |
 | Fan 5 V, water pump 5 V | +, − | Too weak from a GPIO pin. Use a relay or a transistor, and a power supply | Watering a plant |
 | Servo motor | GND, 5V, PWM | Needs 5 V | Door lock with a code |
+| Driver for 16 servos PCA9685 | GND, OE, SCL, SDA, VCC, V+, and PWM, V+, GND for each servo | I2C, address 0x40, or another one as a setting. VCC gets 3.3 V, and V+ gets 5 to 6 V from a power supply for the servos. It can also dim lights: each output has a resistor of 220 Ω. Its library is Adafruit PWM Servo Driver | Many servos, two pins |
 | DC motor | A, B | For 3, 5, 6 or 12 V. With minus and plus swapped it turns the other way | Robot car |
 | Motor driver L298N | ENA, IN1 to IN4, ENB, OUT1 to OUT4, 12V, GND, 5V | Loses about 1.5 V, as the real one | Robot car |
 | Motor driver chip L293D | EN1, IN1, O1, GND, GND, O2, IN2, VS (legs 1 to 8), EN2, IN3, O3, GND, GND, O4, IN4, VCC (legs 9 to 16) | VCC needs 5 V for the chip, VS 4.5 to 36 V for the motors. O1 to O4 are the outputs. It loses about 2.6 V, so take 6 V or more for a 5 V motor. 0.6 A for each output | Motor with a chip |

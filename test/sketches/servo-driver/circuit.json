@@ -1,0 +1,27 @@
+{
+  "title": "servo-driver",
+  "parts": [
+    {"id": "board", "type": "board", "x": 300, "y": 60},
+    {"id": "a", "type": "pca9685", "x": 700, "y": 60},
+    {"id": "b", "type": "pca9685", "x": 700, "y": 560, "props": {"address": "0x41"}},
+    {"id": "s", "type": "servo", "x": 1300, "y": 60},
+    {"id": "l", "type": "led", "x": 1300, "y": 560}
+  ],
+  "wires": [
+    {"from": "a.vcc", "to": "board.3V3"},
+    {"from": "a.gnd", "to": "board.GND.1"},
+    {"from": "a.sda", "to": "board.D21"},
+    {"from": "a.scl", "to": "board.D22"},
+    {"from": "b.vcc", "to": "board.3V3"},
+    {"from": "b.gnd", "to": "board.GND.1"},
+    {"from": "b.sda", "to": "board.D21"},
+    {"from": "b.scl", "to": "board.D22"},
+    {"from": "a.vplus", "to": "board.VIN"},
+    {"from": "s.gnd", "to": "a.g15"},
+    {"from": "s.vcc", "to": "a.v15"},
+    {"from": "s.sig", "to": "a.pwm15"},
+    {"from": "l.anode", "to": "b.pwm1"},
+    {"from": "l.cathode", "to": "b.g1"},
+    {"from": "board.D34", "to": "b.pwm0"}
+  ]
+}
