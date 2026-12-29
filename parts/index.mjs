@@ -24,6 +24,7 @@ import { amplifier, photocell } from './on-board.mjs';
 import pir from './pir.mjs';
 import potentiometer from './potentiometer.mjs';
 import relay from './relay.mjs';
+import { lora } from './lora.mjs';
 import resistor from './resistor.mjs';
 import rgb from './rgb-led.mjs';
 import { ds18b20, gas, hcsr04, hx711, ldr, lightSensor, ntc } from './sensors.mjs';
@@ -45,7 +46,7 @@ export const parts = Object.fromEntries([board,
   servo, pca9685, dcMotor, l298n, l293d, l9110s, stepper, stepDriver,
   oled, lcd, lcdWires, tft, tftTouch, sevenSegment, tm1637, max7219,
   hc595, hc165,
-  sdCard, rfid, gps, infrared, terminal,
+  sdCard, rfid, gps, infrared, lora, terminal,
   display, photocell, amplifier, pdmMicrophone].map(p => [p.type, p]));   // the last ones belong to a board: they have no group, and no circuit.json can name them
 /** The types for a circuit.json. */
 export const types = Object.keys(parts).filter(t => t === 'board' || parts[t].group);

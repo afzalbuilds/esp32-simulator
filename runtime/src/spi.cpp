@@ -84,7 +84,10 @@ int8_t SPIClass::pinSS() { return static_cast<int8_t>(ss_ < 0 ? -1 : numberOf(ss
 void SPIClass::setHwCs(bool use) { hardware_ = use; if (use && ss_ >= 0) { pinMode(static_cast<uint8_t>(ss_), OUTPUT); digitalWrite(static_cast<uint8_t>(ss_), !invert_); } }
 void SPIClass::setFrequency(uint32_t hertz) { if (hertz) settings_._clock = min<uint32_t>(hertz, 80000000); }
 void SPIClass::setClockDivider(uint32_t divider) { if (divider) setFrequency(80000000 / divider); }
-void SPIClass::beginTransaction(SPISettings settings) { locks[bus_ & 3].lock(); settings_ = settings; setFrequency(settings._clock); }
+void SPIClass::beginTransaction(SPISettings settings) {
+  if (inInterrupt()) hint("The sketch uses SPI inside an interrupt. When loop() uses the same bus at that moment, the real board hangs and restarts. Only set a variable in the interrupt, and do the work in loop(). With the LoRa library, use LoRa.parsePacket() in loop(), not LoRa.onReceive() or LoRa.onTxDone().");
+  locks[bus_ & 3].lock(); settings_ = settings; setFrequency(settings._clock);
+}
 void SPIClass::endTransaction() { waitUntil(busy_); locks[bus_ & 3].unlock(); }
 
 static uint8_t mirror(uint8_t b) { uint8_t r = 0; for (int i = 0; i < 8; i++) if (b >> i & 1) r |= static_cast<uint8_t>(128 >> i); return r; }

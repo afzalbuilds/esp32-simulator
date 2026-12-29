@@ -14,6 +14,7 @@
 //   sound: { way, pins, ... }         an amplifier or a microphone with I2S, see sound.mjs
 //   tick(p, api)                      about 20 times a second
 //   onInput(p, key, api)              the user changed p.input[key]
+//   hears(p, message, api)            a message through the air, from a radio of another board, or from another radio of this board. api.air(message) sends one
 //   joins: ['r1', 'c1']               it can connect one pin of the board with another, like a keypad, or a button in a home-made one. The sketch writes to one and reads the other at once,
 //                                     so every change counts, also when there are many
 // The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), exact (true: it is the time of a chip, false: of a busy computer), hint(text), changed(), uart(bytes),
@@ -48,7 +49,7 @@ export class Logic {
       for (const pin of new Set([...(kind.listens || []), ...buses.keys()])) if (c.pins[pin]) (net[pin] = at(p, pin)).ears.push({ c, pin, ...buses.get(pin) });
       for (const pin of Object.keys(c.pins)) net[pin] ||= circuit.node.has(`${p.id}.${pin}`) ? at(p, pin) : null;
       c.api = p.api = {
-        level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), show: () => board.show(),
+        level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), show: () => board.show(), air: message => { this.air(message, c); board.air?.(message); },
         uart: bytes => this.fromUart(c, bytes), pulses: (rows, first = 0) => { const all = Object.entries(rows).flatMap(([pin, times]) => (net[pin]?.gpios || []).map(n => [n, ...times].join(' '))); if (all.length) board.send(`${first ? 'i' : 'I'} ${all.join(';')}`); }
       };
       Object.defineProperties(c.api, { time: { get: () => this.time }, exact: { get: () => !!board.exact?.() } });
@@ -231,6 +232,8 @@ export class Logic {
     return all.length > 0;
   }
   tick() { for (const c of this.chips) c.kind.tick?.(c.p, c.api); }
+  /** A message through the air. from: the chip that sends, when it is one of ours */
+  air(message, from) { for (const c of this.chips) if (c !== from) c.kind.hears?.(c.p, message, c.api); }
 }
 /** Finds resistors that are part of a signal line, for example 330 Ω before a NeoPixel. Returns a map: node → node before the resistor. */
 function resistorsInLines(circuit, carries) {
