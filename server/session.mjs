@@ -62,6 +62,7 @@ export class Session extends EventEmitter {
     this.circuit = new Circuit(); this.pending = this.dirty = false; this.log = '';
     this.told = new Map(); this.uarts = new Map(); this.doors = new Map(); this.network = null; this.exact = new Set(); this.sent = {}; this.sentDevices = new Map();
     this.number = 1; while ([...boards].some(b => b.number === this.number)) this.number++;   // each board has its own MAC address
+    this.room = '';   // boards hear each other over ESP-NOW, LoRa and CAN only in the same room. Every test has a room of its own
     boards.add(this);
     const session = this;
     this.computer = new Computer({ send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, changed: () => this.show() });
@@ -86,7 +87,7 @@ export class Session extends EventEmitter {
     this.changed();
   }
   connectLogic() {
-    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), solve: () => { if (this.dirty) this.solve(); }, show: () => this.show(), ports: () => this.uarts.values(), exact: () => this.real, air: message => { for (const other of boards) if (other !== this && other.child) other.logic.air(message); }, can: (p, frame) => { if (this.child) can.from(this, p, frame); },
+    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), solve: () => { if (this.dirty) this.solve(); }, show: () => this.show(), ports: () => this.uarts.values(), exact: () => this.real, air: message => { for (const other of boards) if (other !== this && other.child && other.room === this.room) other.logic.air(message); }, can: (p, frame) => { if (this.child) can.from(this, p, frame); },
       level: (n, level) => { if (this.sent[n]?.level !== level) { this.toSketch(`D ${n} ${level}`); this.sent[n] = { ...this.sent[n], level }; } } });
     this.unwired = new Set([...this.circuit.gpioAt].filter(([k]) => !this.logic.wired(k)).flatMap(([, list]) => list).filter(n => !this.circuit.model.own.has(n)));
     if (this.child) this.tellExact();
@@ -389,7 +390,7 @@ export class Session extends EventEmitter {
     else if (kind === 'O') this.openDoor(n);
     else if (kind === 'o') this.closeDoor(n);
     else if (kind === 'A') { this.network = a === undefined ? null : { ssid: Buffer.from(a.slice(1), 'hex').toString(), password: Buffer.from((b || 'p').slice(1), 'hex').toString() }; if (!this.network) this.phone.leaveNetwork(); this.show(); }
-    else if (kind === 'n') { for (const other of boards) if (other !== this && other.child) other.toSketch(line); }   // ESP-NOW
+    else if (kind === 'n') { for (const other of boards) if (other !== this && other.child && other.room === this.room) other.toSketch(line); }   // ESP-NOW
     else if (kind === 'z') { if (n) { this.closeDoors(); this.network = null; this.setStatus('sleeping', { seconds: b === '-' ? null : +b }); } else this.setStatus('running', { reason: 'deepsleep' }); }   // the emulated chip sleeps and wakes up by itself
     else if (kind === 'v') {   // the answer to a short dip of the voltage. 1: the chip starts again, and all parts lose what they know, too
       if (n) { board.reset(true); this.connectLogic(); this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.tellExact(true); this.solve(true); }

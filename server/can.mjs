@@ -46,7 +46,7 @@ function layout(session) {
   if (session.canBus?.logic === logic) return session.canBus;
   const line = (p, pin) => logic.line(circuit.node.get(`${p.id}.${pin}`)), all = circuit.parts.filter(p => parts[p.type].can).map(p => { const { can } = parts[p.type], h = line(p, can.pins.h), l = line(p, can.pins.l), there = k => k !== undefined && logic.wired(k); return { p, can, h, l, whole: there(h) && there(l) && h !== l, some: there(h) || there(l) }; });
   const far = new Set(all.filter(a => a.can.way === 'cable' && a.whole).map(a => `${a.h}/${a.l}`));
-  for (const a of all) { const own = `${a.h}/${a.l}`; a.bus = !a.whole ? null : far.has(own) ? 'cable' : `${session.number}: ${own}`; if (a.can.way === 'module') Object.assign(a, { tx: line(a.p, a.can.pins.tx), rx: line(a.p, a.can.pins.rx) }); }
+  for (const a of all) { const own = `${a.h}/${a.l}`; a.bus = !a.whole ? null : far.has(own) ? `cable ${session.room || ''}` : `${session.number}: ${own}`; if (a.can.way === 'module') Object.assign(a, { tx: line(a.p, a.can.pins.tx), rx: line(a.p, a.can.pins.rx) }); }
   return session.canBus = { logic, all };
 }
 const gpio = (session, n) => n < 0 ? NaN : session.logic.line(session.circuit.nodeOf(n));

@@ -284,6 +284,7 @@ export async function runTest({ id, name = id, Kind = Board, project, source, te
     const n = i ? `-${i + 1}` : '', o = others[i - 1];
     return new Kind(`${id}${n}`, { ...project, ...o?.project, circuit: o ? o.project.circuit : circuitFor(i), name: `${name}${n}` }, o?.dir || source);
   });
+  for (const b of boards) b.s.room = `test ${id}`;   // other tests at the same time must not hear them
   const hints = () => { const all = boards.flatMap(b => b.s.hints); return all.length ? ` Hints: ${all.join(' | ')}` : ''; };
   let servers = [], began = Date.now();
   try {

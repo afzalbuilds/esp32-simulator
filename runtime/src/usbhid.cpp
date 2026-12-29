@@ -26,24 +26,24 @@ static std::mutex mutex;
 static bool connected = false; static uint64_t since = 0;   // since when the board is connected
 
 // ---------- the functions of the sketch for events, in a task of their own ----------
-struct Listener { esp_event_base_t base; int32_t id; esp_event_handler_t f; void *who; };
-struct Event { esp_event_base_t base; int32_t id; uint8_t data; };
-static std::vector<Listener> listeners;
+struct UsbListener { esp_event_base_t base; int32_t id; esp_event_handler_t f; void *who; };
+struct UsbEvent { esp_event_base_t base; int32_t id; uint8_t data; };
+static std::vector<UsbListener> listeners;
 static QueueHandle_t events = nullptr;
 static void eventTask(void *) {
-  for (Event e;;) {
+  for (UsbEvent e;;) {
     if (xQueueReceive(events, &e, portMAX_DELAY) != pdTRUE) continue;
-    std::vector<Listener> now;
+    std::vector<UsbListener> now;
     { ALONE; now = listeners; }
     for (auto &l : now) if (l.base == e.base && (l.id < 0 || l.id == e.id)) l.f(l.who, e.base, e.id, &e.data);
   }
 }
 static void listen(esp_event_base_t base, int32_t id, esp_event_handler_t f, void *who) {
   if (!f) return;
-  if (!events) { events = xQueueCreate(16, sizeof(Event)); xTaskCreate(eventTask, "arduino_usb_events", 4096, nullptr, 24, nullptr); }
+  if (!events) { events = xQueueCreate(16, sizeof(UsbEvent)); xTaskCreate(eventTask, "arduino_usb_events", 4096, nullptr, 24, nullptr); }
   ALONE; listeners.push_back({base, id, f, who});
 }
-static void tell(esp_event_base_t base, int32_t id, uint8_t data = 0) { Event e = {base, id, data}; if (events) xQueueSend(events, &e, 0); }
+static void tell(esp_event_base_t base, int32_t id, uint8_t data = 0) { UsbEvent e = {base, id, data}; if (events) xQueueSend(events, &e, 0); }
 void sim::keyboardLights(int leds) { tell(ARDUINO_USB_HID_KEYBOARD_EVENTS, ARDUINO_USB_HID_KEYBOARD_LED_EVENT, static_cast<uint8_t>(leds)); }
 
 // ---------- the device ----------
