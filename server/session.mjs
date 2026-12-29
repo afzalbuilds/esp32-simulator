@@ -62,7 +62,7 @@ export class Session extends EventEmitter {
     this.circuit = new Circuit(); this.pending = this.dirty = false; this.log = '';
     this.told = new Map(); this.uarts = new Map(); this.doors = new Map(); this.network = null; this.exact = new Set(); this.sent = {}; this.sentDevices = new Map();
     this.number = 1; while ([...boards].some(b => b.number === this.number)) this.number++;   // each board has its own MAC address
-    this.room = '';   // boards hear each other over ESP-NOW, LoRa and CAN only in the same room. Every test has a room of its own
+    this.room = '';   // boards hear each other over Wi-Fi, ESP-NOW, LoRa and CAN only in the same room. Every test has a room of its own
     boards.add(this);
     const session = this;
     this.computer = new Computer({ send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, changed: () => this.show() });

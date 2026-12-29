@@ -57,7 +57,8 @@ export function writeDns({ id = 0, answer = false, questions = [], records = [],
 const homes = new Map();
 const same = (a, b) => a.toLowerCase() === b.toLowerCase(), bare = name => name.replace(/\.$/, '').replace(/\.local$/i, '');
 const homeOf = board => { let h = homes.get(board); if (!h) homes.set(board, h = { ip: '', host: '', services: [], records: new Map() }); return h; };
-const others = board => [...homes].filter(([b, h]) => b !== board && h.ip);
+const near = (a, b) => (a.room || '') === (b.room || '');   // every test has a network of its own, see room in session.mjs
+const others = board => [...homes].filter(([b, h]) => b !== board && h.ip && near(b, board));
 /** The board starts again, or stops. */
 export function forget(board) { if (homes.delete(board)) moved(); }
 /** The router gave an address to the board, or the board is not in this network any more. */
@@ -87,7 +88,7 @@ function settle(board) {
     if (!same(o.host, h.host)) continue;
     const [[loser, l], winner] = place(o.ip) < place(h.ip) ? [[other, o], h] : [[board, h], o];
     if (!real(l)) {
-      const taken = new Set([...homes.values()].filter(x => x !== l && x.ip).map(x => x.host.toLowerCase()));
+      const taken = new Set(others(loser).map(([, x]) => x.host.toLowerCase()));
       while (taken.has(l.host.toLowerCase())) { const [, start, n] = /^(.*?)(?:-(\d+))?$/.exec(l.host); l.host = `${start}-${+(n || 1) + 1}`; }
       loser.renamed?.(l.host);
     } else if (!real(winner)) for (const ms of [0, 250, 500, 750]) setTimeout(() => { if (homes.get(loser) === l && same(l.host, winner.host)) loser.hears?.(writeDns({ answer: true, alone: true, records: [{ name: `${winner.host}.local`, type: A, data: winner.ip }] })); }, ms).unref();

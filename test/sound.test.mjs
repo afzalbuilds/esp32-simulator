@@ -195,7 +195,7 @@ test('sound out and sound in at the same time: the port, the pair, and the clock
   }
 });
 
-test('ESP_I2S.h: 24 bits, a recording that is too long, and a pin that is taken away', { skip: real }, async () => {
+if (!real) test('ESP_I2S.h: 24 bits, a recording that is too long, and a pin that is taken away', async () => {
   const b = board('t-sound-library');
   b.s.setCircuit(circuit());
   const r = await b.s.run({ 'sketch.ino': `#include <ESP_I2S.h>
@@ -227,7 +227,7 @@ void loop() { delay(10); }
   assert.ok(says(b, 'I2S does not start with 24 bits')); assert.ok(says(b, 'recordWAV(60) needs 3750 KB of memory in one piece'), b.s.hints.join(' | ')); assert.ok(says(b, 'GPIO 26'));
 });
 
-test('the older driver and the newer one do not go together, and nothing works before the install', { skip: real }, async () => {   // as real firmware, it crashes
+if (!real) test('the older driver and the newer one do not go together, and nothing works before the install', async () => {   // as real firmware, it crashes
   const b = board('t-sound-older');
   b.s.setCircuit(circuit());
   const r = await b.s.run({ 'sketch.ino': `#include "driver/i2s.h"

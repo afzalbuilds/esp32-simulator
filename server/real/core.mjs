@@ -112,7 +112,7 @@ function heard(line) {
 function insert(list) {
   cards.clear();
   for (const [cs, sck, mosi, miso, id, gb] of list) { if (!models.has(id)) models.set(id, new Card(`${job.files}/sd-${id}`, +gb, hint)); cards.set(+cs, { sck: +sck, mosi: +mosi, miso: +miso, model: models.get(id) }); }
-  for (const [id, model] of models) if (!list.some(c => c[2] === id)) { model.on = false; if (model.save(now)) models.delete(id); }
+  for (const [id, model] of models) if (!list.some(([, , , , other]) => other === id)) { model.on = false; if (model.save(now)) models.delete(id); }
 }
 /** Pulses that a part makes, for example an infrared receiver: for every pin a delay, then the times LOW, HIGH, LOW ... in microseconds. first = 1: HIGH, LOW, HIGH ...
  *  All pins of a line start together. They wait until the pulses before are over, with a pause of 12 ms. */

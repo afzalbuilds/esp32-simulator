@@ -92,7 +92,7 @@ async function check(name) {
   let steps = 0;
   try {
     for (const one of cases) {
-      const r = await runTest({ id: `test-${name}`, project, source: dirOf(name), test: one, more: { ...moreSteps, ...(test.cloud ? cloudSteps(cloud) : {}) }, made, after, fresh: cases.length > 1, keep: one !== cases.at(-1) });
+      const r = await runTest({ id: `test-${name}`, project, source: dirOf(name), test: one, more: { ...moreSteps, ...(test.cloud ? cloudSteps(cloud) : {}) }, made, after, fresh: true, keep: one !== cases.at(-1) });
       if (!r.ok) return { name, ...r, error: one.name ? `${one.name}: ${r.error}` : r.error };
       steps += r.steps;
     }
