@@ -54,9 +54,9 @@ test('a sketch with the line ends of Windows', () => {
   assert.equal(toCpp('s.ino', 'void setup() {}\r\n#define A \\\r\n 1\r\nvoid loop() { go(); }\r\nvoid go() {}\r\n'), toCpp('s.ino', 'void setup() {}\n#define A \\\n 1\nvoid loop() { go(); }\nvoid go() {}\n'));
 });
 
-test('without the password nobody gets a connection', async () => {
+test('without the password nobody gets a connection', async t => {
   let channels = 0;
-  const b = openBridge(() => true, () => channels++);
+  const b = openBridge(() => true, () => channels++); t.after(() => b.close());
   await b.ready;
   const answer = line => new Promise(done => { let text = ''; const s = net.connect(b.port, '127.0.0.1', () => s.write(line)); s.on('data', d => { text += d; }); s.on('error', () => {}); s.on('close', () => done(text)); });
   assert.equal(await answer('POST / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n'), '');
@@ -64,5 +64,4 @@ test('without the password nobody gets a connection', async () => {
   assert.equal(await answer(` channel\n`), '');
   assert.match(await answer(`${b.token} tcp ${Buffer.from('127.0.0.1').toString('hex')} 1 -\n`), /^no the server refused the connection/);
   assert.equal(channels, 0);
-  b.close();
 });

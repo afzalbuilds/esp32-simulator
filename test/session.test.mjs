@@ -57,6 +57,15 @@ test('a missing library is named', async () => {
   assert.match(r.errors[0].text, /"NoSuchLibrary\.h" was not found/);
 });
 
+test('a simulator that answers late does not blame the wires', async () => {
+  const b = board('t-late'), wires = [{ from: 'board.D5', to: 'board.D4' }];
+  b.s.setCircuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0 }], wires });
+  const r = await b.run({ 'sketch.ino': 'void setup() { Serial.begin(115200); pinMode(4, INPUT); Serial.println("go"); delay(400); pinMode(5, OUTPUT); digitalWrite(5, HIGH); digitalRead(4); delay(1500); Serial.printf("later %d\\n", digitalRead(4)); }\nvoid loop() { delay(10); }\n' });
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  await b.until(() => b.all.log.includes('go')); for (const end = Date.now() + 1200; Date.now() < end;);   // now the simulator does nothing, as on a very busy computer
+  await b.until(() => b.all.log.includes('later')); assert.match(b.all.log, /later 1/); assert.deepEqual(b.s.hints, []);
+});
+
 // TFT_eSPI reads a file of the sketch with the pins and the size of the display. A student corrects a wrong pin there.
 test('a library that reads a settings file of the sketch sees each change of it, also when the file is gone', async t => {
   const folder = mkdtempSync(join(tmpdir(), 'simulator-library-')), lamp = join(folder, 'Small_Lamp'), had = process.env.ARDUINO_LIBRARIES;

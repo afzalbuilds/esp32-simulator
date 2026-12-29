@@ -207,9 +207,10 @@ test('the list of ports of the Arduino IDE: it finds an open port by itself, and
   for (const f of ['1.json', '2.json']) rmSync(join(mine, 'ports', f));
 });
 
-test('the Serial Monitor of the Arduino IDE', async () => {
+test('the Serial Monitor of the Arduino IDE', async t => {
   const m = start('monitor.mjs'), b = await made(), heard = []; b.speed = 9600;
   const door = createServer(s => { door.guest = s; s.on('error', () => {}); s.on('data', d => heard.push(d)); }).listen(0, '127.0.0.1'); await new Promise(ok => door.once('listening', ok));
+  t.after(() => { door.guest?.destroy(); door.close(); });   // also after a failed test, or the run would never end
   const at = `127.0.0.1:${door.address().port}`;
   m.tell('HELLO 1 "test"'); await m.next('hello'); m.tell('DESCRIBE'); assert.ok((await m.next('describe')).port_description.configuration_parameters.baudrate.value.includes('9600'));
   m.tell('CONFIGURE baudrate 9600'); await m.next('configure'); m.tell('CONFIGURE baudrate 12'); assert.match((await m.next('configure')).message, /invalid value/);
@@ -218,7 +219,7 @@ test('the Serial Monitor of the Arduino IDE', async () => {
   b.port.hear(Buffer.from('It is 21 degrees.\n')); await until('the IDE gets the text', () => String(Buffer.concat(heard)) === 'It is 21 degrees.\n');
   door.guest.write('on\n'); await until('the board gets the text', () => b.text() === 'on\n');
   b.port.close(); assert.match((await m.next('port_closed')).message, /was closed/);
-  m.tell('QUIT'); assert.equal(await m.over, 0); door.close();
+  m.tell('QUIT'); assert.equal(await m.over, 0);
 });
 
 test('the button "Upload" of the Arduino IDE', async () => {

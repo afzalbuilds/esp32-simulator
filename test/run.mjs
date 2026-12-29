@@ -5,7 +5,7 @@
 //   npm test -- --real          the examples run in real hardware mode, see docs/REAL-HARDWARE.md. It needs the ESP32 package of the Arduino IDE
 //   npm test -- --real --slower=5     the same, as if this computer were five times slower
 //   npm test -- --memory        the examples look for wrong memory access (or --threads: for two threads that disturb each other)
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
@@ -106,11 +106,12 @@ for (const n of names.filter(n => !all.includes(n))) { console.error(places.some
 if (process.exitCode) process.exit();
 
 // First only the compiler works, and then the tests. What it made stays in .cache, so the tests do not wait for it.
+const live = !!process.env.CI;   // on GitHub, each step shows at once. When something hangs there, nobody can look what it was
 const building = all.values(), make = async () => {
   for (const name of building) {
     const project = await load(name), s = new Session(`test-${name}`, `test-${name}`), models = new Set(casesOf(JSON.parse(readFileSync(join(dirOf(name), 'test.json')))).flatMap(t => t.model ?? ''));
     s.real = real;
-    for (const model of models) { s.setCircuit(model ? changeBoard(project.circuit, model).circuit : project.circuit); await s.run(project.files, { start: false }); }
+    for (const model of models) { s.setCircuit(model ? changeBoard(project.circuit, model).circuit : project.circuit); const r = await s.run(project.files, { start: false }); if (live) console.log(`built   ${name}${model && ` for ${model}`}${r.ok ? '' : `: it does not compile. ${(r.errors || []).map(e => `${e.file}:${e.line} ${e.text}`).join(' | ').slice(0, 400)}`}`); }
     s.close(true);
   }
 };
@@ -119,8 +120,11 @@ await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
 let bad = 0;
 if (!names.length) {
   const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs'))).map(f => join(root, 'test', f));
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : []), ...files], { encoding: 'utf8', env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } });
-  if (r.status) { bad++; console.log(r.stdout, r.stderr); }
+  // A file that never ends is stopped after this time, and then it has a name.
+  const minutes = real ? 40 : 20, child = spawn(process.execPath, ['--test', '--test-reporter=spec', `--test-timeout=${minutes * 60000}`, ...(small ? ['--test-concurrency=1'] : []), ...files], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } }), r = { stdout: '', stderr: '' };
+  for (const from of ['stdout', 'stderr']) child[from].setEncoding('utf8').on('data', text => { r[from] += text; if (live) process.stdout.write(text); });
+  r.status = await new Promise(done => { child.on('error', e => { r.stderr += e; done(1); }); child.on('close', code => done(code ?? 1)); });
+  if (r.status) { bad++; if (!live) console.log(r.stdout, r.stderr); }
   console.log(`${r.status ? 'FAILED' : 'ok    '}  ${real ? 'Start, Stop and EN at bad moments, uploads through the port, faults, sound, AI agents' : `small tests of the parts (${files.length} files)`}`);
   for (const [, name, why] of r.stdout.matchAll(/^\s*﹣ (.+?) \([\d.]+ms\) # (.+)$/gm)) console.log(`skip    ${name}: ${why}`);
 }
