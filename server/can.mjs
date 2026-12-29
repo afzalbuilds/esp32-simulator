@@ -10,7 +10,7 @@
 //
 // Lines from the sketch, or from the emulated chip:
 //   t n + tx rx rate mode tec rec     controller n is on the bus. mode: n normal, a without confirmation, l only listens        t n -     it is not
-//   t n > flags id dlc data           it wants to send. flags: 1 long ID, 2 asks for data (RTR), 4 single, 8 self       t n x: only the first one of them        t n r: it wants to recover from bus-off
+//   t n > flags id dlc data           it wants to send. flags: 1 long ID, 2 asks for data (RTR), 4 single, 8 self       t n x: only the first one of them        t n X: none of them        t n r: it wants to recover from bus-off
 // Lines back. tec and rec are the two error counters:
 //   t n D tec rec                     sent, and somebody has confirmed it
 //   t n F tec rec kind count          so many tries went wrong. kind: ack (nobody confirmed), bit (it does not hear itself), form (somebody destroyed it), lost (somebody else was more important)
@@ -82,6 +82,8 @@ function failed(n, kind, tries = 1) {
   tell(n, `F ${count(n)} ${kind} ${tries}`);
   if (want?.single) next(n);
 }
+/** Two speeds on one bus: says it at a board. */
+const speeds = (n, strange) => n.p || n.session.hint(strange.p ? `The part "${parts[strange.p.type].label}" talks with ${kbit(strange.rate)}, but the sketch uses ${kbit(n.rate)}. All devices on a CAN bus need the same speed.` : `The boards on this CAN bus have different speeds: ${kbit(n.rate)} here, and ${kbit(strange.rate)} at another board. All of them need the same speed.`);
 /** The end of a frame, or of a try. */
 function finish({ node: n, want, bus, end }) {
   const rest = 20000 / n.rate;   // the error signal, ms
@@ -90,7 +92,11 @@ function finish({ node: n, want, bus, end }) {
   if (busOf(n) === null) { free.set(bus, end + rest); return failed(n, 'bit'); }
   const others = [...nodes.values()].filter(o => o !== n && o.on && !o.off && busOf(o) === bus), strange = others.filter(o => !near(o.rate, n.rate)), same = others.filter(o => near(o.rate, n.rate));
   // Who has another speed does not understand a single bit, and destroys the frame. With too many errors it must keep quiet.
-  if (strange.some(o => o.mode !== 'l' && !passive(o))) { for (const o of same) noise(o, 1); for (const o of strange) noise(o, 8); free.set(bus, end + rest); return failed(n, 'form'); }
+  if (strange.some(o => o.mode !== 'l' && !passive(o))) {
+    for (const o of same) noise(o, 1); for (const o of strange) noise(o, 8); free.set(bus, end + rest);
+    if (n.tec > 247) for (const o of strange) { speeds(n, o); speeds(o, n); }   // now, because the driver of a real chip leaves the bus a moment later
+    return failed(n, 'form');
+  }
   if (n.mode !== 'a' && !same.some(o => o.mode !== 'l')) {
     free.set(bus, end + rest);
     if (!passive(n)) return failed(n, 'ack');
@@ -136,6 +142,7 @@ export function line(session, [id, what, ...rest]) {
   else if (what === '-') nodes.delete(key);
   else if (what === '>') { const [flags, ident, dlc, data] = rest; put(n, { id: +ident, ext: !!(flags & 1), rtr: !!(flags & 2), single: !!(flags & 4), self: !!(flags & 8), dlc: +dlc, data: Buffer.from(data || '', 'hex') }); }
   else if (what === 'x') n.queue = [];
+  else if (what === 'X') { n.queue = []; n.want = null; }
   else if (what === 'r') setTimeout(() => { if (nodes.get(key) === n) { n.off = false; n.tec = n.rec = 0; tell(n, 'R'); } }, Math.ceil(128 * 11000 / n.rate)).unref();
   run();
 }
@@ -164,7 +171,7 @@ export function check(session) {
       else if (!m.whole) hint(m.h === m.l && m.h !== undefined ? 'CANH and CANL touch each other, so nothing goes over the CAN bus.' : 'The CAN bus needs both wires. Connect CANH with CANH, and CANL with CANL.');
     }
     const bus = busOf(n), others = bus ? [...nodes.values()].filter(o => o !== n && o.on && busOf(o) === bus) : [], strange = others.find(o => !near(o.rate, n.rate));
-    if (strange && (n.fails > 3 || n.rec > 3 || strange.fails > 3)) hint(strange.p ? `The part "${parts[strange.p.type].label}" talks with ${kbit(strange.rate)}, but the sketch uses ${kbit(n.rate)}. All devices on a CAN bus need the same speed.` : `The boards on this CAN bus have different speeds: ${kbit(n.rate)} here, and ${kbit(strange.rate)} at another board. All of them need the same speed.`);
+    if (strange && (n.fails > 3 || n.rec > 3 || strange.fails > 3)) speeds(n, strange);
     else if (n.fails > 15 && n.kind === 'ack' && others.every(o => o.mode === 'l')) hint(others.length ? 'The other boards on this CAN bus only listen (TWAI_MODE_LISTEN_ONLY), so nobody confirms the frame. At least one other board must be in TWAI_MODE_NORMAL.'
       : 'Nobody else is on the CAN bus. Every frame needs another device that confirms it, so the chip sends it again and again. Start a second board on the same bus, or switch the car on. For a test with only one board, use TWAI_MODE_NO_ACK.');
   }

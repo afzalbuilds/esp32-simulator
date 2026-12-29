@@ -64,7 +64,13 @@ void sim::canLine(const char *line) {
   line += used;
   if (what == 'R') { if (c->state == TWAI_STATE_RECOVERING) { c->state = TWAI_STATE_STOPPED; counters(c, 0, 0); tell(c, TWAI_ALERT_BUS_RECOVERED); } return; }
   if (c->state != TWAI_STATE_RUNNING) return;
-  if (what == 'O') { counters(c, 255, 0); c->errors++; c->tec = 127; c->state = TWAI_STATE_BUS_OFF; tell(c, TWAI_ALERT_BUS_ERROR | TWAI_ALERT_BUS_OFF); return; }   // then the counter shows how far the recovery is, from 127 down to 0
+  if (what == 'O') {
+    counters(c, 255, 0); c->errors++; c->state = TWAI_STATE_BUS_OFF; tell(c, TWAI_ALERT_BUS_ERROR | TWAI_ALERT_BUS_OFF);
+    // The chips differ here. On the first ESP32, the driver gives the frame up, and keeps the counter at 255. On the others, the frame stays, and the counter shows how far the recovery is, from 127 down to 0.
+    if (strcmp(sim::board.chip, "ESP32")) c->tec = 127;
+    else if (!c->out.empty()) { c->failed++; tell(c, TWAI_ALERT_TX_FAILED); next(c); }
+    return;
+  }
   if (sscanf(line, "%u %u %n", &tec, &rec, &used) < 2) return;
   line += used;
   counters(c, tec, rec);
@@ -87,7 +93,7 @@ void sim::canLine(const char *line) {
   }
 }
 
-static esp_err_t missing(const char *function) { hint("%s() needs the driver. Call twai_driver_install() first, and look at its answer.", function); return ESP_ERR_INVALID_STATE; }
+static esp_err_t missing(const char *function) { hint("%s() needs the driver. Call twai_driver_install() first, and look at its answer.", function); return ESP_ERR_INVALID_ARG; }
 /** Not running. Three different reasons, and the first one happens to nearly everybody. */
 static esp_err_t silent(const twai_obj_t *c, const char *function) {
   if (c->state == TWAI_STATE_STOPPED) hint("%s() does nothing, because the CAN controller is stopped. Call twai_start() after twai_driver_install().", function);
@@ -99,11 +105,12 @@ esp_err_t twai_driver_install_v2(const twai_general_config_t *g, const twai_timi
   if (!g || !t || !f || g->rx_queue_len == 0 || g->controller_id < 0 || g->controller_id >= sim::board.cans) return ESP_ERR_INVALID_ARG;
   for (int pin : {static_cast<int>(g->tx_io), static_cast<int>(g->rx_io)}) if (!sim::among(sim::board.gpio, pin)) return ESP_ERR_INVALID_ARG;
   if (sim::among(sim::board.readOnly, g->tx_io)) { hint("GPIO %d can only read, so it cannot be TX of the CAN bus.", static_cast<int>(g->tx_io)); return ESP_ERR_INVALID_ARG; }
-  uint32_t clock = sim::board.canClock, divider = t->quanta_resolution_hz ? clock / t->quanta_resolution_hz : t->brp, steps = 1u + t->tseg_1 + t->tseg_2;
-  if (divider < SOC_TWAI_BRP_MIN || divider > static_cast<uint32_t>(sim::board.canDivider) || divider & 1 || (t->quanta_resolution_hz && clock % t->quanta_resolution_hz) || t->tseg_1 < 1 || t->tseg_1 > 16 || t->tseg_2 < 1 || t->tseg_2 > 8 || t->sjw < 1 || t->sjw > 4) {
+  uint32_t clock = sim::board.canClock, divider = t->quanta_resolution_hz ? clock / t->quanta_resolution_hz : t->brp, steps = 3u + ((t->tseg_1 - 1) & 15) + ((t->tseg_2 - 1) & 7);   // the chip has only 4 and 3 bits for them, and the driver does not look
+  if (divider < SOC_TWAI_BRP_MIN || divider > static_cast<uint32_t>(sim::board.canDivider) || divider & 1 || (t->quanta_resolution_hz && clock % t->quanta_resolution_hz)) {
     hint("The %s cannot make this speed for the CAN bus. Use one of the lines TWAI_TIMING_CONFIG_...KBITS().", sim::board.chip);
     return ESP_ERR_INVALID_ARG;
   }
+  if (t->tseg_1 < 1 || t->tseg_1 > 16 || t->tseg_2 < 1 || t->tseg_2 > 8) hint("The speed of the CAN bus is wrong: tseg_1 can be 1 to 16, and tseg_2 1 to 8. The driver takes your numbers without an error, but the chip then has another speed. Use one of the lines TWAI_TIMING_CONFIG_...KBITS().");
   Lock lock(m);
   if (all[g->controller_id]) { hint("twai_driver_install() is called twice. Stop the driver first: twai_stop(), and then twai_driver_uninstall()."); return ESP_ERR_INVALID_STATE; }
   auto c = new twai_obj_t{};

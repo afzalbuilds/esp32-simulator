@@ -1,0 +1,13 @@
+{
+  "title": "CAN on every chip",
+  "about": "A test.",
+  "parts": [
+    {
+      "id": "board",
+      "type": "board",
+      "x": 60,
+      "y": 60
+    }
+  ],
+  "wires": []
+}

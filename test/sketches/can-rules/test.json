@@ -27,6 +27,6 @@
     { "board": 2, "type": "go 500 n A0000000 00000007 1 5 5\n" }, { "board": 2, "wait": "install ESP_OK, start ESP_OK" },
     { "type": "send 14000001 1 1\n" }, { "type": "send 14000000 1 1\n" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 14000000 flags 1 dlc 1" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "read ESP_ERR_TIMEOUT" },
     { "type": "many 200 200 8\n" }, { "wait": "many 200 in " },
-    { "type": "send 1 0 9\n" }, { "wait": "send ESP_ERR_INVALID_ARG" }, { "hint": "at most 8 bytes, but data_length_code is 9" }
+    { "type": "send 1 0 9\n" }, { "wait": "send ESP_ERR_INVALID_ARG" }, { "hint": "at most 8 bytes, but data_length_code is 9", "real": false }
   ]
 }

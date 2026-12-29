@@ -104,6 +104,7 @@ function heard(line) {
   else if (kind === 'g') later.push({ ask: unhex(a) });
   else if (kind === 'v') later.push({ dip: true });
   else if (kind === 'b') bluetooth?.line(line.slice(2));
+  else if (kind === 't') later.push({ can: line.slice(2).split(' ') });
   else if (kind === 'M') later.push({ microphone: line.split(' ').slice(1).map(Number) });
   else if (kind === 'G') going = true;
 }
@@ -274,8 +275,22 @@ const event = {
   12: (t, a, b, c, d, packet) => bluetooth?.packet(Buffer.from(packet)),
   13: (t, a, b, c, d, data) => { kept = 0; socket(data); },
   14: (t, a, b, c, d) => { shared = [[a, b], [c, d]].map(mask => all.map(p => p.n).filter(n => bit(mask, n))); },
-  15: (t, route, pads, rate, steps, data) => sound(route, pads, rate, steps, data)
+  15: (t, route, pads, rate, steps, data) => sound(route, pads, rate, steps, data),
+  16: (t, a, b, c, d, data) => can(a & 255, a >>> 8, b, c, d, data)
 };
+/** The CAN controllers. The bus is in the server, and the lines are those of a sketch in the usual way: see server/can.mjs. */
+const cans = new Set();
+function can(id, what, b, c, d, data) {
+  if (what === 0) { if (b) { cans.add(id); say(`t ${id} + ${pinOr(d & 255)} ${pinOr(d >>> 8 & 255)} ${b} ${String.fromCharCode(c & 255)} ${c >>> 8 & 255} ${c >>> 16 & 255}`); } else if (cans.delete(id)) say(`t ${id} -`); fresh = true; }
+  else say(`t ${id} ${what === 1 ? `> ${b & 255} ${c >>> 0} ${b >>> 8 & 255} ${hex(data)}`.trim() : what === 2 ? 'X' : 'r'}`);
+}
+/** News from the bus. */
+function heardCan([id, what, tec, rec, a, b, c, d]) {
+  const n = 'DFNGOR'.indexOf(what), data = unhex(d || '');
+  if (n < 0) return;
+  const flags = n === 1 ? ['ack', 'bit', 'form', 'lost'].indexOf(a) : +a || 0;
+  give(data, (at, length) => x.chip_can(+id, n, +tec || 0, +rec || 0, flags, +b || 0, +c || 0, at, length));
+}
 /** Sound at an I2S port: where it is, and what goes out. The lines are those of a sketch in the usual way, see runtime/src/sim.h. */
 const sounds = new Map();
 function sound(route, pads, rate, steps, data) {
@@ -292,7 +307,7 @@ function sound(route, pads, rate, steps, data) {
 function lost() { dipped = false; say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; p.said = 0; } }
 /** The outputs and the radio are off. */
 /** held: outputs that the sketch keeps through a sleep or a restart, with gpio_hold_en(). */
-function off(held = [0, 0]) { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = held; modes(now); say('L 254'); for (const [id, route] of sounds) if (route) say(`i ${id}`); sounds.clear(); radio.reset(); bluetooth?.stop(); }
+function off(held = [0, 0]) { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = held; modes(now); say('L 254'); for (const [id, route] of sounds) if (route) say(`i ${id}`); sounds.clear(); for (const id of cans) say(`t ${id} -`); cans.clear(); radio.reset(); bluetooth?.stop(); }
 const refresh = () => { const b = x.memory.buffer; if (u8?.buffer === b) return; u8 = new Uint8Array(b); u32 = new Uint32Array(b); f64 = new Float64Array(b); };
 const host = {
   host_log: (ptr, len) => { refresh(); log.push(Buffer.from(u8.subarray(ptr, ptr + len)).toString()); if (log.length > 50) log.shift(); if (job.log) writeSync(2, `${log.at(-1)}\n`); },
@@ -393,6 +408,7 @@ while (!code) {
   for (const m of later.splice(0)) {
     if (m.uart !== undefined) give(m.data, (at, n) => m.uart === 'usb' ? usb?.type(m.data) || x.chip_usb(at, n) : x.chip_uart(m.uart, at, n));
     else if (m.router) radio.router(m.router);
+    else if (m.can) heardCan(m.can);
     else if (m.microphone) { const [pin, side, clk = 255, ws = -1, pdm = 0, db = 0, hz = 0, offset = 0, claps = 0] = m.microphone; x.chip_microphone(pin, side, clk, ws < 0 ? 255 : ws, pdm, db, hz, offset, claps); }
     else if (m.dip) { if (x.chip_brownout()) dipped = true; else say('v 0'); }
     else if (m.forget) { if (!answers.delete(m.forget)) later.push(m); }

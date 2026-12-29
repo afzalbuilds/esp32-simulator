@@ -13,11 +13,11 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
-| Parts | 83 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
+| Parts | 86 parts, for example displays, motors, sensors, a keypad and a memory card. All are in [PARTS.md](PARTS.md) |
 | Wi-Fi | Connect, wrong password, lost router, reconnect, search for networks, events, a network of its own (access point) |
 | Internet | TCP and encrypted connections with certificate check, `HTTPClient`, MQTT with the usual libraries, UDP, the time from the internet |
 | A web page on the board | `WebServer` with forms, passwords and files, and `AsyncTCP` for `ESPAsyncWebServer` with WebSockets. You open the page in your browser |
-| Board to board | ESP-NOW, Bluetooth Low Energy and LoRa between two browser windows. Over the Wi-Fi: web pages, TCP, and messages with UDP, also to all boards at once or to a group |
+| Board to board | ESP-NOW, Bluetooth Low Energy, LoRa and a CAN bus between two browser windows. Over the Wi-Fi: web pages, TCP, and messages with UDP, also to all boards at once or to a group |
 | A new sketch over Wi-Fi | `ArduinoOTA`, `Update` with a web page of the board, `HTTPUpdate`, `HTTPUpdateServer`. The files `.bin` come from the menu **More** |
 | Bluetooth | Bluetooth Serial and Bluetooth Low Energy (BLE), with a simulated phone in the page |
 | Memory | `Preferences`, `EEPROM`, files in the flash (LittleFS, SPIFFS, FFat), microSD card |
@@ -27,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 100 examples for these things.
+There are 102 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 100 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 102 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. In [real hardware mode](REAL-HARDWARE.md), Arduino Cloud also sent new sketches to the board over the air. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -95,6 +95,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 - Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It is only there for the ESP32 DevKit V1. So far, these programs were tried with it only on a Mac with an Apple chip. With Docker it is not possible
 - Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Use updates over the air for that
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
+- CAN with the header `esp_twai.h`, which came with ESP-IDF 5.5. Use `driver/twai.h`: most tutorials have it. CAN FD: these chips cannot do it. Other CAN chips, for example the MCP2515
 - LoRaWAN, for example The Things Network: its library was not tested, and there is no gateway. The older FSK mode of the LoRa chip. Its pins DIO2 to DIO5
 - Counting the PWM of a servo driver PCA9685 with a pin of the board, or measuring it with `pulseIn()`. Servos and lights at it work, and `analogRead()` gives its average
 - Interrupts from the PWM that the board makes itself. The pulse counter does count these pulses, and `pulseIn()` measures them
@@ -147,6 +148,8 @@ Many of these differences are smaller in real hardware mode: [compare them](REAL
 | PCF8574 | HIGH is a resistor of 33 kΩ to VCC. A number with several digits at its pins (without a chip like the TM1637) does not look right. The address is a setting | HIGH is a current of about 0.1 mA. The address comes from three jumpers on the module |
 | Interrupt pins of the ADS1115, MAX30102 and APDS-9960 | The simulator looks 20 times in a second if something is new. When the ADS1115 measures all the time, ALRT gives at most 20 signs in a second | One sign for every measurement, up to 860 in a second |
 | Driver for 16 servos PCA9685 | Exactly the frequency that the sketch asks for. All outputs begin at the same moment, also when the sketch asks for a later start | Its clock can be some percent wrong, so a servo can stop at another angle. The library has `setOscillatorFrequency()` to correct it |
+| CAN bus | Whole frames, not single bits. The length of a frame, the IDs, the filters and the counters for errors follow the rules of CAN. Many frames in a row are slower than on a real bus: we measured one frame in about 1 ms, in real hardware mode about 8 ms, and a real bus with 500 kbit/s needs about 0.25 ms. When two boards send the same ID at the same moment, one goes first and nothing happens. A cable is never too long, and missing resistors at its ends change nothing | The real bus needs 120 Ω at each of its two ends, and none in between. Two boards with the same ID destroy each other's frames |
+| Car with an OBD-II socket | It answers one question at a time: speed, engine speed, coolant, fuel and voltage, and it shows and deletes one error code | A real car has more computers and more values, and long answers in several frames. Many cars do not answer while the engine is off |
 | LoRa radio | The time of a message, the settings and the sensitivity are from the data sheet. The distance is a simple formula: free space for the first meter, and after that ten times the distance costs 35 dB, as between houses. The distances of both radios are added. A message arrives up to 0.05 seconds late | Hills, walls and the antenna change everything, so a real message can reach much further, or not even to the next street. Only a test at the place shows it |
 | Thermocouple with MAX6675 | The value of the slider at once | The probe needs a moment until it is as hot as the thing. The chip alone can be wrong by 2 degrees, and the probe adds its own error |
 | Vibration sensor | It always sends the same pulses, 1 to 11 milliseconds long. Nobody measured them at a real one | Every knock looks different |

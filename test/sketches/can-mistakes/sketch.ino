@@ -10,7 +10,8 @@ void go(int kbit, char mode, unsigned code, unsigned mask, int single, int out, 
   if (kbit == 125) t = t125;
   if (kbit == 1000) t = t1000;
   if (kbit == 50) t = t50;
-  if (kbit == 1) t.tseg_1 = 30;   // there is no such speed
+  if (kbit == 1) { t.quanta_resolution_hz = 0; t.brp = 5; }   // there is no such speed
+  if (kbit == 2) t.tseg_1 = 30;                               // the driver does not see this mistake
   twai_filter_config_t f = {code, mask, single != 0};
   esp_err_t a = twai_driver_install(&g, &t, &f);
   Serial.printf("install %s", word_(a));

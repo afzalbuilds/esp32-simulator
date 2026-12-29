@@ -105,6 +105,13 @@
 - Hints for the usual mistakes: `USB.begin()` or `begin()` is missing, a key is sent before the computer is ready, or more than six keys are down.
 - New example: USB keyboard and mouse. Tests have the new step `computer`. See [docs/BOARDS.md](docs/BOARDS.md#a-usb-keyboard-or-mouse).
 
+**The CAN bus, the network of cars and machines.** A module (SN65HVD230), a cable to the boards in your other windows, and a car with an OBD-II socket.
+
+- It works with the driver of the ESP32 package, `driver/twai.h`, in both ways to run a sketch.
+- The rules are those of a real bus: the lower ID goes first, somebody must confirm every message, and a board with too many errors has to leave.
+- The page says why nothing arrives: nobody else is there, another speed, swapped wires, no power, or a sketch that reads too slowly.
+- Two new examples: two boards on a CAN bus, and ask a car for its speed. See [docs/PARTS.md](docs/PARTS.md#can-bus).
+
 **LoRa: messages over kilometers.** A radio with the chip SX1278 (433 MHz) or SX1276 (868 or 915 MHz) sends messages to the boards in your other windows, without Wi-Fi.
 
 - It works with the usual library LoRa, without changes, in both ways to run a sketch.
