@@ -35,7 +35,7 @@ for (const n of examples) {
   const file = join(root, 'examples', n, 'guide.md'), guide = existsSync(file) ? readFileSync(file, 'utf8') : null;
   if (guide === null) continue;
   for (const t of ['Try it', 'How it works', 'If something does not work', 'Make it your own', 'Short examples about its parts']) if (!guide.includes(`\n## ${t}\n`)) problems.push(`examples/${n}/guide.md has no title "${t}"`);
-  for (const [, name] of guide.matchAll(/\| (\d\d-[\w-]+) \|/g)) if (!examples.includes(name)) problems.push(`examples/${n}/guide.md: there is no example ${name}`);
+  for (const [, name] of guide.matchAll(/\| (\d{2,3}-[\w-]+) \|/g)) if (!examples.includes(name)) problems.push(`examples/${n}/guide.md: there is no example ${name}`);
   for (const [, title] of guide.matchAll(/(?:example|project|Choose) \*\*([^*]+)\*\*/g)) if (!titles.includes(title)) problems.push(`examples/${n}/guide.md: no example has the title "${title}"`);
 }
 // The documents say how many parts and examples there are. REAL-HARDWARE.md also tells which tests ran with how many examples.

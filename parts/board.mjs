@@ -1,4 +1,4 @@
-import { boardOf, boards, numberings, usual } from './boards/index.mjs';
+import { boardOf, boards, numberings, usbModes, usual } from './boards/index.mjs';
 import { everyScheme } from './boards/schemes.mjs';
 import neopixel, { shine } from './neopixel.mjs';
 import { lying, press, text } from './shared.mjs';
@@ -12,7 +12,7 @@ const inside = 25;
 export default {
   type: 'board', label: usual, group: null, size: p => boardOf(p).size, pins: p => boardOf(p).pins, title: p => boardOf(p).name,
   // Without a value: a project that says nothing has the usual board, and its circuit.json stays as it is.
-  props: { model: { label: 'Board', options: [...boards.keys()] }, scheme: { label: 'Partition Scheme', options: everyScheme }, numbering: { label: 'Pin Numbering', options: numberings }, position: { label: 'Position', options: Object.keys(lying) } }, input: { boot: false },
+  props: { model: { label: 'Board', options: [...boards.keys()] }, scheme: { label: 'Partition Scheme', options: everyScheme }, numbering: { label: 'Pin Numbering', options: numberings }, usb: { label: 'USB Mode', options: usbModes }, position: { label: 'Position', options: Object.keys(lying) } }, input: { boot: false },
   solve(c, p) {
     const b = boardOf(p), plus = p.volts ?? 3.3, [ground, ...more] = b.grounds, light = b.led && b.printed.get(b.led.gpio), button = b.printed.get(b.boot);   // plus: less with an empty battery, see server/faults.mjs
     for (const pin of more) c.resistor(ground, pin, 0.01);

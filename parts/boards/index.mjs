@@ -23,6 +23,7 @@
 //   better             pins that are better than the usual ones, because those have other work on this board: { SDA: 27, SCL: 22 }
 //   notes              what a beginner must know about this board, in short sentences: for the page and for AI agents
 //   boot               the GPIO of the BOOT button, or null. usb: is Serial the USB socket? tinyUsb: the Arduino IDE takes TinyUSB for it. options: for real hardware mode, more choices in the menus of the Arduino IDE
+//   usbIs              the name, the maker and the two numbers that a computer reads from the USB device. Without it: the usual ones of the ESP32 package
 //   width, height, top, draw()     the picture. Below "top" there is a pin every 27 points. dark: the names of the pins are dark. draw() gets how often the board is turned to the right
 import { lying, turned } from '../shared.mjs';
 import nano from './arduino-nano-esp32.mjs';
@@ -88,10 +89,20 @@ export const boards = new Map([devkit, superMini, yellow, nano, devkitC, devkitS
 export const usual = devkit.name;
 /** maker → the names of its boards, for the lists in the page */
 export const makers = new Map([...Map.groupBy(boards.values(), b => b.maker)].map(([maker, all]) => [maker, all.map(b => b.name)]));
-/** The board of a circuit: the data for its setting "model". */
-export const boardOf = part => { const b = boards.get(part?.props?.model) || boards.get(usual); return b.withGpios && part.props.numbering === numberings[1] ? b.withGpios : b.lying?.[part.props.position] || b; };
+/** The menu "USB Mode" of the Arduino IDE, for chips with a USB port that can be more than a serial port. */
+export const usbModes = ['Hardware CDC and JTAG', 'USB-OTG (TinyUSB)'];
+/** The usual USB Mode of a board, or undefined when it has no such menu. */
+export const usbModeOf = b => b.chip.otg ? usbModes[+!!b.tinyUsb] : undefined;
+const switched = new Map(), usbOption = (b, tiny) => [...(b.options || '').split(',').filter(o => o && !o.startsWith('USBMode=')), `USBMode=${tiny ? 'default' : 'hwcdc'}`].join(',');
+/** The same board with the other USB Mode. */
+function otherUsb(b) { if (!switched.has(b)) switched.set(b, { ...b, tinyUsb: !b.tinyUsb, usualUsb: b, options: usbOption(b, !b.tinyUsb) }); return switched.get(b); }
+/** The board of a circuit: the data for its setting "model" and for the other settings. */
+export const boardOf = part => {
+  const m = boards.get(part?.props?.model) || boards.get(usual), b = m.withGpios && part.props.numbering === numberings[1] ? m.withGpios : m.lying?.[part.props.position] || m, usb = part?.props?.usb;
+  return usb && b.chip.otg && usbModes.includes(usb) && usb !== usbModeOf(b) ? otherUsb(b) : b;
+};
 /** Does a program for the one board run on the other one, too? A board that only lies in another way is the same one. */
-export const sameBoard = (a, b) => a.name === b.name && !a.byGpio === !b.byGpio;
+export const sameBoard = (a, b) => a.name === b.name && !a.byGpio === !b.byGpio && !a.tinyUsb === !b.tinyUsb;
 /** The same for a whole circuit. */
 export const boardIn = circuit => boardOf(circuit?.parts?.find?.(p => p?.type === 'board'));
 /** The number of the GPIO behind a printed name, or null: "D4" → 6 */
@@ -149,6 +160,8 @@ export function factsOf(board) {
 }
 /** The board for arduino-cli, together with its choices in the menus. */
 export const fqbnOf = board => `esp32:esp32:${board.arduino}${board.options ? `:${board.options}` : ''}`;
+/** The board as real hardware mode builds it. TinyUSB loses the first texts of a sketch, as on a real board. So a board that has it without a choice gets it only for a sketch that needs it. */
+export const builtAs = (board, usb, code) => board.tinyUsb && (usb || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(code)) ? { ...board, options: usbOption(board, true) } : board;
 /** Why real hardware mode cannot run this board, or ''. */
 export const notReal = board => board.chip.real ? '' : `Real hardware mode does not have the chip of the ${board.name} yet: the ${board.chip.name}.`;
 /** Why this board has no port for upload programs, or ''. They talk to the program that is built into the chip, and that was made to work only for the first ESP32. */

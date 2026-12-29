@@ -27,6 +27,7 @@ struct Board {
   int16_t rgb, rgbName, rgbAt;                      // a light with a chip inside: the GPIO and the number that belong to RGB_BUILTIN, and the GPIO where the light really is. -1: there is none
   const char *analogPins, *touchPins, *ext1Pins, *gpioWakePins;   // for hints: "GPIO 32 to 39" or "D0, D1 or D2"
   const char *numbersInWords;                       // "D0 to D13 are 0 to 13"
+  const char *usbName, *usbMaker; uint16_t usbVid, usbPid;   // what the board tells a computer as a USB device
 };
 extern const Board board;
 /** The GPIO for a number that the sketch wrote. The functions for single pins get the GPIO already, see SIM_NUMBERS in Arduino.h. -1, "no pin", stays -1. */

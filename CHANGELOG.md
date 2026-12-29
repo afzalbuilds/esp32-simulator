@@ -98,6 +98,13 @@
 
 - Repaired, for the 74HC165, too: when a chip answered at the same moment as a button, its answer could get lost.
 
+**The board as a USB keyboard and mouse.** A board with the ESP32-S3 can write text, press keys, move the mouse, change the volume and be a game controller, with the classes of the official package: `USBHIDKeyboard`, `USBHIDMouse`, `USBHIDConsumerControl`, `USBHIDSystemControl` and `USBHIDGamepad`.
+
+- The new tab **USB** shows what the computer gets. Your real computer is not touched.
+- The new setting **USB Mode** in the menu **Tools** of the board, as in the Arduino IDE. A hint says when you need it.
+- Hints for the usual mistakes: `USB.begin()` or `begin()` is missing, a key is sent before the computer is ready, or more than six keys are down.
+- New example: USB keyboard and mouse. Tests have the new step `computer`. See [docs/BOARDS.md](docs/BOARDS.md#a-usb-keyboard-or-mouse).
+
 **LoRa: messages over kilometers.** A radio with the chip SX1278 (433 MHz) or SX1276 (868 or 915 MHz) sends messages to the boards in your other windows, without Wi-Fi.
 
 - It works with the usual library LoRa, without changes, in both ways to run a sketch.

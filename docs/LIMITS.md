@@ -27,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 99 examples for these things.
+There are 100 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 99 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- All 100 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. In [real hardware mode](REAL-HARDWARE.md), Arduino Cloud also sent new sketches to the board over the air. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -86,7 +86,8 @@ You then see an error of the compiler, not a sketch that does strange things.
 
 - **MicroPython.** The simulator only runs Arduino sketches in C++
 - **Boards that are not in [the list](BOARDS.md)**, for example Arduino Uno or ESP32-S2
-- Camera, Ethernet, a USB keyboard or mouse, Matter, Zigbee
+- Camera, Ethernet, Matter, Zigbee
+- USB, except [a keyboard, a mouse, media keys and a game controller](BOARDS.md#a-usb-keyboard-or-mouse) with the ESP32-S3: no MIDI, no USB stick (`USBMSC`), no HID device of your own, no second serial port (`USBCDC`), no other keyboard layout than the American one, and no device that you plug into the board
 - Some kinds of sound: MP3 files with `playMP3()` (they work in [real hardware mode](REAL-HARDWARE.md)), more than two sides (TDM), another chip that gives the clock (`I2S_ROLE_SLAVE`), raw PDM data, and sound at the two analog outputs of the first ESP32. The simulator tells you so
 - `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **More**, **Send the sketch over Wi-Fi**
 - New files for LittleFS or SPIFFS over Wi-Fi (`U_SPIFFS`), signed updates, and `httpUpdate` with `https`: not tested

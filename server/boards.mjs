@@ -21,7 +21,8 @@ const sim::Board sim::board = {
   ${chip.i2c}, ${names.SDA ?? -1}, ${names.SCL ?? -1}, ${spi.count}, ${spi.number}, ${list(spiPins, 4)}, ${list(chip.cores === 1 ? spiPins : range(spi.other), 4)},
   ${[slow.uart, slow.i2c, slow.sda, slow.scl].map(n => n ?? -1).join(', ')}, ${chip.i2s}, ${chip.pdm}, ${chip.ledc[0]}, ${chip.ledc[1]}, ${chip.ledc[2] * 1e6}, ${chip.ledc[3]}, ${!!chip.fadeHangs}, ${chip.rmt}, ${chip.counters}, ${chip.timers}, {${chip.timerHz.join(', ')}},
   ${rgb ? [rgb.builtin, rgb.builtin + range(chip.gpio).at(-1) + 1, rgb.gpio].join(', ') : '-1, -1, -1'},
-  ${[chip.adc1, chip.touch, wake.ext1, wake.gpio].map(pins => text(pinsInWords(pins, board))).join(', ')}, ${text(numbers ? numbersInWords(board) : '')}
+  ${[chip.adc1, chip.touch, wake.ext1, wake.gpio].map(pins => text(pinsInWords(pins, board))).join(', ')}, ${text(numbers ? numbersInWords(board) : '')},
+  ${[board.macro, 'Espressif Systems', 0x303a, 0x1001].map((usual, i) => board.usbIs?.[i] ?? usual).map(v => typeof v === 'string' ? text(v) : v).join(', ')}
 };
 `;
 }

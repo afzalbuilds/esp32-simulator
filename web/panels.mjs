@@ -1,5 +1,6 @@
 // The lower right area: Serial Monitor, plotter, phone, files of the board, and libraries.
 import { esc } from '/parts/shared.mjs';
+import { makeComputer } from '/web/computer.mjs';
 import { makePlotter } from '/web/plotter.mjs';
 
 const $ = s => document.querySelector(s), size = n => n < 1000 ? `${n} bytes` : n < 1e6 ? `${(n / 1000).toFixed(1)} KB` : `${(n / 1e6).toFixed(1)} MB`;
@@ -11,7 +12,7 @@ export function makePanels(sim) {
   function show(name, focus = false) {
     view = name;
     for (const t of tabs) { const on = t.dataset.view === name; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; if (on) { delete t.dataset.news; if (focus) t.focus(); } }
-    for (const [id, panel] of [['serial', $('#log')], ...['plotter', 'phone', 'files', 'libraries'].map(n => [n, $(`#view-${n}`)])]) panel.hidden = id !== name;
+    for (const [id, panel] of [['serial', $('#log')], ...['plotter', 'phone', 'computer', 'files', 'libraries'].map(n => [n, $(`#view-${n}`)])]) panel.hidden = id !== name;
     for (const t of document.querySelectorAll('#serial .tools')) t.hidden = t.dataset.for !== name;
     plotter.show(name === 'plotter');
     if (name === 'serial') log.scrollTop = log.scrollHeight;
@@ -19,7 +20,7 @@ export function makePanels(sim) {
     if (name === 'libraries' && !shelf.innerHTML) libraries();
   }
   $('#views').addEventListener('click', e => { const t = e.target.closest('button'); if (t) show(t.dataset.view); });
-  $('#views').addEventListener('keydown', e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (way) { e.preventDefault(); show(tabs[(tabs.findIndex(t => t.dataset.view === view) + way + tabs.length) % tabs.length].dataset.view, true); } });
+  $('#views').addEventListener('keydown', e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (way) { e.preventDefault(); const all = tabs.filter(t => !t.hidden); show(all[(all.findIndex(t => t.dataset.view === view) + way + all.length) % all.length].dataset.view, true); } });
 
   // ---------- height of the area ----------
   const edge = $('#edge'), room = () => edge.closest('main').clientHeight;
@@ -47,6 +48,9 @@ export function makePanels(sim) {
   let paused = false;
   $('#hold').addEventListener('click', () => { paused = !paused; $('#hold').textContent = paused ? 'Go on' : 'Pause'; plotter.pause(paused); });
   $('#wipe').addEventListener('click', () => plotter.clear());
+
+  // ---------- computer ----------
+  const computer = makeComputer(m => sim.quiet('computer', m));
 
   // ---------- phone ----------
   const phone = $('#view-phone');
@@ -188,6 +192,9 @@ export function makePanels(sim) {
     show, print, pick, install, progress: text => { if (working) say(text); },
     search(words) { $('#wanted').value = words; show('libraries'); libraries(words); },
     phone(state) { const isNews = s => !!(s?.finds.length || s?.code || s?.web?.own), news = isNews(state), before = now; now = state; if (news && view !== 'phone' && !isNews(before)) $('#tab-phone').dataset.news = ''; if (!news && !state.link) delete $('#tab-phone').dataset.news; drawPhone(); },
+    computer(state) { computer.state(state, () => { if (view !== 'computer') $('#tab-computer').dataset.news = ''; }); },
+    /** The tab is only there for a board that can be a keyboard. */
+    board(board) { if (!computer.board(!!board.chip.otg) && view === 'computer') show('serial'); },
     /** A new sketch, or a new start: nothing of the last one stays. */
     empty() { log.replaceChildren(); plotter.clear(); if (paused) $('#hold').click(); },
     project() { open = null; shown = ''; files(true); }

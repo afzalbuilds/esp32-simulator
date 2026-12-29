@@ -156,6 +156,8 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "type": "on\n" }` | Writes into the Serial Monitor |
 | `{ "phone": { "what": "connect", "kind": "ble" } }` | Uses the phone. The examples `43-bluetooth-serial` and `44-bluetooth-le` show more |
 | `{ "phone": { "what": "join" } }` | The phone joins the own Wi-Fi of the board, and looks for a page that opens by itself. The next step can be `{ "phone": "so the phone opened it" }` |
+| `{ "computer": { "text": "Hello\n" } }` | What a board with an ESP32-S3 did as [USB keyboard or mouse](BOARDS.md#a-usb-keyboard-or-mouse). Also `keys` (the last ones), `held`, `lights`, `pointer`, `volume`, `mute`, `plays`, `device`. The example `100-usb-keyboard` shows more |
+| `{ "computer": { "do": "lock", "key": "caps" } }` | Somebody presses Caps Lock on the computer. Also `num`, `scroll`, and `"do": "clear"` |
 | `{ "phone": { "what": "open", "value": "http://lamp.local" } }` | Writes an address into the browser of the phone. To read a page, use `visit` |
 | `{ "ota": true, "password": "secret" }` | Sends the program of this project over Wi-Fi to the board, for a sketch with `ArduinoOTA`. Without a password in the sketch, leave it out. With `"has": "The password is wrong"`, this error must come |
 | `{ "publish": "plant/limit", "text": "50" }` | Somebody else sends this message. The step waits until a board has subscribed. With `"keep": true`, the broker keeps the message for later (retain) |

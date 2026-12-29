@@ -26,7 +26,7 @@ const alsoAllowed = (process.env.SIMULATOR_NAMES || '').split(/[\s,]+/).filter(B
 export const base = folder => join(folder === 'projects' ? home : root, folder === 'projects' ? 'projects' : 'examples');
 export async function list(folder) {
   const out = [];
-  for (const e of (await readdir(base(folder), { withFileTypes: true }).catch(() => [])).filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const e of (await readdir(base(folder), { withFileTypes: true }).catch(() => [])).filter(e => e.isDirectory()).sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))) {
     const c = JSON.parse(await readFile(join(base(folder), e.name, 'circuit.json'), 'utf8').catch(() => 'null'));
     if (c) out.push({ name: e.name, title: c.title || e.name, about: c.about || '', ...(existsSync(join(base(folder), e.name, 'guide.md')) ? { guide: true } : {}) });
   }
@@ -115,7 +115,7 @@ const actions = {
   stop: s => s.stop(), restart: s => s.restart(), erase: s => s.eraseFlash(),
   input: (s, m) => s.setInput(m.part, m.key, m.value), pulse: (s, m) => s.pulse(m.part, m.key),
   router: (s, m) => s.setRouter(m.change || {}), fault: async (s, m) => { if (m.how) await s.faults.break(m.what, m.how); else if (m.what === 'all') s.faults.repair(); else s.faults.end(m.what); }, serial: (s, m) => s.serialIn(String(m.text)), baud: (s, m) => s.setBaud(m.baud),
-  phone: (s, m) => s.phone.do(m), save: (s, m) => save(m),
+  phone: (s, m) => s.phone.do(m), computer: (s, m) => s.computer.do(m), save: (s, m) => save(m),
   deleteProject: async (s, m) => { const name = cleanName(m.name); if (!name) throw new Error('Which project?'); s.stop(); await rm(join(base('projects'), name), { recursive: true, force: true }); },
   deleteFile: async (s, m) => { await settled(m.session); await deleteFile(memory(m.session, cleanName(m.project) || 'sketch'), m.place, m.path); told(m.session, m.place); },
   install: async (s, m) => ({ done: await install(m.name, text => s.say('library', { text })) }), remove: (s, m) => remove(m.name),

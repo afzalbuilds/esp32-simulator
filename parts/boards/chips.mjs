@@ -46,7 +46,7 @@ export const chips = {
     boot: 9, start: '2 8', heap: [334940, 303012, 298036, 155636], real: true
   },
   esp32s3: {
-    name: 'ESP32-S3', model: 'ESP32-S3', revision: 2, cores: 2, mhz: [240, 160, 80, 40, 20, 10], apb: 80, arch: 'xtensa',
+    name: 'ESP32-S3', otg: true, model: 'ESP32-S3', revision: 2, cores: 2, mhz: [240, 160, 80, 40, 20, 10], apb: 80, arch: 'xtensa',
     gpio: '0-21 26-48', readOnly: '', flash: '26-32', usb: '19 20', open: '0-3 9-14 17 18 26-48',
     adc1: '1-10', adc2: { pins: '11-20', why: 'wifi' }, touch: '- 1-14', touchUp: true, dac: '',
     curve: [[3, 124, 245, 365, 485, 605, 725, 844, 963], [3, 164, 325, 485, 645, 804, 963, 1121, 1278], [2, 234, 463, 691, 916, 1138, 1359, 1577, 1793], [1, 443, 864, 1281, 1701, 2118, 2515, 2865, 3126]],

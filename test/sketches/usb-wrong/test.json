@@ -1,0 +1,12 @@
+{
+  "onlyUsual": true,
+  "steps": [
+    { "hint": "needs its begin()" },
+    { "hint": "USB.begin() is missing" },
+    { "hint": "choose the USB Mode" },
+    { "hint": "wait with delay(1000)" },
+    { "hint": "no key for the letter with the number 1" },
+    { "computer": { "text": "def" } },
+    { "wait": "1" }
+  ]
+}

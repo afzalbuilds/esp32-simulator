@@ -137,6 +137,20 @@ Most sketches on the internet are for the first ESP32. These are the usual surpr
 - **Files:** in the usual setting, only `FFat` has room for files. For `LittleFS` and `SPIFFS`, choose **Tools > Partition Scheme > With SPIFFS partition (advanced)**, here and in the Arduino IDE.
 - **`Serial` is the USB socket.** The pins RX0 and TX1 are `Serial0`. The chip sends its start text to TX1, as on a XIAO.
 
+### A USB keyboard or mouse
+
+A board with the ESP32-S3 can be a keyboard, a mouse, a remote for sound and music, or a game controller for the computer at its USB socket. The other chips cannot do this. Open the example **USB keyboard and mouse**.
+
+1. Click the board, then **Tools**, and choose **USB Mode > USB-OTG (TinyUSB)**. The Arduino IDE has the same menu. On the Arduino Nano ESP32 it is the usual one, and the Arduino IDE calls it **Normal mode (TinyUSB)**.
+2. In `setup()`, first write `begin()` for each device, then `USB.begin()`, then `delay(1000)`. The computer needs this moment to know the new keyboard. What you send before is lost.
+3. Look at the tab **USB**. It shows what the computer gets: the text, the keys, the mouse and the volume. **Caps Lock** and **Num Lock** are the lights that the computer switches on the keyboard.
+
+- **The simulator does not touch your real computer.** Everything stays in the tab. A real board really writes and clicks on your computer. So give the sketch a button that starts it, and never let it write in `loop()` without a stop.
+- **Let the key go.** After `press()` comes `release()` or `releaseAll()`. Otherwise the computer repeats the letter.
+- **The letters are for an American keyboard,** here and on the board. When your computer has another layout, a real board writes other letters, for example `z` for `y`.
+- **With the other USB Mode**, `USB.begin()` takes the socket away from `Serial`: the keyboard works, but the Serial Monitor stays empty. On the ESP32-S3-DevKitC-1, `Serial` is the socket **UART**, so there both work.
+- **On a real XIAO ESP32S3**, the next upload can need the button BOOT: hold it while you plug in the cable.
+
 ### On the boards of Espressif
 
 - **The light can show every color.** It has a small chip inside and understands only colors: `rgbLedWrite(RGB_BUILTIN, 0, 60, 0)` is green. The three numbers are red, green and blue, from 0 to 255. `digitalWrite(LED_BUILTIN, HIGH)` works too, and gives white. `analogWrite()` does not work with it.
@@ -348,7 +362,8 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 | One core (C3, C6) | Tasks still run at the same time. In real hardware mode, they take turns | They take turns |
 | Resistors in deep sleep, dividing by 0 | See [above](#a-sketch-for-a-newer-chip). In real hardware mode, as on the board | |
 | The start of the Arduino Nano ESP32 | The sketch begins at once. In real hardware mode, as on the board | The three colors light up one after the other. `setup()` begins after about a second |
-| The USB socket of the Arduino Nano ESP32 | Real hardware mode uses the setting **USB Mode > Debug mode (Hardware CDC)**, because the simulated chip has only this way | The usual setting is **Normal mode (TinyUSB)** |
+| The USB socket of the Arduino Nano ESP32 | Real hardware mode uses the setting **USB Mode > Debug mode (Hardware CDC)**, so you see every text. A sketch for a USB keyboard or mouse gets **Normal mode (TinyUSB)**, and also the board when you choose it under **Tools** | The usual setting is **Normal mode (TinyUSB)**. The first texts of a sketch can be lost there, before the computer has found the board |
+| The computer at the USB socket | It needs about half a second to find a new keyboard. It has the American layout, and it does not start programs or paint. The tab **USB** shows what it gets | It depends on the computer. We did not measure it |
 | Free memory (`ESP.getFreeHeap()`) | It begins with the number of a small sketch in real hardware mode, and counts what your sketch takes. In real hardware mode, it is the one of the real firmware | |
 | [Upload from the Arduino IDE](UPLOAD.md) | Only with the ESP32 DevKit V1. With another board, the button **Port** is not there | |
 | The extra memory of the S3 (PSRAM) | Off, as in the usual settings of the Arduino IDE. You cannot switch it on. On the Arduino Nano ESP32 it is always on, as on the real board | **Tools > PSRAM** |
@@ -358,5 +373,5 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 | Camera of the Sense | Not there | |
 | Microphone of the Sense | It hears one tone, a clap and a little noise. The sliders above the board say how loud and how high. D11 and D12 belong to it, so you cannot connect anything to them | It hears the room |
 | Contacts for a battery, choice of the antenna on the XIAO ESP32C6 | Not there. `WIFI_ENABLE` and `WIFI_ANT_CONFIG` change nothing | |
-| Zigbee, Thread and Matter on the C6, USB keyboard on the S3 | Not there | |
+| Zigbee, Thread and Matter on the C6 | Not there | |
 | Current for the light of the XIAO ESP32S3 | Calculated with a resistor of 1.5 kΩ, as on the C6. We did not find the real value | |

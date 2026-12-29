@@ -1,5 +1,5 @@
 import { changeBoard, changeInWords, numbersInstead } from '/parts/boards/change.mjs';
-import { boardOf, factsOf, makers, noPort, notReal, numberingOf, numberings } from '/parts/boards/index.mjs';
+import { boardOf, factsOf, makers, noPort, notReal, numberingOf, numberings, usbModeOf, usbModes } from '/parts/boards/index.mjs';
 import { schemesOf } from '/parts/boards/schemes.mjs';
 import { carriedBy, create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc, lying, usualPosition } from '/parts/shared.mjs';
@@ -29,7 +29,7 @@ const panels = makePanels({ api, quiet, hint, session, project: () => project, r
 const real = makeReal({ api, hint, changed: () => { address(); inspect(); hasPort(); }, board: () => boardOf(boardPart()), refuse: () => watching ? '' : notReal(boardOf(boardPart())) });
 const port = makePort({ api, hint, over: text => hintAt(text)?.remove(), folder: () => project.folder, changed: () => { $('#status span').textContent = words(); } });
 const openSend = makeSend({ api, sketch: () => ({ name: project.name, files: project.files, circuit: circuit() }), problems: list => problems(list, 'bad') });
-const hasPort = () => port.mode(real.on() && !watching && !noPort(boardOf(boardPart())));
+const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.on() && !watching && !noPort(b)); panels.board(b); };
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
 
@@ -201,9 +201,10 @@ function inspect() {
     const board = boardOf(it.part), list = (names, now) => names.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join(''), choice = (key, inside) => `<label>${esc(parts.board.props[key].label)}<select data-prop="${key}">${inside}</select></label>`;
     const erase = '<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button>', numbers = numberingOf(board);
     // The settings of the menu "Tools" in the Arduino IDE.
-    const tools = `${numbers ? `${choice('numbering', list(numberings, it.part.props.numbering))}<p>${esc(numbers)}</p>` : ''}${choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme))}${erase}`;
+    const usual = usbModeOf(board.usualUsb || board), usb = usual ? choice('usb', list([usual, ...usbModes.filter(m => m !== usual)], it.part.props.usb)) : '';
+    const tools = `${usb}${numbers ? `${choice('numbering', list(numberings, it.part.props.numbering))}<p>${esc(numbers)}</p>` : ''}${choice('scheme', list(Object.keys(schemesOf(board)), it.part.props.scheme))}${erase}`;
     const box_ = (name, inside, kind = '') => `<details class="menu" name="board"><summary>${name}</summary><div class="drop ${kind}">${inside}</div></details>`;
-    box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() || numbers || it.part.props.scheme ? box_('Tools', tools, 'tools') : erase}`
+    box.innerHTML = `${choice('model', [...makers].map(([maker, all]) => `<optgroup label="${esc(maker)}">${list(all, board.name)}</optgroup>`).join(''))}${box_('About', `<h3>${esc(board.name)}</h3><ul>${factsOf(board).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`, 'facts')}${real.on() || numbers || usb || it.part.props.scheme ? box_('Tools', tools, 'tools') : erase}`
       + box_('Faults', `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}${onBoard(it.part).map(([p, name]) => faultList(p.id, name, 'good', faultsOf(p))).join('')}`, 'faults');
   } else if (it) {
     const kind = parts[it.part.type];
@@ -247,7 +248,7 @@ $('#inspector').addEventListener('change', e => {
     if (name === 'numbering') { hintAt(told)?.remove(); told = numbersInstead(circuit(), before, boardOf(it.part), Object.values(project.files).join('\n')); if (told) hint(told); }
   }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
-  if (/^(scheme|numbering)$/.test(e.target.dataset.prop) && isOn()) hint(`The next Start uses the new ${parts.board.props[e.target.dataset.prop].label}.`);
+  if (/^(scheme|numbering|usb)$/.test(e.target.dataset.prop) && isOn()) hint(`The next Start uses the new ${parts.board.props[e.target.dataset.prop].label}.`);
   circuitChanged();
 });
 $('#inspector').addEventListener('click', e => { if ('delete' in e.target.dataset) removeSelected(); if ('dip' in e.target.dataset) quiet('fault', { what: 'power', how: 'dip' }); if ('erase' in e.target.dataset) { quiet('erase'); hint('The flash memory is empty now.'); } });
@@ -533,6 +534,7 @@ const handle = {
     if (document.activeElement !== $('#rssi')) $('#rssi').value = e.router.rssi;
     $('#wifi-on').checked = e.router.on; $('#internet-on').checked = e.router.internet; $('#rssi-text').textContent = `−${Math.abs(e.router.rssi)} dBm`;
     if (e.phone) panels.phone(e.phone);
+    if (e.computer) panels.computer(e.computer);
   }
 };
 /** The state of the Wi-Fi. When the sketch has a web page, a link to it takes this place, so nothing moves. */

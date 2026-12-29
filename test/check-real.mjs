@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { boardOf, fqbnOf } from '../parts/boards/index.mjs';
+import { boardOf, builtAs, fqbnOf } from '../parts/boards/index.mjs';
 import { home, root } from '../server/build.mjs';
 
 const cli = [process.env.ARDUINO_CLI, '/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli', '/opt/homebrew/bin/arduino-cli', '/usr/local/bin/arduino-cli', '/usr/bin/arduino-cli'].find(p => p && existsSync(p));
@@ -14,7 +14,7 @@ if (!cli) { console.error('arduino-cli was not found. Install the Arduino IDE, o
 const wanted = process.argv.slice(2), names = readdirSync(join(root, 'examples')).filter(n => existsSync(join(root, 'examples', n, 'sketch.ino')) && (!wanted.length || wanted.includes(n)));
 let bad = 0;
 async function compile(name) {
-  const board = boardOf(JSON.parse(readFileSync(join(root, 'examples', name, 'circuit.json'))).parts.find(p => p.type === 'board'));
+  const part = JSON.parse(readFileSync(join(root, 'examples', name, 'circuit.json'))).parts.find(p => p.type === 'board'), board = builtAs(boardOf(part), part?.props?.usb, readFileSync(join(root, 'examples', name, 'sketch.ino'), 'utf8'));
   const from = join(root, 'examples', name), id = name.replace(/\W/g, '_'), dir = join(root, '.cache', 'real', id);
   await mkdir(dir, { recursive: true });
   for (const f of readdirSync(from).filter(f => /\.(ino|h|cpp)$/.test(f))) await copyFile(join(from, f), join(dir, f === 'sketch.ino' ? `${id}.ino` : f));

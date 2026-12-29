@@ -53,7 +53,7 @@ const moreSteps = {
   /** The compiler must warn of this line, also when it had nothing to compile again. */
   warns(b, step) { const all = b.built.warnings.map(sayWarning); if (!all.some(w => w.includes(step.warns))) throw new Error(`the compiler warns of ${all.join(' | ') || 'nothing'}`); },
   /** How the flash memory is shared, for real hardware mode. And what a number in the sketch means, for an Arduino Nano ESP32. */
-  scheme: setting('scheme'), numbering: setting('numbering'),
+  scheme: setting('scheme'), numbering: setting('numbering'), usb: setting('usb'),
   /** { "ota": "blink" } sends the program of another sketch. */
   ota: async (b, step, within) => kinds.ota(b, typeof step.ota === 'string' ? { ...step, image: await firmwareOf(step.ota) } : step, within),
   /** { "firmware": "blink" } sends the finished program of another sketch to the page of the board. */
@@ -101,7 +101,7 @@ async function check(name) {
 }
 
 const only = dir => { const t = JSON.parse(readFileSync(join(dir, 'test.json'))); return t.onlyReal ? 'real' : t.onlyUsual ? 'usual' : ''; };   // for example the texts of a crash, which come from the real firmware, or a long test with the stand-in for Arduino Cloud
-const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && only(join(p, n)) !== (real ? 'usual' : 'real') && (!names.length || names.includes(n))).sort());
+const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && only(join(p, n)) !== (real ? 'usual' : 'real') && (!names.length || names.includes(n))).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })));
 for (const n of names.filter(n => !all.includes(n))) { console.error(places.some(p => existsSync(join(p, n, 'test.json'))) ? `${n} is only for ${real ? 'the usual way. Leave --real out.' : 'real hardware mode. Add --real.'}` : `There is no example ${n}.`); process.exitCode = 1; }
 if (process.exitCode) process.exit();
 

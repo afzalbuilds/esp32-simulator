@@ -6,6 +6,7 @@
   <title>Tuts ESP32 Simulator</title>
   <link rel="icon" href="/web/icon.svg">
   <link rel="stylesheet" href="/web/style.css">
+  <link rel="stylesheet" href="/web/computer.css">
 </head>
 <body>
   <header>
@@ -47,13 +48,14 @@
       <div id="zoom" role="group" aria-label="Size of the drawing"><button data-zoom="out" aria-label="Smaller" title="Smaller: key −">−</button><button data-zoom="fit" title="Show everything: key 0">100 %</button><button data-zoom="in" aria-label="Bigger" title="Bigger: key +">+</button></div>
       <div id="hints" role="status" aria-live="polite"></div>
     </section>
-    <section id="serial" aria-label="Output, phone, files and libraries">
+    <section id="serial" aria-label="Output, phone, computer, files and libraries">
       <div id="edge" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Height of the lower area: arrow keys" aria-valuemin="15" aria-valuemax="75" aria-valuenow="25"></div>
       <div class="bar">
         <div id="views" role="tablist" aria-label="Lower area">
           <button role="tab" id="tab-serial" aria-controls="view-serial" aria-selected="true" data-view="serial">Serial<span class="wide"> Monitor</span></button>
           <button role="tab" id="tab-plotter" aria-controls="view-plotter" aria-selected="false" tabindex="-1" data-view="plotter">Plotter</button>
           <button role="tab" id="tab-phone" aria-controls="view-phone" aria-selected="false" tabindex="-1" data-view="phone">Phone</button>
+          <button role="tab" id="tab-computer" aria-controls="view-computer" aria-selected="false" tabindex="-1" data-view="computer" title="What a computer gets from the board: keys and mouse" hidden>USB</button>
           <button role="tab" id="tab-files" aria-controls="view-files" aria-selected="false" tabindex="-1" data-view="files">Files</button>
           <button role="tab" id="tab-libraries" aria-controls="view-libraries" aria-selected="false" tabindex="-1" data-view="libraries">Libraries</button>
         </div>
@@ -63,12 +65,14 @@
           <button id="clear" class="quiet">Clear</button></div>
         <div class="tools" data-for="plotter" hidden><button id="hold" class="quiet">Pause</button><button id="wipe" class="quiet">Clear</button></div>
         <div class="tools" data-for="phone" hidden><label><span class="long">Signal of the phone</span> <input type="range" id="near" min="-95" max="-30" value="-48" aria-label="Signal of the phone"> <output id="near-text">−48 dBm</output></label><label title="A sketch that looks for Bluetooth devices finds this phone"><input type="checkbox" id="visible" checked> Visible<span class="long"> for boards</span></label></div>
+        <div class="tools" data-for="computer" hidden><button class="quiet" data-lock="caps" aria-pressed="false" title="A key of another keyboard at this computer">Caps Lock</button><button class="quiet" data-lock="num" aria-pressed="false" title="A key of another keyboard at this computer">Num Lock</button><button class="quiet" data-wipe>Clear</button></div>
         <div class="tools" data-for="files" hidden></div>
         <form class="tools" data-for="libraries" id="find" hidden><input type="search" id="wanted" autocomplete="off" aria-label="Search a library" placeholder="Name or header, for example DHT.h"><button class="quiet">Search</button></form>
       </div>
       <pre id="log" role="tabpanel" tabindex="0" aria-label="Output"></pre>
       <div id="view-plotter" class="view" role="tabpanel" aria-labelledby="tab-plotter" hidden><div id="legend"></div><div id="plot"><canvas aria-label="Curves of the numbers that the sketch prints. The Serial Monitor shows the same numbers as text."></canvas><div id="tip" hidden></div></div></div>
       <div id="view-phone" class="view" role="tabpanel" aria-labelledby="tab-phone" hidden></div>
+      <div id="view-computer" class="view" role="tabpanel" aria-labelledby="tab-computer" hidden></div>
       <div id="view-files" class="view" role="tabpanel" aria-labelledby="tab-files" hidden></div>
       <div id="view-libraries" class="view" role="tabpanel" aria-labelledby="tab-libraries" hidden></div>
     </section>
