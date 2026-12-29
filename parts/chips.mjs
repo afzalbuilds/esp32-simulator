@@ -1,7 +1,7 @@
 import { power, text, weak } from './shared.mjs';
 // Chips with 16 legs, drawn as they are: leg 1 is at the lower left, the count goes on against the clock.
-const dip = (names, w = 292) => Object.fromEntries(names.map(([key, label], i) => [key, { x: 27 + (i < 8 ? i : 15 - i) * 34, y: i < 8 ? 126 : 6, side: i < 8 ? 'bottom' : 'top', label }]));
-const body = (pins, name) => `<path d="${Object.values(pins).map(q => `M${q.x} ${q.y}V${q.y < 60 ? 26 : 106}`).join('')}" stroke="#aab4b8" stroke-width="9"/><rect x="6" y="22" width="280" height="88" rx="5" fill="#22282b"/><path d="M6 56a10 10 0 0 1 0 20Z" fill="#0b0f11"/><circle cx="20" cy="98" r="4" fill="#59666c"/>${text(146, 72, name, { class: 'part-text light strong' })}${Object.values(pins).map(q => text(q.x, q.y < 60 ? 42 : 101, q.label, { class: 'part-text light small' })).join('')}`;
+export const dip = (names, w = 292) => Object.fromEntries(names.map(([key, label], i) => [key, { x: 27 + (i < 8 ? i : 15 - i) * 34, y: i < 8 ? 126 : 6, side: i < 8 ? 'bottom' : 'top', label }]));
+export const body = (pins, name) => `<path d="${Object.values(pins).map(q => `M${q.x} ${q.y}V${q.y < 60 ? 26 : 106}`).join('')}" stroke="#aab4b8" stroke-width="9"/><rect x="6" y="22" width="280" height="88" rx="5" fill="#22282b"/><path d="M6 56a10 10 0 0 1 0 20Z" fill="#0b0f11"/><circle cx="20" cy="98" r="4" fill="#59666c"/>${text(146, 72, name, { class: 'part-text light strong' })}${Object.values(pins).map(q => text(q.x, q.y < 60 ? 42 : 101, q.label, { class: 'part-text light small' })).join('')}`;
 const high = v => v === 1;
 
 /** Eight more outputs from three pins. DS goes in with each clock, and ST shows all eight at once. */

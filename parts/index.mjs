@@ -5,13 +5,13 @@ import buzzer from './buzzer.mjs';
 import { hc165, hc595 } from './chips.mjs';
 import { dht11, dht22 } from './dht22.mjs';
 import { max7219, sevenSegment, tm1637 } from './digits.mjs';
-import { bh1750, bme280, ds3231, mpu6050 } from './i2c-sensors.mjs';
+import { bh1750, bme280, ds1307, ds3231, mpu6050 } from './i2c-sensors.mjs';
 import { encoder, joystick, keypad, slideSwitch, touch } from './inputs.mjs';
 import { flame, hall, line, obstacle, rain, reed, tilt, vibration, waterLevel } from './kit-sensors.mjs';
 import { lcd, lcdWires } from './lcd.mjs';
 import led from './led.mjs';
 import { gps, infrared, rfid, sdCard, terminal } from './modules.mjs';
-import { dcMotor, diode, l298n, servo, stepDriver, stepper, transistor } from './motion.mjs';
+import { dcMotor, diode, l293d, l298n, l9110s, servo, stepDriver, stepper, transistor } from './motion.mjs';
 import { fan, pump } from './motor.mjs';
 import neopixel from './neopixel.mjs';
 import oled from './oled.mjs';
@@ -34,9 +34,9 @@ export const parts = Object.fromEntries([board,
   button, slideSwitch, potentiometer, joystick, keypad, encoder, touch,
   dht22, dht11, ds18b20, ntc, bme280, gas,
   hcsr04, pir, obstacle, line, reed, hall, tilt, vibration, mpu6050,
-  lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, inmp441, hx711, ds3231,
+  lightSensor, ldr, bh1750, flame, soil, rain, waterLevel, inmp441, hx711, ds3231, ds1307,
   relay, fan, pump,
-  servo, dcMotor, l298n, stepper, stepDriver,
+  servo, dcMotor, l298n, l293d, l9110s, stepper, stepDriver,
   oled, lcd, lcdWires, tft, tftTouch, sevenSegment, tm1637, max7219,
   hc595, hc165,
   sdCard, rfid, gps, infrared, terminal,

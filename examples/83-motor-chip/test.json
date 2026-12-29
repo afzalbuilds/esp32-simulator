@@ -1,0 +1,16 @@
+{
+  "steps": [
+    { "set": "knob1.value", "to": 50 },
+    { "wait": "Stop" },
+    { "part": "motor1.speed", "is": 0, "within": 1000 },
+    { "set": "knob1.value", "to": 100 },
+    { "wait": "Forward" },
+    { "part": "motor1.speed", "above": 50, "within": 1500 },
+    { "set": "knob1.value", "to": 70 },
+    { "part": "motor1.speed", "below": 45, "within": 1500 },
+    { "part": "motor1.speed", "above": 15, "within": 1500 },
+    { "set": "knob1.value", "to": 0 },
+    { "wait": "Back" },
+    { "part": "motor1.speed", "below": -50, "within": 1500 }
+  ]
+}

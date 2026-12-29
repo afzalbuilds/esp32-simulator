@@ -1,3 +1,4 @@
+import { body, dip } from './chips.mjs';
 import { legs, pads, pcb, power, row, set, text, weak } from './shared.mjs';
 // Motors and what they need: servo, stepper motors, DC motor, driver, transistor, diode.
 
@@ -101,6 +102,44 @@ export const l298n = {
   },
   measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, warn: p.mem.volts > 1 && !p.mem.on ? 'The driver needs 5 V or more at 12V.' : '' }),
   draw: () => `${pcb(250, 208, '#b3261e')}<rect x="72" y="22" width="106" height="62" rx="4" fill="#30383c"/><path d="M84 22v62M98 22v62M112 22v62M126 22v62M140 22v62M154 22v62M168 22v62" stroke="#59666c" stroke-width="4"/><rect x="90" y="96" width="70" height="44" rx="3" fill="#15191b"/>${text(125, 123, 'L298N', { class: 'part-text light small' })}${pads(ln)}`
+};
+
+/** Two drivers for a motor, as every one of these chips has them. An output is HIGH, LOW, or off (null). high, low: what gets lost inside. */
+const outputs = (c, p, names, high, low) => names.forEach((name, i) => { const on = p.mem.bridge?.[i]; if (on != null) c.source(name, 'gnd', on ? Math.max(0, p.mem.volts - high) : low, 1); });
+const load = (c, p, names, high, low) => Math.max(0, ...names.map((name, i) => { const on = p.mem.bridge?.[i]; return on == null ? 0 : Math.abs((on ? Math.max(0, p.mem.volts - high) : low) - c.volts(name, 'gnd')); }));
+const settle = (p, volts, bridge) => { const changed = String(bridge) !== String(p.mem.bridge) || Math.abs(volts - (p.mem.volts || 0)) > 0.05; p.mem.bridge = bridge; p.mem.volts = volts; return changed; };
+
+/** The chip alone. An open input or enable pin is HIGH, because a small current flows out of it. */
+const namesL293 = [['en1', 'EN1'], ['in1', 'IN1'], ['out1', 'O1'], ['gnd', 'GND'], ['gnd2', 'GND'], ['out2', 'O2'], ['in2', 'IN2'], ['vs', 'VS'], ['en2', 'EN2'], ['in3', 'IN3'], ['out3', 'O3'], ['gnd3', 'GND'], ['gnd4', 'GND'], ['out4', 'O4'], ['in4', 'IN4'], ['vcc', 'VCC']];
+const l2 = dip(namesL293), outL2 = ['out1', 'out2', 'out3', 'out4'];
+export const l293d = {
+  type: 'l293d', label: 'Motor driver chip L293D', group: 'Motors', size: [292, 132], pins: l2, props: {},
+  solve(c, p) {
+    c.resistor('vcc', 'gnd', 150); c.resistor('vs', 'gnd', 3000); for (const pin of ['gnd2', 'gnd3', 'gnd4']) c.resistor(pin, 'gnd', 0.05);
+    for (const pin of ['en1', 'en2']) c.resistor(pin, 'vcc', 50000); for (const pin of ['in1', 'in2', 'in3', 'in4']) c.resistor(pin, 'vcc', 350000);
+    outputs(c, p, outL2, 1.4, 1.2);
+  },
+  after(c, p) {
+    const vs = c.volts('vs', 'gnd'), logic = c.volts('vcc', 'gnd'), on = logic > 4.4 && vs > 4.4, high = pin => c.volts(pin, 'gnd') > 1.9;
+    p.mem.logic = logic; p.mem.on = on; p.mem.load = load(c, p, outL2, 1.4, 1.2);
+    return settle(p, vs, [1, 2, 3, 4].map(i => on && high(i < 3 ? 'en1' : 'en2') ? high(`in${i}`) : null));
+  },
+  measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, warn: p.mem.logic < 4.4 && (p.mem.logic > 1 || p.mem.volts > 1) ? 'VCC (leg 16) needs 5 V.' : p.mem.logic > 4.4 && p.mem.volts < 4.4 ? 'VS (leg 8) needs 4.5 V or more, for the motors.' : p.mem.load > 0.6 ? 'Too much current. The L293D gives 0.6 A.' : '' }),
+  draw: () => body(l2, 'L293D')
+};
+
+/** A small board with two chips, one for each motor. Each output follows its input. Both HIGH is a brake, too: both outputs go LOW. */
+const l9 = { ...row({ bia: 'B-IA', bib: 'B-IB', gnd: 'GND', vcc: 'VCC', aia: 'A-IA', aib: 'A-IB' }, 'left', 8, 34, 25), ...row({ boa: 'MOTOR B', bob: '', aoa: 'MOTOR A', aob: '' }, 'right', 222, 40, 34) }, outL9 = ['aoa', 'aob', 'boa', 'bob'];
+export const l9110s = {
+  type: 'l9110s', label: 'Motor driver L9110S (HG7881)', group: 'Motors', size: [230, 184], pins: l9, props: {},
+  solve(c, p) { c.resistor('vcc', 'gnd', 5000); for (const pin of ['aia', 'aib', 'bia', 'bib']) c.resistor(pin, 'gnd', 20000); outputs(c, p, outL9, 1.4, 0.45); },
+  after(c, p) {
+    const v = c.volts('vcc', 'gnd'), on = v > 2.4, high = pin => c.volts(pin, 'gnd') > 1.6, two = k => { const a = high(`${k}ia`), b = high(`${k}ib`); return on ? [a && !b, b && !a] : [null, null]; };
+    p.mem.on = on; p.mem.load = load(c, p, outL9, 1.4, 0.45);
+    return settle(p, v, [...two('a'), ...two('b')]);
+  },
+  measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, warn: p.mem.volts > 12.5 ? 'Too much voltage. This driver takes 12 V at most.' : p.mem.load > 0.8 ? 'Too much current. The L9110S gives 0.8 A.' : weak(p, 2.4, 'The driver needs 2.5 V or more at VCC.') }),
+  draw: () => `${pcb(230, 184, '#1d7a4a')}<rect x="78" y="30" width="44" height="36" rx="3" fill="#15191b"/><rect x="78" y="112" width="44" height="36" rx="3" fill="#15191b"/>${text(100, 94, 'L9110S', { class: 'part-text light small' })}<rect x="196" y="26" width="30" height="62" rx="3" fill="#2f8f5b" stroke="#0004"/><rect x="196" y="94" width="30" height="62" rx="3" fill="#2f8f5b" stroke="#0004"/>${pads(l9)}`
 };
 
 /** A small current switches a big one. */

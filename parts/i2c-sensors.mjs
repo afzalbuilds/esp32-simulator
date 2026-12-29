@@ -95,3 +95,45 @@ export const ds3231 = {
   draw: () => `${pcb(250, 150, '#1f5f9e')}${chip(66, 16, 'DS3231')}<circle cx="206" cy="42" r="26" fill="#cfd6d8" stroke="#8f9a9e" stroke-width="3"/>${text(206, 47, '+3 V', { class: 'part-text small' })}${text(152, 100, '', { class: 'part-text light strong', id: 'date' })}${text(152, 126, '', { class: 'part-text light strong', id: 'time' })}${pads(pins)}`,
   update(root, p) { const [date = '', time = ''] = (p.view.time || '').split(' '); set(root, 'date', date); set(root, 'time', time); }
 };
+
+/** The older clock. Its chip needs 5 V: below 1.25 times the voltage of its battery (3 V) it does not answer. A new one stands still (bit CH) until
+ *  somebody sets the time. p.kept: ms is the time in a clock that stands still, shift the difference to the clock of this computer, ram the 56 bytes for the sketch. */
+const five = row({ sq: 'SQ', scl: 'SCL', sda: 'SDA', vcc: 'VCC', gnd: 'GND' }, 'left', 8, 34, 24), LEAST = 3.75;
+const inside = p => p.kept ||= { ms: Date.UTC(2000, 0, 1), halt: true, shift: 0, day: 5, twelve: false, control: 3, ram: Array(56).fill(0) };
+const clockNow = k => k.halt ? k.ms : Date.now() + k.shift;
+const seven = k => {   // its first seven registers
+  const d = new Date(clockNow(k)), h = d.getUTCHours();
+  return [bcd(d.getUTCSeconds()) | (k.halt ? 0x80 : 0), bcd(d.getUTCMinutes()), k.twelve ? 0x40 | (h > 11 ? 0x20 : 0) | bcd(h % 12 || 12) : bcd(h), (Math.floor(d / 864e5) + k.day) % 7 + 1, bcd(d.getUTCDate()), bcd(d.getUTCMonth() + 1), bcd(d.getUTCFullYear() % 100)];
+};
+const wave = k => k.control & 0x10 ? k.control & 3 ? 1 : k.halt || clockNow(k) % 1000 >= 500 ? 1 : 0 : k.control >> 7;   // the seconds change when the wave falls
+export const ds1307 = {
+  ...common, type: 'ds1307', label: 'DS1307 clock, 5 V (I2C)', size: [250, 150], pins: five, props: {},
+  solve(c, p) { c.resistor('vcc', 'gnd', 3300); for (const pin of ['sda', 'scl']) c.resistor(pin, 'vcc', 4700); if (!p.mem.sq) c.resistor('sq', 'gnd', 60); },
+  after: (c, p) => power(c, p, LEAST),
+  i2c: {
+    address: () => 0x68,
+    write(p, bytes, api) {
+      const k = inside(p); if (!bytes.length) return;
+      let at = bytes[0] & 63; const now = seven(k), ms = clockNow(k) % 1000; let time = false, seconds = false;
+      for (const b of bytes.slice(1)) { if (at < 7) { now[at] = b; time = true; seconds ||= !at; } else if (at === 7) k.control = b & 0x93; else k.ram[at - 8] = b; at = (at + 1) & 63; }
+      p.mem.at = at;
+      if (time) {
+        const h = now[2]; k.twelve = !!(h & 0x40); k.halt = !!(now[0] & 0x80);
+        k.ms = Date.UTC(2000 + from(now[6]), from(now[5] & 31) - 1, from(now[4] & 63), k.twelve ? from(h & 31) % 12 + (h & 32 ? 12 : 0) : from(h & 63), from(now[1] & 127), from(now[0] & 127)) + (seconds ? 0 : ms);
+        k.shift = k.ms - Date.now(); k.day = (((now[3] & 7) - 1 - Math.floor(k.ms / 864e5)) % 7 + 7) % 7;
+      }
+      if ((k.control & 0x10) && (k.control & 3)) api.hint('The simulator knows only the slow wave of the DS1307 at SQ, one in a second (DS1307_SquareWave1HZ). With 4, 8 or 32 kHz, SQ stays HIGH.');
+    },
+    read(p, count) {
+      const k = inside(p), now = seven(k);   // all numbers of one reading belong together
+      return Array.from({ length: count }, () => { const n = p.mem.at || 0; p.mem.at = (n + 1) & 63; return n < 7 ? now[n] : n === 7 ? k.control : k.ram[n - 8]; });
+    }
+  },
+  tick(p, api) {
+    const k = inside(p), sq = wave(k), s = Math.floor(clockNow(k) / 1000); if (sq !== (p.mem.sq || 0)) { p.mem.sq = sq; api.changed(); }
+    if (p.mem.second !== s) { p.mem.second = s; api.show(); }
+  },
+  view: (m, p) => { const k = inside(p); return { off: !p.mem.on, stands: k.halt, time: new Date(clockNow(k)).toISOString().slice(0, 19).replace('T', ' '), warn: weak(p, LEAST, 'This clock needs 5 V. Use the pin VIN or 5V.') }; },
+  draw: () => `${pcb(250, 150, '#1f5f9e')}${chip(66, 12, 'DS1307')}<circle cx="206" cy="40" r="26" fill="#cfd6d8" stroke="#8f9a9e" stroke-width="3"/>${text(206, 45, '+3 V', { class: 'part-text small' })}${text(156, 90, '', { class: 'part-text light strong', id: 'date' })}${text(156, 113, '', { class: 'part-text light strong', id: 'time' })}${text(156, 135, '', { class: 'part-text light small', id: 'state' })}${pads(five)}`,
+  update(root, p) { const [date = '', time = ''] = (p.view.time || '').split(' '); set(root, 'date', date); set(root, 'time', time); set(root, 'state', p.view.stands ? 'stands still' : ''); }
+};

@@ -1,0 +1,10 @@
+{
+  "steps": [
+    { "wait": "new 80 00 00 01 01 01 00 03\nstill 80 00 00\nSQ 0 1\n" },
+    { "wait": "set 58 59 23 04 28 02 28\nlater 00 00 05 29 02 28\n" },
+    { "wait": "eleven at night 71\nmidnight 52\n24 hours 00\n" },
+    { "wait": "round AA BB 80\nstopped 80\n" },
+    { "wait": "falls right", "within": 6000 },
+    { "hint": "only the slow wave of the DS1307" }
+  ]
+}

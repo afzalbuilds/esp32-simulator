@@ -1,0 +1,24 @@
+{
+  "title": "Small robot",
+  "about": "Type f, b, l, r or s: forward, back, left, right, stop.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 90, "y": 90, "props": { "model": "XIAO ESP32C3" } },
+    { "id": "driver1", "type": "l9110s", "x": 480, "y": 60 },
+    { "id": "motor1", "type": "dc-motor", "x": 830, "y": 230 },
+    { "id": "motor2", "type": "dc-motor", "x": 830, "y": 20 },
+    { "id": "supply1", "type": "supply", "x": 500, "y": 310, "props": { "volts": "6" } }
+  ],
+  "wires": [
+    { "from": "driver1.aia", "to": "board.D0", "color": "green", "via": [[398,194],[398,52],[50,52],[50,152]] },
+    { "from": "driver1.aib", "to": "board.D1", "color": "yellow", "via": [[302,219],[302,76],[72,76],[72,179]] },
+    { "from": "driver1.bia", "to": "board.D2", "color": "blue", "via": [[422,94],[422,28],[26,28],[26,206]] },
+    { "from": "driver1.bib", "to": "board.D3", "color": "orange", "via": [[326,119],[326,376],[72,376],[72,233]] },
+    { "from": "board.GND", "to": "driver1.gnd", "color": "black", "via": [[374,179],[374,160],[462,160],[462,144]] },
+    { "from": "driver1.aoa", "to": "motor1.a", "color": "orange", "via": [[770,168],[770,402],[878,402]] },
+    { "from": "driver1.aob", "to": "motor1.b", "color": "purple", "via": [[746,202],[746,424],[912,424]] },
+    { "from": "driver1.boa", "to": "motor2.a", "color": "orange", "via": [[818,100],[818,192],[878,192]] },
+    { "from": "driver1.bob", "to": "motor2.b", "color": "purple", "via": [[794,134],[794,220],[912,220]] },
+    { "from": "supply1.plus", "to": "driver1.vcc", "color": "red", "via": [[545,414],[462,414],[462,169]] },
+    { "from": "supply1.minus", "to": "driver1.gnd", "color": "black", "via": [[585,436],[434,436],[434,144]] }
+  ]
+}

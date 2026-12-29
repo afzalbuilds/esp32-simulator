@@ -1,0 +1,33 @@
+{
+  "title": "Motor drivers",
+  "parts": [
+    {"id": "board", "type": "board", "x": 0, "y": 0},
+    {"id": "a", "type": "l293d", "x": 400, "y": 0},
+    {"id": "b", "type": "l9110s", "x": 400, "y": 200},
+    {"id": "s", "type": "supply", "x": 400, "y": 500, "props": {"volts": "6"}},
+    {"id": "m1", "type": "dc-motor", "x": 800, "y": 170, "props": {"volts": "6"}},
+    {"id": "m2", "type": "dc-motor", "x": 800, "y": 340, "props": {"volts": "6"}},
+    {"id": "m3", "type": "dc-motor", "x": 800, "y": 510, "props": {"volts": "6"}}
+  ],
+  "wires": [
+    {"from": "a.en1", "to": "board.D25"},
+    {"from": "a.in1", "to": "board.D26"},
+    {"from": "a.in2", "to": "board.D27"},
+    {"from": "b.aia", "to": "board.D18"},
+    {"from": "b.aib", "to": "board.D19"},
+    {"from": "b.bia", "to": "board.D22"},
+    {"from": "b.bib", "to": "board.D23"},
+    {"from": "a.vcc", "to": "board.VIN"},
+    {"from": "a.gnd", "to": "board.GND.1"},
+    {"from": "a.vs", "to": "s.plus"},
+    {"from": "a.gnd4", "to": "s.minus"},
+    {"from": "b.vcc", "to": "s.plus"},
+    {"from": "b.gnd", "to": "s.minus"},
+    {"from": "a.out1", "to": "m1.a"},
+    {"from": "a.out2", "to": "m1.b"},
+    {"from": "b.aoa", "to": "m2.a"},
+    {"from": "b.aob", "to": "m2.b"},
+    {"from": "b.boa", "to": "m3.a"},
+    {"from": "b.bob", "to": "m3.b"}
+  ]
+}

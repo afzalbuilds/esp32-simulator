@@ -1,0 +1,18 @@
+{
+  "libraries": ["RTClib"],
+  "steps": [
+    { "wait": "The clock stood still" },
+    { "wait": "Start number 1" },
+    { "wait": "202", "within": 2500 },
+    { "part": "clock1.stands", "is": false },
+    { "pin": 26, "is": "high", "within": 1500 },
+    { "pin": 26, "is": "low", "within": 1500 },
+    { "restart": true },
+    { "wait": "Start number 2" },
+    { "never": "stood still", "for": 300 },
+    { "cut": "clock1.vcc" },
+    { "restart": true },
+    { "wait": "It needs 5 V" },
+    { "hint": "The DS1307 clock, 5 V (I2C) has no power" }
+  ]
+}
