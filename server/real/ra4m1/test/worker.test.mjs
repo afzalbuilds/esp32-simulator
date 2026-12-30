@@ -129,10 +129,10 @@ on(ALL, 'pulses', 'two servos, tone() and PWM at the same time', {}, async board
   const b = await board({ before: ['E 7 1', 'E 9 1'] });
   await pause(1500);
   const all = b.lines.map(l => /^w (\d+) (\d) (\d+)/.exec(l)).filter(Boolean).map(m => m.slice(1).map(Number)), of = pin => all.filter(m => m[0] === pin);
-  for (const pin of [7, 9]) {
-    const list = of(pin), widths = list.flatMap((m, i) => m[1] && list[i + 1] ? [list[i + 1][2] - m[2]] : []), starts = list.filter(m => m[1]);
+  for (const pin of [7, 9]) {                            // without the first pulse: attach() makes the pin HIGH before the timer of the library runs
+    const list = of(pin).slice(2), widths = list.flatMap((m, i) => m[1] && list[i + 1] ? [list[i + 1][2] - m[2]] : []), starts = list.filter(m => m[1]);
     assert.ok(starts.length > 40, `${starts.length} pulses`);
-    for (const [i, m] of starts.slice(2).entries()) near(m[2] - starts[i + 1][2], 20000, 120, 'the time between two pulses');
+    for (const [i, m] of starts.slice(2).entries()) near(m[2] - starts[i + 1][2], 20000, pin === 7 ? 120 : 2000, 'the time between two pulses');   // the second servo has its turn after the first one
     assert.ok(widths.every(w => w > 500 && w < 2450) && new Set(widths.map(w => Math.round(w / 20))).size > 10, 'the width of the pulses');
   }
   assert.ok(b.lines.some(l => /^P 8 0\.\d+ \d+/.test(l)), 'the tone'); assert.ok(b.lines.some(l => /^P 5 0\.39\d+ 490/.test(l)), 'PWM');

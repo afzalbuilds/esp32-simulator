@@ -191,14 +191,17 @@ static void rtc_take(void) {                // the program has written a time
   rtc_seconds = (days_until(from_bcd(IO16(RTC(14)) & 255), from_bcd(IO8(RTC(12)) & 31), from_bcd(IO8(RTC(10)) & 63)) * 24 + h) * 3600 + from_bcd(IO8(RTC(4)) & 127) * 60 + from_bcd(IO8(RTC(2)) & 127); rtc_begin = m.cycles;
 }
 static double rtc_period(void) { int pes = IO8(RTC(0x22)) >> 4; return pes < 6 ? 0 : pes == 15 ? 2 : 1.0 / (1 << (14 - pes)); }   // 6: 256 times in a second ... 14: once
+static int64_t rtc_turn;                    // how many periods are over
+static int64_t rtc_turns(void) { double every = rtc_period(); return every ? (int64_t)floor((m.cycles - rtc_begin) / (every * HERTZ)) : 0; }
 static void rtc_plan(void) {
+  rtc_turn = rtc_turns();
   int r = IO8(RTC(0x22)); double every = r & 4 ? rtc_period() : 0; if (r & 3 && (!every || every > 1)) every = 1;
   if (!rtc_on || !every) { set_alarm(A_RTC, NEVER); return; }
   double step = every * HERTZ; set_alarm(A_RTC, rtc_begin + (int64_t)((floor((m.cycles - rtc_begin) / step) + 1) * step + 0.5));
 }
 static void rtc_fire(void) {
-  int r = IO8(RTC(0x22)); double passed = (m.cycles - rtc_begin) / HERTZ, every = rtc_period(); int64_t s = rtc_now();
-  if (r & 4 && every && fabs(passed / every - floor(passed / every + 0.5)) < 1e-6) raise_event(E_RTC_PERIOD);
+  int r = IO8(RTC(0x22)); int64_t s = rtc_now();
+  if (r & 4 && rtc_turns() != rtc_turn) raise_event(E_RTC_PERIOD);
   if (s != rtc_told) {
     rtc_told = s; if (r & 2) raise_event(E_RTC_CARRY);
     rtc_show(); bool same = true, any = false;
