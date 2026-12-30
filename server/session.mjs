@@ -340,7 +340,7 @@ export class Session extends EventEmitter {
     this.circuit.reset(tell); this.connectLogic(); this.wifi = 'off'; this.changed();
     if (tell) { this.turn = (this.turn || 0) + 1; this.setStatus('stopped'); }
   }
-  /** What stays when the power is off: the flash memory of an ESP32, or the EEPROM of an ATmega. So a project can change its board, and both keep what they know. */
+  /** What stays when the power is off: the flash memory of an ESP32 or a Pico, or the EEPROM of an ATmega. So a project can change its board, and both keep what they know. */
   flashFile() { return join(flash, `${this.store}.${this.circuit.model.chip.core ? `${this.circuit.model.chipId}.eeprom` : 'bin'}`); }
   /** card: true deletes the files on the memory cards, too. Only for the boards of tests. */
   async eraseFlash(card = false) {
@@ -437,7 +437,7 @@ export class Session extends EventEmitter {
   neighbours(list) { if (this.child && this.job) this.toSketch(`d = ${list.join(',')}`); }
   /** Questions of the sketch that need an answer from a part, or from another board. */
   /** The program as a file, for an upload over Wi-Fi. */
-  async image() { return this.job ? readFile(`${this.binary}${onlyReal(this.circuit.model) ? '.hex' : '.bin'}`) : pack(this.binary, { chip: this.circuit.model.chipId, name: this.keys || this.project }); }
+  async image() { return this.job ? readFile(`${this.binary}${this.circuit.model.chip.file || '.bin'}`) : pack(this.binary, { chip: this.circuit.model.chipId, name: this.keys || this.project }); }
 
   answer(kind, words) {
     if (kind === 'program') {   // a new one is there: its first bytes, its size
@@ -558,6 +558,7 @@ export class Session extends EventEmitter {
     if (!p || !(key in p.input)) return;
     to[key] = typeof to[key] === 'boolean' ? !!value : typeof to[key] === 'string' ? String(value).slice(0, 500) : +value || 0;
     if (p.api && !p.hand) parts[p.type].onInput?.(p, key, p.api);
+    if (key === 'boot' && p === this.circuit.board && this.circuit.model.chip.arch === 'rp2') this.toSketch(`D 99 ${+!p.input.boot}`);   // BOOTSEL hangs on the flash memory and not on a pin: BOOTSEL.pressed() in the sketch
     this.changed();
   }
   pulse(id, key) {

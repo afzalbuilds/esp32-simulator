@@ -38,6 +38,7 @@
 //   mA                 what one pin can carry, when it is not 40
 //   word               how people call a pin of this chip in a message, when it is not "GPIO"
 //   pwm, interrupts    the pins for analogWrite() and for attachInterrupt(), when not every pin can do it
+//   file               the ending of the program file for a real board, when it is not .bin
 export const chips = {
   esp32: {
     name: 'ESP32', model: 'ESP32-D0WD-V3', revision: 301, cores: 2, mhz: [240, 160, 80, 40, 20, 10], apb: 80, arch: 'xtensa',
@@ -80,7 +81,18 @@ export const chips = {
   // INPUT_PULLUP has 20 to 50 kiloohms, and an output loses up to 0.9 V at 20 mA. The simulator takes 45 kiloohms and 25 ohms, as for the other chips.
   atmega328p: {
     name: 'ATmega328P', core: 'arduino:avr', about: '16 MHz, 32 KB flash, 2 KB RAM', cores: 1, mhz: [16], arch: 'avr', volts: 5, levels: [1.5, 3], ratio: true, word: 'pin',
-    gpio: '0-21', readOnly: '20 21', onlyAnalog: '20 21', flash: '', usb: '', open: '0-21', adc1: '14-21', adc2: null, touch: '', dac: '', pwm: '3 5 6 9-11', interrupts: '2 3', uart: [[0, 1]], i2c: 1
+    gpio: '0-21', readOnly: '20 21', onlyAnalog: '20 21', flash: '', usb: '', open: '0-21', adc1: '14-21', adc2: null, touch: '', dac: '', pwm: '3 5 6 9-11', interrupts: '2 3', uart: [[0, 1]], i2c: 1, file: '.hex'
+  },
+  // The Raspberry Pi Pico boards. Datasheets: https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf (tables 643 and 646) and https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
+  // (table 1683): LOW is up to 0.8 V, HIGH from 2 V on, and the strongest setting of a pin is made for 12 mA. Speeds, pins of the serial ports and of I2C: boards.txt and variants/rpipico of the package
+  // rp2040:rp2040 6.5.0. GPIO 29 measures the voltage of the board. 64 is no pin of the chip: it is the light of the W boards, which hangs on the Wi-Fi chip.
+  rp2040: {
+    name: 'RP2040', core: 'rp2040:rp2040', about: 'two cores, 200 MHz, 264 KB RAM', cores: 2, mhz: [200], arch: 'rp2', levels: [0.8, 2], mA: 12, word: 'pin',
+    gpio: '0-29 64', readOnly: '', flash: '', usb: '', open: '0-29', adc1: '26-29', adc2: null, touch: '', dac: '', uart: [[1, 0], [9, 8]], i2c: 2, file: '.uf2'
+  },
+  rp2350: {
+    name: 'RP2350', core: 'rp2040:rp2040', about: 'two cores, 150 MHz, 520 KB RAM', cores: 2, mhz: [150], arch: 'rp2', levels: [0.8, 2], mA: 12, word: 'pin',
+    gpio: '0-29 64', readOnly: '', flash: '', usb: '', open: '0-29', adc1: '26-29', adc2: null, touch: '', dac: '', uart: [[1, 0], [9, 8]], i2c: 2, file: '.uf2'
   }
 };
 /** The voltage of HIGH, and what counts as LOW and HIGH at an input. */

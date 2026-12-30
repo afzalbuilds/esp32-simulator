@@ -4,7 +4,7 @@ import { cp, lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/prom
 import { dirname, join } from 'node:path';
 import { boardOf, boards, factsOf, gpioOf, named, usbModeOf, usual } from '../parts/boards/index.mjs';
 import { range } from '../parts/boards/chips.mjs';
-import { schemesOf } from '../parts/boards/schemes.mjs';
+import { schemesOf, schemeWord } from '../parts/boards/schemes.mjs';
 import { carriedBy, create, parts, pinsOf, sizeOf, types } from '../parts/index.mjs';
 import { root } from './build.mjs';
 import { Circuit } from './circuit.mjs';
@@ -82,7 +82,7 @@ export function tidy(circuit, old = null) {
     if (p.type === 'board' && kind.props.scheme.options.includes(props.scheme) && boards.has(props.model || usual)) {   // not every board has every one
       const board = boardOf({ props }), has = Object.keys(schemesOf(board));
       if (!has.length) bad.push(`${id}: the ${board.name} has no Partition Scheme. Leave "scheme" out.`);
-      else if (!has.includes(props.scheme)) bad.push(`${id}: the ${board.name} has no Partition Scheme ${JSON.stringify(props.scheme)}. It can be: ${names(has)}.`);
+      else if (!has.includes(props.scheme)) bad.push(`${id}: the ${board.name} has no ${schemeWord(board)} ${JSON.stringify(props.scheme)}. It can be: ${names(has)}.`);
     }
     if (p.type === 'board' && props.numbering && boards.has(props.model || usual) && !boards.get(props.model || usual).numbers) bad.push(`${id}: the setting "numbering" is only for these boards: ${names([...boards.values()].filter(b => b.numbers).map(b => b.name))}.`);
     if (p.type === 'board' && props.usb && boards.has(props.model || usual) && !usbModeOf(boards.get(props.model || usual))) bad.push(`${id}: the setting "usb" is only for a board with the ESP32-S3: ${names([...boards.values()].filter(usbModeOf).map(b => b.name))}.`);

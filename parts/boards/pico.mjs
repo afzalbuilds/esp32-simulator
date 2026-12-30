@@ -1,4 +1,5 @@
 import { press, text } from '../shared.mjs';
+import { picoSchemes } from './schemes.mjs';
 // The Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W: 21 x 51 mm, the USB socket at the top, 20 pins on each side, in the same places on all four.
 // Pins and lights: the datasheet of each board, https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf and its neighbors (see each file).
 // Names: variants/rpipico... of the package rp2040:rp2040, https://github.com/earlephilhower/arduino-pico/tree/master/variants
@@ -17,14 +18,14 @@ const debug = y => `${[91, 115, 139].map(x => `<circle cx="${x}" cy="${y}" r="6"
 const radio = `<rect x="70" y="394" width="90" height="94" rx="4" fill="#c3cacc"/><rect x="74" y="398" width="82" height="86" rx="3" fill="#d7dddd"/>${text(middle, 438, 'Wi-Fi', { class: 'part-text small strong' })}${text(middle, 462, 'Bluetooth', { class: 'part-text small' })}
   <path d="M86 560v-52h14v34h16v-34h16v34h14v-34" fill="none" stroke="#c8a951" stroke-width="5"/>`;
 
-/** word: what follows "Pico" on the board. chip: the name on the chip. color: of the board. wifi: the two W boards. light: the pin number of LED_BUILTIN */
-export const pico = ({ word = '', chip, color, wifi = false }) => {
+/** word: what follows "Pico" on the board. chip: the name on the chip. color: of the board. flash: its megabytes. wifi: the two W boards. light: the pin number of LED_BUILTIN */
+export const pico = ({ word = '', chip, color, flash, wifi = false }) => {
   const light = wifi ? 64 : 25;
   const wifiUses = 'it belongs to the Wi-Fi chip';
   return {
-    maker: 'Raspberry Pi', left, right, width, height, top: 38, usb: true, psram: 0,
+    maker: 'Raspberry Pi', left, right, width, height, top: 38, usb: true, flash, psram: 0, schemes: picoSchemes(flash), ...(wifi ? { wireless: true } : {}),
     prints: { EN_3V3: '3V3_EN', '3V3': '3V3(OUT)', GNDA: 'AGND' },
-    names: names(light),
+    names: names(light), better: { RX: 9, TX: 8 },   // Serial2: most sketches for the ESP32 use this name, too
     hidden: { LED: { gpio: light, x: 73, y: 49 } },
     inside: wifi ? '23 24 25 29' : '23 24 29',
     uses: {

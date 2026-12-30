@@ -22,7 +22,7 @@
 //   carries            parts that are soldered onto the board: [{ id, type, props, pins: { pin of the part: pin of the board } }]. circuit.json does not have them. at: its place in the picture of the board, or
 //                      above: its place over the board, as in "transform". Without a place, it cannot be seen. resets: the pin RST of the board restarts it, too
 //   better             pins that are better than the usual ones, because those have other work on this board: { SDA: 27, SCL: 22 }
-//   radio              true: a board with a chip of another maker has Wi-Fi and Bluetooth, too
+//   radio              true: a board with a chip of another maker has Wi-Fi and Bluetooth, too. wireless: true: the real board has them, but the simulator does not have its Wi-Fi chip
 //   notes              what a beginner must know about this board, in short sentences: for the page and for AI agents
 //   boot               the GPIO of the BOOT button, or null. usb: is Serial the USB socket? tinyUsb: the Arduino IDE takes TinyUSB for it. options: for real hardware mode, more choices in the menus of the Arduino IDE
 //   usbIs              the name, the maker and the two numbers that a computer reads from the USB device. Without it: the usual ones of the ESP32 package
@@ -40,6 +40,10 @@ import devkit from './esp32-devkit-v1.mjs';
 import devkitC from './esp32-devkitc-v4.mjs';
 import devkitS3v11 from './esp32-s3-devkitc-1-v1.1.mjs';
 import devkitS3 from './esp32-s3-devkitc-1.mjs';
+import pico2w from './raspberry-pi-pico-2-w.mjs';
+import pico2 from './raspberry-pi-pico-2.mjs';
+import picoW from './raspberry-pi-pico-w.mjs';
+import pico from './raspberry-pi-pico.mjs';
 import xiaoC3 from './xiao-esp32c3.mjs';
 import xiaoC6 from './xiao-esp32c6.mjs';
 import xiaoS3 from './xiao-esp32s3.mjs';
@@ -48,8 +52,8 @@ import xiaoSense from './xiao-esp32s3-sense.mjs';
 const step = 27;
 /** "3V3 4 D5=7" → [['3V3', null], ['4', 4], ['D5', 7]]. A list and not an object, because an object puts names like "4" first. */
 const pairs = text => (text || '').split(/\s+/).filter(Boolean).map(t => { const [name, gpio = /^\d+$/.test(t) ? t : null] = t.split('='); return [name, gpio === null ? null : +gpio]; });
-/** What a pin without a GPIO is: "ground", "3.3 V", "5 V", "reset" for EN and RST, or "nothing". */
-const kindOf = name => /^GND/.test(name) ? 'ground' : /^3V3/.test(name) ? '3.3 V' : /^(VIN|5V|VBUS|IOREF)/.test(name) ? '5 V' : /^(EN|RST)(\.\d)?$/.test(name) ? 'reset' : 'nothing';
+/** What a pin without a GPIO is: "ground", "3.3 V", "5 V", "reset" for EN, RST and RUN, or "nothing". */
+const kindOf = name => /^GND/.test(name) ? 'ground' : /^3V3/.test(name) ? '3.3 V' : /^(VIN|5V|VBUS|VSYS|IOREF)/.test(name) ? '5 V' : /^(EN|RST|RUN)(\.\d)?$/.test(name) ? 'reset' : 'nothing';
 
 /** Everything that can be known from the data of a board. */
 export function complete(b) {
@@ -74,7 +78,7 @@ export function complete(b) {
     if (n !== null) { const first_ = printed.get(n), again = /^(SDA|SCL)$/.test(first_); if (first_) twins.push(again ? [name, first_] : [first_, name]); if (!first_ || again) printed.set(n, name); }   // the Uno has A4 and A5 a second time, with the names SDA and SCL
   });
   for (const [name, { gpio: n, x, y }] of Object.entries(b.hidden || {})) { pins[name] = { x, y, side: 'right', label: name, hidden: true, kind: 'gpio' }; gpio[name] = n; if (!printed.has(n)) printed.set(n, name); }
-  const all = kind => Object.keys(pins).filter(name => pins[name].kind === kind), grounds = all('ground'), plus3 = all('3.3 V'), plus5 = all('5 V').sort((a, b) => /^(VIN|IOREF)/.test(a) - /^(VIN|IOREF)/.test(b)), [reset] = all('reset');
+  const all = kind => Object.keys(pins).filter(name => pins[name].kind === kind), grounds = all('ground'), plus3 = all('3.3 V'), plus5 = all('5 V').sort((a, b) => /^(VIN|VSYS|IOREF)/.test(a) - /^(VIN|VSYS|IOREF)/.test(b)), [reset] = all('reset');
   const light = b.rgb && { id: 'rgb', type: 'neopixel', props: { shape: 'one LED' }, pins: { din: printed.get(b.rgb.gpio), vcc: plus3[0], gnd: grounds[0] } };
   const board = { macro: b.arduino, options: '', usb: false, schemes: 'default default_ffat min_spiffs no_ota huge_app', ...b, ...(light ? { carries: [...(b.carries || []), light], rgb: { builtin: b.rgb.gpio, ...b.rgb } } : {}),
     chip, chipId: b.chip, numbered, numbers, names, pins, gpio, printed, twins, grounds, plus3, plus5, reset, size: [b.width, b.height],
@@ -89,7 +93,7 @@ function lie(b, quarters) {
 
 /** The menu "Pin Numbering" of the Arduino IDE. Only boards with "numbers" have it. The first one is what it takes without a choice. */
 export const numberings = ['By Arduino pin (default)', 'By GPIO number (legacy)'];
-export const boards = new Map([devkit, superMini, yellow, uno, nano, nanoEsp, devkitC, devkitS3, devkitS3v11, devkitC3, devkitC6, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, { ...complete(b), ...(b.numbers ? { withGpios: { ...complete({ ...b, numbers: undefined, options: [b.options, 'PinNumbers=byGPIONumber'].filter(Boolean).join(',') }), byGpio: true } } : {}) }]));
+export const boards = new Map([devkit, superMini, yellow, uno, nano, pico, picoW, pico2, pico2w, nanoEsp, devkitC, devkitS3, devkitS3v11, devkitC3, devkitC6, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, { ...complete(b), ...(b.numbers ? { withGpios: { ...complete({ ...b, numbers: undefined, options: [b.options, 'PinNumbers=byGPIONumber'].filter(Boolean).join(',') }), byGpio: true } } : {}) }]));
 export const usual = devkit.name;
 /** maker → the names of its boards, for the lists in the page */
 export const makers = new Map([...Map.groupBy(boards.values(), b => b.maker)].map(([maker, all]) => [maker, all.map(b => b.name)]));
@@ -122,7 +126,7 @@ export const pinOf = (gpio, board) => { const name = board.printed.get(gpio); re
 /** The name of a light in the sketch: LED_RED, or LED_BUILTIN when its pin leads to nothing else. */
 const lightAt = (gpio, board) => { const color = ['red', 'green', 'blue'].find(c => board.trio?.[c] === gpio); return color ? `LED_${color.toUpperCase()}` : board.led?.gpio === gpio && !pinOf(gpio, board) ? 'LED_BUILTIN' : undefined; };
 /** For chips where nobody says "GPIO": "GPIO 9 has" becomes "Pin 9 has", and "GPIO 14" becomes "A0". */
-const inOwnWords = (text, board) => text.replace(/([.!?] )?\bGPIO (\d+)\b/g, (all, before = '', n, at) => { const name = pinOf(+n, board), { word } = board.chip, first = before || !at; return `${before}${name && !/^\d+$/.test(name) ? name : `${first ? word[0].toUpperCase() + word.slice(1) : word} ${n}`}`; });
+const inOwnWords = (text, board) => text.replace(/([.!?] )?\bGPIO (\d+)\b/g, (all, before = '', n, at) => { const name = pinOf(+n, board) || lightAt(+n, board), { word } = board.chip, first = before || !at; return `${before}${name && !/^\d+$/.test(name) ? name : `${first ? word[0].toUpperCase() + word.slice(1) : word} ${n}`}`; });
 /** A message for a board without the numbers of the GPIOs has both names in it: "GPIO 6" becomes "D4 (GPIO 6)", and "SDA (GPIO 6)" becomes "SDA (D4, GPIO 6)".
     What the sketch must write gets its name, too: "pinMode(6, OUTPUT)" becomes "pinMode(D4, OUTPUT)". */
 export const named = (text, board) => board.chip.word ? inOwnWords(text, board) : board.numbered ? text : text.replace(/(\S+ )?(\()?\bGPIO (\d+)\b/g, (all, before = '', open = '', n) => {
@@ -154,19 +158,21 @@ export function numbersInWords(board) {
 export const numberingOf = board => board.numbers ? `A sketch writes the number of the pin on the board, and not the GPIO: 5 is D5, and A0 to A7 are ${numberOf(board.names.A0, board)} to ${numberOf(board.names.A7, board)}.`
   : board.byGpio ? `A number in the sketch is a GPIO now: 5 is ${pinOf(5, board)}, and D5 is ${board.names.D5}.` : '';
 
+/** For a chip of another maker whose flash memory is outside of it. */
+const flashOf = board => board.chip.arch === 'rp2' ? `, ${board.flash} MB flash` : '';
 /** The chip and the memory of a board in one line, for the list of boards. */
-export const chipInWords = board => board.chip.about ? `${board.chip.name}, ${board.chip.about}` : `${board.chip.name}, ${board.chip.cores === 1 ? 'one core' : 'two cores'}, ${board.flash} MB flash`;
+export const chipInWords = board => board.chip.about ? `${board.chip.name}, ${board.chip.about}${flashOf(board)}` : `${board.chip.name}, ${board.chip.cores === 1 ? 'one core' : 'two cores'}, ${board.flash} MB flash`;
 /** What is special about a board, in short sentences: for the settings in the page, and for AI agents. */
 export function factsOf(board) {
   const { chip, led, rgb, trio, names } = board, there = pins => board.sockets ? range(pins).filter(n => pinOf(n, board)).join(' ') : pins;   // a board with a few sockets: only the pins that somebody can reach
   const serial = board.better?.SDA !== undefined ? '' : [names.SDA, names.SCL].every(n => n !== undefined) ? `I2C: SDA is ${place(names.SDA, board)}, SCL is ${place(names.SCL, board)}.` : '';
   return [
-    chip.about ? `Chip ${chip.name}: ${chip.about}.${chip.volts ? ` HIGH is ${chip.volts} V.` : ''}` : `Chip ${chip.name}: ${chip.cores === 1 ? 'one core' : 'two cores'}, ${chip.mhz[0]} MHz, ${board.flash} MB flash${board.psram ? `, ${board.psram} MB PSRAM${board.psramOn ? '' : ' (off in the usual settings)'}` : ''}. ${chip.classic ? 'Wi-Fi, Bluetooth LE and Bluetooth Classic' : 'Wi-Fi and Bluetooth LE, no Bluetooth Classic'}.`,
+    chip.about ? `Chip ${chip.name}: ${chip.about}${flashOf(board)}.${board.wireless ? ' The simulator does not have the Wi-Fi and Bluetooth of this board yet.' : ''}${chip.volts ? ` HIGH is ${chip.volts} V.` : ''}` : `Chip ${chip.name}: ${chip.cores === 1 ? 'one core' : 'two cores'}, ${chip.mhz[0]} MHz, ${board.flash} MB flash${board.psram ? `, ${board.psram} MB PSRAM${board.psramOn ? '' : ' (off in the usual settings)'}` : ''}. ${chip.classic ? 'Wi-Fi, Bluetooth LE and Bluetooth Classic' : 'Wi-Fi and Bluetooth LE, no Bluetooth Classic'}.`,
     numberingOf(board),
     `analogRead: ${pinsInWords(there(chip.adc1), board)}.${(!board.numbered || board.sockets) && chip.adc2?.why === 'wifi' && range(chip.adc2.pins).some(n => pinOf(n, board)) ? ` Without Wi-Fi also ${pinsInWords(there(chip.adc2.pins), board)}.` : ''}`, ...(range(chip.touch).length ? [`touchRead: ${pinsInWords(there(chip.touch), board)}.`] : chip.core ? [] : ['It has no touch pins.']), ...(chip.dac || chip.core ? [] : ['It has no dacWrite().']), ...(chip.pwm ? [`analogWrite: ${pinsInWords(there(chip.pwm), board)}.`] : []),
     serial, led ? `LED_BUILTIN is ${place(led.gpio, board)}. It is on at ${led.on ? 'HIGH' : 'LOW'}.` : rgb ? `Its light has every color: rgbLedWrite(${rgb.builtin === rgb.gpio ? 'RGB_BUILTIN' : rgb.gpio}, red, green, blue), each from 0 to 255. It is at GPIO ${rgb.gpio}.` : trio ? 'The name LED_BUILTIN does not exist.' : 'It has no LED for the sketch, and the name LED_BUILTIN does not exist.',
     ...(chip.interrupts ? [`attachInterrupt: ${pinsInWords(chip.interrupts, board)}.`] : []), ...(chip.arch === 'avr' && 'D2' in board.pins ? ['A sketch writes only the number of a pin: 4 for D4. The names A0 to A7 stay.'] : []),
-    ...(board.usb ? [`Serial is the USB socket. ${chip.uart.length > 2 && !chip.slow ? 'Serial1 and Serial2 are' : 'Serial1 is'} free for other devices: name the pins in begin().`] : []), ...(board.notes || [])
+    ...(chip.arch === 'rp2' ? ['analogRead() gives 0 to 1023. After analogReadResolution(12) it gives 0 to 4095.', `Serial is the USB socket. ${chip.uart.map(([rx, tx], i) => `Serial${i + 1} is at ${place(tx, board)} (TX) and ${place(rx, board)} (RX)`).join(', ')}.`] : board.usb ? [`Serial is the USB socket. ${chip.uart.length > 2 && !chip.slow ? 'Serial1 and Serial2 are' : 'Serial1 is'} free for other devices: name the pins in begin().`] : []), ...(board.notes || [])
   ].filter(Boolean);
 }
 /** The board for arduino-cli, together with its choices in the menus. */

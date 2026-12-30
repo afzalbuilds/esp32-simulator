@@ -8,7 +8,7 @@ import { chmod, lstat, mkdir, open, readdir, readFile, rename, rm, stat, statfs,
 import { homedir, hostname } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { chips } from '../../parts/boards/chips.mjs';
 import { boardOf, boards, notReal } from '../../parts/boards/index.mjs';
@@ -33,17 +33,19 @@ const host = { 'darwin-arm64': 'arm64-apple-darwin', 'darwin-x64': 'x86_64-apple
 const file = piece => piece.files[system] || piece.files.all;
 
 // ---------- the packages ----------
-/** The packages of the Arduino IDE. owner and arch: their names there. right: the versions that the simulator can use. builtIn: the emulated chip is a part of the simulator, and it needs no ROM. */
+/** The packages of the Arduino IDE. owner and arch: their names there. right: the versions that the simulator can use. builtIn: the emulated chip is a part of the simulator, with this text for the page. */
 const packs = {
   esp32: { ...list.package, title: 'ESP32 package', owner: 'esp32', arch: 'esp32', right: /^3\.\d+\.\d+$/, from: 'github.com/espressif, with two small tools from github.com/earlephilhower and github.com/igrr', license: 'LGPL-2.1, tools GPL', maintainer: 'Espressif Systems', site: 'https://github.com/espressif/arduino-esp32' },   // version 2 has other functions inside, so only 3 counts
-  avr: { ...list.avr, title: 'Arduino AVR package', owner: 'arduino', arch: 'avr', right: /^1\.8\.\d+$/, from: 'downloads.arduino.cc', license: 'LGPL-2.1, compiler GPL-3.0', maintainer: 'Arduino', site: 'https://www.arduino.cc/', builtIn: true }
+  avr: { ...list.avr, title: 'Arduino AVR package', owner: 'arduino', arch: 'avr', right: /^1\.8\.\d+$/, from: 'downloads.arduino.cc', license: 'LGPL-2.1, compiler GPL-3.0', maintainer: 'Arduino', site: 'https://www.arduino.cc/', builtIn: { what: 'avr8js by Uri Shaked, a part of this simulator.', from: 'github.com/wokwi/avr8js', license: 'MIT' } },
+  rp2040: { ...list.rp2040, title: 'Raspberry Pi Pico package', owner: 'rp2040', arch: 'rp2040', right: /^6\.\d+\.\d+$/, from: 'github.com/earlephilhower', license: 'LGPL-2.1, compiler GPL-3.0, Python PSF-2.0', what: 'The package arduino-pico by Earle F. Philhower for the Arduino IDE, with the compiler.', maintainer: 'Earle F. Philhower, III', site: 'https://github.com/earlephilhower/arduino-pico', builtIn: { what: 'rp2350js by Uri Shaked and c1570, a part of this simulator.', from: 'github.com/c1570/rp2350js', license: 'MIT' } }
 };
 const packOf = id => packs[chips[id].core?.split(':')[1]] || packs.esp32;
 
 // ---------- the chips ----------
 /** What belongs to a chip: the emulated one and its ROM. The first one is older than the others, so its files have shorter names. */
 const first = 'esp32', ofChip = id => id === first ? { ...emulator, rom: list.rom.inside } : list.chips[id];
-const program = id => packOf(id).builtIn ? '' : join(engine, `chip-${ofChip(id).version}${id === first ? '' : `-${id}`}.wasm`), rom = id => packOf(id).builtIn ? '' : join(engine, ofChip(id).rom);
+const inside = { rp2040: ['chip-pico.wasm', ''], rp2350: ['chip-pico.wasm', 'rom-rp2350.bin'] }, there = (id, n) => inside[id]?.[n] ? fileURLToPath(new URL(`./pico/${inside[id][n]}`, import.meta.url)) : '';   // these two chips are files in this repository. The one of the Uno R3 is a part of our code
+const program = id => packOf(id).builtIn ? there(id, 0) : join(engine, `chip-${ofChip(id).version}${id === first ? '' : `-${id}`}.wasm`), rom = id => packOf(id).builtIn ? there(id, 1) : join(engine, ofChip(id).rom);
 export const known = [first, ...Object.keys(list.chips), ...Object.keys(chips).filter(id => packOf(id).builtIn)];
 /** The tools in the package that this chip needs. The ESP32 package has two compilers, and libraries for every chip. */
 const toolsOf = id => packOf(id).tools.filter(t => !t.chips || t.chips.includes(id));
@@ -101,7 +103,6 @@ const about = {
   cli: { name: () => `arduino-cli ${list.cli.version}`, what: 'It makes the firmware. The Arduino IDE has it inside.', from: 'github.com/arduino', license: 'GPL-3.0', files: () => [list.cli] },
   package: { name: id => `${packOf(id).title} ${packOf(id).version}`, what: 'The official package for the Arduino IDE, with the compiler.', files: missing }
 };
-const builtIn = { what: 'avr8js by Uri Shaked, a part of this simulator.', from: 'github.com/wokwi/avr8js', license: 'MIT' };
 const bytes = async (step, id) => (await about[step]?.files(id) || []).reduce((sum, p) => sum + file(p).size, 0), sum = numbers => numbers.reduce((a, b) => a + b, 0);
 /** What the package needs on the disk, next to the downloaded files. */
 const unpacked = async (need, id) => need.includes('package') ? sum((await missing(id)).map(p => p.unpacked)) : 0;
@@ -116,7 +117,7 @@ export async function state(chip = first) {
   const pack = packOf(chip), need = have.need, sizes = Object.fromEntries(await Promise.all(['package', 'cli', 'rom', 'chip'].map(async s => [s, need.includes(s) ? await bytes(s, chip) : 0]))), size = sum(Object.values(sizes)), more = need.includes('package') && have.version, kept = { cli: have.cli && have.cli !== ownCli, package: have.version && !have.data };
   const names = { ...(have.cli ? { cli: `arduino-cli ${await versionOf(have.cli)}` } : {}), ...(have.version ? { package: `${pack.title} ${have.version}${more ? `, parts for the ${chips[chip].name}` : ''}` } : {}) };
   return { chip, ready: !need.length, system: !!host, version: have.version, tested: pack.version, size, disk: size + await unpacked(need, chip), short: own.startsWith(engine) ? '' : own, work: running && { text: running.text, share: running.share }, trouble: troubleOf(chip),
-    pieces: (pack.builtIn ? ['package', 'cli', 'chip'] : ['package', 'cli', 'rom', 'chip']).map(id => ({ id, name: names[id] || about[id].name(chip), what: about[id].what, from: about[id].from || pack.from, license: about[id].license || pack.license, ...(id === 'chip' && pack.builtIn ? builtIn : {}), size: sizes[id], have: need.includes(id) || (id === 'package' && need.includes('link') && !have.version) ? '' : kept[id] ? 'ide' : 'here' })) };
+    pieces: (pack.builtIn ? ['package', 'cli', 'chip'] : ['package', 'cli', 'rom', 'chip']).map(id => ({ id, name: names[id] || about[id].name(chip), what: id === 'package' && pack.what || about[id].what, from: about[id].from || pack.from, license: about[id].license || pack.license, ...(id === 'chip' ? pack.builtIn : {}), size: sizes[id], have: need.includes(id) || (id === 'package' && need.includes('link') && !have.version) ? '' : kept[id] ? 'ide' : 'here' })) };
 }
 
 // ---------- downloads ----------

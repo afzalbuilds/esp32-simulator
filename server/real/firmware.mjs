@@ -7,13 +7,14 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardOf, builtAs, fqbnOf, notReal, onlyReal } from '../../parts/boards/index.mjs';
-import { schemesOf } from '../../parts/boards/schemes.mjs';
+import { filesOf, schemesOf } from '../../parts/boards/schemes.mjs';
 import { home, knownHeaders, libraryFolders, readErrors, root } from '../build.mjs';
 import { careful, foreign } from '../explain-others.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
 import { symbols } from './elf.mjs';
 import { find, installReal, settings } from './install.mjs';
+import { WATCHED } from './pico/watched.mjs';
 import { names } from './radio.mjs';
 
 const keepsText = '_ZL13flushTXBufferPKhj';   // the official package keeps a text for the USB port, because it cannot send it now
@@ -27,8 +28,11 @@ const quoted = path => `"${path}"`, exe = process.platform === 'win32' ? '.exe' 
 // There is no "merged" file: it is a copy of the others, 4 MB big, and nobody needs it here. And the compiler warns of the same mistakes as in the usual way.
 const warnings_ = 'compiler.warning_flags.default=-Wall -Wno-unused -Wno-format -Wno-sign-compare -Wno-deprecated-declarations';
 const changes = [`tools.gen_esp32part.cmd=${quoted(process.execPath)} ${quoted(fileURLToPath(new URL('./parttable.mjs', import.meta.url)))}`, 'recipe.hooks.objcopy.postobjcopy.3.pattern=', warnings_];
-// A chip of the family AVR: its firmware is one file, and these variables tell the emulated chip something. See avr.mjs.
+// The other families. ends: the files of a firmware. The chip reads the first one, and .uf2 is for a real board. wanted: variables and functions that tell the emulated chip something, see avr.mjs and pico/watched.mjs.
 const avr = { ends: ['.hex', '.elf'], wanted: ['twi_masterBufferLength', '__brkval', '__bss_end'] }, isAvr = board => board.chip.arch === 'avr';
+const rp2 = { ends: ['.bin', '.elf', '.uf2'], wanted: Object.keys(WATCHED) }, isPico = board => board.chip.arch === 'rp2';
+/** The board with the choices of the menus that a sketch needs: how much room its files have, and FreeRTOS. */
+const picoFor = (board, table, code) => ({ ...board, options: [board.options, `flash=${table}`, /^[ \t]*#[ \t]*include[ \t]*[<"](FreeRTOS|task|queue|semphr)\.h[>"]/m.test(code) && 'os=freertos'].filter(Boolean).join(',') });
 
 /**
  * As in Arduino Cloud: a sketch can use the names SECRET_... without an include line for them. In the usual way the compiler gets this wish.
@@ -72,6 +76,7 @@ const helper = `tools.ctags.pattern=${quoted(process.execPath)} ${quoted(fileURL
 /** Too big for the board: what the linker and arduino-cli say about it, in words for beginners. */
 export function tooBig(text, said, scheme, board = boardOf()) {
   if (isAvr(board)) return tooBigForAvr(text, said, board);
+  if (isPico(board)) return tooBigForPico(text, said, scheme, board);
   const mb = n => `${(n / 1048576).toFixed(2)} MB`, [, used, most] = /uses (\d+) bytes .*?program storage.*? (\d+) bytes/.exec(said) || [], [, area, more] = /region `?(iram|dram)\w+' overflowed by (\d+) bytes/.exec(text) || [];
   if (area === 'dram') return `The variables of the sketch need ${more} bytes more memory than the ${board.chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
   if (area) return `The functions with IRAM_ATTR need ${more} bytes more than the ${board.chip.name} has for them. Use IRAM_ATTR only for short functions.`;
@@ -80,6 +85,12 @@ export function tooBig(text, said, scheme, board = boardOf()) {
   return `The sketch is too big for its place in the flash memory: it has ${mb(used)}, and there is room for ${mb(most)}. ${choose}`;
 }
 
+export function tooBigForPico(text, said, scheme, { chip, name }) {
+  const all = `${text}\n${said}`, [, used, room] = /uses (\d+) bytes .*?program storage.*?Maximum is (\d+) bytes/.exec(all) || [], [, area, more] = /region `?(FLASH|RAM)'? overflowed by (\d+) bytes/.exec(all) || [], kb = n => `${Math.ceil(n / 1024)} KB`;
+  if (area === 'RAM') return `The variables of the sketch need ${kb(more)} more memory than the ${chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
+  if (area || +used > +room) return `The sketch is too big for the ${name}: ${area ? `it needs ${kb(more)} more` : `it has ${kb(used)}, and there is room for ${kb(room)}`}. ${scheme && !/no FS/.test(scheme) ? 'Click the board in the circuit, open "Tools", and choose a Flash Size with less room for files (FS).' : 'Use fewer or smaller libraries.'}`;
+  return '';
+}
 export function tooBigForAvr(text, said, { chip, name }) {
   const all = `${text}\n${said}`, [, program, room] = /uses (\d+) bytes .*?program storage.*?Maximum is (\d+) bytes/.exec(all) || [], [, variables, ram] = /Global variables use (\d+) bytes .*?Maximum is (\d+) bytes/.exec(all) || [];
   if (+variables > +ram) return `The variables of the sketch need ${variables} bytes, and the ${name} has only ${ram} bytes of memory for them. Make big arrays smaller, use byte in place of int for small numbers, and write texts as F("text"): then they stay in the flash memory.`;
@@ -91,7 +102,7 @@ export function tooBigForAvr(text, said, { chip, name }) {
 }
 
 // A newer version of the simulator can build in another way, or look for other functions. Then the old firmware is not right any more.
-const program = Promise.all(['firmware.mjs', 'functions.mjs', 'parttable.mjs', 'elf.mjs', 'radio.mjs', 'bluetooth.mjs', '../sketch.mjs', '../build.mjs'].map(f => readFile(new URL(f, import.meta.url), 'utf8')));
+const program = Promise.all(['firmware.mjs', 'functions.mjs', 'parttable.mjs', 'elf.mjs', 'pico/watched.mjs', 'radio.mjs', 'bluetooth.mjs', '../sketch.mjs', '../build.mjs'].map(f => readFile(new URL(f, import.meta.url), 'utf8')));
 /** Everything that goes into a firmware, as a short text. The same text as last time means: the same firmware, and the compiler has nothing to do. */
 async function stateOf(used, ...all) {
   const ages = async dir => Promise.all((await readdir(dir, { recursive: true, withFileTypes: true })).filter(e => e.isFile()).map(async e => `${e.name} ${(await stat(join(e.parentPath, e.name))).mtimeMs}`));
@@ -143,13 +154,13 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   await keep(place, [folder, '.written', '.last.json']);
   await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
-  const small = isAvr(board), ends = small ? avr.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = small ? {} : schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0] || [], own = libraries(), wishes = small ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
+  const small = isAvr(board), pico = isPico(board), ends = small ? avr.ends : pico ? rp2.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0] || [], own = libraries(), fqbn = fqbnOf(pico ? picoFor(board, table, Object.values(files).join('\n')) : board), wishes = small || pico ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
-  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbnOf(board)).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name, cable: !!board.chip.otg && (/USBMode=default/.test(board.options) || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(Object.values(files).join('\n'))) } });
+  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbn).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name, cable: !!board.chip.otg && (/USBMode=default/.test(board.options) || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(Object.values(files).join('\n'))) } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary, ends).then(() => true, () => false)) return { ...good(before.answer), same: true };
   report('Compiling the real firmware');
   await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more
-  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', fqbnOf(board), '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
+  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', fqbn, '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
     { maxBuffer: 32 << 20, timeout: 900000, windowsHide: true, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } }, (error, stdout, stderr) => ready({ ok: !error, said: readAnswer(stdout), text: stderr || error?.message || '' })));
   let r = await build();
   if (!r.ok && !tools.data && !noCtags && /[\\/]ctags(?:\.exe)?\b.*:/.test(r.text + (r.said.error || ''))) { noCtags = true; r = await build(); }
@@ -166,12 +177,12 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   }
   const said = new Set(), once = m => { const all = JSON.stringify(m); return !said.has(all) && !!said.add(all); };   // it compiles the .ino files every time
   const all = readErrors(text, main).filter(once), isMine = m => m.file in files;
-  const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = [...knownTroubles(used, files, board), ...(board.chip.core ? careful(files, board) : [])], strange = !r.ok && board.chip.core ? foreign(files, board) : [], warnings = all.filter(m => m.kind === 'warning' && isMine(m));
+  const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = [...knownTroubles(used, files, board), ...(board.chip.core ? careful(files, board, Object.values(schemes).length ? filesOf(board, scheme).bytes : 0) : [])], strange = !r.ok && board.chip.core ? foreign(files, board) : [], warnings = all.filter(m => m.kind === 'warning' && isMine(m));
   if (strange.length) return done({ ok: false, libraries: names_, errors: strange });
   const absent = [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]);
   if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: board.chip.core ? absent.map(h => libraryWith(h) || h) : absent,
     errors: all.some(m => m.kind === 'error') ? (board.chip.core ? list => list.map(noLibrary) : list => list)(explainAll(all.filter(m => m.kind === 'error'), files, board, troubles)) : troubles.some(t => t.refuses) ? troubles.filter(t => t.refuses) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
-  const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, small ? avr.wanted : wanted);
+  const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, small ? avr.wanted : pico ? rp2.wanted : wanted);
   const addr2line = `${about.get('compiler.path') || ''}${about.get('compiler.prefix') || ''}addr2line${exe}`;
   const kind = 'lfs_mount' in places ? 'littlefs' : 'SPIFFS_mount' in places ? 'spiffs' : '', tool = join(about.get(`runtime.tools.mk${kind}.path`) || '', `mk${kind}${exe}`);
   const sizes = Object.fromEntries((r.said.builder_result.executable_sections_size || []).map(s => [s.name, [s.size, s.max_size]]));
@@ -179,7 +190,7 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   const times = await objects(), again = Object.keys(times).filter(f => times[f] !== before.times?.[f]);
   const object = file => `${file.endsWith('.ino') ? `${main}.cpp` : file}.o`, old = (before.answer?.warnings || []).filter(w => w.file).filter(w => object(w.file) in times ? !again.includes(object(w.file)) : !again.length);
   if (small && sizes.data && sizes.data[0] > 0.8 * sizes.data[1]) troubles.push({ file: '', line: 0, text: `The variables of the sketch need ${sizes.data[0]} of the ${sizes.data[1]} bytes of memory. The rest is for the functions while they run, and that can be too little. Then a sketch does strange things or starts again. Write texts as F("text"), and make arrays smaller.` });
-  const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: small ? { source: place, symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])) } : { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
+  const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: pico ? { chip: tools.chip, rom: tools.rom, kind: board.chipId, megabytes: board.flash, wireless: !!board.wireless, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: places } : small ? { source: place, symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])) } : { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
     bluetooth: places[bluetooth[0]] ? bluetooth.filter(n => places[n]).map(n => `${n} ${places[n].at.toString(16)} ${places[n].size.toString(16)}`).join('\n') : '', use: kind ? { kind, tool } : null } }, folders = used.map(l => l.install_dir);
   await bring(firmware, binary, ends);
   await writeFile(note, JSON.stringify({ state: await state(folders), used: folders, firmware, times, answer }));

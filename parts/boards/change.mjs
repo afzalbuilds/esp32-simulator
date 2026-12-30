@@ -64,7 +64,7 @@ export function changeBoard(circuit, model, draw = false) {
   }
   // Boards have several pins for GND, and some for 3.3 V. Each wire takes the one that is nearest to its other end.
   const power = (name, other) => {
-    const was = from.pins[name], all = Object.keys(to.pins).filter(k => to.pins[k].kind === was?.kind), same = all.filter(k => all.length < 2 || k !== 'VIN' && k !== 'IOREF'), target = spot(other);
+    const was = from.pins[name], all = Object.keys(to.pins).filter(k => to.pins[k].kind === was?.kind), same = all.filter(k => all.length < 2 || k !== 'VIN' && k !== 'VSYS' && k !== 'IOREF'), target = spot(other);
     return same.includes(name) && to.pins[name].side === was.side && to.height === from.height ? name : same.sort((a, b) => far(a, target) - far(b, target))[0];
   };
   const moved = [], kept = wires.map(w => {
