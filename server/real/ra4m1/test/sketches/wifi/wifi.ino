@@ -71,6 +71,19 @@ void loop() {
     unsigned long from = millis(); int n = 0; while (!(n = udp.parsePacket()) && millis() - from < 3000) {}
     int got = udp.read(b, 63); b[got > 0 ? got : 0] = 0; Serial.print("answer "); Serial.print(n); Serial.print(' '); Serial.print(b); Serial.print(" from "); Serial.print(udp.remoteIP()); Serial.println('.'); udp.stop();
   }
+  if (what == 'k') {                       // host, port, then a certificate: only this one counts
+    String host = line(); int port = line().toInt(); String cert = ""; while (cert.indexOf("END CERTIFICATE-----") < 0) if (Serial.available()) cert += (char)Serial.read();
+    Serial.print("certificate "); Serial.println(cert.length()); WiFiSSLClient c; c.setCACert(cert.c_str()); page(c, host, port, "/");
+  }
+  if (what == 'x') {                       // two visitors that say nothing get the same text, then the first one says something
+    server.begin(); Serial.println("open."); WiFiClient one, two; while (!one) one = server.accept(); while (!two) two = server.accept();
+    Serial.print("to all "); Serial.print(server.write((const uint8_t *)"good day\n", 9)); Serial.println('.');
+    while (!one.available()) {} Serial.print("peek "); Serial.print((char)one.peek()); Serial.print((char)one.read()); Serial.print((char)one.read()); Serial.println('.'); one.stop(); two.stop();
+  }
+  if (what == 'f') { WiFi.config(IPAddress(192, 168, 1, 77)); Serial.println("fixed."); }
+  if (what == 'g') { Serial.print("clock "); Serial.print(WiFi.getTime()); Serial.println('.'); }
+  if (what == 'p') { Serial.print("ping "); Serial.print(WiFi.ping("data.example")); Serial.println('.'); }
+  if (what == 'H') { unsigned long t = millis(); WiFi.setHostname("my-board"); Serial.print("hostname "); Serial.print(millis() - t); Serial.println(" ms"); }
   if (what == 'B') { std::string r; unsigned long t = millis(); bool ok = modem.write(std::string(PROMPT(_HCI_BEGIN)), r, "%s", CMD(_HCI_BEGIN)); Serial.print("bluetooth "); Serial.print(ok); Serial.println(millis() - t < 1000 ? " at once." : " late."); }
   if (what == 'e') { WiFi.end(); Serial.print("end "); Serial.print(WiFi.status()); Serial.println('.'); }
 }

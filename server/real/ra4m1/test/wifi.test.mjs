@@ -96,7 +96,21 @@ describe('the Wi-Fi of the Uno R4 WiFi', { concurrency: 3, skip }, () => {
     b.line_('j'); await b.saw(/^j 192\.168\.4\.1$/); await b.ask('S', /status 8\./);
     await b.ask('aMyBoard\nshort\n', /own 9 /); assert.ok(b.said.some(l => /^H WiFi\.beginAP\(\): the password needs 8/.test(l)));
   }));
-  test('TLS: a server that nobody knows is refused, and the same one with the right test certificate works', { skip: (() => { try { execFileSync('openssl', ['version']); return false; } catch { return 'openssl is not on this computer'; } })() }, async () => {
+  test('accept() and a text for all visitors, peek(), an address of its own, getTime(), and a hint for ping()', () => world(async b => {
+    await b.ask('f', /fixed\./); assert.equal(await b.join(), 3); await b.ask('i', /signal/); assert.match(b.text, /address 192\.168\.1\.77 /); assert.ok(b.said.includes('L 3 192.168.1.77'));
+    const [, seconds] = await b.ask('g', /clock (\d+)\./); assert.ok(Math.abs(+seconds - Date.now() / 1000) < 5, seconds);
+    await b.ask('p', /ping -4\./); assert.ok(b.said.some(l => /^H WiFi\.ping\(\) is not simulated/.test(l)));
+    await b.ask('x', /open\./); await b.saw(/^O 80$/);
+    const door = net.createServer({ pauseOnConnect: true }, s => b.line_(`c 80 ${b.bridge.visitor(s, null)}`)), port = await listen(door), got = ['', ''], calls = [];
+    try {
+      for (const i of [0, 1]) { const c = net.connect(port, '127.0.0.1'); calls.push(c); c.on('error', () => {}).on('data', d => { got[i] += d; }); await new Promise(ok => c.once('connect', ok)); }
+      await b.until(/to all 9\./); await b.until(() => got.every(t => t === 'good day\n')); for (const c of calls) c.write('ok'); await b.until(/peek ook\./);
+    } finally { for (const c of calls) c.destroy(); door.close(); }
+  }));
+  test('setHostname() of this version of the library waits for 10 seconds, and then the board goes on', () => world(async b => {
+    b.type('H'); const [, ms] = await b.until(/hostname (\d+) ms/, 20000); assert.ok(+ms >= 10000 && +ms < 11000, `${ms} ms`); assert.equal(await b.join(), 3);
+  }));
+  test('TLS: a server that nobody knows is refused, and the same one works with the right certificate, also with setCACert() in the sketch', { skip: (() => { try { execFileSync('openssl', ['version']); return false; } catch { return 'openssl is not on this computer'; } })() }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'r4-tls-'));
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '2', '-subj', '/CN=safe.example', '-addext', 'subjectAltName=DNS:safe.example'], { stdio: 'ignore' });
     const cert = readFileSync(join(dir, 'c')), server = https.createServer({ key: readFileSync(join(dir, 'k')), cert }, (q, a) => a.end('secret page')), port = await listen(server);
@@ -104,6 +118,7 @@ describe('the Wi-Fi of the Uno R4 WiFi', { concurrency: 3, skip }, () => {
       assert.equal(await b.join(), 3);
       await b.ask('Csafe.example\n443\n/\n', /connect 0/); await b.saw(/^H Connection to safe\.example:443 failed: /);
       b.text = ''; b.type('Ctrusted.example\n443\n/\n'); await b.until(/first HTTP\/1\.1 200 OK, last .*page\./s, 15000);
+      b.text = ''; b.type(`ksafe.example\n443\n${cert.toString().trim()}`); await b.until(/connect 1 \d+ ms[^]*first HTTP\/1\.1 200 OK, last .*page\./, 20000);
     }, { 'safe.example:443': { host: '127.0.0.1', port }, 'trusted.example:443': { host: '127.0.0.1', port, ca: cert, servername: 'safe.example' } }); } finally { server.close(); rmSync(dir, { recursive: true, force: true }); }
   });
 });
