@@ -264,8 +264,10 @@ export const tools = {
         if (!await b.ready()) return { data: { ...b.news(call), next: 'Call start_board again to wait for the end of the build.' } };
         const r = b.result, build = { seconds: r.seconds && +r.seconds.toFixed(1), libraries: r.libraries, warnings: problems(r.warnings), ...room(r) };
         if (!r.ok) return { failed: true, data: b.news(call, { status: 'not started', errors: r.cancelled ? [{ text: 'Somebody stopped the board.' }] : problems(r.errors), missing_libraries: r.missingLibraries }) };
-        // The first words of the sketch, until it is quiet for a moment.
-        for (let i = 0, last = -1, calm = 0; i < 30 && calm < 5 && ['running', 'sleeping'].includes(b.s.status); i++) { await b.sleep(100); calm = i > 7 && b.end === last ? calm + 1 : 0; last = b.end; }
+        // The first words of the sketch, until it is quiet for a moment. The emulated chip always says something when it starts, but on a slow computer this takes some seconds.
+        const quiet = () => !b.since(b.first).replace(/^--- .* ---$/gm, '').trim();
+        for (let i = 0; real && i < 80 && quiet() && b.s.status === 'running'; i++) await b.sleep(100);
+        for (let i = 0, last = -1, calm = 0; i < 30 && calm < (real ? 10 : 5) && ['running', 'sleeping'].includes(b.s.status); i++) { await b.sleep(100); calm = i > 7 && b.end === last ? calm + 1 : 0; last = b.end; }
         const page = await call.page?.(), next = b.end;
         return { failed: b.s.status === 'error', data: b.news(call, { build: short(build), serial: cut(call.mask(b.since(b.first))), next_serial: next, watch: page && `${page}/?${p.folder === 'examples' ? 'example' : 'project'}=${p.name}&board=${b.s.id}` }) };
       });

@@ -54,9 +54,10 @@ class Loader {
     await sleep(100);
     await this.client.control(DTR_ON); await this.client.control(RTS_OFF);    // it starts, and GPIO 0 is LOW: it waits for an upload
     await this.client.control(DTR_OFF);
-    for (let n = 0; n < 20; n++) {
+    // On a slow computer, the emulated chip needs some seconds for its start. After 2 seconds we ask less often, because the chip answers every question.
+    for (const from = Date.now(); Date.now() - from < 20000;) {
       this.send(SYNC, Buffer.from([7, 7, 0x12, 0x20, ...Array(32).fill(0x55)]));
-      if (await this.answer(SYNC, 100)) { await sleep(50); this.answers = []; return; }   // it answers eight times
+      if (await this.answer(SYNC, Date.now() - from < 2000 ? 100 : 500)) { await sleep(50); this.answers = []; return; }   // it answers eight times
     }
     throw new Error('The board does not begin with the upload. Is the simulator running, and is the port of the board switched on there?');
   }
