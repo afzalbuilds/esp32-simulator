@@ -5,7 +5,7 @@ The simulator can run a sketch in two ways:
 - **The usual way:** your sketch becomes a program for your computer. It starts in a second. This is the best way to learn and to try things.
 - **Real hardware mode:** your sketch becomes the **same firmware that the Arduino IDE sends to a real board**. It runs on an emulated ESP32 chip, inside of your computer. The start needs some seconds, and a big download is necessary once.
 
-The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards of the simulator](BOARDS.md) work in both ways, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6.
+The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards with an ESP32](BOARDS.md) work in both ways, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6. The Arduino Uno R3 and the Arduino Nano always run the real program: see [below](#the-arduino-uno-and-the-arduino-nano).
 
 ![The example Blink in real hardware mode: the Serial Monitor shows the start text of the chip](real-hardware.png)
 
@@ -145,6 +145,48 @@ The names are the same as in the Arduino IDE: **Tools > Partition Scheme**. For 
 
 With **No OTA**, **Huge APP** and **Maximum APP**, a board cannot get a new firmware over Wi-Fi.
 
+## The Arduino Uno and the Arduino Nano
+
+These boards have no switch between two ways. The official Arduino package makes the program, and an emulated ATmega328P runs it, one instruction after the other. So `int` has 16 bits, the memory has 2 KB, and the interrupts take their time, as on the board. A program for your computer would be wrong in all of this.
+
+Press **Start**. If something is missing, a window says what it is and how big it is. Nothing is loaded before you press **Download**. In the terminal:
+
+```bash
+node simulator.mjs --install real "Arduino Uno R3"
+```
+
+The Nano needs nothing more after that, and the other way round.
+
+| What | For | Size | License |
+|---|---|---|---|
+| [Arduino AVR Boards](https://github.com/arduino/ArduinoCore-avr) 1.8.7 | The official package of Arduino for these boards | 7 MB | LGPL-2.1 |
+| [avr-gcc](https://github.com/arduino/toolchain-avr) 7.3.0 | Its compiler | 37 to 53 MB | GPL-3.0 |
+| [arduino-cli](https://github.com/arduino/arduino-cli) 1.6.1 | It makes the program. The Arduino IDE has the same one inside | 20 to 23 MB | GPL-3.0 |
+
+Together these are 64 to 81 MB, and about 300 MB on the disk. **With the Arduino IDE 2 and its package Arduino AVR Boards, nothing is missing,** and you can start at once. The emulated chip is a part of the simulator: it is the library [avr8js](https://github.com/wokwi/avr8js) (MIT) with our parts around it.
+
+- **A Mac with an Apple chip needs Rosetta.** Arduino has this compiler for Macs only as a program for Intel chips. Rosetta is a free part of macOS that runs such programs. If it is missing, the page tells you the command. Apple says that [macOS 27 is the last version with the full Rosetta](https://developer.apple.com/news/?id=w5ngl9k2). After that, Arduino or we need another compiler for these boards.
+- **The start is fast:** a small sketch needs 1 to 3 seconds on a Mac with an M1 Pro chip.
+- **The compiled program:** the button **…** gives you the file `.hex`, for a real board.
+- **Is your computer too slow or too busy?** Then the board runs slower, but every time inside of the sketch stays right. A hint tells you.
+
+### What works
+
+Pins and `INPUT_PULLUP`, the PWM of all three timers, analog inputs, the inner 1.1 V for `analogReference(INTERNAL)`, `Serial`, I2C and SPI as the master, both interrupt pins and the pin change interrupts, timers, `tone()`, `pulseIn()`, the EEPROM, the watchdog, sleep until an interrupt, light strips, and sensors with exact times (DHT, HC-SR04, DS18B20).
+
+The EEPROM keeps its values when you stop the board or change the sketch. To delete it, click the board, then **Tools** and **Erase EEPROM**.
+
+### What is not there
+
+- I2C and SPI as a slave, so two Arduinos cannot talk to each other this way
+- The analog comparator, a program that writes into its own flash memory, and timer 2 with a clock crystal of its own
+- Another speed than 16 MHz: `clock_prescale_set()` changes nothing. A hint tells you
+- The start program (bootloader), and [the upload from the Arduino IDE](UPLOAD.md)
+- Another voltage at the pin AREF: `analogReference(EXTERNAL)` counts as 5 V. A hint tells you
+- SoftwareSerial was not tested with a part. The GPS and the soil probe are the parts that would need it
+- `MCUSR` is always 0, so a sketch cannot ask why the board started
+- The voltage at VIN is always 5 V here. A real board needs 7 to 12 V there
+
 ## What was tested
 
 **ESP32 DevKit V1:** All its 85 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the 31 newest (60 to 66, 68, 69, 71 to 76, 82, 83 and 85 to 98) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run the first 51 of them, too, and repeat that after every change. So these things work:
@@ -160,6 +202,17 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 **Arduino Nano ESP32:** On the same Mac, its own example passes, and also our test sketches for its pins, both kinds of pin numbers, its lights, its files, its extra memory, deep sleep and light sleep. Of the first 51 examples, 43 pass when you choose the **Pin Numbering** *By GPIO number (legacy)* and write the pins that the page names. Arduino Cloud was tested up to the login. The others use something that this board does not have, or another **Partition Scheme**, or their test waits for an exact number of the ESP32.
 
 **Cheap Yellow Display:** On the same Mac, its own two examples pass, and our test sketches for everything on this board: the display with the libraries Adafruit ILI9341 and TFT_eSPI, the touch panel, the memory card, the three lights, the light sensor, the sound for the speaker, and two things that share one SPI bus.
+
+**Arduino Uno R3 and Arduino Nano:** On the same Mac, their own eight examples pass. So do 11 tests of the chip alone, for its pins, timers, analog inputs, buses, EEPROM, watchdog and the exact times. Then we took the 102 older examples, chose the Uno, wrote the pins into the sketch that the page names, and replaced `printf()`:
+
+| Result | Examples |
+|---|---|
+| Pass | 29 |
+| Run or compile, but their test expects something else. Mostly an ESP32 number: limits from 0 to 4095, a knob at 3.3 V, the light at another pin, or a pin such as GPIO 26. One light needs a pin with PWM. One distance is 1 cm shorter, because the timer of a real Uno also disturbs `pulseIn()`. One calculation is too big for 16 bits | 19 |
+| Too big for this chip. Two of them fill the 2 KB of memory, and one does not fit into the flash memory with our replacement for `printf()` | 3 |
+| Not tried: they need Wi-Fi, Bluetooth, a second serial port or something else of the ESP32 | 51 |
+
+Nobody has compared them with a real board. Windows, Linux and Docker were not tried with these two boards.
 
 **The other boards** have the same chips. On the same Mac, their own four examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
@@ -195,6 +248,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 ## What does not work
 
 - **Other boards and chips** than the ones in [BOARDS.md](BOARDS.md)
+- The list for the Arduino Uno and the Nano is [above](#what-is-not-there)
 - Some kinds of sound: sound at the two analog outputs of the ESP32, another chip that gives the clock (`I2S_ROLE_SLAVE`), and PDM data that the sketch makes or reads itself. The page tells you so
 - Camera, Ethernet: not tested
 - CAN works with the original driver, but only about 120 frames in a second go out, because each frame waits for the simulator. The second controller of the ESP32-C6, and CAN while the chip is in light sleep, were not tested

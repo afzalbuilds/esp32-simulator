@@ -174,7 +174,7 @@ The projects of the agent are normal projects. You find them in the page under *
 | `search_libraries` | Searches in the official list of Arduino libraries |
 | `install_library` | Installs a library. This loads files from the internet |
 
-**With the real firmware:** `check_project`, `start_board` and `run_test` have the choice `real_hardware`. Then the official ESP32 package builds the firmware that a real board gets, and an emulated chip runs it. The agent sees how much memory the sketch needs, and what a crash looks like on the board. It is slower, so it is good for a last check. You must get [this mode](REAL-HARDWARE.md) once yourself, because it is a big download: an agent cannot start it. Just say: *"Test it with the real firmware, too."*
+**With the real firmware:** `check_project`, `start_board` and `run_test` have the choice `real_hardware`. Then the official ESP32 package builds the firmware that a real board gets, and an emulated chip runs it. The agent sees how much memory the sketch needs, and what a crash looks like on the board. It is slower, so it is good for a last check. You must get [this mode](REAL-HARDWARE.md) once yourself, because it is a big download: an agent cannot start it. Just say: *"Test it with the real firmware, too."* With an Arduino Uno or Nano, it is always the real program.
 
 The steps are the same as in the file `test.json` of every example. So an agent can try something with `run_steps`, and then save the same steps as a test. [TESTING.md](TESTING.md#all-steps) lists all steps.
 

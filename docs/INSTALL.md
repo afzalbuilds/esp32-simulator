@@ -241,6 +241,12 @@ These numbers are for the ESP32 DevKit V1. Another board [needs more](REAL-HARDW
 node simulator.mjs --install real "XIAO ESP32C3"
 ```
 
+**Arduino Uno R3 or Arduino Nano?** They always run the real program, so they need their own small download: 64 to 81 MB, or nothing with the Arduino IDE 2 and its package **Arduino AVR Boards**. On a Mac with an Apple chip, the compiler also needs [Rosetta](REAL-HARDWARE.md#the-arduino-uno-and-the-arduino-nano).
+
+```bash
+node simulator.mjs --install real "Arduino Uno R3"
+```
+
 ## Update
 
 1. Stop the simulator.

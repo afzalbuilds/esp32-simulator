@@ -317,17 +317,21 @@ test('a board has only its own Partition Schemes', () => {
 });
 
 /** The names in the menu of the Arduino IDE, where they are not the same as the short name for arduino-cli. */
-const inIde = { 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module', jczn_2432s028r: 'ESP32-2432S028R CYD' };
+const inIde = { uno: 'Arduino UNO', nano: 'Arduino Nano', 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module', jczn_2432s028r: 'ESP32-2432S028R CYD' };
 test('docs/BOARDS.md says the same as the data', () => {
   const text = readFileSync(join(root, 'docs', 'BOARDS.md'), 'utf8'), rows = text.split('\n').filter(l => l.startsWith('| ')).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
   for (const b of boards.values()) {
     const row = rows.find(r => r[0] === `**${b.name}**, ${Object.values(b.pins).filter(p => !p.hidden).length} pins`); assert.ok(row, b.name);
-    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, `${b.flash} MB`, b.trio && b.led ? 'D13, on at HIGH. Three more for red, green and blue, on at LOW' : b.trio ? `GPIO ${b.trio.red} red, ${b.trio.green} green, ${b.trio.blue} blue, on at LOW` : b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.real ? 'Yes' : 'Not yet'], b.name);
+    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, b.flash ? `${b.flash} MB` : '32 KB', b.chip.core ? `${wordFor(pinOf(b.led.gpio, b), b) === pinOf(b.led.gpio, b) ? 'Pin ' : ''}${pinOf(b.led.gpio, b)}, on at HIGH` : b.trio && b.led ? 'D13, on at HIGH. Three more for red, green and blue, on at LOW' : b.trio ? `GPIO ${b.trio.red} red, ${b.trio.green} green, ${b.trio.blue} blue, on at LOW` : b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.core ? 'Always' : b.chip.real ? 'Yes' : 'Not yet'], b.name);
     assert.ok(rows.some(r => r[1] === (inIde[b.arduino] || b.arduino)), `${b.name} in the Arduino IDE`);
   }
+  // The Uno and the Nano have a table of their own.
+  const avr = ['Arduino Uno R3', 'Arduino Nano'].map(n => boards.get(n)), pinsOfAvr = pick => avr.map(b => range(pick(b)).map(n => pinOf(n, b)).join(', '));
+  for (const [name, pick] of [['PWM', b => b.chip.pwm], ['Interrupts', b => b.chip.interrupts]]) assert.deepEqual(rows.find(r => r[0] === name).slice(1), pinsOfAvr(pick), name);
+  assert.deepEqual(rows.find(r => r[0] === 'SPI: SCK, MISO, MOSI, SS' && r.length === 3).slice(1), avr.map(b => ['SCK', 'MISO', 'MOSI', 'SS'].map(k => pinOf(b.names[k], b)).join(', ')));
   // The boards with numbers: one column for boards with the same pins.
   const inWords = pins => { const all = [...new Set(range(pins))].filter(n => n >= 0).sort((a, z) => a - z), out = []; for (let i = 0, j; i < all.length; i = j + 1) { for (j = i; all[j + 1] === all[j] + 1;) j++; out.push(...(j - i > 1 ? [`${all[i]} to ${all[j]}`] : all.slice(i, j + 1))); } return out.join(', ') || 'None'; };
-  const numbered = [[boards.get(usual), devkitC], [devkitS3, boards.get('ESP32-S3-DevKitC-1 v1.1')], [devkitC3, mini], [devkitC6]], cells = name => rows.find(r => r[0] === name)?.slice(1), of = names => b => names.split(' ').map(n => b.names[n]).join(', ');
+  const numbered = [[boards.get(usual), devkitC], [devkitS3, boards.get('ESP32-S3-DevKitC-1 v1.1')], [devkitC3, mini], [devkitC6]], cells = name => rows.find(r => r[0] === name && r.length === 5)?.slice(1), of = names => b => names.split(' ').map(n => b.names[n]).join(', ');
   for (const [name, say] of [['I2C: SDA, SCL', of('SDA SCL')], ['SPI: SCK, MISO, MOSI, SS', of('SCK MISO MOSI SS')], ['TX, RX', of('TX RX')], ['`Serial1` without a choice: RX, TX', b => b.chip.uart[1].join(', ')], ['Analog', b => inWords(b.chip.adc1)],
     ['Analog, but not while Wi-Fi is on', b => inWords(b.chip.adc2?.why === 'wifi' ? b.chip.adc2.pins : '')], ['Touch', b => inWords(b.chip.touch)], ['Wakes up from deep sleep', b => inWords(b.chip.wake.ext0 || b.chip.wake.gpio)], ['Button BOOT', b => `${b.boot}`], ['The chip reads them when it starts', b => inWords(`${b.boot} ${b.chip.start}`)]])
     for (const [i, list] of numbered.entries()) for (const b of list) assert.equal(cells(name)?.[i], say(b), `${name}: ${b.name}`);

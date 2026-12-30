@@ -65,6 +65,8 @@ test('from an ESP32 to the Uno and back: the wires, the numbers in the sketch, a
   const there = changeBoard(old, uno.name), to = at => there.circuit.wires.find(w => w.from === at).to;
   assert.equal(there.lost.length, 0); assert.deepEqual([to('lcd1.sda'), to('lcd1.scl'), to('lcd1.vcc')], ['board.A4', 'board.A5', 'board.5V']);
   assert.match(changeInWords(there, '#include <WiFi.h>\nvoid setup() {}'), /^The Arduino Uno R3 has no Wi-Fi, and this sketch needs it\. So it cannot run on this board\./);
+  const knob = changeBoard({ parts: [{ id: 'board', type: 'board', x: 330, y: 60 }, { id: 'pot1', type: 'potentiometer', x: 0, y: 0 }], wires: [{ from: 'pot1.sig', to: 'board.D34' }, { from: 'pot1.vcc', to: 'board.3V3' }, { from: 'pot1.gnd', to: 'board.GND.1' }] }, uno.name);
+  assert.match(changeInWords(knob), /analogRead\(\) measures up to 5 V here\. Slider \(potentiometer\): move the wire from 3V3 to 5V, or the number stays under 676\./); assert.doesNotMatch(changeInWords(changeBoard(knob.circuit, usual)), /move the wire/);
   assert.match(changeInWords(there, '#include <BLEDevice.h>'), /no Bluetooth/); assert.doesNotMatch(changeInWords(there, 'void setup() {}'), /Wi-Fi|Bluetooth/);
   const back = changeBoard(there.circuit, usual), home = at => back.circuit.wires.find(w => w.from === at).to;
   assert.equal(back.lost.length, 0); assert.deepEqual([home('lcd1.sda'), home('lcd1.scl'), home('lcd1.vcc')], ['board.D21', 'board.D22', 'board.VIN']);
