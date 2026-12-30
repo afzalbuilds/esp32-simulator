@@ -400,6 +400,8 @@ x.chip_boot();
 // needs. cpi: what the chip has now. It gets less while a sensor with exact times is asked or while the interrupts are off: a slow chip would
 // read wrong values then, or its watchdog would bite. For this moment, the clock may be late. It also gets late on a computer that needs more than
 // SLOWEST. The calculation for a Wi-Fi with a password has 24 million instructions. With 64 cycles for each, the watchdog restarted the board.
+// The time in which the chip waits for the answer of a part counts, too: a sketch that asks an SPI chip again and again would make the clock very late. The SPI library
+// switches the interrupts off for each byte, and that is no reason to go faster (asked): the chip stands still at every question anyway.
 // While the chip waits for an upload, only the clock may be late: a slow chip would lose bytes of the new program. When it joins a Wi-Fi, too: radio.mjs, "hurry".
 const masked = Array(board.chip.cores).fill(0), SLOWEST = 32;
 let began = performance.now(), need = 1, cpi = 1, work = 0, time = 0, code = 0;
@@ -418,7 +420,7 @@ while (!code) {
   if (some) x.chip_news(some);
   const use = job.port ? 1 : now < radio.hurry ? Math.min(need, 2) : now < exact || Math.max(...masked) >= 4 ? Math.min(need, 4) : need, slice = usb?.hid || sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
   if (use !== cpi) x.chip_speed(cpi = use, 64);
-  const from = performance.now();
+  const from = performance.now(), asked = questions;
   waited = 0;
   code = x.chip_run(slice, Date.now());
   if (job.slower > 1) for (const end = performance.now() + (performance.now() - from - waited) * (job.slower - 1); performance.now() < end;);   // only for tests: like a slower computer. No sleep, because then the processor saves power and is much slower than it should be
@@ -436,8 +438,8 @@ while (!code) {
   for (const m of models.values()) m.tick(now);
   if (text.length && board.chip.arch === 'riscv') crashed();
   save(); flush();
-  for (const core of masked.keys()) { const level = x.chip_level(core); masked[core] = level > 2 && level < 15 ? masked[core] + 2 : level && level < 15 ? masked[core] + 1 : 0; }
-  if (cpi === need) { work += to - from - waited; time += slice / MS; }
+  for (const core of masked.keys()) { const level = asked === questions ? x.chip_level(core) : 0; masked[core] = level > 2 && level < 15 ? masked[core] + 2 : level && level < 15 ? masked[core] + 1 : 0; }
+  if (cpi === need) { work += to - from; time += slice / MS; }
   if (time >= 40) {
     const next = Math.min(Math.max(Math.ceil(need * work / time / 0.8 - 0.1), Math.floor(need / 2), 1), need * 2 + 1, SLOWEST);
     if (next < need || work / time > 0.92) need = next;
