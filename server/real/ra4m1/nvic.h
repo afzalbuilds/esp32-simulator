@@ -62,7 +62,11 @@ static void leave_exception(uint32_t how) {
 }
 /** Something went wrong in the program. The faults with their own number are usually off, and then it is a HardFault. */
 static void take_fault(void) {
-  int what = fault, n = 6; fault = 0; seen_what = what; seen_pc = fault_pc; seen_at = fault_at; seen_lr = m.r[14]; faults_seen++;
+  int what = fault, n = 6; fault = 0;
+#ifdef LOG_UNKNOWN
+  printf("fault %d at pc %x, address %x, lr %x, %lld cycles\n", what, fault_pc, fault_at, m.r[14], (long long)m.cycles);
+#endif
+  seen_what = what; seen_pc = fault_pc; seen_at = fault_at; seen_lr = m.r[14]; faults_seen++;
   if (what == STOPPED) { hfsr |= 0x80000000u; n = 3; }
   else if (what == BUS_ERROR) { cfsr |= 0x8200; bfar = fault_at; n = 5; }
   else cfsr |= what == BAD_INSTRUCTION ? 0x10000 : what == BAD_STATE ? 0x20000 : what == NO_FPU ? 0x80000 : what == UNALIGNED_ACCESS ? 0x1000000 : 0x2000000;

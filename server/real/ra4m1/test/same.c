@@ -27,8 +27,9 @@ static uint16_t code[SIZE]; static uint8_t start_data[8192], data1[8192], data2[
 /** A register that is no address: 0 to 7. 8 to 12 always show into the data. */
 static uint32_t low(void) { return rnd() & 7; }
 static uint32_t base(void) { return 8 + rnd() % 5; }
+static uint32_t any(void) { uint32_t x = rnd(); return x & 0x70 ? x & 7 : 14; }     // sometimes r14: compilers use it as a usual register
 static uint32_t wide(void) {
-  uint32_t n = low(), d = low(), m = low(), t = low(), x = rnd();
+  uint32_t n = any(), d = any(), m = any(), t = any(), x = rnd();
   static const uint8_t math[10] = { 0, 1, 2, 3, 4, 8, 10, 11, 13, 14 }, sums[6] = { 0, 1, 2, 4, 5, 6 }, places[8] = { 0, 1, 2, 4, 5, 6, 17, 19 };
   switch (rnd() % 22) {
     case 0: return TWO(0xf000 | (x & 0x410) | math[(x >> 5 & 15) % 10] << 5 | n, (x >> 11 & 0x70ff) | d << 8);

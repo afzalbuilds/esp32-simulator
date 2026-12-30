@@ -265,6 +265,14 @@ static uint32_t rare(uint32_t pc) {
   if ((a & 0xfe40) == 0xe840 && (a & 0x120) && n == 15 && a & 16) { // LDRD next to the program
     uint32_t at = ((pc + 4) & ~3u) + (a & 0x80 ? (b & 255) * 4 : -((b & 255) * 4)); uint32_t x = ld(at, 4), y = ld(at + 4, 4); r[t] = x; r[d] = y; m.cycles += 2; return next;
   }
+  if ((a & 0xfe40) == 0xe840 && !(a & 0x120)) { // LDREX and STREX with r13 or r14
+    uint32_t kind = b >> 4 & 15; bool word = !(a & 0x80); int size = word ? 4 : 1 << (kind & 3); uint32_t at = R(n) + (word ? (b & 255) * 4 : 0), to = word ? d : M;
+    if (!word && kind != 4 && kind != 5) UNKNOWN
+    if (at & (size - 1)) { set_fault(UNALIGNED_ACCESS, pc, at); return pc; }
+    if (a & 16) { uint32_t x = ld(at, size); if (fault) return pc; r[t] = x; m.open = true; return next; }
+    if (m.open) { st(at, r[t], size); if (fault) return pc; }
+    r[to] = !m.open; m.open = false; return next;
+  }
   if ((a & 0xfe40) == 0xe800) { // LDM with its own address register in the list
     uint32_t list = b, k = __builtin_popcount(list) * 4, at = R(n) - (a & 0x100 ? k : 0); bool load = a & 16; uint32_t to = 0;
     if (!list || (a >> 7 & 3) % 3 == 0 || n == 15) UNKNOWN
@@ -304,6 +312,17 @@ static uint32_t rare(uint32_t pc) {
       r[t] = t == 13 ? x & ~3u : x;
     } else { st(at, r[t], size); if (fault) return pc; if (move) r[n] = back; }
     return next;
+  }
+  if ((a & 0xff80) == 0xfa00 && (b & 0xf0f0) == 0xf000 && d < 15) { // a shift by a register, with the result in r13 or r14
+    uint32_t x = r[n], by = r[M] & 255, type = a >> 5 & 3, c = m.c;
+    if (by) switch (type) {
+      case 0: c = by <= 32 ? x >> (32 - by) & 1 : 0; x = by < 32 ? x << by : 0; break;
+      case 1: c = by <= 32 ? x >> (by - 1) & 1 : 0; x = by < 32 ? x >> by : 0; break;
+      case 2: if (by > 31) { c = x >> 31; x = (uint32_t)((int32_t)x >> 31); } else { c = x >> (by - 1) & 1; x = (uint32_t)((int32_t)x >> by); } break;
+      case 3: by &= 31; if (by) x = x >> by | x << (32 - by); c = x >> 31; break;
+    }
+    if (a & 16) { m.c = c; mark_nz(x); }
+    r[d] = x; return next;
   }
   if ((a & 0xff80) == 0xfa00 && (b & 0xf080) == 0xf080) { // SXTAB and its family
     uint32_t x = r[M], by = (b >> 4 & 3) * 8, base = n == 15 ? 0 : r[n], k = a >> 4 & 7; if (by) x = x >> by | x << (32 - by);
