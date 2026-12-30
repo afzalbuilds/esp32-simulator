@@ -80,7 +80,7 @@ export function complete(b) {
   for (const [name, { gpio: n, x, y }] of Object.entries(b.hidden || {})) { pins[name] = { x, y, side: 'right', label: name, hidden: true, kind: 'gpio' }; gpio[name] = n; if (!printed.has(n)) printed.set(n, name); }
   const all = kind => Object.keys(pins).filter(name => pins[name].kind === kind), grounds = all('ground'), plus3 = all('3.3 V'), plus5 = all('5 V').sort((a, b) => /^(VIN|VSYS|IOREF)/.test(a) - /^(VIN|VSYS|IOREF)/.test(b)), [reset] = all('reset');
   const light = b.rgb && { id: 'rgb', type: 'neopixel', props: { shape: 'one LED' }, pins: { din: printed.get(b.rgb.gpio), vcc: plus3[0], gnd: grounds[0] } };
-  const board = { macro: b.arduino, options: '', usb: false, schemes: 'default default_ffat min_spiffs no_ota huge_app', ...b, ...(light ? { carries: [...(b.carries || []), light], rgb: { builtin: b.rgb.gpio, ...b.rgb } } : {}),
+  const board = { macro: b.arduino, options: '', usb: false, schemes: chip.core ? '' : 'default default_ffat min_spiffs no_ota huge_app', ...b, ...(light ? { carries: [...(b.carries || []), light], rgb: { builtin: b.rgb.gpio, ...b.rgb } } : {}),
     chip, chipId: b.chip, numbered, numbers, names, pins, gpio, printed, twins, grounds, plus3, plus5, reset, size: [b.width, b.height],
     own: new Set([b.boot, ...(b.led && !b.led.on ? [b.led.gpio] : []), ...(b.trio ? [b.trio.red, b.trio.green, b.trio.blue] : []), ...Object.keys(b.pulls || {}).map(Number)]) };   // GPIOs with a level from the board itself: the button BOOT, lights at 3.3 V, and resistors
   return b.positions ? { ...lie(board, 0), lying: Object.fromEntries(Object.entries(lying).map(([name, quarters]) => [name, lie(board, quarters)])) } : b.above ? lie(board, 0) : board;

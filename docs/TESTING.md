@@ -254,6 +254,8 @@ It is slower. The first build of a project needs 10 to 40 seconds. So a test may
 
 **A project for an Arduino Uno or Nano is always tested like this,** with or without `--real`. There, the program is ready after a few seconds. If the package for these boards is missing, the test says so and does not run.
 
+**The same is true for a project for a Raspberry Pi Pico board.** Its first build takes longer: on a busy Mac, one test sketch needed about 30 seconds.
+
 Most tests work in both ways without a change. Is a value different on the chip? Then write it into the step, in `"real"`. With `"real": false`, this mode leaves the step out. With `"real": true`, only this mode does the step:
 
 ```json

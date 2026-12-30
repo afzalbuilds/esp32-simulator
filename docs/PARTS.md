@@ -6,9 +6,9 @@ Press **Add part** to choose one. Click a part to change its settings, for examp
 
 ## The board
 
-The usual one is the **ESP32 DevKit V1** with 30 pins, as printed on the board. You can also choose one of twelve other boards, for example the **ESP32-S3-DevKitC-1**, the **Arduino Nano ESP32**, the **Cheap Yellow Display**, the **ESP32-C3 SuperMini** or a **XIAO**. [BOARDS.md](BOARDS.md) shows how, and what is different.
+The usual one is the **ESP32 DevKit V1** with 30 pins, as printed on the board. You can also choose one of eighteen other boards, for example the **ESP32-S3-DevKitC-1**, the **Arduino Nano ESP32**, the **Cheap Yellow Display**, the **ESP32-C3 SuperMini**, a **XIAO**, an **Arduino Uno R3** or a **Raspberry Pi Pico**. [BOARDS.md](BOARDS.md) shows how, and what is different.
 
-Click **EN** to restart the board. On other boards, this button has the name **RST** or **R**. Hold **BOOT** to pull its pin to LOW: GPIO 0 on the ESP32 and the S3, GPIO 9 on the C3 and the C6. In a sketch, `BOOT_PIN` is the right number on every board with this button. On a XIAO, it has the name **B**. The Arduino Nano ESP32 does not have it.
+Click **EN** to restart the board. On other boards, this button has the name **RST** or **R**. Hold **BOOT** to pull its pin to LOW: GPIO 0 on the ESP32 and the S3, GPIO 9 on the C3 and the C6. In a sketch, `BOOT_PIN` is the right number on every board with this button. On a XIAO, it has the name **B**. The Arduino Nano ESP32 and the boards of Arduino do not have it. A Raspberry Pi Pico has the button **BOOTSEL** in its place.
 
 The official boards of Espressif with a newer chip have a light that can show every color. It is a part of the board, so you do not connect anything: `rgbLedWrite(RGB_BUILTIN, 0, 60, 0)` is green. Example: **ESP32-S3-DevKitC-1: RGB light**.
 

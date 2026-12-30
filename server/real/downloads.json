@@ -126,8 +126,8 @@
     { "name": "pqt-python3", "version": "1.0.1-base-3a57aed-1", "license": "PSF-2.0", "unpacked": 321490944, "files": {
       "darwin-arm64": {"name": "python3.18-portable-darwin_arm64.tar.gz", "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/2.2.0/python3.18-portable-darwin_arm64.tar.gz", "size": 90294119, "sha256": "ac6ee694191ac4db770e147429a7606b50063110db9ccbaf46e0e5ff8f7dcd20"},
       "darwin-x64": {"name": "python3-macosx-portable.tar.gz", "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/1.0.1-base/python3-macosx-portable.tar.gz", "size": 25494144, "sha256": "01a5bf1fa264c6f04cfaadf4c6e9f6caaacb6833ef40104dfbe953fcdb9bca1c"},
-      "linux-arm64": {"name": "python3-via-env.tar.gz", "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/1.0.1-base/python3-via-env.tar.gz", "size": 292, "sha256": "c9237bfe0f62842d7187a39495baa4a7e3ab8b87c0b433614294b023cf0bc0f3"},
-      "linux-x64": {"name": "python3-via-env.tar.gz", "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/1.0.1-base/python3-via-env.tar.gz", "size": 292, "sha256": "c9237bfe0f62842d7187a39495baa4a7e3ab8b87c0b433614294b023cf0bc0f3"},
+      "linux-arm64": {"name": "python3-via-env.tar.gz", "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/1.0.1-base/python3-via-env.tar.gz", "size": 292, "unpacked": 8192, "sha256": "c9237bfe0f62842d7187a39495baa4a7e3ab8b87c0b433614294b023cf0bc0f3"},
+      "linux-x64": {"name": "python3-via-env.tar.gz", "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/1.0.1-base/python3-via-env.tar.gz", "size": 292, "unpacked": 8192, "sha256": "c9237bfe0f62842d7187a39495baa4a7e3ab8b87c0b433614294b023cf0bc0f3"},
       "win32-x64": {"name": "python3-3.7.2.post1-embed-win32v2a.zip", "url": "https://github.com/earlephilhower/pico-quick-toolchain/releases/download/1.0.1-base/python3-3.7.2.post1-embed-win32v2a.zip", "size": 6428926, "sha256": "f57cb2daf86176d2929e7c58990c2ac32554e3219d454dcac10e464ddda35bf2"}
     } }
   ] }

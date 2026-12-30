@@ -51,14 +51,18 @@ export const deleteFile = (project, place, path) => rm(onDisk(project, place, pa
 export async function eraseFiles(project) { for (const place of Object.keys(inFlash)) await rm(join(folderOf(project), place), { recursive: true, force: true }); for (const f of ['data.txt', 'real-littlefs.txt', 'real-spiffs.txt']) await rm(join(folderOf(project), f), { force: true }); }
 
 const copyOver = async (from, to) => { for (const f of await walk(from)) { const target = join(to, ...f.path.split('/').filter(Boolean).map(toDisk)); await mkdir(dirname(target), { recursive: true }); await cp(join(from, ...f.path.split('/').filter(Boolean)), target); } };
+/** Does the project have files for the flash memory? */
+export const hasData = async source => !!source && (await walk(join(source, 'data'))).length > 0;
+
 /**
  * Before a new sketch starts. It copies only what changed since the last time, so files that the sketch wrote stay.
  * New files for the flash replace everything that is in LittleFS and SPIFFS, as an upload does on the real board.
+ * toFlash: false for a board whose flash we cannot fill, an Uno or a Pico.
  */
-export async function uploadFiles(project, source, cards) {
+export async function uploadFiles(project, source, cards, toFlash = true) {
   if (!source) return [];
   const done = [];
-  for (const [folder, targets] of [['data', ['littlefs', 'spiffs']], ['sd', cards.map(id => `sd-${id}`)]]) {
+  for (const [folder, targets] of [['data', toFlash ? ['littlefs', 'spiffs'] : []], ['sd', cards.map(id => `sd-${id}`)]]) {
     const from = join(source, folder), list = await walk(from);
     if (!list.length || !targets.length) continue;
     const hash = createHash('sha1').update(targets.join());

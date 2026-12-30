@@ -86,8 +86,10 @@ export function tooBig(text, said, scheme, board = boardOf()) {
 }
 
 export function tooBigForPico(text, said, scheme, { chip, name }) {
-  const all = `${text}\n${said}`, [, used, room] = /uses (\d+) bytes .*?program storage.*?Maximum is (\d+) bytes/.exec(all) || [], [, area, more] = /region `?(FLASH|RAM)'? overflowed by (\d+) bytes/.exec(all) || [], kb = n => `${Math.ceil(n / 1024)} KB`;
-  if (area === 'RAM') return `The variables of the sketch need ${kb(more)} more memory than the ${chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
+  const all = `${text}\n${said}`; if (/env: .?python3.?: No such file/.test(all)) return `The package for the ${name} needs the program python3, and this computer does not have it. Install it, for example with: sudo apt install python3`;
+  const [, used, room] = /uses (\d+) bytes .*?program storage.*?Maximum is (\d+) bytes/.exec(all) || [], [, area, more] = /region `?(FLASH|RAM)'? overflowed by (\d+) bytes/.exec(all) || [], kb = n => `${Math.ceil(n / 1024)} KB`;
+  const back = /cannot move location counter backwards \(from ([\da-f]+) to ([\da-f]+)\)/.exec(all), over = area === 'RAM' ? more : back && parseInt(back[1], 16) - parseInt(back[2], 16);   // what the linker says about too many variables
+  if (over) return `The variables of the sketch need ${kb(over)} more memory than the ${chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
   if (area || +used > +room) return `The sketch is too big for the ${name}: ${area ? `it needs ${kb(more)} more` : `it has ${kb(used)}, and there is room for ${kb(room)}`}. ${scheme && !/no FS/.test(scheme) ? 'Click the board in the circuit, open "Tools", and choose a Flash Size with less room for files (FS).' : 'Use fewer or smaller libraries.'}`;
   return '';
 }

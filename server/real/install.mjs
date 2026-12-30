@@ -105,7 +105,7 @@ const about = {
 };
 const bytes = async (step, id) => (await about[step]?.files(id) || []).reduce((sum, p) => sum + file(p).size, 0), sum = numbers => numbers.reduce((a, b) => a + b, 0);
 /** What the package needs on the disk, next to the downloaded files. */
-const unpacked = async (need, id) => need.includes('package') ? sum((await missing(id)).map(p => p.unpacked)) : 0;
+const unpacked = async (need, id) => need.includes('package') ? sum((await missing(id)).map(p => file(p).unpacked ?? p.unpacked)) : 0;
 let running = null, trouble = '', failed = first;   // failed: for which chip it was. A trouble with the ESP32 package says nothing about the one for AVR chips
 const troubleOf = chip => packOf(failed) === packOf(chip) ? trouble : '';
 /** Says "news" when something changed, for all open windows. */

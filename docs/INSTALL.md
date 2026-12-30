@@ -247,6 +247,12 @@ node simulator.mjs --install real "XIAO ESP32C3"
 node simulator.mjs --install real "Arduino Uno R3"
 ```
 
+**Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W?** They always run the real program, too. Their download is bigger: 272 to 350 MB, depending on your system, and about 1.2 GB on the disk on a Mac. With the Arduino IDE 2 and version 6 of the package by Earle F. Philhower, there is nothing to download. On Linux you also need `python3`. Wi-Fi and Bluetooth of the two W boards do not work yet. [More about it](REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
+
+```bash
+node simulator.mjs --install real "Raspberry Pi Pico"
+```
+
 ## Update
 
 1. Stop the simulator.

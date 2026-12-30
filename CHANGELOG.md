@@ -12,6 +12,17 @@
 - **Errors:** the wrong line is marked in the code, and a button puts the cursor there.
 - **Quick** and **Real hardware** are next to each other at the top. **Save as…** is now **Save**.
 
+**The Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W.** Four boards with the chips RP2040 and RP2350.
+
+- The real program runs: the package arduino-pico by Earle F. Philhower makes it, and an emulated chip runs it. There is no second way for these boards, and no switch.
+- **Wi-Fi and Bluetooth of the two W boards do not work yet.** MicroPython does not work either.
+- With the Arduino IDE 2 and version 6 of this package, there is nothing to download. Without them it is 272 to 350 MB. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
+- Pins with 3.3 V, PWM and interrupts at every pin, `Serial` over USB, two more serial ports, I2C, SPI, light strips, sensors with exact times, the second core, FreeRTOS, the watchdog, EEPROM, LittleFS, the button BOOTSEL, and programs for the PIO.
+- **Save the program (.uf2)** gives you the file for a real board.
+- Sketches for the ESP32 get answers in simple words, for example for `Preferences`, `Wire.begin()` with pins or `ledcAttach()`.
+- Eight new examples, 111 to 118.
+- Nobody has compared these boards with real ones yet. They were not tried on Windows, on Linux or with Docker.
+
 **The Arduino Uno R3 and the Arduino Nano.** The first two boards that are no ESP32.
 
 - The real program runs: the official Arduino package makes it, and an emulated ATmega328P runs it. So `int` has 16 bits and the memory has 2 KB, as on the board. There is no second way for these boards, and no switch.

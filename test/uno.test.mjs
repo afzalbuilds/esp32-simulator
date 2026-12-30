@@ -21,7 +21,7 @@ const root = fileURLToPath(new URL('..', import.meta.url)), folder = mkdtempSync
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
 test('these boards have one way to run, and no radio', () => {
-  assert.deepEqual([...boards.values()].filter(onlyReal).map(b => b.name), ['Arduino Uno R3', 'Arduino Nano']);
+  assert.deepEqual([...boards.values()].filter(onlyReal).map(b => b.name), ['Arduino Uno R3', 'Arduino Nano', 'Raspberry Pi Pico', 'Raspberry Pi Pico W', 'Raspberry Pi Pico 2', 'Raspberry Pi Pico 2 W']);
   for (const b of boards.values()) assert.equal(hasRadio(b), !onlyReal(b), b.name);
   assert.ok(known.includes('atmega328p'));
   for (const b of [uno, nano]) { const facts = factsOf(b).join('\n'); assert.match(facts, /HIGH is 5 V/); assert.match(facts, /attachInterrupt: (pin 2 or 3|D2 or D3)\./); }
@@ -72,34 +72,34 @@ test('from an ESP32 to the Uno and back: the wires, the numbers in the sketch, a
   assert.equal(back.lost.length, 0); assert.deepEqual([home('lcd1.sda'), home('lcd1.scl'), home('lcd1.vcc')], ['board.D21', 'board.D22', 'board.VIN']);
 });
 
-test('the list of downloads has the package for AVR chips for every computer', () => {
-  const { avr } = JSON.parse(readFileSync(join(root, 'server/real/downloads.json')));
-  for (const piece of [avr, ...avr.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
+test('the list of downloads has these packages for every computer', () => {
+  const { avr, rp2040 } = JSON.parse(readFileSync(join(root, 'server/real/downloads.json')));
+  for (const piece of [avr, ...avr.tools, rp2040, ...rp2040.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
     const f = piece.files[system] || piece.files.all;
-    assert.match(f.url, /^https?:\/\/downloads\.arduino\.cc\//); assert.match(f.sha256, /^[\da-f]{64}$/); assert.ok(f.size > 0 && f.url.endsWith(f.name), f.name);
+    assert.match(f.url, /^https?:\/\/(downloads\.arduino\.cc|github\.com\/earlephilhower)\//); assert.match(f.sha256, /^[\da-f]{64}$/); assert.ok(f.size > 0 && f.url.endsWith(f.name), f.name);
   }
 });
 
 // The real arduino-cli and our installer, with tiny files from a server on this computer instead of the real ones, as in real.test.mjs.
-test('a computer without the package: it comes as a whole, and no emulated ESP32 comes with it', async t => {
+for (const [key, id, owner, from] of [['avr', 'atmega328p', 'arduino', /arduino\.cc/], ['rp2040', 'rp2350', 'rp2040', /github\.com\/earlephilhower/]]) test(`a computer without the package for the ${boards.values().find(b => b.chipId === id).name}: it comes as a whole, and no emulated ESP32 comes with it`, async t => {
   const { cli } = await find();
   if (!cli) return t.skip('there is no arduino-cli on this computer');
-  const at = join(folder, 'installer'), engine = join(at, 'engine'), list = JSON.parse(readFileSync(join(root, 'server/real/downloads.json'))), files = new Map(), loaded = [];
+  const at = join(folder, `installer-${key}`), engine = join(at, 'engine'), list = JSON.parse(readFileSync(join(root, 'server/real/downloads.json'))), files = new Map(), loaded = [];
   for (const f of ['server', 'parts', 'package.json']) cpSync(join(root, f), join(at, f), { recursive: true });
   const small = (piece, data) => { for (const f of Object.values(piece.files)) { files.set(f.name, data); Object.assign(f, { size: data.length, sha256: sum(data) }); } };
-  small(list.avr, writeZip({ 'avr/platform.txt': `name=Arduino AVR Boards\nversion=${list.avr.version}\n`, 'avr/boards.txt': 'uno.name=Arduino Uno\n' }));
-  for (const p of list.avr.tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name }));
+  small(list[key], writeZip({ [`${key}/platform.txt`]: `name=${key}\nversion=${list[key].version}\n`, [`${key}/boards.txt`]: 'uno.name=Arduino Uno\n' }));
+  for (const p of list[key].tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name }));
   mkdirSync(engine, { recursive: true }); writeFileSync(join(at, 'server/real/downloads.json'), JSON.stringify(list));
   const server = createServer((req, res) => { const name = decodeURIComponent(req.url.slice(1)); if (!files.has(name)) { res.statusCode = 404; return res.end(); } loaded.push(name); res.end(files.get(name)); });
   await new Promise(done => server.listen(0, '127.0.0.1', done)); t.after(() => server.close());
   const env = { ...process.env, SIMULATOR_ENGINE: engine, SIMULATOR_DOWNLOADS: `http://127.0.0.1:${server.address().port}/`, ARDUINO_DIRECTORIES_DATA: join(at, 'no-ide'), ARDUINO_CLI: cli };
-  const code = `const { install, state } = await import(${JSON.stringify(pathToFileURL(join(at, 'server/real/install.mjs')).href)}); const before = await state('atmega328p'); await install('atmega328p'); const now = await state('atmega328p'); console.log(JSON.stringify([before, now]));`;
+  const code = `const { install, state } = await import(${JSON.stringify(pathToFileURL(join(at, 'server/real/install.mjs')).href)}); const before = await state('${id}'); await install('${id}'); const now = await state('${id}'); console.log(JSON.stringify([before, now]));`;
   const [before, now] = JSON.parse(await new Promise((done, failed) => execFile(process.execPath, ['--input-type=module', '-e', code], { env }, (e, out) => e ? failed(e) : done(out))));
   assert.equal(before.ready, false); assert.deepEqual(before.pieces.map(p => [p.id, !!p.have]), [['package', false], ['cli', true], ['chip', true]]);
-  const [piece] = before.pieces; assert.ok(piece.size > 0); assert.match(piece.from, /arduino\.cc/); assert.match(piece.license, /GPL/);
+  const [piece] = before.pieces; assert.ok(piece.size > 0); assert.match(piece.from, from); assert.match(piece.license, /GPL/);
   assert.equal(now.ready, true);
-  assert.deepEqual(readdirSync(join(engine, 'arduino/packages')), ['arduino']); assert.deepEqual(readdirSync(join(engine, 'arduino/packages/arduino/tools')), ['avr-gcc']);
-  assert.equal(loaded.length, 2); assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')), []);
+  assert.deepEqual(readdirSync(join(engine, 'arduino/packages')), [owner]); assert.deepEqual(readdirSync(join(engine, `arduino/packages/${owner}/tools`)).sort(), list[key].tools.map(p => p.name).sort());
+  assert.equal(loaded.length, 1 + list[key].tools.length); assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')), []);
 });
 
 const ready = (await state('atmega328p')).ready, skip = ready ? false : 'the package arduino:avr is not on this computer';

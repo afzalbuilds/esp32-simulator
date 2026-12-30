@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code says what is wrong, and the line is marked. **Go to line** brings you there.
 
-There are 110 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
+There are 118 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
 
 Most examples are short and have one topic: a sensor, a display, a web page. The **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
 
@@ -44,7 +44,7 @@ On a Mac, use Command instead of Ctrl.
 
 ## Another board
 
-The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, an Arduino Nano ESP32, a Cheap Yellow Display, a SuperMini or a XIAO? Press the button with the name of the board above the circuit, then **Choose another board**. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
+The usual board is the ESP32 DevKit V1. Do you have another one, for example an ESP32-S3-DevKitC-1, an Arduino Nano ESP32, a Cheap Yellow Display, a SuperMini, a XIAO or a Raspberry Pi Pico? Press the button with the name of the board above the circuit, then **Choose another board**. The wires go to the right pins of the new board, and the page tells you which pins to write in your sketch now. Ctrl+Z brings the old board back.
 
 [BOARDS.md](BOARDS.md) has the pins of all boards, helps you to [find out which one you have](BOARDS.md#which-one-do-i-have), and names the surprises that a sketch for another ESP32 can bring.
 
@@ -86,6 +86,8 @@ The simulated board sees one router:
 | Password | `12345678` |
 
 Use these two values in your sketch. Do not use the name and password of your own router. The internet connection behind it is the real one of your computer, so the sketch can reach real servers.
+
+The Raspberry Pi Pico W and Pico 2 W do not have Wi-Fi or Bluetooth in the simulator yet.
 
 Press **Wi-Fi** above the circuit. Switch off **Router** or **Internet**, or move **Signal**, to see what your sketch does in a bad network.
 
@@ -132,6 +134,8 @@ Move the signal to make the phone go away. The box **Visible for boards** is for
 The tab **Files** shows the files that a sketch keeps in the flash memory (LittleFS, SPIFFS, FFat), and the files on a memory card. Click a file to read it. A sound file (`.wav` or `.mp3`) gets a player. You can also add and delete files there. In [real hardware mode](REAL-HARDWARE.md), a board that runs gets such a change when it starts the next time: press **EN**.
 
 The files stay when you restart the board, like on a real one. To delete everything, click the board, then **Tools** and **Erase flash**.
+
+**With a Raspberry Pi Pico,** this tab does not show the files in the flash, and the folder `data` is not put there. The sketch itself can use LittleFS, when you choose a **Flash Size** with room for files under **Tools**. A memory card works as with the other boards.
 
 Should a project bring its own files? Put them into two folders of the project: `data` for the flash memory, `sd` for the memory card. For a real board, a tool such as the [LittleFS uploader](https://github.com/earlephilhower/arduino-littlefs-upload) copies the folder `data`.
 
@@ -226,6 +230,8 @@ The first time, it needs a big download. The page shows how big it is, and asks 
 
 **With an Arduino Uno R3 or an Arduino Nano,** the sketch always runs like this, and the page has no switch. The download for these boards is small: about 65 to 80 MB, or nothing when you have the Arduino IDE with its package for them.
 
+**With a Raspberry Pi Pico board,** it is the same. The download is bigger: 272 to 350 MB, or nothing when you have the Arduino IDE with version 6 of its package.
+
 With the ESP32 DevKit V1, the board can also have a port, like a board on a USB cable. Then you can write your sketch in the Arduino IDE and press Upload there: **[Upload from the Arduino IDE](UPLOAD.md)**.
 
 ## Other useful things
@@ -234,10 +240,12 @@ With the ESP32 DevKit V1, the board can also have a port, like a board on a USB 
 |---|---|
 | Start and stop | Ctrl+Enter |
 | Restart the board | Press **EN** on the board (**RST**, **R** or **RESET** on others), or **Restart** |
-| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN`. The boards of Arduino have no such button |
+| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN`. The boards of Arduino have no such button. On a Pico it is **BOOTSEL**: a sketch reads it with `BOOTSEL` |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
 | Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Tools** and **Erase flash** |
 | Delete the EEPROM of an Arduino Uno or Nano | Click the board, then **Tools** and **Erase EEPROM** |
+| Delete the EEPROM and the files of a Raspberry Pi Pico | Click the board, then **Tools** and **Erase flash** |
+| Give a Raspberry Pi Pico room for files | Click the board, then **Tools**, and choose a **Flash Size** with FS |
 | Get more room for a big sketch, only in real hardware mode | Click the board, then **Tools**, and choose a **Partition Scheme** |
 | Hear the buzzer and the speaker, or not | The button with the speaker above the circuit |
 

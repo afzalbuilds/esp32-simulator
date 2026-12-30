@@ -5,7 +5,7 @@ The simulator can run a sketch in two ways:
 - **The usual way:** your sketch becomes a program for your computer. It starts in a second. This is the best way to learn and to try things.
 - **Real hardware mode:** your sketch becomes the **same firmware that the Arduino IDE sends to a real board**. It runs on an emulated ESP32 chip, inside of your computer. The start needs some seconds, and a big download is necessary once.
 
-The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards with an ESP32](BOARDS.md) work in both ways, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6. The Arduino Uno R3 and the Arduino Nano always run the real program: see [below](#the-arduino-uno-and-the-arduino-nano).
+The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards with an ESP32](BOARDS.md) work in both ways, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6. The Arduino Uno R3, the Arduino Nano and the Raspberry Pi Pico boards always run the real program: see [the Uno and the Nano](#the-arduino-uno-and-the-arduino-nano) and [the Pico boards](#the-raspberry-pi-pico-boards).
 
 ![The example Blink in real hardware mode: the Serial Monitor shows the start text of the chip](real-hardware.png)
 
@@ -187,6 +187,60 @@ The EEPROM keeps its values when you stop the board or change the sketch. To del
 - `MCUSR` is always 0, so a sketch cannot ask why the board started
 - The voltage at VIN is always 5 V here. A real board needs 7 to 12 V there
 
+## The Raspberry Pi Pico boards
+
+The Pico, Pico W, Pico 2 and Pico 2 W have no switch between two ways, like the Uno. The package [arduino-pico](https://github.com/earlephilhower/arduino-pico) by Earle F. Philhower makes the program, and an emulated RP2040 or RP2350 runs it. The page shows **Real program**.
+
+**Wi-Fi and Bluetooth of the two W boards do not work yet.** **MicroPython does not work** either.
+
+Press **Start**. If something is missing, a window says what it is and how big it is. Nothing is loaded before you press **Download**. In the terminal:
+
+```bash
+node simulator.mjs --install real "Raspberry Pi Pico"
+```
+
+The other three Pico boards need nothing more after that.
+
+| What | For | Size | License |
+|---|---|---|---|
+| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.5.0 | The package for these boards | 134 MB | LGPL-2.1 |
+| Its compiler, [pico-quick-toolchain](https://github.com/earlephilhower/pico-quick-toolchain) | GCC for the chips | 104 to 130 MB | GPL-3.0 |
+| Python, in the same package | The package uses it while it builds | Up to 90 MB. Almost nothing on Linux | PSF-2.0 |
+| picotool, pioasm and mklittlefs | Small tools of the package | 1 to 4 MB | BSD-3-Clause, BSD-3-Clause, MIT |
+| [arduino-cli](https://github.com/arduino/arduino-cli) 1.6.1 | It makes the program. The Arduino IDE has the same one inside | 19 to 23 MB | GPL-3.0 |
+
+| Your computer, without the Arduino IDE | Download |
+|---|---|
+| Mac with an Apple chip | 350 MB |
+| Mac with an Intel chip | 302 MB |
+| Windows | 295 MB |
+| Linux | 272 to 275 MB |
+
+On a Mac it takes about 1.2 GB on the disk, and about 1.5 GB must be free while it loads. We did not measure this on the other systems. **With the Arduino IDE 2 and version 6 of this package, nothing is missing,** and you can start at once.
+
+The emulated chips are files of the simulator: they are made from [rp2350js](https://github.com/c1570/rp2350js) (MIT). See [THIRD-PARTY.md](../THIRD-PARTY.md).
+
+- **On Linux, the build uses the `python3` of your system.** Most systems have it. The Docker image has none, so these boards probably do not work with Docker. We did not try it.
+- **The compiled program:** the button **…** gives you the file `.uf2`, for a real board.
+- **Is your computer too slow or too busy?** Then the board runs slower, but every time inside of the sketch stays right. A hint tells you.
+
+### Speed
+
+On a Mac with an Apple M-series chip, a usual sketch that waits with `delay()` could run many times faster than needed, so it runs in real time. A sketch that never waits is harder. It reached 2.3 to 2.7 times the speed of the real chip on the Pico, and 1.1 to 1.2 times on the Pico 2. So on a slower computer, a sketch for the Pico 2 can run slower than on the board.
+
+### What works
+
+Pins with pull-up and pull-down, interrupts, PWM, `Servo`, `tone()`, analog inputs, the temperature sensor of the chip, `Serial`, `Serial1`, `Serial2`, sending with `SoftwareSerial`, `Wire` and `Wire1`, SPI, light strips (NeoPixel and FastLED), displays (SSD1306, ILI9341, LCD with I2C), a memory card, DHT22, HC-SR04, DS18B20, the second core, FreeRTOS, `EEPROM`, `LittleFS`, the watchdog, restarts, the button BOOTSEL, programs for the PIO, and a hint with the name of the function after a crash. The caller that the hint names can be wrong.
+
+### What is not there
+
+- **Wi-Fi and Bluetooth** of the Pico W and the Pico 2 W
+- **A USB keyboard, mouse or drive.** The sketch runs and `Serial` works, but nobody gets the keys
+- The RISC-V cores of the Pico 2
+- The tab **Files** does not show the files in the flash of a Pico, and the folder `data` of a project is not put there. A memory card works
+- [The upload from the Arduino IDE](UPLOAD.md)
+- Not tried: I2S, I2C or SPI as a slave, receiving with `SoftwareSerial`, sleep modes, overclocking and extra memory (PSRAM)
+
 ## What was tested
 
 **ESP32 DevKit V1:** All its 85 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the 31 newest (60 to 66, 68, 69, 71 to 76, 82, 83 and 85 to 98) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run the first 51 of them, too, and repeat that after every change. So these things work:
@@ -213,6 +267,8 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 | Not tried: they need Wi-Fi, Bluetooth, a second serial port or something else of the ESP32 | 51 |
 
 Nobody has compared them with a real board. Windows, Linux and Docker were not tried with these two boards.
+
+**Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own eight examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
 
 **The other boards** have the same chips. On the same Mac, their own four examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
@@ -248,7 +304,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 ## What does not work
 
 - **Other boards and chips** than the ones in [BOARDS.md](BOARDS.md)
-- The list for the Arduino Uno and the Nano is [above](#what-is-not-there)
+- The list for the Arduino Uno and the Nano is [above](#what-is-not-there), and the one for the Pico boards is [here](#what-is-not-there-1)
 - Some kinds of sound: sound at the two analog outputs of the ESP32, another chip that gives the clock (`I2S_ROLE_SLAVE`), and PDM data that the sketch makes or reads itself. The page tells you so
 - Camera, Ethernet: not tested
 - CAN works with the original driver, but only about 120 frames in a second go out, because each frame waits for the simulator. The second controller of the ESP32-C6, and CAN while the chip is in light sleep, were not tested
@@ -300,6 +356,7 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 | `install.mjs`, `downloads.json` | What is there, what is missing, the download |
 | `firmware.mjs`, `functions.mjs`, `parttable.mjs`, `elf.mjs` | Makes the firmware, or takes the old one when nothing changed. The last three replace small helper programs |
 | `chip.mjs`, `core.mjs` | Run the chip and connect its pins |
+| `pico.mjs`, folder `pico` | The same for the chips of the Raspberry Pi Pico boards |
 | `sensors.mjs`, `card.mjs`, `fat.mjs`, `flashfs.mjs`, `nvs.mjs` | Sensors with exact timing, the memory card, files and settings |
 | `radio.mjs`, `sockets.mjs` | Wi-Fi, internet, web pages of the board, ESP-NOW |
 | `bluetooth.mjs`, `btwords.mjs`, `gatt.mjs`, `pairing.mjs`, `serialbt.mjs` | The phone, as the radio of the chip sees it |

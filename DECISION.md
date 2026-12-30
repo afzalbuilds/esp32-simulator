@@ -63,8 +63,18 @@ So we chose esp32sim. What we decided about it:
 
 - **The chip is the library [avr8js](https://github.com/wokwi/avr8js), MIT.** It is small, it is JavaScript, and Node.js runs it fast enough. We tried nothing else: simavr is GPL, and our license is MIT. The library is in our repository, without changes. What we add is in files of our own: `server/real/atmega.mjs` for the chip and `server/real/avr.mjs` for the compiled program.
 - **The same lines as before.** The chip speaks to the simulator as a sketch in the usual way does. So the parts, the circuit, the page and the tests stay the same.
-- **One place for all emulated chips of this kind.** `server/real/wires.mjs` does what has nothing to do with AVR: light strips, sensors with exact times, slow and fast changes of a pin, the clock. A Raspberry Pi Pico can use it too.
+- **One place for all emulated chips of this kind.** `server/real/wires.mjs` does what has nothing to do with AVR: light strips, sensors with exact times, slow and fast changes of a pin, the clock. The Raspberry Pi Pico has a file of its own for this work, `server/real/pico.mjs`. Joining the two is possible later.
 - **The compiler is the one of Arduino,** through arduino-cli. It is a program for Intel processors on a Mac, so it needs Rosetta there. Apple keeps the full Rosetta [only up to macOS 27](https://developer.apple.com/news/?id=w5ngl9k2). This is a risk that we know.
+
+### Boards with another chip: Raspberry Pi Pico
+
+**30 December 2026:** the Pico, Pico W, Pico 2 and Pico 2 W also have only one way to run, the emulated chip. The usual way copies the functions of the ESP32, and a Pico would need a copy of its own.
+
+- **The chips are [rp2350js](https://github.com/c1570/rp2350js), MIT.** It emulates both, the RP2040 and the RP2350. We take its C file, change a copy of it (`server/real/pico/prepare.mjs` lists every change) and compile it to WebAssembly together with our own code.
+- **The built chip is in the repository.** It is about 600 KB, so users download nothing for it.
+- **Two boot ROMs.** For the RP2040 we wrote our own, because a part of the original may only run on a real RP2040, or under the GPL. For the RP2350 it is the one that comes with rp2350js, with the license BSD-3-Clause.
+- **The compiler is the package arduino-pico by Earle F. Philhower,** through arduino-cli. The simulator does not use the package of Arduino (Mbed OS) for these boards.
+- **Wi-Fi and Bluetooth are not done.** The two W boards work without them.
 
 ### The port of the board
 

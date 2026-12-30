@@ -11,7 +11,7 @@ import { chips, range } from '../parts/boards/chips.mjs';
 import { behind, boardOf, boards, builtAs, chipInWords, complete, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usbModeOf, usbModes, usual, wordFor } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { hides, makeRoom } from '../parts/wires.mjs';
-import { everyScheme, filesOf, schemesOf } from '../parts/boards/schemes.mjs';
+import { everyScheme, filesOf, schemesOf, schemeWord } from '../parts/boards/schemes.mjs';
 import { build, compiler, readErrors, root } from '../server/build.mjs';
 import { explainAll, knownTroubles } from '../server/explain.mjs';
 import { Circuit } from '../server/circuit.mjs';
@@ -307,25 +307,25 @@ test('USB Mode: only the ESP32-S3 has it, and real hardware mode gets the same c
 test('the room for files belongs to the Partition Scheme', () => {
   const of = (b, scheme) => { const { bytes, fat } = filesOf(b, scheme); return `${fat ? 'FFat' : 'LittleFS'} ${bytes}`; }, big = 'Default 4MB with ffat (1.2MB APP/1.5MB FATFS)';
   assert.deepEqual([of(boards.get(usual)), of(c3, big), of(s3), of(nano), of(nano, 'With SPIFFS partition (advanced)'), of(nano, big)], ['LittleFS 1441792', 'FFat 1388544', 'LittleFS 1572864', 'FFat 9711616', 'LittleFS 9830400', 'FFat 9711616']);   // a scheme of another board counts as no choice
-  for (const b of boards.values()) assert.equal(!!Object.keys(schemesOf(b)).length, !b.chip.core, b.name);
-  for (const b of boards.values()) for (const scheme of Object.keys(schemesOf(b))) { const { bytes, fat } = filesOf(b, scheme); assert.equal(fat, /fat/i.test(scheme), scheme); assert.ok(bytes ? bytes < b.flash * 1048576 || schemesOf(b)[scheme][2] : /No FS/.test(scheme), `${b.name}: ${scheme}`); }
+  for (const b of boards.values()) assert.equal(!!Object.keys(schemesOf(b)).length, b.chip.arch !== 'avr', b.name);
+  for (const b of boards.values()) for (const scheme of Object.keys(schemesOf(b))) { const { bytes, fat } = filesOf(b, scheme); assert.equal(fat, /fat/i.test(scheme), scheme); assert.ok(bytes ? bytes < b.flash * 1048576 || schemesOf(b)[scheme][2] : /No FS/i.test(scheme), `${b.name}: ${scheme}`); }
 });
 test('a board has only its own Partition Schemes', () => {
   const said = (model, scheme) => tidy({ parts: [{ id: 'board', type: 'board', props: { ...(model ? { model } : {}), scheme } }], wires: [] }).bad.join('\n');
   for (const b of boards.values()) for (const scheme of everyScheme) {
     const text = said(b.name === usual ? '' : b.name, scheme);
-    if (Object.hasOwn(schemesOf(b), scheme)) assert.equal(text, ''); else assert.ok(text.startsWith(b.chip.core ? `board: the ${b.name} has no Partition Scheme.` : `board: the ${b.name} has no Partition Scheme "${scheme}". It can be: ${Object.keys(schemesOf(b))[0]}`), text);
+    if (Object.hasOwn(schemesOf(b), scheme)) assert.equal(text, ''); else assert.ok(text.startsWith(b.chip.arch === 'avr' ? `board: the ${b.name} has no Partition Scheme.` : `board: the ${b.name} has no ${schemeWord(b)} "${scheme}". It can be: ${Object.keys(schemesOf(b))[0]}`), text);
   }
   assert.match(said('XIAO ESP32C3', 'Big'), /"scheme" cannot be "Big"/); assert.match(said('XIAO', everyScheme[0]), /"model" cannot be "XIAO"/);
 });
 
 /** The names in the menu of the Arduino IDE, where they are not the same as the short name for arduino-cli. */
-const inIde = { uno: 'Arduino UNO', nano: 'Arduino Nano', 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module', jczn_2432s028r: 'ESP32-2432S028R CYD' };
+const inIde = { uno: 'Arduino UNO', nano: 'Arduino Nano', 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module', jczn_2432s028r: 'ESP32-2432S028R CYD', rpipico: 'Raspberry Pi Pico', rpipicow: 'Raspberry Pi Pico W', rpipico2: 'Raspberry Pi Pico 2', rpipico2w: 'Raspberry Pi Pico 2W' };
 test('docs/BOARDS.md says the same as the data', () => {
   const text = readFileSync(join(root, 'docs', 'BOARDS.md'), 'utf8'), rows = text.split('\n').filter(l => l.startsWith('| ')).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
   for (const b of boards.values()) {
     const row = rows.find(r => r[0] === `**${b.name}**, ${Object.values(b.pins).filter(p => !p.hidden).length} pins`); assert.ok(row, b.name);
-    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, b.flash >= 1 ? `${b.flash} MB` : `${(b.flash || 1 / 32) * 1024} KB`, b.chip.core ? `${wordFor(pinOf(b.led.gpio, b), b) === pinOf(b.led.gpio, b) ? 'Pin ' : ''}${pinOf(b.led.gpio, b)}, on at HIGH` : b.trio && b.led ? 'D13, on at HIGH. Three more for red, green and blue, on at LOW' : b.trio ? `GPIO ${b.trio.red} red, ${b.trio.green} green, ${b.trio.blue} blue, on at LOW` : b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.core ? 'Always' : b.chip.real ? 'Yes' : 'Not yet'], b.name);
+    assert.deepEqual(row.slice(1), [`${b.chip.name}, ${b.chip.cores} core${b.chip.cores > 1 ? 's' : ''}`, `${b.chip.mhz[0]} MHz`, b.flash >= 1 ? `${b.flash} MB` : `${(b.flash || 1 / 32) * 1024} KB`, b.chip.arch === 'rp2' ? `${b.wireless ? 'At the Wi-Fi chip' : `GP${b.led.gpio}`}, on at HIGH` : b.chip.core ? `${wordFor(pinOf(b.led.gpio, b), b) === pinOf(b.led.gpio, b) ? 'Pin ' : ''}${pinOf(b.led.gpio, b)}, on at HIGH` : b.trio && b.led ? 'D13, on at HIGH. Three more for red, green and blue, on at LOW' : b.trio ? `GPIO ${b.trio.red} red, ${b.trio.green} green, ${b.trio.blue} blue, on at LOW` : b.rgb ? `GPIO ${b.rgb.gpio}, every color` : b.led ? `GPIO ${b.led.gpio}, on at ${b.led.on ? 'HIGH' : 'LOW'}` : 'None', b.chip.core ? 'Always' : b.chip.real ? 'Yes' : 'Not yet'], b.name);
     assert.ok(rows.some(r => r[1] === (inIde[b.arduino] || b.arduino)), `${b.name} in the Arduino IDE`);
   }
   // The Uno and the Nano have a table of their own.

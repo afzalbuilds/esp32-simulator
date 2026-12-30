@@ -149,7 +149,7 @@ function picture(p) {
 
 // ---------- the tools ----------
 const text = (description, more = {}) => ({ type: 'string', description, ...more }), object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
-const hardware = { type: 'boolean', description: 'true: real hardware mode. The official ESP32 package makes the same firmware that a real board gets, and an emulated chip runs it: with the memory, the limits and the crash texts of the board. The build needs 10 to 60 seconds. The Arduino Uno R3 and the Nano always work in this way.' };
+const hardware = { type: 'boolean', description: 'true: real hardware mode. The official ESP32 package makes the same firmware that a real board gets, and an emulated chip runs it: with the memory, the limits and the crash texts of the board. The build needs 10 to 60 seconds. The Arduino Uno R3, the Nano and the Raspberry Pi Pico boards always work in this way.' };
 const board = text('Name of the board, from start_board. Not needed when only one board runs.'), projectName = text('For example "my-lamp", or "examples/01-blink" for an example.');
 const STEPS = `Look and wait:
 {"wait":"text"} until this text comes in the Serial Monitor · {"never":"text","for":1000} it must not come · {"part":"led1.light","above":0.5} a value of a part · {"pin":"D4","is":"high"} high, low, pwm or float · {"hint":"text"} a warning of the simulator · {"pause":500}
@@ -384,7 +384,7 @@ export const tools = {
   }
 };
 
-export const instructions = `This server is a simulator for the ESP32 (Arduino sketches), and for the Arduino Uno R3 and the Nano. The sketch is really compiled and runs together with its circuit, so you can test it without hardware.
+export const instructions = `This server is a simulator for the ESP32 (Arduino sketches), for the Arduino Uno R3 and the Nano, and for the Raspberry Pi Pico boards. The sketch is really compiled and runs together with its circuit, so you can test it without hardware.
 Usual way: list_projects or describe_parts to find a start · write_project (with copy_from for an example) · check_project · start_board · run_steps to press buttons, set sensors, wait for text and look at pins · change it and call start_board again · save the steps as a test and use run_test · stop_board.
 The user can watch a board at the address "watch" that start_board gives. Keys of the user are shown as •••••••• and are used by name in a sketch.
 It is a simulation: what differs from a real board is in docs/LIMITS.md of the simulator. With "real_hardware": true, start_board, check_project and run_test use the firmware for a real board on an emulated chip. That is slower, and good for a last check before the real board, or when a crash or the memory matters.`;

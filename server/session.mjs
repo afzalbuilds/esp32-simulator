@@ -11,7 +11,7 @@ import { named, noPort, onlyReal, pinOf, pinsInWords, sameBoard } from '../parts
 import { parts } from '../parts/index.mjs';
 import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
-import { eraseFiles, flash, folderOf, uploadFiles } from './files.mjs';
+import { eraseFiles, flash, folderOf, hasData, uploadFiles } from './files.mjs';
 import { Logic, oneBus } from './logic.mjs';
 import * as datagrams from './datagrams.mjs';
 import { dial, openBridge, openDoor } from './netbridge.mjs';
@@ -126,7 +126,8 @@ export class Session extends EventEmitter {
   /** The files that come with the sketch go into the memory of the board. One copy after the other, also when somebody presses Stop and Start. */
   upload() {
     return this.copying = Promise.resolve(this.copying).catch(() => {}).then(async () => {
-      const files = await uploadFiles(this.store, this.source, this.circuit.parts.filter(p => p.type === 'sd').map(p => p.id));
+      const { chip, name } = this.circuit.model, files = await uploadFiles(this.store, this.source, this.circuit.parts.filter(p => p.type === 'sd').map(p => p.id), !chip.core);
+      if (chip.core && await hasData(this.source)) this.hint(`The files in the folder data of this project do not reach the ${name}: the simulator can do this only for boards with an ESP32.`);
       if (files.length) this.serialOut(`--- Copied to the board: ${files.join(', ').slice(0, 300)} ---\n`, true);
     });
   }

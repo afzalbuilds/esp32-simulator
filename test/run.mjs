@@ -73,7 +73,7 @@ const cloudSteps = cloud => ({
 async function check(name) {
   const project = await load(name), test = testOf(name);
   if (test.network && offline) return { name, skipped: 'needs the internet' };
-  // An Arduino Uno R3 or Nano always runs the real program, with or without --real. That needs the package of the Arduino IDE.
+  // An Arduino Uno R3, a Nano or a Raspberry Pi Pico always runs the real program, with or without --real. That needs the package of the Arduino IDE.
   const board = boardIn(project.circuit), lacks = onlyReal(board) && (await realHardware(board.chipId)).pieces.filter(p => !p.have);
   if (lacks?.length) return { name, skipped: `missing: ${lacks.map(p => p.name).join(', ')}` };
   // The real firmware only accepts the certificate of the real server, so the stand-in is no help there. The real server must refuse the placeholder keys.
@@ -126,7 +126,7 @@ await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
 
 let bad = 0;
 if (!names.length) {
-  const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs'))).map(f => join(root, 'test', f));
+  const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : [...readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs')), '../server/real/pico/test/worker.test.mjs']).map(f => join(root, 'test', f));
   // A file that never ends is stopped after this time, and then it has a name.
   const minutes = real ? 40 : 20, child = spawn(process.execPath, ['--test', '--test-reporter=spec', `--test-timeout=${minutes * 60000}`, ...(small ? ['--test-concurrency=1'] : real ? [] : [`--test-concurrency=${atOnce}`]), ...files], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } }), r = { stdout: '', stderr: '' };
   for (const from of ['stdout', 'stderr']) child[from].setEncoding('utf8').on('data', text => { r[from] += text; if (live) process.stdout.write(text); });

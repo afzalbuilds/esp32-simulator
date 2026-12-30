@@ -1,16 +1,16 @@
 # Tuts ESP32 Simulator
 
-Runs Arduino sketches for the ESP32, the Arduino Uno and the Arduino Nano on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
+Runs Arduino sketches for the ESP32, the Arduino Uno, the Arduino Nano and the Raspberry Pi Pico on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
 
 ![A door lock with a code: the sketch, a keypad, the board, a servo motor and the Serial Monitor](docs/screenshot.png)
 
 - Write a sketch, press **Start**, and watch the parts react.
-- **Fifteen boards.** Thirteen with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display with its touch display, the small SuperMini, and the XIAO boards. And two without Wi-Fi: the Arduino Uno R3 and the Arduino Nano. [See them all](docs/BOARDS.md).
-- **86 parts:** displays, motors, sensors, a speaker, a microphone, a keypad, a card reader, a radio for long distances, a memory card and more. **110 examples** show how to use them: 104 short ones for one topic each, and 6 bigger projects with a guide.
+- **Nineteen boards.** Thirteen with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display with its touch display, the small SuperMini, and the XIAO boards. Two without Wi-Fi: the Arduino Uno R3 and the Arduino Nano. And four by Raspberry Pi: the Pico, Pico W, Pico 2 and Pico 2 W. Wi-Fi and Bluetooth of the two W boards do not work in the simulator yet. [See them all](docs/BOARDS.md).
+- **86 parts:** displays, motors, sensors, a speaker, a microphone, a keypad, a card reader, a radio for long distances, a memory card and more. **118 examples** show how to use them: 112 short ones for one topic each, and 6 bigger projects with a guide.
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
-- **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
+- **Wi-Fi works** on the boards with an ESP32. The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
-- **Real hardware mode:** if you want, the same firmware that goes onto a real board runs on an emulated ESP32 chip. [More about it](docs/REAL-HARDWARE.md).
+- **Real hardware mode:** if you want, the same firmware that goes onto a real board runs on an emulated ESP32 chip. The boards of Arduino and the Pico boards always run the real program. [More about it](docs/REAL-HARDWARE.md).
 - **Upload from the Arduino IDE:** in real hardware mode, the board can have a port, like a board on a USB cable. Arduino Cloud can send sketches to it over the air. [How to do it](docs/UPLOAD.md).
 - It finds typical mistakes: a missing resistor, a missing `pinMode`, a wrong Serial speed.
 - It works with the real Arduino libraries, without changes. You install more of them in the page.
@@ -69,6 +69,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 | [Real hardware mode](docs/REAL-HARDWARE.md) | The ESP32 DevKit V1 was compared with a real one, and tested on a Mac with an Apple chip, in the Docker image for ARM, and on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, Linux and a Mac with an Intel chip. Nobody has used it on a normal computer with these systems yet. The other boards were tested only on the Mac with an Apple chip, and nobody has compared them with real ones |
+| The Raspberry Pi Pico boards | Tried only on a Mac with an Apple chip. **Not tested yet** on Windows, Linux or with Docker. Nobody has compared them with real boards |
 | [Upload from the Arduino IDE](docs/UPLOAD.md) | Only with the ESP32 DevKit V1. Tested on a Mac with an Apple chip. On Windows, Linux and a Mac with an Intel chip, the automatic tests of the port pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions), but nobody has tried the Arduino IDE there yet. Not possible with Docker |
 
 ## The examples
@@ -86,6 +87,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Inside of the board | Settings that stay · Files on the board · Data logger · Deep sleep · Watchdog · Two tasks at once · When things break |
 | **Complete projects with a guide** | Weather station with a page · Plant that waters itself · Door with card and code · Two rooms: sensor · Two rooms: display · Lamp that listens |
 | Arduino Uno and Nano | Blink on an Arduino Uno · Button with an interrupt (Uno) · Turn the light up and down (Uno) · Servo motor (Uno) · LCD with two wires (Uno) · Temperature (Arduino Nano) · LED ring (Arduino Nano) · Remember a number (Arduino Nano) |
+| Raspberry Pi Pico | Blink on a Raspberry Pi Pico · Turn the light up and down (Pico) · Count on an OLED display (Pico) · Two cores (Pico 2) · The temperature of the chip (Pico W) · A file that stays (Pico 2 W) · Parking sensor (Pico) · LED ring with a comet (Pico 2) |
 | Other boards | XIAO ESP32C3: doorbell · XIAO ESP32S3: touch lamp · USB keyboard and mouse · XIAO ESP32S3 Sense: logger · XIAO ESP32C6: weather display · ESP32-S3-DevKitC-1: RGB light · ESP32-C3 SuperMini: kitchen timer · ESP32-DevKitC V4: traffic lights · Arduino Nano ESP32: color mixer · Cheap Yellow Display: panel |
 
 All parts are listed in [docs/PARTS.md](docs/PARTS.md), and all boards in [docs/BOARDS.md](docs/BOARDS.md).
@@ -118,4 +120,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). [DECISION.md](DECISION.md) explains why 
 
 [MIT](LICENSE). You may use it for free, also in paid courses and videos. The Arduino libraries have their own licenses, see [THIRD-PARTY.md](THIRD-PARTY.md).
 
-This project is not made or supported by Arduino, Espressif or Seeed Studio. Arduino® is a trademark of Arduino SA. ESP32 is a trademark of Espressif Systems. XIAO is the name of a family of boards by Seeed Studio. We use these names only to say which board is meant.
+This project is not made or supported by Arduino, Espressif, Raspberry Pi or Seeed Studio. Arduino® is a trademark of Arduino SA. ESP32 is a trademark of Espressif Systems. XIAO is the name of a family of boards by Seeed Studio. Raspberry Pi is a trademark of Raspberry Pi Ltd. We use these names only to say which board is meant.

@@ -1,6 +1,16 @@
 # Software from other people
 
-**This repository contains the code of one other project: [avr8js](https://github.com/wokwi/avr8js) 0.21.2,** the emulated chip of the Arduino Uno and the Arduino Nano. Its license is MIT, Copyright (c) 2019-2025 Uri Shaked. The files are in `server/real/avr8js`, without changes, together with the license. Everything else is our own. There is nothing to install with npm. The drawings and the icons are our own. Only the letters of the page come from somebody else, see [the fonts](#the-fonts-of-the-page).
+**This repository contains code of other projects, for the emulated chips:**
+
+| What | License |
+|---|---|
+| [avr8js](https://github.com/wokwi/avr8js) 0.21.2, the emulated chip of the Arduino Uno and the Arduino Nano. In `server/real/avr8js`, without changes, together with the license | MIT. Copyright (c) 2019-2025 Uri Shaked |
+| [rp2350js](https://github.com/c1570/rp2350js) 2.0.1, the emulated chips RP2040 and RP2350 of the Raspberry Pi Pico boards. It is inside of `server/real/pico/chip-pico.wasm`, together with code of our own. Changed: `server/real/pico/prepare.mjs` lists every change. License: [rp2350js.txt](server/real/pico/licenses/rp2350js.txt) | MIT. Copyright (c) 2021-2025 Uri Shaked, Copyright (c) 2023-2026 github.com/c1570 |
+| Boot ROM of the RP2350, `server/real/pico/rom-rp2350.bin`. It comes from rp2350js, whose source says it was read from a chip of the type A3. License: [bootrom-rp2350.txt](server/real/pico/licenses/bootrom-rp2350.txt) | BSD-3-Clause. Copyright 2020 (c) 2020 Raspberry Pi (Trading) Ltd. |
+
+The boot ROM of the RP2040 is not here: a part of it may only run on a real RP2040, or under the GPL. `server/real/pico/rom2040.h` was written for this project instead.
+
+Everything else is our own. There is nothing to install with npm. The drawings and the icons are our own. Only the letters of the page come from somebody else, see [the fonts](#the-fonts-of-the-page).
 
 The simulator uses the real Arduino libraries, without changes. They are not in this repository. There are two ways to get them, and they are not the same for the licenses:
 
@@ -73,6 +83,7 @@ They are in `web/fonts`, without changes, together with their license. So the pa
 | [Debian](https://www.debian.org) 13 with about 120 packages, among them the compiler GCC and [tini](https://github.com/krallin/tini) | Many, mostly GPL and LGPL. The text for each package is in the image, in `/usr/share/doc/<package>/copyright`. The source of each package is at [packages.debian.org](https://packages.debian.org) and [snapshot.debian.org](https://snapshot.debian.org) |
 | [Node.js](https://github.com/nodejs/node) 24 | MIT, with other licenses for its parts. In the image: `/usr/share/doc/nodejs/LICENSE` |
 | The Arduino libraries of the first table | See there |
+| The emulated chips of the first section: avr8js, rp2350js and the boot ROM of the RP2350 | MIT, MIT and BSD-3-Clause, see [above](#software-from-other-people) |
 | The simulator | [MIT](LICENSE) |
 
 They are separate programs that come together in one image. The license of one does not change the license of another.
@@ -89,10 +100,12 @@ They are separate programs that come together in one image. The license of one d
 | [ESP32 package for Arduino](https://github.com/espressif/arduino-esp32) | LGPL-2.1 |
 | [Arduino AVR Boards](https://github.com/arduino/ArduinoCore-avr) 1.8.7, only for the Arduino Uno and Nano | LGPL-2.1. Read on 30 December 2026 |
 | Its compiler [avr-gcc](https://github.com/arduino/toolchain-avr) 7.3.0 | GPL-3.0 with the exception for compiled programs. It comes with avr-libc, which has a license like BSD |
+| [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.5.0 by Earle F. Philhower, only for the Raspberry Pi Pico boards | LGPL-2.1. It contains other software, for example the Pico SDK and FreeRTOS, each with its own license |
+| Its tools: the compiler GCC, Python, [picotool](https://github.com/raspberrypi/picotool), pioasm and [mklittlefs](https://github.com/earlephilhower/mklittlefs) | GPL-3.0, PSF-2.0, BSD-3-Clause, BSD-3-Clause, MIT. They run as separate programs. On Linux, the Python of your system is used |
 | Libraries of Espressif in this package ([ESP-IDF](https://github.com/espressif/esp-idf), Wi-Fi, Bluetooth) | Mostly Apache-2.0. The package has the list |
 | Tools in this package: the compilers, [esptool](https://github.com/espressif/esptool), [mklittlefs](https://github.com/earlephilhower/mklittlefs), [mkspiffs](https://github.com/igrr/mkspiffs) | GPL-3.0 with the exception for compiled programs, GPL-2.0, MIT, MIT. They run as separate programs |
 
-The files in `server/real` are our own. The simulated phone was written from the public Bluetooth specification, and the memory card from the public descriptions of FAT and SD cards.
+The other files in `server/real` are our own. The simulated phone was written from the public Bluetooth specification, and the memory card from the public descriptions of FAT and SD cards.
 
 **[The port of the board](docs/UPLOAD.md)** was written from public documents, too. No code was copied:
 

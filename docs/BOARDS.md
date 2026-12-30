@@ -21,16 +21,21 @@ You can choose a board for each project. A project that says nothing about its b
 | **XIAO ESP32C6**, 14 pins | ESP32-C6, 1 core | 160 MHz | 4 MB | GPIO 15, on at LOW | Yes |
 | **Arduino Uno R3**, 32 pins | ATmega328P, 1 core | 16 MHz | 32 KB | Pin 13, on at HIGH | Always |
 | **Arduino Nano**, 30 pins | ATmega328P, 1 core | 16 MHz | 32 KB | D13, on at HIGH | Always |
+| **Raspberry Pi Pico**, 40 pins | RP2040, 2 cores | 200 MHz | 2 MB | GP25, on at HIGH | Always |
+| **Raspberry Pi Pico W**, 40 pins | RP2040, 2 cores | 200 MHz | 2 MB | At the Wi-Fi chip, on at HIGH | Always |
+| **Raspberry Pi Pico 2**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | GP25, on at HIGH | Always |
+| **Raspberry Pi Pico 2 W**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | At the Wi-Fi chip, on at HIGH | Always |
 
-The last two are no ESP32. They are the classic boards of Arduino, with 5 V and without Wi-Fi. They are not in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano) first.
+The last six are no ESP32. The Uno and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** None of the six is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
 
-The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, and the Nano by Arduino. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
+The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, the Nano by Arduino, and the Pico boards by Raspberry Pi. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
 
 - [Which one do I have?](#which-one-do-i-have)
 - [Choose a board](#choose-a-board)
 - [A sketch for a newer chip](#a-sketch-for-a-newer-chip)
 - [Libraries on the newer chips](#libraries-on-the-newer-chips)
 - [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano)
+- [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards)
 - [The pins of the XIAO boards](#the-pins-of-the-xiao-boards)
 - [The pins of the Arduino Nano ESP32](#the-pins-of-the-arduino-nano-esp32)
 - [The Cheap Yellow Display](#the-cheap-yellow-display)
@@ -47,6 +52,10 @@ Count the pins, and read the metal cover or the big black chip on your board.
 | 30 pins in two rows close together, with names like `D2` and `A0`, and a metal cover with `NORA-W106` or `ESP32` | Arduino Nano ESP32 |
 | The same two rows with 30 pins, but a black square chip with `ATMEGA328P`, and no metal cover | Arduino Nano |
 | A board almost as big as a bank card, with sockets for wires, a big square USB socket, and `UNO` on it. `R3` is mostly on the back | Arduino Uno R3. An Uno R4 is another board, with another chip |
+| 40 pins in two long rows, one button `BOOTSEL`, `Pico` on it, the chip `RP2040` and no metal cover | Raspberry Pi Pico |
+| The same with a metal cover, and `Pico W` on it | Raspberry Pi Pico W |
+| 40 pins, `Pico 2` on it, the chip `RP2350` and no metal cover | Raspberry Pi Pico 2 |
+| The same with a metal cover, and `Pico 2 W` on it | Raspberry Pi Pico 2 W |
 | A yellow board with a color display of 2.8 inches, and `ESP32-2432S028R` on its back | Cheap Yellow Display |
 | 38 pins, `ESP32-WROOM-32` or a similar name on the cover | ESP32-DevKitC V4. Many cheap boards with 38 pins are copies of it. Some of them have a light at GPIO 2 |
 | 44 pins, two USB sockets, `ESP32-S3-WROOM-1` on the cover | ESP32-S3-DevKitC-1. Does your board say `RGB@IO38`? Then it is version 1.1 |
@@ -68,9 +77,9 @@ The wires go with it. An analog sensor gets an analog pin again, a display with 
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110.
+The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. And eight are for the Pico boards: 111 to 118.
 
-**In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno and the Nano are under **Tools > Board > Arduino AVR Boards**.
+**In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno and the Nano are under **Tools > Board > Arduino AVR Boards**. The Pico boards need one more package, see [In the Arduino IDE](#the-pico-boards-in-the-arduino-ide).
 
 | Here | In the Arduino IDE |
 |---|---|
@@ -87,6 +96,10 @@ The board is saved with your project. Ten examples show the newer boards with an
 | XIAO ESP32C6 | XIAO_ESP32C6 |
 | Arduino Uno R3 | Arduino UNO |
 | Arduino Nano | Arduino Nano |
+| Raspberry Pi Pico | Raspberry Pi Pico |
+| Raspberry Pi Pico W | Raspberry Pi Pico W |
+| Raspberry Pi Pico 2 | Raspberry Pi Pico 2 |
+| Raspberry Pi Pico 2 W | Raspberry Pi Pico 2W |
 
 - **SuperMini:** many instructions say *ESP32C3 Dev Module*. That works too, but then set **Tools > USB CDC On Boot** to **Enabled**. Without it, the Serial Monitor stays empty.
 - **Cheap Yellow Display:** many guides choose *ESP32 Dev Module*. That works, too. Only the words that begin with `CYD_`, for example `CYD_LED_RED`, do not exist there.
@@ -271,6 +284,72 @@ These two boards have the chip **ATmega328P**. It is much smaller than an ESP32,
 - **Pins 0 and 1** belong to the Serial Monitor. Leave them free.
 - **The library Servo switches the PWM of pins 9 and 10 off,** and `tone()` the one of pins 3 and 11. A real board does the same.
 
+## The Raspberry Pi Pico boards
+
+The Pico and the Pico W have the chip **RP2040**. The Pico 2 and the Pico 2 W have the newer chip **RP2350**. The sketch, the parts, the wires and the Serial Monitor work as with the other boards.
+
+**Wi-Fi and Bluetooth of the Pico W and the Pico 2 W do not work in the simulator yet.** `WiFi.begin()` ends without a connection, and a hint tells you. The light and everything else of these two boards work.
+
+**MicroPython does not work.** Many guides for the Pico use it. The simulator only runs Arduino sketches in C++.
+
+**There is only one way to run a sketch.** The page shows **Real program** in place of **Quick** and **Real hardware**. The package [arduino-pico](https://github.com/earlephilhower/arduino-pico) by Earle F. Philhower makes the same program that a real board gets, and it runs on an emulated chip. The first time, the page needs a big download. If you have the Arduino IDE 2 with version 6 of this package, there is nothing to download. See [REAL-HARDWARE.md](REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
+
+### What is different from an ESP32
+
+| Topic | Pico boards | ESP32 |
+|---|---|---|
+| Voltage of the pins | 3.3 V. An input is LOW up to 0.8 V, and HIGH from 2 V on | 3.3 V |
+| Current of one pin | At most 12 mA | At most 40 mA |
+| `analogRead()` | 0 to 1023. After `analogReadResolution(12)` it is 0 to 4095 | 0 to 4095 |
+| Analog pins | Only GP26, GP27 and GP28: A0 to A2 | More pins |
+| `analogWrite()` and `attachInterrupt()` | Every pin | `analogWrite()`: every output pin. `attachInterrupt()`: every pin |
+| `Serial` | The USB socket | A serial port, or the USB socket: it depends on the board |
+| Things that stay without power | The library EEPROM, and files with LittleFS | Preferences, files |
+| Memory for variables | 264 KB on the RP2040, 520 KB on the RP2350 | 300 to 400 KB |
+| Touch pins, real analog outputs | They do not exist | On some chips |
+
+**A sketch for an ESP32 on these boards?** The page and the compiler tell you what to change. These are the usual surprises:
+
+- **A number in the sketch is the number of the GP pin:** GP15 is `15`.
+- **`Serial` is lost before the port is open.** Write `while (!Serial) delay(10);` after `Serial.begin()`, then the sketch waits for the Serial Monitor. A real board does the same.
+- **EEPROM needs two lines more.** First `EEPROM.begin(512);`, and after `EEPROM.put()` write `EEPROM.commit();`.
+- **LittleFS needs room.** With the usual setting, the flash memory has no room for files, as in the Arduino IDE. Click the board, then **Tools**, and choose a **Flash Size** with FS, for example 64KB.
+- **Pins have no place in `begin()`.** `Wire.begin()`, `SPI.begin()` and `Serial2.begin(9600)` take no pin numbers. For other pins, call `setSDA()`, `setSCL()`, `setSCK()`, `setTX()` and so on first.
+- **The limits from an ESP32 are too big** as long as you do not write `analogReadResolution(12);`.
+- **The second core** has its own two functions: `setup1()` and `loop1()`.
+- **Tasks** need `#include <FreeRTOS.h>` and `#include <task.h>`. The simulator then switches FreeRTOS on. In the Arduino IDE, choose **Tools > Operating System > FreeRTOS SMP**.
+
+### The pins
+
+The pins are at the same places on all four boards.
+
+| Work | Pico boards |
+|---|---|
+| I2C: SDA, SCL (`Wire`) | GP4, GP5 |
+| Second I2C (`Wire1`): SDA, SCL | GP26, GP27 |
+| SPI: SCK, MISO, MOSI, SS | GP18, GP16, GP19, GP17 |
+| Second SPI (`SPI1`): SCK, MISO, MOSI, SS | GP14, GP12, GP15, GP13 |
+| `Serial1`: TX, RX | GP0, GP1 |
+| `Serial2`: TX, RX | GP8, GP9 |
+| Analog pins | GP26, GP27, GP28 |
+| Light on the board, `LED_BUILTIN` | GP25. On the two W boards it hangs on the Wi-Fi chip |
+
+- **On the two W boards, write `LED_BUILTIN`,** not a number. The light is not at a GPIO there.
+- **There is no reset button.** A wire from RUN to GND restarts the chip. The button **BOOTSEL** does not restart the board. A sketch can read it with `BOOTSEL`.
+- **Parts for 5 V:** a pin of a Pico takes only 3.3 V. For a part that gives 5 V, use two resistors, as in the example **Parking sensor (Pico)**.
+- **The program for a real board:** **…**, **Save the program (.uf2)**.
+
+### The Pico boards in the Arduino IDE
+
+The Arduino IDE does not have these boards at the start.
+
+1. Open **File > Preferences** (on a Mac: **Arduino IDE > Settings**).
+2. In **Additional boards manager URLs**, write `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
+3. Open the **Boards Manager**, type `pico`, and install the package by **Earle F. Philhower**.
+4. Choose your board under **Tools > Board**.
+
+There is also the package **Arduino Mbed OS RP2040 Boards** by Arduino, with a Pico in it. The simulator does what the one by Philhower does.
+
 ## The pins of the XIAO boards
 
 All XIAO boards have the same names at the same places. The numbers behind them are different.
@@ -406,7 +485,7 @@ On these boards, the numbers of the GPIOs are printed, and you write the same nu
 
 ## How exact is it?
 
-The names, the places and the numbers of the pins were compared with the pin maps of the makers, and with the official ESP32 package 3.3.7 for Arduino. What a chip can do is from the documents of Espressif. This was in December 2026. **Nobody has compared the new boards with a real board yet,** also not the Uno and the Nano.
+The names, the places and the numbers of the pins were compared with the pin maps of the makers, and with the official ESP32 package 3.3.7 for Arduino. What a chip can do is from the documents of Espressif. This was in December 2026. The pins of the Pico boards are from the datasheets of Raspberry Pi and from the package rp2040:rp2040 6.5.0. **Nobody has compared the new boards with a real board yet,** also not the Uno, the Nano and the Pico boards. [What is not there on a Pico](REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
 
 These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for all boards. Some of them are better in [real hardware mode](REAL-HARDWARE.md), because the real firmware runs there. The table says it.
 
