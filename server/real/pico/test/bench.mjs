@@ -13,7 +13,7 @@ export class Board {
   async start({ upload = false, before = [] } = {}) {
     mkdirSync(this.folder, { recursive: true });
     const bell = new Int32Array(new SharedArrayBuffer(4)), { port1, port2 } = new MessageChannel();
-    const job = { kind: this.kind, chip: this.chip, rom: this.rom, firmware: this.firmware, flash: join(this.folder, 'flash.bin'), files: this.folder, megabytes: this.megabytes, upload, addr2line: this.addr2line, slower: this.slower, log: this.log,
+    const job = { kind: this.kind, chip: this.chip, rom: this.rom, firmware: this.firmware, flash: join(this.folder, 'flash.bin'), files: this.folder, megabytes: this.megabytes, upload, addr2line: this.addr2line, slower: this.slower, log: this.log, wireless: this.wireless,
       symbols: await symbols(`${this.firmware}.elf`, Object.keys(WATCHED)) };
     this.port = port1; this.bell = bell;
     port1.on('message', m => typeof m === 'string' ? m.split('\n').filter(Boolean).forEach(l => this.line(l)) : m.text ? this.text += Buffer.from(m.text).toString('latin1') : 0);

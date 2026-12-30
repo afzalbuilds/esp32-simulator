@@ -10,6 +10,7 @@
 //           firmware  the way to the .bin and .elf of the sketch, without the ending. upload: put it into the flash memory now
 //           flash     the file with the flash memory of this board. megabytes: its size, 2 or 4
 //           files     a folder for the memory cards. symbols: { name: { at } } for the names in WATCHED. addr2line: a program, or ''
+//           wireless  it is a Pico W or a Pico 2 W: its light is the pin 64. inside: what the board itself connects, { pin: level or millivolts }
 //           slower, log: only for tests
 import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
@@ -35,6 +36,7 @@ const pins = [];
 for (const n of job.pins || Array.from({ length: 30 }, (_, i) => i)) pins[n] = { n, out: false, level: 0, low: false, mode: 0, wanted: NOBODY, told: NOBODY, mv: -1, toldMv: null,
   exact: false, sensor: null, quiet: 0, played: 0, up: 0, down: 0, last: 0, said: 0, fast: '', pwm: false, count: newCount(0) };
 const all = pins.filter(Boolean);
+for (const [n, v] of Object.entries(job.inside || (job.wireless ? { 29: 0 } : { 24: 1, 29: 1667 }))) if (pins[n]) { if (+n < 26) pins[n].wanted = v; else pins[n].mv = v; }   // on a Pico: 5 V from USB is there, and a third of it
 const uarts = new Map(), answers = new Map(), cards = new Map(), models = new Map(), sonars = new Map(), forgotten = new Set(), later = [];
 let now = 0, going = false, moved = true, fresh = false, silent = false, order = 0, answered = 0, questions = 0, spiAnswers = null, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, waited = 0, exact = 0, button = 1;
 
@@ -230,7 +232,7 @@ function uart(t, number, speed, rx, tx, data) {
 /** Text out of the USB socket. It has no speed. */
 function socket(data) { if (baud !== 'usb') say(`B ${baud = 'usb'}`); text.push(Buffer.from(data)); }
 const nap = new Int32Array(new SharedArrayBuffer(4)), float = new Float32Array(1), bits = new Uint32Array(float.buffer);
-let crash = null;
+let crash = null, lamp = 0;
 const event = {
   1: (t, pin, share, hz) => { bits[0] = hz; pwm(pins[pin], share, float[0]); },
   3: (t, pin, b, c, d, data) => { if (pins[pin]) say(`Z ${pin} ${hex(data)}`); },
@@ -239,12 +241,14 @@ const event = {
   6: (t, route, address, count, some, data) => i2c(t, route, address, count, some ? data : null),
   8: () => { uarts.clear(); off(); },
   13: (t, a, b, c, d, data) => socket(data),
-  17: () => {},
   18: (t, empty) => hint(empty ? 'The flash memory of the board is empty. Press Start to upload the sketch.' : 'The sketch has started the boot loader (BOOTSEL), so the board waits for a new program, as a real one does. Press Start to run the sketch again.'),
+  21: (t, pin, level) => { if (pin) return; if (!lamp) say(`M 64 3 ${Math.round(t / US)}`); if (lamp !== level + 1) say(`W 64 ${level}`); lamp = level + 1; fresh = true; },
+  22: () => { if (job.wireless) hint('The simulator does not have the wireless chip of this board yet. So Wi-Fi and Bluetooth do not work. Everything else does, and the light too.'); },
+  20: () => hint('The sketch wrote to Serial before the USB port was open, so this text is lost. The same happens on the real board. Write while (!Serial) delay(10); after Serial.begin(), then the sketch waits for the Serial Monitor.'),
   19: (t, core, pc, address, lr, data) => { crash = { core, pc, address, lr, registers: new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + 64)) }; }
 };
 /** The outputs are off. */
-function off() { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = [0, 0]; pulls = [0, 0, 0, 0]; modes(now); }
+function off() { if (lamp) { say('W 64 0'); lamp = 1; }  for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = [0, 0]; pulls = [0, 0, 0, 0]; modes(now); }
 const refresh = () => { const b = x.memory.buffer; if (u8?.buffer === b) return; u8 = new Uint8Array(b); u32 = new Uint32Array(b); f64 = new Float64Array(b); };
 const host = {
   host_pin: (t, n, level) => {

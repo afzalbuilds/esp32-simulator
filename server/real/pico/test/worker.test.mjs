@@ -2,7 +2,7 @@
 //   PICO_CHIP=<folder with chip-pico.wasm> PICO_SKETCHES=<folder with the built sketches> node --test server/real/pico/test/worker.test.mjs
 // Without them, or when they are not there, all tests are skipped.
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -108,4 +108,48 @@ on('sensors', 'DHT22, HC-SR04 and DS18B20', {}, async board => {
   b.send('T 15 -3.5 90 22', 'Q 14 13 200'); await new Promise(r => setTimeout(r, 2100));
   assert.equal((await b.ask('d', /dht (.*)/))[1].trim(), '-3.5 90.0');
   near(+(await b.ask('u', /echo ([\d.]+)/))[1], 200, 0.6, 'the distance');
+});
+
+on('libraries', 'libraries for an OLED, an LCD, a TFT, FastLED, DS18B20 and a memory card', {}, async board => {
+  const oled = [], lcd = [], b = await board({ before: ['O 12 9:23.5', 'D 12 1', 's 22,18,19,16,test,4'] });
+  b.i2c = { '4 5 3c': { write: d => oled.push(d) }, '4 5 27': { write: d => lcd.push(d) } };
+  await b.until(/ready/);
+  assert.equal((await b.ask('o', /oled (\d)/))[1], '1');
+  await b.until(() => Buffer.concat(oled.filter(d => d[0] === 0x40).map(d => d.subarray(1))).length === 1024);
+  assert.equal(Buffer.concat(oled.filter(d => d[0] === 0x40).map(d => d.subarray(1))).toString('hex'), 'ff'.repeat(128) + '00'.repeat(896));
+  await b.ask('l', /lcd/);
+  const half = Buffer.concat(lcd).filter((v, i, all) => (v & 5) === 5 && !(all[i + 1] & 4)).map(v => v >> 4);   // RS and E: a letter. Every one comes as two halves
+  await b.until(() => lcd.length > 20); assert.ok(Buffer.from(half).toString('hex').includes('04080609'), 'the letters H and i');
+  assert.equal((await b.ask('d', /sensors (.*)/))[1].trim(), '1 23.50');
+  await b.ask('f', /lights/); await b.until(() => b.lines.includes(`Z 16 ${'020103'.repeat(8)}`));
+  assert.equal((await b.ask('s', /card (.*)\./))[1], 'Hello card');
+  await b.until(() => { try { return readFileSync(join(b.folder, 'sd-test', 'pico.txt'), 'latin1') === 'Hello card'; } catch { return false; } });
+  assert.equal((await b.ask('t', /tft (\d)/))[1], '1');
+  const all = b.lines.filter(l => /^S 18 16 19 0 /.test(l)).map(l => l.split(' ')[5]).join('');
+  assert.ok(all.includes('2c' + 'f800'.repeat(320 * 240)), 'a red picture');
+  assert.deepEqual(b.hints(), []);
+});
+
+on('pulses', 'two servos, tone() and a serial port in software at the same time', {}, async board => {
+  const b = await board({ before: ['E 10 1', 'E 7 1', 'E 9 1', 'D 11 1'] });
+  await new Promise(r => setTimeout(r, 1500));
+  const all = b.lines.map(l => /^w (\d+) (\d) (\d+)/.exec(l)).filter(Boolean).map(m => m.slice(1).map(Number)), of = pin => all.filter(m => m[0] === pin);
+  for (const pin of [7, 9]) {
+    const ends = of(pin).filter(m => !m[1]), widths = of(pin).slice(0, -1).flatMap((m, i, list) => m[1] && list[i + 1] ? [list[i + 1][2] - m[2]] : []);
+    assert.ok(ends.length > 40); for (const [i, m] of ends.slice(1).entries()) if (i) near(m[2] - ends[i][2], 20000, 3, 'the time between two pulses');
+    assert.ok(widths.every(w => w > 690 && w < 2310) && new Set(widths.map(w => Math.round(w / 20))).size > 10, 'the width of the pulses');
+  }
+  const bits = of(10), at = t => bits.findLast(m => m[2] <= t)?.[1] ?? 1, bytes = [];
+  for (let t = bits.find(m => !m[1])[2]; t < bits.at(-1)[2] - 1100;) { let v = 0; for (let i = 0; i < 8; i++) v |= at(t + 1e6 / 9600 * (i + 1.5)) << i; bytes.push(v); const next = bits.find(m => !m[1] && m[2] > t + 1e6 / 9600 * 9.4); if (!next) break; t = next[2]; }
+  assert.match(Buffer.from(bytes).toString('latin1'), /^soft 0\r\nsoft 1\r\nsoft 2\r\n(soft \d+\r\n)+/);
+});
+
+on('wireless', 'the light of a Pico W, and a hint about Wi-Fi', { wireless: true }, async board => {
+  const b = await board();
+  await b.until(/ready/);
+  await b.ask('1', /on/); await b.until(() => b.levels[64] === 1);
+  await b.ask('0', /off/); await b.until(() => b.levels[64] === 0);
+  assert.deepEqual(b.hints(), []);
+  assert.equal((await b.ask('w', /wifi (\d)/))[1], '0');
+  await b.until(() => b.hints().some(h => /wireless chip/.test(h)));
 });

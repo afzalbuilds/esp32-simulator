@@ -265,20 +265,24 @@ static uint8_t typed[8192]; static int typed_put, typed_get;
 static void type_on(void) { while (typed_get != typed_put && ON(usb_type)(typed[typed_get])) typed_get = (typed_get + 1) % sizeof typed; }
 
 // ---- functions that somebody watches ----
-static uint32_t watched[8]; static int watch_what[8], watch_count;
+static uint32_t watched[16]; static int watch_what[16], watch_count;
 static bool is_watched(uint32_t pc) { for (int i = 0; i < watch_count; i++) if (watched[i] == pc) return true; return false; }
 /** 1: a function of the Pico SDK that reads from I2C. Its fourth value is the number of bytes, and the chip cannot know it in another way.
  *  2: _probe(address, sda, scl, hertz) of the library Wire. It switches the pins one by one to ask if somebody is at an address. We ask the worker, and jump over the function.
+ *  3: write(this, bytes, length) of Serial: text that comes before the USB port is open gets lost, as on the real board.
+ *  4: cyw43_arch_gpio_put(pin, level) of a Pico W: its light hangs on the wireless chip, which we do not have. 5: cyw43_ensure_up() starts that chip. It fails at once and not after a third of a second.
  *  Returns the address where the program goes on, or 0. */
 static uint32_t saw(int core, uint32_t pc, uint32_t* r) {
   for (int i = 0; i < watch_count; i++) if (watched[i] == pc && watch_what[i] == 2) {
     flush_buses(); news(0); r[0] = (host_event(6, NOW, (r[1] & 255) | (r[2] & 255) << 8, r[0] & 127, 0, 0, 0, 0) & 255) == 0;
     *(kind ? &((CortexM33Core*)cores[core])->cycles : &((CortexM0Core*)cores[core])->cycles) += (int64_t)(11e9 / (r[3] ? r[3] : 100000) / cycle_ns);
     return r[14];
+  } else if (watched[i] == pc && watch_what[i] == 4) { host_event(21, NOW, r[0], r[1] & 1, 0, 0, 0, 0); return r[14];
+  } else if (watched[i] == pc && watch_what[i] == 5) { host_event(22, NOW, 0, 0, 0, 0, 0, 0); r[0] = -5; return r[14];
   } else if (watched[i] == pc && watch_what[i] == 1) {
     uint32_t base = *(uint32_t*)((r[0] >> 24 == 0x20 ? ram + (r[0] & 0xffffff) : flash + (r[0] & 0xffffff))); // struct i2c_inst: its registers come first
     wires[(base >> 14 & 3) == 2].wanted = r[3]; // I2C1 is at 0x40048000 or 0x40098000
-  }
+  } else if (watched[i] == pc && watch_what[i] == 3 && !usb_open && r[2]) host_event(20, NOW, 0, 0, 0, 0, 0, 0);
   return 0;
 }
 
