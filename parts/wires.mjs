@@ -25,7 +25,7 @@ export const wireColors = { green: '#2fae5b', yellow: '#f0b429', blue: '#3c7ff0'
 
 // A net of lines lies over the circuit, and every piece of it has a price: 1 for each unit of its length, and more for what does not look good.
 const STEP = 12, FIRST = 18;   // from one line to the next one, and how far a wire goes straight on before its first corner
-const CORNER = 40, CROSSING = 40, OVER_A_PART = 60, NEAR_A_PART = 4, ON_A_WIRE = 20, ON_ITS_TWIN = 4, NEAR_A_WIRE = 1;   // twin: a wire at the same pin
+const CORNER = 40, CROSSING = 40, OVER_A_PART = 60, NEAR_A_PART = 4, ON_A_WIRE = 24, ON_ITS_TWIN = 4, NEAR_A_WIRE = 1;   // twin: a wire at the same pin
 
 /** Gives new corners to the wires in "list". circuit: as in circuit.json, list: some of its wires. */
 export function layWires(circuit, list) {
