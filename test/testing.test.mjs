@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { root } from '../server/build.mjs';
+import { runTest } from '../server/steps.mjs';
 
 const top = realpathSync(mkdtempSync(join(tmpdir(), 'simulator-testing-'))), data = join(top, 'data'), work = join(top, 'work');
 after(() => rmSync(top, { recursive: true, force: true, maxRetries: 5 }));
@@ -81,6 +82,15 @@ test('a failed test says where and why, and GitHub gets marks for the lines', as
   assert.ok(!r.err.includes('\x1b'));
   assert.match(r.out, /^<\?xml/); assert.match(r.out, /<testsuites name="Tuts ESP32 Simulator" tests="7" failures="7"/); assert.match(r.out, /<system-out>[^]*a trick[^]*&amp; &lt;b&gt;/); assert.ok(!r.out.includes('\x1b'));
   assert.match(readFileSync(summary, 'utf8'), /0 of 7 tests passed[^]*\| ❌ \| line \| [\d.]+ \| The sketch does not compile\. \|/);
+});
+
+test('a failed test has cleaned up when it ends, so a second try can use the same folder', async () => {
+  const project = { name: 'again', files: { 'again.ino': 'void setup() { Serial.begin(115200); Serial.println("here"); }\nvoid loop() { delay(10); }\n' }, circuit: { parts: [{ id: 'board', type: 'board', props: {} }], wires: [] } };
+  let dir; const once = text => runTest({ id: `again-${process.pid}`, name: 'again', project, test: { steps: [{ wait: text, within: 300 }] }, fresh: true, made: ([b]) => { dir = () => b.s.dir; } });
+  for (let i = 0; i < 3; i++) {
+    assert.match((await once('never')).error, /"never" did not come/); assert.ok(dir() && !existsSync(dir()), 'the folder is gone');
+    const r = await once('here'); assert.equal(r.ok, true, r.error);
+  }
 });
 
 test('a long report arrives complete, also when somebody reads it slowly', async () => {

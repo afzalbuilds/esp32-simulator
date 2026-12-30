@@ -304,5 +304,5 @@ export async function runTest({ id, name = id, Kind = Board, project, source, te
   } catch (e) {
     if (e.missing) return { ok: false, skipped: `not tested, library missing: ${e.missing.join(', ')}`, missing: e.missing };
     return { ok: false, error: `step ${e.step || 0}: ${e.message}${hints()}`, step: e.step || 0, errors: e.errors, log: boards.map(b => b.log.slice(-2000)).join('\n') };
-  } finally { for (const b of boards) b.s.close(keep); for (const server of servers) server.close(); }
+  } finally { for (const server of servers) server.close(); await Promise.all(boards.map(b => b.s.close(keep))); }   // the next try has the same folder, so this one must be gone first
 }
