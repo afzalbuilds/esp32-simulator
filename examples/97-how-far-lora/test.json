@@ -9,8 +9,8 @@
     { "set": "radio1.way", "to": 3.5 },
     { "wait": "Sent number", "within": 20000 },
     { "never": "Got", "for": 6000 },
-    { "press": "button1.pressed" }, { "wait": "Now with SF9" }, { "press": "button1.pressed" }, { "wait": "Now with SF12" },
-    { "board": 2, "press": "button1.pressed" }, { "board": 2, "wait": "Now with SF9" }, { "board": 2, "press": "button1.pressed" }, { "board": 2, "wait": "Now with SF12" },
+    { "press": "button1.pressed", "for": 600 }, { "wait": "Now with SF9" }, { "press": "button1.pressed", "for": 600 }, { "wait": "Now with SF12" },
+    { "board": 2, "press": "button1.pressed", "for": 600 }, { "board": 2, "wait": "Now with SF9" }, { "board": 2, "press": "button1.pressed", "for": 600 }, { "board": 2, "wait": "Now with SF12" },
     { "wait": "Got number", "within": 60000 },
     { "board": 2, "wait": "Got number", "within": 60000 }
   ]

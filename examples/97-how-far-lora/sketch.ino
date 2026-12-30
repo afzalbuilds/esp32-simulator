@@ -71,7 +71,8 @@ void loop() {
   if (LoRa.parsePacket()) {
     lastSent = millis();               // now the other board listens, so this one can answer soon
     waiting = 2500;
-    heard = LoRa.readString();
+    heard = "";
+    while (LoRa.available()) heard += (char)LoRa.read();   // LoRa.readString() works too, but it always waits one second, and then the button does nothing
     strength = String(LoRa.packetRssi()) + " dBm, SNR " + String(LoRa.packetSnr(), 1);
     Serial.println("Got " + heard + ", " + strength);
     show();
