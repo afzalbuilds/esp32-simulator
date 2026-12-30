@@ -1,0 +1,12 @@
+{
+  "title": "Remember a number (Arduino Nano)",
+  "about": "The EEPROM keeps its data without power. Press the button, then restart the board: the number is still there.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Arduino Nano"}},
+    {"id": "button1", "type": "button", "x": 640, "y": 90, "props": {"color": "blue", "name": "Plus one"}}
+  ],
+  "wires": [
+    {"from": "board.D7", "to": "button1.1a", "color": "yellow"},
+    {"from": "button1.2a", "to": "board.GND.2", "color": "black"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {"wait": "Press the button"},
+    {"wait": "Counted 0"},
+    {"set": "button1.pressed", "to": true},
+    {"pause": 200},
+    {"set": "button1.pressed", "to": false},
+    {"pause": 200},
+    {"set": "button1.pressed", "to": true},
+    {"pause": 200},
+    {"set": "button1.pressed", "to": false},
+    {"wait": "Counted 2", "within": 2500}
+  ]
+}

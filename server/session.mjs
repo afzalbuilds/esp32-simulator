@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { build, cache, home } from './build.mjs';
 import { highOf, range } from '../parts/boards/chips.mjs';
-import { named, noPort, pinOf, pinsInWords, sameBoard } from '../parts/boards/index.mjs';
+import { named, noPort, onlyReal, pinOf, pinsInWords, sameBoard } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
@@ -53,7 +53,7 @@ export class Session extends EventEmitter {
     this.router = { on: true, internet: true, rssi: -52, ssid: 'Simulator-WiFi', password: '12345678' };
     this.servers = {};   // only for tests: { 'name:port': { host, port, rejectUnauthorized } }
     this.placeholders = false;   // only for tests: not the keys of the user
-    this.real = false;   // real hardware mode for the next start: see docs/REAL-HARDWARE.md
+    this.wanted = false;   // real hardware mode for the next start: see docs/REAL-HARDWARE.md, and "real" below
     this.newProgram = false;   // real hardware mode: the flash memory does not have the program yet that was built last
     this.programs = [null, null]; this.boot = 0;   // see upload(). A board that starts only through its port has none here
     this.port = null;   // real hardware mode: the port for upload programs, see real/port.mjs
@@ -71,6 +71,9 @@ export class Session extends EventEmitter {
     this.faults = new Faults(this); this.sound = new Sound(this);
     this.connectLogic();
   }
+  /** Real hardware mode. A board with a chip of another family has no other way. */
+  get real() { return this.wanted || onlyReal(this.circuit.model); }
+  set real(on) { this.wanted = !!on; }
   setCircuit(json) {
     const old = this.circuit;
     this.circuit = new Circuit(json); this.told.clear();   // the page draws the parts again
@@ -189,7 +192,7 @@ export class Session extends EventEmitter {
     await Promise.all([bridge.ready, mkdir(folderOf(this.store), { recursive: true }), this.ended]);
     if (mine !== this.beginning) return bridge.close();   // somebody pressed Stop in the meantime
     this.bridge = bridge;
-    const job = this.job && { ...this.job, flash: join(flash, `${this.store}.bin`), files: folderOf(this.store), number: this.number, upload: reason === 'power' || this.newProgram, names: Object.keys(this.servers).map(n => n.split(':')[0]), log: !!process.env.SIM_CHIP_LOG, slower: +process.env.SIM_CHIP_SLOWER || 1,
+    const job = this.job && { ...this.job, flash: this.flashFile(), files: folderOf(this.store), number: this.number, upload: reason === 'power' || this.newProgram, names: Object.keys(this.servers).map(n => n.split(':')[0]), log: !!process.env.SIM_CHIP_LOG, slower: +process.env.SIM_CHIP_SLOWER || 1,
       ...(reason === 'upload' ? { port: true, upload: false, use: null } : {}) };   // a program at the port writes into the flash memory now, and nobody else
     const program = !job && this.programs[this.boot];
     try { child = spawn(job ? process.execPath : program.binary, job ? [chip] : [], { stdio: 'pipe', cwd: this.dir, windowsHide: true,
@@ -214,7 +217,7 @@ export class Session extends EventEmitter {
     }));
     if (job?.use) this.ended = this.ended.then(() => new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint() {} }).after()).catch(() => {});   // the next start says what is wrong
     this.setStatus('running', { reason });
-    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n${program?.name ? `--- It runs the program "${program.name}", which it got as a .bin file. Start brings back the sketch of this window. ---\n` : ''}`, true);
+    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: this.circuit.model.chip.word ? 'RESET button' : 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n${program?.name ? `--- It runs the program "${program.name}", which it got as a .bin file. Start brings back the sketch of this window. ---\n` : ''}`, true);
     clearInterval(this.ticker);
     this.ticker = setInterval(() => { this.logic.tick(); this.sound.check(); can.check(this); }, 50);
   }
@@ -337,11 +340,14 @@ export class Session extends EventEmitter {
     this.circuit.reset(tell); this.connectLogic(); this.wifi = 'off'; this.changed();
     if (tell) { this.turn = (this.turn || 0) + 1; this.setStatus('stopped'); }
   }
+  /** What stays when the power is off: the flash memory of an ESP32, or the EEPROM of an ATmega. So a project can change its board, and both keep what they know. */
+  flashFile() { return join(flash, `${this.store}.${this.circuit.model.chip.core ? `${this.circuit.model.chipId}.eeprom` : 'bin'}`); }
   /** card: true deletes the files on the memory cards, too. Only for the boards of tests. */
   async eraseFlash(card = false) {
     this.stop(); await this.ended;
     const store = this.memory();
     for (const end of ['txt', 'bin']) await rm(join(flash, `${store}.${end}`), { force: true });
+    if (this.circuit.model.chip.core) await rm(join(flash, `${store}.${this.circuit.model.chipId}.eeprom`), { force: true });
     await eraseFiles(store);
     if (card) await rm(folderOf(store), { recursive: true, force: true, maxRetries: 5 });
   }
@@ -577,7 +583,9 @@ export class Session extends EventEmitter {
   }
   print(text) {
     if (!text) return;
+    const half = this.half; this.half = text.endsWith('\r');   // the two signs at the end of a line can come one after the other
     text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    if (half && text[0] === '\n' && !(text = text.slice(1))) return;
     this.log = (this.log + text).slice(-100000);
     this.say('serial', { text });
   }

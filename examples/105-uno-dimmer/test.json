@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {"set": "knob1.value", "to": 20},
+    {"wait": "value 204, brightness 50"},
+    {"part": "led1.light", "above": 0.2, "below": 0.95},
+    {"set": "knob1.value", "to": 0},
+    {"wait": "value 0, brightness 0"},
+    {"part": "led1.light", "is": 0},
+    {"set": "knob1.value", "to": 100},
+    {"wait": "value 1023, brightness 255"},
+    {"part": "led1.light", "above": 0.6}
+  ]
+}

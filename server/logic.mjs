@@ -23,6 +23,7 @@
 // The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), exact (true: it is the time of a chip, false: of a busy computer), hint(text), changed(), solve() (the voltages now, after out()), uart(bytes, baud), bus(bytes, baud, ago),
 // pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before. pulses({ ... }, 1): HIGH first, for a line that is LOW at rest
 import { performance } from 'node:perf_hooks';
+import { middleOf } from '../parts/boards/chips.mjs';
 import { gpioOf } from '../parts/boards/index.mjs';
 import { parts, pinsOf } from '../parts/index.mjs';
 
@@ -128,7 +129,7 @@ export class Logic {
       if (!net.ears.length) continue;
       if (net.g !== null || net.c !== null) continue;
       const v = circuit.voltsAt(net.k);
-      net.rest = v === null ? undefined : v > 1.6 ? 1 : 0;
+      net.rest = v === null ? undefined : v > middleOf(circuit.model.chip) ? 1 : 0;
       this.settle(net);
     }
     this.telling = false;

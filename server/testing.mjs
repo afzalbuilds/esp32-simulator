@@ -13,7 +13,7 @@ import { boardIn, boards as known } from '../parts/boards/index.mjs';
 import { base, cleanName, isCode } from './http.mjs';
 import { installReal, state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
-import { badStep, Board, casesOf, runTest } from './steps.mjs';
+import { badStep, Board, casesOf, runTest, speedOf } from './steps.mjs';
 
 const quote = v => JSON.stringify(v);
 
@@ -70,7 +70,7 @@ async function testFolder(dir, { limit, patience, real }) {
   for (const test of cases) {
     let boards = [];
     const began = Date.now(), late = setTimeout(() => boards.forEach(b => b.s.stop()), limit * 1000);
-    const baud = /\bSerial\s*\.\s*begin\s*\(\s*(\d+)/.exec(Object.values(project.files).join('\n'))?.[1];
+    const baud = speedOf(project.files);
     const made = all => { boards = all; for (const b of all) { b.end_ = began + limit * 1000; b.patience = patience; b.s.real = real; b.s.setBaud(baud); } };
     const r = await runTest({ id, name: id, Kind: Watched, project, source: dir, test, made, fresh: true }).catch(e => ({ ok: false, error: e.message }));
     clearTimeout(late);

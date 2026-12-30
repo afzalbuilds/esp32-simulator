@@ -3,7 +3,7 @@
 // Every wire joins two pins to one node. Parts add resistors, voltage sources and diodes between nodes. Then one
 // linear equation per node is solved. LEDs are not linear, so their state is guessed and corrected until it fits.
 import { carriedBy, create, parts, pinsOf } from '../parts/index.mjs';
-import { highOf, levelsOf } from '../parts/boards/chips.mjs';
+import { highOf, levelsOf, middleOf } from '../parts/boards/chips.mjs';
 import { boardOf } from '../parts/boards/index.mjs';
 import { png } from './png.mjs';
 
@@ -206,10 +206,10 @@ export class Circuit {
       moments.recall(moments.now);
     }
     const { last, pwm } = this.average(picture, sums, moments ? moments.list.find(([mask]) => mask === moments.now)?.[1] || 0 : 1, (result, share) => {
-      const b = this.reader(this.board, result);
+      const b = this.reader(this.board, result), five = chip.ratio && b.volts(this.model.plus5[0]), scale = five > 3 ? high / five : 1;   // ratio: analogRead() compares with the 5 V of the board. When many lights make these weaker, a knob between 5 V and GND still gives the same number
       for (const [pin, n] of this.boardPins) {
         const v = b.volts(pin), floating = b.floating(pin), q = pins[n] ||= { mv: 0 };
-        q.mv += v * 1000 * share;
+        q.mv += v * scale * 1000 * share;
         q.floating = floating;
         q.level = floating ? 2 : v > up ? 1 : v < low ? 0 : (this.lastPins?.[n]?.level === 1 ? 1 : 0);
         if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > mA * 1.125e-3) faults.add(this.shorted(pin, result) ? `GPIO ${n} has a short circuit. It is connected directly to GND, to a power pin or to another output.`
@@ -239,7 +239,7 @@ export class Circuit {
     const r = this.slice({});
     this.parts.forEach((p, i) => { p.mem = mem[i]; });
     this.board.gpio = gpio; this.lit = lit;
-    return k => !r.reached.has(k) ? undefined : (k < 0 ? 0 : r.volts[k]) > 1.6 ? 1 : 0;
+    return k => !r.reached.has(k) ? undefined : (k < 0 ? 0 : r.volts[k]) > middleOf(this.model.chip) ? 1 : 0;
   }
 
   /** Changes coming from the sketch. */

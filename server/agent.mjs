@@ -15,7 +15,7 @@ import { catalog, change, describe, inspect, load } from './projects.mjs';
 import { installReal, state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
-import { badStep, Board, casesOf, kinds, runSteps, runTest } from './steps.mjs';
+import { badStep, Board, casesOf, kinds, runSteps, runTest, speedOf } from './steps.mjs';
 
 const SECONDS = 50;       // of one call. Many clients give up after 60
 const MOST = 6;           // boards at the same time
@@ -43,7 +43,6 @@ const room = ({ sizes: { text, data } = {} }) => text && data ? { program_bytes:
 const quote = v => JSON.stringify(v);
 
 /** The speed of the Serial Monitor: the one that the sketch uses. */
-const speedOf = files => /\bSerial\s*\.\s*begin\s*\(\s*(\d+)/.exec(Object.values(files).join('\n'))?.[1];
 
 /** What is wrong with the arguments of a tool. It knows only the words of JSON Schema that the tools use. */
 export function wrong(schema, value, at = 'arguments') {

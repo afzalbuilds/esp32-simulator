@@ -33,6 +33,7 @@
 //   about              speed and memory in words, for the list of boards
 //   volts              the voltage of HIGH, when it is not 3.3
 //   levels             [the highest voltage that is surely LOW, the lowest one that is surely HIGH]. Between them a pin keeps what it had
+//   ratio              analogRead() compares with the voltage of the board, and not with a voltage inside of the chip
 //   mA                 what one pin can carry, when it is not 40
 //   word               how people call a pin of this chip in a message, when it is not "GPIO"
 //   pwm                the pins for analogWrite(), when not every pin can do it
@@ -75,12 +76,12 @@ export const chips = {
   // The numbers are those of a sketch: 14 to 21 are A0 to A7. Pins, PWM and memory: variants/standard/pins_arduino.h and boards.txt of the package arduino:avr 1.8.7.
   // Voltages and current: not compared with the datasheet of the ATmega328P yet.
   atmega328p: {
-    name: 'ATmega328P', core: 'arduino:avr', about: '16 MHz, 32 KB flash, 2 KB RAM', cores: 1, mhz: [16], arch: 'avr', volts: 5, levels: [1.5, 3], word: 'pin',
+    name: 'ATmega328P', core: 'arduino:avr', about: '16 MHz, 32 KB flash, 2 KB RAM', cores: 1, mhz: [16], arch: 'avr', volts: 5, levels: [1.5, 3], ratio: true, word: 'pin',
     gpio: '0-21', readOnly: '20 21', flash: '', usb: '', open: '0-21', adc1: '14-21', adc2: null, touch: '', dac: '', pwm: '3 5 6 9-11', uart: [[0, 1]], i2c: 1
   }
 };
 /** The voltage of HIGH, and what counts as LOW and HIGH at an input. */
-export const highOf = chip => chip.volts ?? 3.3, levelsOf = chip => chip.levels ?? [0.9, 2.4];
+export const highOf = chip => chip.volts ?? 3.3, levelsOf = chip => chip.levels ?? [0.9, 2.4], middleOf = chip => chip.levels ? (chip.levels[0] + chip.levels[1]) / 2 : 1.6;
 
 /** "0-5 7" → [0, 1, 2, 3, 4, 5, 7]. "-" → -1 */
 export const range = (text = '') => text.split(' ').filter(Boolean).flatMap(t => { if (t === '-') return [-1]; const [a, b = a] = t.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });

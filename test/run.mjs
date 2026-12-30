@@ -10,11 +10,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:f
 import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
 import { changeBoard } from '../parts/boards/change.mjs';
+import { boardIn, onlyReal } from '../parts/boards/index.mjs';
 import { home, root } from '../server/build.mjs';
 import { open, programOf } from '../server/http.mjs';
 import { prepareSecrets } from '../server/secrets.mjs';
+import { state as realHardware } from '../server/real/install.mjs';
 import { Session } from '../server/session.mjs';
-import { casesOf, kinds, runTest } from '../server/steps.mjs';
+import { casesOf, kinds, runTest, speedOf } from '../server/steps.mjs';
 import { Cloud } from './cloud.mjs';
 
 const args = process.argv.slice(2), offline = args.includes('--offline'), real = args.includes('--real'), names = args.filter(a => !a.startsWith('--')), slower = +(args.find(a => a.startsWith('--slower=')) || '').slice(9) || 1;
@@ -71,10 +73,13 @@ const cloudSteps = cloud => ({
 async function check(name) {
   const project = await load(name), test = testOf(name);
   if (test.network && offline) return { name, skipped: 'needs the internet' };
+  // An Arduino Uno R3 or Nano always runs the real program, with or without --real. That needs the package of the Arduino IDE.
+  const board = boardIn(project.circuit), lacks = onlyReal(board) && (await realHardware(board.chipId)).pieces.filter(p => !p.have);
+  if (lacks?.length) return { name, skipped: `missing: ${lacks.map(p => p.name).join(', ')}` };
   // The real firmware only accepts the certificate of the real server, so the stand-in is no help there. The real server must refuse the placeholder keys.
   const cloud = test.cloud && !real ? await new Cloud({ things: test.cloud.things }).start() : null;
   const made = boards => {
-    for (const b of boards) { b.s.real = real; b.s.placeholders = real && !!test.cloud; b.patience = real ? Math.max(3, slower) : 1; }   // the emulated chip needs a computer for itself, and its start needs time as on the real board
+    for (const b of boards) { b.s.real = real; b.s.placeholders = real && !!test.cloud; b.patience = b.s.real ? Math.max(3, slower) : 1; if (onlyReal(b.s.circuit.model)) b.s.setBaud(speedOf(b.project.files)); }   // the emulated chip needs a computer for itself, and its start needs time as on the real board
     if (cloud) { boards[0].s.servers['iot.arduino.cc:8884'] = cloud.address; for (const [n, v] of Object.entries(test.cloud.values || {})) cloud.set(n, v); }
   };
   const after = boards => {

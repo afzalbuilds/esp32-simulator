@@ -1,0 +1,9 @@
+{
+  "libraries": ["LiquidCrystal_PCF8574"],
+  "steps": [
+    {"wait": "Ready"},
+    {"part": "lcd1.light", "is": 1},
+    {"wait": "Three seconds", "within": 5000},
+    {"part": "lcd1.text", "is": ["Arduino Uno     ", "3 seconds       "]}
+  ]
+}

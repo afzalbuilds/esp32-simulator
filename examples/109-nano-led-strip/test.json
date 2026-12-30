@@ -1,0 +1,12 @@
+{
+  "libraries": ["Adafruit NeoPixel"],
+  "steps": [
+    {"wait": "Hue 0"},
+    {"colors": "ring1", "led": 0, "is": "#500000", "within": 3000},
+    {"colors": "ring1", "led": 8, "is": "#500000", "within": 3000},
+    {"colors": "ring1", "led": 8, "is": "#000000", "within": 3000},
+    {"set": "knob1.value", "to": 100},
+    {"wait": "Hue 43690", "within": 4000},
+    {"colors": "ring1", "led": 4, "is": "#000050", "within": 3000}
+  ]
+}

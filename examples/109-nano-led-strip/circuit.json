@@ -1,0 +1,19 @@
+{
+  "title": "LED ring (Arduino Nano)",
+  "about": "A point of light goes round the ring. Turn the knob for its color.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Arduino Nano"}},
+    {"id": "knob1", "type": "potentiometer", "x": 50, "y": 60, "props": {"name": "Color"}, "input": {"value": 0}},
+    {"id": "ring1", "type": "neopixel", "x": 720, "y": 130, "props": {"shape": "ring of 16"}},
+    {"id": "r1", "type": "resistor", "x": 640, "y": 440, "props": {"ohms": "330"}}
+  ],
+  "wires": [
+    {"from": "knob1.sig", "to": "board.A0", "color": "yellow"},
+    {"from": "knob1.gnd", "to": "board.GND.1", "color": "black"},
+    {"from": "knob1.vcc", "to": "board.5V", "color": "red"},
+    {"from": "ring1.vcc", "to": "board.5V", "color": "red"},
+    {"from": "ring1.gnd", "to": "board.GND.2", "color": "black"},
+    {"from": "board.D6", "to": "r1.a", "color": "green"},
+    {"from": "r1.b", "to": "ring1.din", "color": "green"}
+  ]
+}

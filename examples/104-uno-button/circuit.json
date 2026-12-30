@@ -1,0 +1,12 @@
+{
+  "title": "Button with an interrupt (Uno)",
+  "about": "The board counts the button, also while it waits in delay(). On the Uno only pin 2 and pin 3 can do that.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R3"}},
+    {"id": "button1", "type": "button", "x": 900, "y": 60, "props": {"color": "green", "name": "Press me"}}
+  ],
+  "wires": [
+    {"from": "board.2", "to": "button1.1a", "color": "yellow"},
+    {"from": "button1.2a", "to": "board.GND.2", "color": "black"}
+  ]
+}
