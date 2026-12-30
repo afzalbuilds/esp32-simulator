@@ -1,7 +1,9 @@
 // What Windows, Linux and macOS say in different words. These tests need none of the other systems.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { arduinoFolder, knownHeaders, missingHeaders, readErrors, root, undefinedNames } from '../server/build.mjs';
@@ -52,6 +54,13 @@ test('the folder of the Arduino IDE', () => {
 
 test('a sketch with the line ends of Windows', () => {
   assert.equal(toCpp('s.ino', 'void setup() {}\r\n#define A \\\r\n 1\r\nvoid loop() { go(); }\r\nvoid go() {}\r\n'), toCpp('s.ino', 'void setup() {}\n#define A \\\n 1\nvoid loop() { go(); }\nvoid go() {}\n'));
+});
+
+test('libraries can be installed before the page and the examples are there, as in the Dockerfile', t => {
+  const folder = mkdtempSync(join(tmpdir(), 'simulator-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
+  for (const what of ['package.json', 'simulator.mjs', 'server', 'parts']) cpSync(join(root, what), join(folder, what), { recursive: true });
+  const r = spawnSync(process.execPath, ['simulator.mjs', '--install'], { cwd: folder, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Which library\?/);
 });
 
 test('without the password nobody gets a connection', async t => {
