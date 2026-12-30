@@ -26,6 +26,8 @@ static void chip_flash(uint32_t at, uint32_t length);
 static void chip_pio(void);
 static int32_t chip_uart(int number, int32_t flags);
 _Noreturn static void chip_stop(void);
+static uint32_t chip_other_read(uint32_t at);
+static void chip_other_write(uint32_t at, uint32_t v);
 // The emulator writes warnings for its own makers and gives up at a wrong address. Here the warnings are silent, and giving up is a crash of the program on the chip.
 #pragma push_macro("abort")
 #undef abort
@@ -123,8 +125,13 @@ static inline void after(int core) {
 }
 static void after_slow(int core) { after(core); }
 
+uint32_t program_at(int core);
+
 // ---- everything that is not RAM or flash ----
 static uint32_t last_address;
+#ifndef IGNORED_WRITE
+#define IGNORED_WRITE return
+#endif
 static NOINLINE uint32_t io_read(int core, uint32_t at, int size) {
   bool look = false;
   last_address = at; if (UNLIKELY(dirty) && (at == 0xd0000004 || at == 0xd0000008)) look = true;
@@ -148,7 +155,7 @@ static NOINLINE void io_write(int core, uint32_t at, uint32_t v, int size) {
     if (size == 4) CortexM33Core_writeUint32Unaligned(c, at, v); else if (size == 2) CortexM33Core_writeUint16Unaligned(c, at, v); else RP2350_writeUint8(b, at, v & 255);
   } else {
     if (at & (size - 1)) chip_stop();
-    if (at < 0x4000 || at >> 26 == 4) return; // the real chip ignores a write to its ROM too (its USB code does that). One to the flash only empties the cache, which the emulator does not have
+    if (at < 0x4000 || at >> 26 == 4) IGNORED_WRITE; // the real chip ignores a write to its ROM too (its USB code does that). One to the flash only empties the cache, which the emulator does not have
     if (size == 4) RP2040_writeUint32(a, at, v); else if (size == 2) RP2040_writeUint16(a, at, v & 0xffff); else RP2040_writeUint8(a, at, v & 255);
   }
   after(core);
@@ -157,8 +164,15 @@ static inline bool conditionPassed_fast(int k, uint32_t nr, uint32_t zr, uint32_
   bool n = nr >> 31, yes; switch (k >> 1) { case 0: yes = !zr; break; case 1: yes = c; break; case 2: yes = n; break; case 3: yes = v; break; case 4: yes = c && zr; break; case 5: yes = n == v; break; case 6: yes = zr && n == v; break; default: return true; }
   return yes != (k & 1);
 }
+/** The second core sleeps in the boot ROM until the program starts it through the FIFO. An event alone wakes it for nothing: it would look and sleep again. */
+static bool waits_in_rom(int core) {
+  if (program_at(core) >= 0x8000) return false;
+  int now = kind ? b->currentCore : a->currentCore; now_core(core);
+  bool empty = !((kind ? RP2350_readUint32(b, 0xd0000050) : RP2040_readUint32(a, 0xd0000050)) & 1);
+  now_core(now); return empty;
+}
 static uint32_t rom_call(CortexM0Core* core, uint32_t which, uint32_t pc);
-static void saw(int core, uint32_t pc, const uint32_t* r);
+static uint32_t saw(int core, uint32_t pc, uint32_t* r);
 
 #define M33 0
 #define CORE CortexM0Core
@@ -188,13 +202,33 @@ static inline int64_t fp_wait(CortexM33Core* core, int64_t now, bool arithmetic,
 #ifndef ON_CRASH
 #define ON_CRASH __builtin_trap()
 #endif
-static int running;
+static int running, why; // why: 1 is BKPT, the end of panic(), abort() and all hard faults
 _Noreturn static void chip_stop(void) {
 #ifndef NO_HOST
   uint32_t* r = kind ? ((CortexM33Core*)cores[running])->regs->r : ((CortexM0Core*)cores[running])->registers;
-  host_event(19, NOW, running, r[15], last_address, r[14], r, 64);
+  host_event(19, NOW, running | why << 8, r[15], last_address, r[14], r, 64);
 #endif
   ON_CRASH; __builtin_unreachable();
+}
+
+/** Addresses of the RP2040 that the emulator does not know: the flash without its cache, the registers of the cache, and the cache as 16 KB of RAM. Behind all others there is nothing. */
+static uint32_t cache_on = 3, cache_ram[4096];
+static uint32_t chip_other_read(uint32_t at) {
+  switch (at >> 24) {
+    case 0x11: case 0x12: case 0x13: return *(uint32_t*)(flash + (at & 0xfffffc));
+    case 0x14: return (at & 0xfff) == 0 ? cache_on : (at & 0xfff) == 8 ? 3 : 0; // CTRL. STAT: the cache is flushed, nothing waits
+    case 0x15: if ((at & 0xffffff) < sizeof cache_ram) return cache_ram[(at & 0xffffff) / 4];
+  }
+  chip_stop();
+}
+static void chip_other_write(uint32_t at, uint32_t v) {
+  if (at >> 24 == 0x14) { if ((at & 0xfff) == 0) cache_on = (at >> 12 & 3) == 0 ? v : (at >> 12 & 3) == 1 ? cache_on ^ v : (at >> 12 & 3) == 2 ? cache_on | v : cache_on & ~v; }
+  else if (at >> 24 == 0x15 && (at & 0xffffff) < sizeof cache_ram) cache_ram[(at & 0xffffff) / 4] = v;
+  else if (at >> 24 < 0x11 || at >> 24 > 0x13) chip_stop();
+}
+static void stopped_by(void* none, int32_t number) {
+  if (!kind && (uint32_t)((CortexM0Core*)cores[running])->registers[15] < 0x4000) return; // a function of our own boot ROM: see rom2040.h
+  why = 1; chip_stop();
 }
 
 // ---- the flash memory ----
@@ -211,7 +245,7 @@ static int slower = 1;
 static void run_core(int i, int64_t until) {
   int64_t* cy = cycles_of(i); if (*cy >= until) return;
   if (sleeping(i)) { *cy = until; return; }
-  int64_t from = *cy; running = i;
+  int64_t from = *cy; running = i; if (slower > 1) until = from + (until - from + slower - 1) / slower;
   if (kind) run_m33(cores[i], until); else run_m0(cores[i], until);
   *cy += (*cy - from) * (slower - 1);
 }
@@ -236,6 +270,7 @@ static void run_to(int64_t end) {
     if (pio_active()) { int64_t p = pio_quiet > synced + 32 ? pio_quiet : synced + 32; if (p < stop) stop = p; } // a PIO block may wake a core
     bool s0 = sleeping(0), s1 = sleeping(1);
     if (!s0 && !s1 && stop > synced + TURN) stop = synced + TURN;
+    if (slower > 1 && stop > synced + 256 * slower) stop = synced + 256 * slower;
     if (stop <= synced) { sync_slow(synced + 1); continue; }
     deadline = stop; leave = 0; other_slept = s1;
     run_core(0, stop);
@@ -267,7 +302,7 @@ EXPORT(create) void create(int which) {
     rom_make();
 #endif
   }
-  for (int i = 0; i < 2; i++) sides[i].last = &nothing;
+  for (int i = 0; i < 2; i++) { sides[i].last = &nothing; if (kind) ((CortexM33Core*)cores[i])->onBreak_fn = stopped_by; else ((CortexM0Core*)cores[i])->onBreak_fn = stopped_by; }
   clock_changed();
 }
 EXPORT(start) void start(void) {
@@ -281,6 +316,9 @@ EXPORT(run) double run(double until) {
   end_of_slice();
   return NOW;
 }
+/** The button RUN, or the voltage was too low. */
+EXPORT(reset) void reset(void) { reset_wanted = true; }
+EXPORT(memory_at) uint8_t* memory_at(void) { return ram; }
 EXPORT(change) void change(int n) { news(n); }
 EXPORT(slow_down) void slow_down(int n) { slower = n < 1 ? 1 : n; }
 EXPORT(all_changes) void all_changes(int n, int on) { if (on) exact |= pin_bit(n); else exact &= ~pin_bit(n); }
@@ -300,4 +338,6 @@ EXPORT(flash_end) uint32_t flash_end(void) { uint32_t n = flash_to; flash_to = 0
 EXPORT(clock_hz) double clock_hz(void) { return clk_sys; }
 EXPORT(program_at) uint32_t program_at(int core) { return kind ? ((CortexM33Core*)cores[core])->regs->r[15] : ((CortexM0Core*)cores[core])->registers[15]; }
 EXPORT(is_masked) int is_masked(int core) { return kind ? !!((CortexM33Core*)cores[core])->regs->primask : ((CortexM0Core*)cores[core])->PM; }
+/** Is this core inside of an exception, not of a usual interrupt? */
+EXPORT(exception) int exception(int core) { int n = kind ? ((CortexM33Core*)cores[core])->regs->xpsr & 511 : ((CortexM0Core*)cores[core])->IPSR; return n > 1 && n < 11; }
 EXPORT(is_asleep) int is_asleep(int core) { return sleeping(core); }

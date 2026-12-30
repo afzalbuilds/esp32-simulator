@@ -82,7 +82,7 @@ static void see(int n) {
 static void apply(uint32_t what, uint32_t value) {
   if (pio_active() && pio_at < synced && !pio_busy) { if (kind) pio_run_2350(b, synced); else pio_run_2040(a, synced); } // the PIO blocks see the old level until now
   if (what < 48) { if ((int)what < PINS && driven[what] != value) { driven[what] = value; see(what); } }
-  else if (what == BUTTON) ON(button)(value);
+  else if (what == BUTTON) ON(button)(value != 0);
   else if (what >= VOLTS && what < VOLTS + 48) { int first = 26, channel = what - VOLTS - first; if (channel >= 0 && channel < 4) ON(adc)(channel, value >= 3300 ? 4095 : (int)(value * 4096 / 3300)); }
 }
 static void plan_next(void) { if (plan_at < planned) IAlarm_schedule(plan_alarm, plan[plan_at].t / 0.24 - clk->nanosCounter); else planned = plan_at = 0; }
@@ -114,6 +114,7 @@ static const AlarmCallbackVTable plan_calls = { .fire = plan_fire };
 // whole message. For this, a rise of such a pin waits until we know how long it was HIGH.
 typedef struct { bool held; double rise, last; int bits; uint8_t* bytes; } Strip;
 static Strip strips[48]; static uint64_t strips_on;
+static IAlarm strip_alarm; static bool strip_waits; // it looks again soon
 #define STRIP_BYTES 24000
 static void strip_end(int n) {
   Strip* s = &strips[n]; int bits = s->bits; s->bits = 0; strips_on &= ~pin_bit(n);
@@ -124,7 +125,9 @@ static bool strip(int n, bool level) {
   Strip* s = &strips[n]; double t = NOW;
   if (level) {
     if (s->bits && t - s->last > 240 * 45) strip_end(n);
-    s->held = true; s->rise = t; strips_on |= pin_bit(n); return true;
+    s->held = true; s->rise = t; strips_on |= pin_bit(n);
+    if (!strip_waits) { strip_waits = true; IAlarm_schedule(strip_alarm, 2100); leave = 1; }
+    return true;
   }
   if (!s->held) return false;
   s->held = false;
@@ -134,14 +137,19 @@ static bool strip(int n, bool level) {
   if (s->bits < STRIP_BYTES * 8) { uint8_t* to = &s->bytes[s->bits >> 3]; *to = *to << 1 | (high > 0.55); s->bits++; }
   s->last = s->rise; return true;
 }
-static void strips_look(void) {
+static bool strips_look(void) {
+  bool held = false;
   for (uint64_t left = strips_on; left; left &= left - 1) {
     int n = __builtin_ctzll(left); Strip* s = &strips[n];
-    if (s->held && NOW - s->rise > 240 * 2) { s->held = false; if (s->bits) strip_end(n); news(host_pin(s->rise, n, 1)); }
+    if (s->held && NOW - s->rise < 240 * 2) held = true;
+    else if (s->held) { s->held = false; if (s->bits) strip_end(n); news(host_pin(s->rise, n, 1)); }
     if (s->bits && NOW - s->last > 240 * 45) strip_end(n);
     if (!s->held && !s->bits) strips_on &= ~pin_bit(n);
   }
+  return held;
 }
+static void strip_fire(void* none) { bool held = strips_look(); if ((strip_waits = strips_on)) IAlarm_schedule(strip_alarm, held ? 2100 : 46000); }
+static const AlarmCallbackVTable strip_calls = { .fire = strip_fire };
 
 // ---- pins that the chip changes ----
 static uint64_t exact, pwms; // exact: the worker wants every change, also of PWM
@@ -241,7 +249,8 @@ static int spi_ask(Bus* s, int count) {
 }
 static void flush_buses(void) { for (int i = 0; i < 2; i++) { if (buses[i].outs) spi_ask(&buses[i], 0); buses[i].mute = false; } }
 static void spi_byte(Bus* s, uint32_t v, int bits, double ns) {
-  int bytes = bits > 8 ? 2 : 1; s->value = 0;
+  int bytes = bits > 8 ? 2 : 1; uint32_t in = route(1, s->number, 4, 4) & 255;
+  s->value = in < 48 && levels >> in & 1 ? (1u << bits) - 1 : 0; // when nobody answers, the line stays as it is: LOW on this chip, because its pins start with a pull-down
   if (s->outs + 2 > (int)sizeof s->out) spi_ask(s, 0);
   if (bytes == 2) s->out[s->outs++] = v >> 8;
   s->out[s->outs++] = v;
@@ -258,21 +267,34 @@ static void type_on(void) { while (typed_get != typed_put && ON(usb_type)(typed[
 // ---- functions that somebody watches ----
 static uint32_t watched[8]; static int watch_what[8], watch_count;
 static bool is_watched(uint32_t pc) { for (int i = 0; i < watch_count; i++) if (watched[i] == pc) return true; return false; }
-/** 1: a function of the Pico SDK that reads from I2C. Its fourth value is the number of bytes, and the chip cannot know it in another way. */
-static void saw(int core, uint32_t pc, const uint32_t* r) {
-  for (int i = 0; i < watch_count; i++) if (watched[i] == pc && watch_what[i] == 1) {
+/** 1: a function of the Pico SDK that reads from I2C. Its fourth value is the number of bytes, and the chip cannot know it in another way.
+ *  2: _probe(address, sda, scl, hertz) of the library Wire. It switches the pins one by one to ask if somebody is at an address. We ask the worker, and jump over the function.
+ *  Returns the address where the program goes on, or 0. */
+static uint32_t saw(int core, uint32_t pc, uint32_t* r) {
+  for (int i = 0; i < watch_count; i++) if (watched[i] == pc && watch_what[i] == 2) {
+    flush_buses(); news(0); r[0] = (host_event(6, NOW, (r[1] & 255) | (r[2] & 255) << 8, r[0] & 127, 0, 0, 0, 0) & 255) == 0;
+    *(kind ? &((CortexM33Core*)cores[core])->cycles : &((CortexM0Core*)cores[core])->cycles) += (int64_t)(11e9 / (r[3] ? r[3] : 100000) / cycle_ns);
+    return r[14];
+  } else if (watched[i] == pc && watch_what[i] == 1) {
     uint32_t base = *(uint32_t*)((r[0] >> 24 == 0x20 ? ram + (r[0] & 0xffffff) : flash + (r[0] & 0xffffff))); // struct i2c_inst: its registers come first
     wires[(base >> 14 & 3) == 2].wanted = r[3]; // I2C1 is at 0x40048000 or 0x40098000
   }
+  return 0;
 }
 
 static void connect_all(void) {
   static bool ready; if (ready) return; ready = true;
   memset(driven, 2, sizeof driven);
   #define ALARM(calls, ctx) SimulationClock_createAlarm(clk, (AlarmCallback){ .obj = (void*)(ctx), .vtable = &calls })
-  plan_alarm = ALARM(plan_calls, 0);
+  plan_alarm = ALARM(plan_calls, 0); strip_alarm = ALARM(strip_calls, 0);
   for (int i = 0; i < 2; i++) { wires[i].alarm = ALARM(i2c_calls, &wires[i]); buses[i].alarm = ALARM(spi_calls, &buses[i]); ports[i].alarm = ALARM(port_calls, (intptr_t)i); }
   if (kind) connect_2350(); else connect_2040();
 }
 /** After a slice of time: everything that did not have to be told at once. */
-static void end_of_slice(void) { flush_buses(); for (int i = 0; i < 2; i++) port_flush(i); strips_look(); pwm_look(); type_on(); }
+/** The RP2350 has its real boot ROM. When it stays in there, it waits for a new program over USB: the sketch asked for that, or the flash is empty. */
+static int in_rom;
+static void rom_look(void) {
+  if (!kind || program_at(0) >= 0x8000) { in_rom = 0; return; }
+  if (++in_rom == 100) host_event(18, NOW, *(uint32_t*)flash == 0xffffffff, 0, 0, 0, 0, 0);
+}
+static void end_of_slice(void) { rom_look(); flush_buses(); for (int i = 0; i < 2; i++) port_flush(i); pwm_look(); type_on(); }

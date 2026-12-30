@@ -37,7 +37,8 @@ enum {
   BEQ, BNE, BCS, BCC, BMI, BPL, BVS, BVC, BHI, BLS, BGE, BLT, BGT, BLE,
   // The FPU: arithmetic (sh says which), a move between two of its registers, to and from the other registers, the memory, compare, the flags, all others
   FP_MATH, FP_MOVE, FP_IN, FP_OUT, FP_LOAD, FP_LOAD_A, FP_STORE, FP_CMP, FP_FLAGS, FP_ANY, JUMP_AT,
-  IT, NOP, WAIT_1, WAIT_2, CPSID, CPSIE, PRIMASK, PRIMASK_SET,
+  IT, NOP, WAIT_1, WAIT_2, CPSID, CPSIE, PRIMASK, PRIMASK_SET, SEND_EVENT, WAIT_EVENT,
+  LOCK_LOAD, LOCK_STORE, ADD_HS, SUB_HS, CMP_H, // LDREX, LDAEX and their family; arithmetic with a shifted register that sets the flags
 };
 #define NONE 99 // no register
 
@@ -159,6 +160,7 @@ static void decode_short(Entry* e, uint32_t pc, uint32_t c, bool flags, bool m0)
       if ((c & 0xfe00) == 0xb400) { int k = __builtin_popcount(i8); uint32_t all = i8 | (c & 0x100 ? 0x4000 : 0); if (all) SET(STM, 1, 13, 1, all, m0 ? k : k + (c >> 8 & 1) - 1); return; }
       if ((c & 0xfe00) == 0xbc00) { int k = __builtin_popcount(i8); uint32_t all = i8 | (c & 0x100 ? 0x8000 : 0); if (all) SET(LDM, 1, 13, 0, all, c & 0x100 ? (m0 ? k + 2 : k + 3) : (m0 ? k : k - 1)); return; }
       if (c == 0xbf00) { SET(NOP, 0, 0, 0, 0, 0); return; }
+      if (c == 0xbf40 || c == 0xbf20) { SET(c == 0xbf40 ? SEND_EVENT : WAIT_EVENT, 0, 0, 0, 0, 0); return; }
       if (c == 0xb672 || c == 0xb662) { SET(c == 0xb672 ? CPSID : CPSIE, 0, 0, 0, 0, 0); return; }
       return; // IT comes from decode()
     }
@@ -220,7 +222,14 @@ static void decode_wide(Entry* e, uint32_t pc, uint32_t a, uint32_t b) {
   }
   if ((a & 0xfe40) == 0xe840) {
     if ((a & 0xfff0) == 0xe8d0 && (b & 0xffe0) == 0xf000) { if (m < 15) SET(b & 16 ? TBH : TBB, 0, n, m, pc + 4, 0); return; }
-    if (!(a & 0x120) || n == 15 || t == 15 || d == 15) return; // LDREX and its family
+    if (!(a & 0x120)) { // LDREX and its family. m: is it exclusive? sh: its size. d gets the result of STREX, which is in another place for the long form
+      uint32_t kind = b >> 4 & 15, load = a & 0x10; bool word = !(a & 0x80);
+      if (n >= 13 || t >= 13 || (!word && ((kind & 3) == 3 || kind < 4)) || kind == 6 && !word) return;
+      if (load) SET(LOCK_LOAD, t, n, word || (kind & 4), word ? (b & 255) * 4 : 0, word ? 2 : kind & 3);
+      else { uint32_t to = word ? d : m; if ((word || kind & 4) && to >= 13) return; SET(LOCK_STORE, t, n, word || (kind & 4) ? to : NONE, word ? (b & 255) * 4 : 0, word ? 2 : kind & 3); }
+      return;
+    }
+    if (n == 15 || t == 15 || d == 15) return;
     uint32_t off = (b & 255) * 4;
     SET(a & 0x10 ? LDRD : STRD, t, n, d, a & 0x80 ? off : -off, (a >> 8 & 1) | (a >> 5 & 1) << 1);
     return;
@@ -234,7 +243,11 @@ static void decode_wide(Entry* e, uint32_t pc, uint32_t a, uint32_t b) {
       if (!by) SET(s ? MOV_RS : MOV_R, d, 0, m, 0, 0); else SET((s ? LSL_IS : LSL_I) + type, d, 0, m, 0, by);
       return;
     }
-    if (s && (type || by)) return;
+    if (s && (type || by)) { // the shift changes C only for the logical ones
+      if (n == 15 || (k != 8 && k != 13)) return;
+      if (d == 15) { if (k == 13) SET(CMP_H, 0, n, m, type, by); } else SET(k == 8 ? ADD_HS : SUB_HS, d, n, m, type, by);
+      return;
+    }
     if (s && d == 15) { int t = k == 0 ? TST_R : k == 8 ? CMN_R : k == 13 ? CMP_R : SLOW; if (n < 15) SET(t, 0, n, m, 0, 0); return; }
     if (d == 15) return;
     int shape = type || by > 3 ? 2 : 1;

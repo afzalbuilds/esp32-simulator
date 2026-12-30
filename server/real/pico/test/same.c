@@ -4,6 +4,7 @@
 #include <setjmp.h>
 static jmp_buf stopped;
 #define ON_CRASH longjmp(stopped, 1)
+#define IGNORED_WRITE chip_stop() // the emulator's own core calls that a mistake
 #include "chip.c"
 #include <stdio.h>
 int host_pin(double t, int pin, int level) { return 0; }

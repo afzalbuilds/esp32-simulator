@@ -131,6 +131,31 @@ far: // to another page
       case NOP: if (M33) { if (folded != last && !(last->attr & WIDE)) { cy--; folded = u; } else folded = 0; } NEXT
       case WAIT_1: NEXT
       case WAIT_2: MORE(1, 2); last = u; u += 2; continue;
+      case SEND_EVENT: {
+        CORE* other = core->otherCore;
+        if (other->waiting) { if (waits_in_rom(core != cores[1])) NEXT cy--; goto slow; }
+        if (M33 ? !((CortexM33Core*)other)->heldInReset : 1) other->eventRegistered = true;
+        NEXT
+      }
+      case WAIT_EVENT: if (!core->eventRegistered) { cy--; goto slow; } core->eventRegistered = false; MORE(0, 1); NEXT
+#if M33
+      case LOCK_LOAD: {
+        uint32_t at = r[u->n] + u->imm - 0x20000000u; int size = u->sh;
+        if (at > ram_size - 4 || at & ((1u << size) - 1)) { cy--; goto slow; }
+        r[u->d] = size == 0 ? mem[at] : size == 1 ? *(uint16_t*)(mem + at) : *(uint32_t*)(mem + at);
+        if (u->m) core->exclusiveOpen = true;
+        cy++; NEXT
+      }
+      case LOCK_STORE: {
+        uint32_t at = r[u->n] + u->imm - 0x20000000u, x = r[u->d]; int size = u->sh;
+        if (at > ram_size - 4 || at & ((1u << size) - 1)) { cy--; goto slow; }
+        cy++;
+        if (u->m != NONE) { bool open = core->exclusiveOpen; core->exclusiveOpen = false; r[u->m] = !open; if (!open) NEXT }
+        if (size == 0) mem[at] = x; else if (size == 1) *(uint16_t*)(mem + at) = x; else *(uint32_t*)(mem + at) = x;
+        if (UNLIKELY(ram_pages[at >> 12] != 0)) forget_ram(at, 1 << size);
+        NEXT
+      }
+#endif
       case CPSID: PRIMASK_OF(core) = 1; NEXT
       case CPSIE: PRIMASK_OF(core) = 0; if (WAITING_IRQ(core)) { core->interruptsUpdated = true; limit = 0; } DONE_IO
       case PRIMASK_SET: {
@@ -154,6 +179,14 @@ far: // to another page
 #define DIFF(a, b) uint32_t a_ = (a), b_ = (b), y = a_ - b_; NZ(y); c = a_ >= b_; v = ((a_ ^ b_) & (a_ ^ y)) >> 31
       case ADD_IS: { SUM(r[u->n], u->imm, 0); r[u->d] = y; NEXT }
       case ADD_RS: { SUM(r[u->n], r[u->m], 0); r[u->d] = y; NEXT }
+#if M33
+      // The flags of these three come late: a condition right behind waits for them
+#define LATE_FLAGS_NOW(reg) { late = 1u << (reg); int next = u[2].op; if (next == IT || (next >= BEQ && next <= BLE)) cy++; NEXT }
+#define KNOWN_NEXT if (UNLIKELY(u[2].op == DECODE || u[2].op == PAGE_END || u[2].op == SLOW)) { cy--; goto slow; }
+      case ADD_HS: { KNOWN_NEXT SUM(r[u->n], SHIFTED(r[u->m]), 0); r[u->d] = y; LATE_FLAGS_NOW(u->d) }
+      case SUB_HS: { KNOWN_NEXT DIFF(r[u->n], SHIFTED(r[u->m])); r[u->d] = y; LATE_FLAGS_NOW(u->d) }
+      case CMP_H: { KNOWN_NEXT DIFF(r[u->n], SHIFTED(r[u->m])); LATE_FLAGS_NOW(15) }
+#endif
       case ADC_IS: { SUM(r[u->n], u->imm, c); r[u->d] = y; NEXT }
       case ADC_RS: { SUM(r[u->n], r[u->m], c); r[u->d] = y; NEXT }
       case SBC_IS: { SUM(r[u->n], ~u->imm, c); r[u->d] = y; NEXT }
@@ -316,7 +349,10 @@ slow:
   npc = PC;
 slow_here: {
     PUT_FLAGS; r[15] = npc; core->cycles = cy; steps_slow++;
-    if (UNLIKELY(is_watched(npc))) saw(core == cores[1], npc, (uint32_t*)r);
+    if (UNLIKELY(is_watched(npc))) {
+      sync(cy); now_core(core == cores[1]); uint32_t to = saw(core == cores[1], npc, r);
+      if (to) { cy = core->cycles; npc = to & ~1u; late = 0; if (leave || cy >= limit) { u = 0; goto save; } goto far; }
+    }
 #if M33
     Entry* here = page_of(npc); if (here) here += 1 + ((npc & (PAGE - 1)) >> 1);
     if (here && here->op == COND && !M33Registers_itState_get(core->regs)) M33Registers_itState_set(core->regs, here->it);

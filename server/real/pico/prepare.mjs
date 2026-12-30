@@ -109,6 +109,17 @@ export function prepare(text) {
   change('  int32_t issue = (core->cycles + wait);', '  int64_t issue = (core->cycles + wait);', 1, 'fpuTiming');
   change('  M33Registers* regs = core->regs;', '  M33Registers* regs = core->regs;\n  if (!(regs->control & CONTROL_FPCA)) { CortexM33Core_flushLazyFp(core); regs->control |= CONTROL_FPCA; }', 1, 'fpuExecuteInner');
   change('if ((hadFpFrame ? ((!lspact) ? (st->fpcar == 0) : (!lspact)) : lspact)) {', 'if (hadFpFrame && !lspact && st->fpcar == 0) {', 1, 'CortexM33Core_exceptionReturn');
+  //    VPUSH and its family with a wrong number of registers wrote behind the end of the list.
+  change('; (i < count); (i++)', '; (i < count && sd + i < 32); (i++)', 1, 'fpuExecuteInner');
+  change('; (i < imm8); (i++)', '; (i < imm8 && sd + i < 32); (i++)', 2, 'fpuExecuteInner');
+  // 12. LDREX forgot the number in the instruction that is added to the address, and STREX too.
+  change('  int32_t base = ((uint32_t)(regs->r[rn]) >> (0));\n  if ((op1 == 5)) {', '  int32_t base = ((uint32_t)(regs->r[rn] + (op1 < 6 ? (hw1 & 255) * 4 : 0)) >> (0));\n  if ((op1 == 5)) {', 1, 'executeThumb32');
+  // 13. An address where nothing is: the real RP2040 stops with a hard fault. The emulator only read ones. (On the RP2350 it stops already.)
+  //     And what it does not have: the registers of the flash cache. chip.c does both.
+  change('  return 4294967295u;', '  return chip_other_read(address);', 1, 'RP2040_readUint32');
+  change(/  \/\* TODO: log [^\n]*Write to undefined address[^\n]*/g, '  chip_other_write(address, value);', 1, 'RP2040_writeUint32');
+  // 14. The chip is the version B2, as on all boards since 2021. For an older one, the USB code of the Arduino package takes GPIO 15 for a moment.
+  change('  return 268445991;', '  return 0x20002927;', 1, 'RP2040SysInfo_readUint32');
   // 7. The table of peripherals has 5 MB of entries, and an address behind its end read foreign memory. In JavaScript it finds nothing.
   for (const [chip, size] of [['RP2040', 328449], ['RP2350', 329217]]) {
     change(`calloc(${size}, sizeof(Peripheral))`, (all) => all); // has to be there

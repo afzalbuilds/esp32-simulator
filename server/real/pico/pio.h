@@ -20,7 +20,7 @@ static uint32_t world = 1;
 static int64_t pio_at, pio_quiet;
 static bool pio_busy;
 static int64_t steps_pio;
-#define LOWER(a, b) if ((b) < (a)) a = (b)
+#define LOWER(a, b) ((b) < (a) ? (void)((a) = (b)) : (void)0)
 #endif
 
 /** How many ticks of its own clock this state machine only counts. */
@@ -53,7 +53,7 @@ static void NAME(land)(STATE* s, Look* l) {
 }
 /** One real cycle of one state machine. Returns whether somebody else can see what it did. */
 static bool NAME(one)(STATE* s, Look* l) {
-  if (l->active) { NAME(skip)(s, l, 1); return false; }
+  if (l->active) { if (l->done < l->left) { NAME(skip)(s, l, 1); return false; } NAME(land)(s, l); }
   int32_t before = s->cycles; bool waited = s->waiting, delayed = s->remainingDelay > 0;
   uint32_t x = s->x, y = s->y; int32_t pins = s->pio->pinValues, dirs = s->pio->pinDirections;
   SM_STEP(s); steps_pio++;
@@ -80,6 +80,9 @@ static bool NAME(one)(STATE* s, Look* l) {
     if (!l->bad && l->osr == s->outputShiftReg && l->osr_count == s->outputShiftCount) {
       if (!dx && !dy) rounds = 1 << 30; else if (dx == 1 && !dy && !l->set_x) { rounds = l->limit_x; l->reg = 1; } else if (dy == 1 && !dx && !l->set_y) { rounds = l->limit_y; l->reg = 2; }
     }
+#ifdef PIO_EVERY_STEP // only for tests: no jump over loops
+    rounds = 0;
+#endif
     if (rounds > 1) { l->active = true; l->n = l->ticks; l->left = rounds * l->ticks; l->done = 0; l->seen = world; return shown; }
   }
   if (next == l->head || next <= s->pc) {
