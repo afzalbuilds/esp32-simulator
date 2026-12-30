@@ -7,8 +7,8 @@ import { carriedBy, create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { wireColors, wirePath } from '../parts/wires.mjs';
 import { root } from './build.mjs';
 
-let css;   // only for the first picture: "--install" also works without the page, as in the Dockerfile
-const style = () => css ??= readFileSync(join(root, 'web', 'drawing.css'), 'utf8');
+let read = '';   // only when somebody wants a picture: one step of the Dockerfile starts the simulator without the folder web
+const style = () => read ||= readFileSync(join(root, 'web', 'drawing.css'), 'utf8');
 
 /** The parts on a board, for example its display. In the page, carry() in web/app.mjs does the same. */
 const onBoard = board => carriedBy(board).filter(p => p.carried.at || p.carried.above).map(p => {

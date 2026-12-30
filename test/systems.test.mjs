@@ -27,6 +27,17 @@ test('every library of the examples is known by its name', () => {
   assert.ok(checked > 50, `only ${checked} headers`);
 });
 
+test('the libraries can be installed with only the files that the Dockerfile has at that moment', t => {
+  if (!existsSync(join(root, 'Dockerfile'))) return;   // in the container itself
+  const step = readFileSync(join(root, 'Dockerfile'), 'utf8').split(/^FROM /m).find(s => s.startsWith('tools AS libraries')), dir = mkdtempSync(join(tmpdir(), 'simulator-step-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const names = [...step.matchAll(/^COPY (.+) \S+$/gm)].flatMap(m => m[1].split(' '));
+  assert.ok(names.includes('server'), names.join(' '));
+  for (const name of names) cpSync(join(root, name), join(dir, name), { recursive: true });
+  const r = spawnSync(process.execPath, ['simulator.mjs', '--install'], { cwd: dir, encoding: 'utf8' });   // without a name it installs nothing
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Which library/);
+});
+
 test('compiler errors of Clang and GCC', () => {
   assert.deepEqual(readErrors("C:/Users/name B/src/sketch.ino:2:21: error: expected ';' after expression\n", 'sketch.ino.cpp').map(e => [e.file, e.line, e.text]), [['sketch.ino', 2, "expected ';' after expression"]]);
   assert.deepEqual(readErrors("sketch.ino:2:21: error: expected ';' before '}' token\nsketch.ino:7: warning: unused [-Wunused-value]\n", 'sketch.ino.cpp').map(e => [e.kind, e.line, e.text]), [['error', 2, "expected ';' before '}' token"], ['warning', 7, 'unused']]);
@@ -54,13 +65,6 @@ test('the folder of the Arduino IDE', () => {
 
 test('a sketch with the line ends of Windows', () => {
   assert.equal(toCpp('s.ino', 'void setup() {}\r\n#define A \\\r\n 1\r\nvoid loop() { go(); }\r\nvoid go() {}\r\n'), toCpp('s.ino', 'void setup() {}\n#define A \\\n 1\nvoid loop() { go(); }\nvoid go() {}\n'));
-});
-
-test('libraries can be installed before the page and the examples are there, as in the Dockerfile', t => {
-  const folder = mkdtempSync(join(tmpdir(), 'simulator-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
-  for (const what of ['package.json', 'simulator.mjs', 'server', 'parts']) cpSync(join(root, what), join(folder, what), { recursive: true });
-  const r = spawnSync(process.execPath, ['simulator.mjs', '--install'], { cwd: folder, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Which library\?/);
 });
 
 test('without the password nobody gets a connection', async t => {
