@@ -13,5 +13,5 @@ export default {
     ${press({ action: 'restart' }, 'Button RESET: restart the board', '<rect x="20" y="60" width="30" height="28" rx="3" fill="#d7dddd" stroke="#8d989c"/><circle cx="35" cy="74" r="8.5" fill="#f7f9f8" stroke="#8d989c"/>')}
     <circle cx="190" cy="90" r="18" class="glow" fill="#ffcf3a" data-id="glow"/><rect x="185" y="83" width="10" height="14" rx="2" fill="#5d5636" data-id="led"/>${text(214, 95, 'L', word)}
     <rect x="250" y="250" width="260" height="60" rx="3" fill="#0b0e10"/>${text(380, 285, 'ATmega328P', word)}${text(380, 190, 'Arduino Uno R3', { class: 'part-text light board-name' })}`,
-  notes: ['Pin 0 and pin 1 belong to Serial. Leave them free when the sketch uses Serial.', 'The pins ~3, ~5, ~6, ~9, ~10 and ~11 can do analogWrite.']
+  notes: ['Pin 0 and pin 1 belong to Serial. Leave them free when the sketch uses Serial.']
 };

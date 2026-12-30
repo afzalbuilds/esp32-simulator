@@ -12,5 +12,5 @@ export default {
     <circle cx="-22" cy="104" r="18" class="glow" fill="#ffcf3a" data-id="glow"/><rect x="-27" y="97" width="10" height="14" rx="2" fill="#5d5636" data-id="led"/>${text(-22, 134, 'L', word)}
     ${press({ action: 'restart' }, 'Button RESET: restart the board', '<rect x="6" y="90" width="30" height="28" rx="3" fill="#d7dddd" stroke="#8d989c"/><circle cx="21" cy="104" r="8.5" fill="#f7f9f8" stroke="#8d989c"/>')}
     <rect x="-34" y="230" width="68" height="68" fill="#0b0e10"/>${text(0, 190, 'Nano', { class: 'part-text light board-name' })}</g>`,
-  notes: ['D0 and D1 belong to Serial. Leave them free when the sketch uses Serial.', 'D3, D5, D6, D9, D10 and D11 can do analogWrite.', 'A6 and A7 can only do analogRead. They are no digital pins, and they have no pull-up resistor.']
+  notes: ['D0 and D1 belong to Serial. Leave them free when the sketch uses Serial.', 'A6 and A7 can only do analogRead. They are no digital pins, and they have no pull-up resistor.']
 };

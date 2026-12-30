@@ -1,0 +1,120 @@
+// The Arduino Uno R3 and the Nano: what is different from the ESP32 family. The emulated chip itself is in atmega.test.mjs, and the examples 103 to 110 run on it.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test, { after } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { changeBoard, changeInWords } from '../parts/boards/change.mjs';
+import { boards, factsOf, hasRadio, onlyReal, usual } from '../parts/boards/index.mjs';
+import { careful, explainForOthers, foreign } from '../server/explain-others.mjs';
+import { explainAll } from '../server/explain.mjs';
+import { writeZip } from '../server/zip.mjs';
+import { find, known, state } from '../server/real/install.mjs';
+import { runTest } from '../server/steps.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url)), folder = mkdtempSync(join(tmpdir(), 'uno-')), uno = boards.get('Arduino Uno R3'), nano = boards.get('Arduino Nano'), sum = data => createHash('sha256').update(data).digest('hex');
+after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+
+test('these boards have one way to run, and no radio', () => {
+  assert.deepEqual([...boards.values()].filter(onlyReal).map(b => b.name), ['Arduino Uno R3', 'Arduino Nano']);
+  for (const b of boards.values()) assert.equal(hasRadio(b), !onlyReal(b), b.name);
+  assert.ok(known.includes('atmega328p'));
+  for (const b of [uno, nano]) { const facts = factsOf(b).join('\n'); assert.match(facts, /HIGH is 5 V/); assert.match(facts, /attachInterrupt: (pin 2 or 3|D2 or D3)\./); }
+  assert.match(factsOf(nano).join('\n'), /only the number of a pin: 4 for D4/);
+});
+
+test('a sketch for the ESP32 gets a clear answer', () => {
+  const say = (text, line = '') => explainForOthers(text, uno, line);
+  for (const [text, answer, line] of [
+    ['WiFi.h: No such file or directory', /has no Wi-Fi.*ESP32/], ['fatal error: BluetoothSerial.h: No such file or directory', /has no Bluetooth/], ['Preferences.h: No such file or directory', /EEPROM\.put/], ['ESP32Servo.h: No such file or directory', /#include <Servo\.h>/],
+    ['LittleFS.h: No such file or directory', /no room for files/], ['vector: No such file or directory', /no std::vector/], ['driver/gpio.h: No such file or directory', /belongs to the ESP32/], ['DHT.h: No such file or directory', /^$/],
+    ["'Serial2' was not declared in this scope; did you mean 'Serial'?", /only one serial port.*SoftwareSerial/], ["'class HardwareSerial' has no member named 'printf'; did you mean 'print'?", /Serial\.print\("Value: "\)/], ["'ledcAttach' was not declared in this scope", /analogWrite\(pin, value\).*3, 5, 6 or 9 to 11/],
+    ["'touchRead' was not declared in this scope", /no touch pins/], ["'D4' was not declared in this scope", /only the number: 4, and not D4/], ["'xTaskCreate' was not declared in this scope", /millis\(\)/], ["'ESP' was not declared in this scope", /wdt_enable/], ["'dacWrite' was not declared in this scope", /PWM/],
+    ["expected initializer before 'pressed'", /Leave the word out/, 'void IRAM_ATTR pressed() {'], ["expected initializer before 'pressed'", /^$/, 'void pressed() {'], ["expected ';' before 'pinMode'", /^$/], ["'string' is not a member of 'std'", /Use String or char/], ["'esp_deep_sleep_start' was not declared in this scope", /belongs to the ESP32/]
+  ]) assert.match(say(text, line), answer, text);
+  assert.match(explainAll([{ file: 'a.ino', line: 1, text: "'Serial2' was not declared in this scope" }], { 'a.ino': 'Serial2.begin(9600);' }, uno)[0].text, /SoftwareSerial/);
+  assert.match(explainForOthers('WiFi.h: No such file or directory', nano), /The Arduino Nano has no Wi-Fi/);
+});
+
+test('files of the ESP32 come first, before strange errors out of another library with the same name', () => {
+  assert.deepEqual(foreign({ 'a.ino': '// #include <WiFi.h>\n#include <Wire.h>\n#include <WiFi.h>\n#include <HTTPClient.h>\n#include <Preferences.h>' }, uno).map(e => [e.line, e.text.split(':')[0]]), [[3, 'WiFi.h'], [5, 'Preferences.h']]);
+  assert.deepEqual(foreign({ 'a.ino': '#ifdef ESP32\n#include <WiFi.h>\n#endif\n#include "WiFi.h"', 'WiFi.h': '' }, uno), []);
+});
+
+test('what the compiler does not say: pins without PWM or interrupt, and 4095', () => {
+  const code = '#define LED 4\nconst int KEY = 8, OTHER = 3;\nconst byte KNOB = A0;\nvoid setup() { attachInterrupt(digitalPinToInterrupt(7), f, FALLING); }\nvoid loop() { analogWrite(LED, map(analogRead(KNOB), 0, 4095, 0, 255)); analogWrite(9, 3); analogWrite(A1, 3); }';
+  const said = careful({ 'a.ino': code }, uno);
+  assert.deepEqual(said.map(w => w.line).sort(), [4, 5, 5, 5]);
+  assert.match(said.map(w => w.text).join('\n'), /Pin 4 of the Arduino Uno R3 cannot do PWM/); assert.match(said.map(w => w.text).join('\n'), /A1 of the Arduino Uno R3 cannot do PWM/); assert.match(said.map(w => w.text).join('\n'), /nothing at pin 7/); assert.match(said.map(w => w.text).join('\n'), /Write 1023/);
+  assert.deepEqual(careful({ 'a.ino': 'void setup() { attachInterrupt(digitalPinToInterrupt(2), f, FALLING); } void loop() { analogWrite(5, analogRead(A0) / 4); /* 4095 */ }' }, uno), []);
+});
+
+test('from an ESP32 to the Uno and back: the wires, the numbers in the sketch, and no Wi-Fi', () => {
+  const old = { parts: [{ id: 'board', type: 'board' }, { id: 'led1', type: 'led', x: 900, y: 0 }, { id: 'lcd1', type: 'lcd', x: 900, y: 300 }], wires: [{ from: 'led1.anode', to: 'board.D4' }, { from: 'led1.cathode', to: 'board.GND.1' }, { from: 'lcd1.sda', to: 'board.D21' }, { from: 'lcd1.scl', to: 'board.D22' }, { from: 'lcd1.vcc', to: 'board.VIN' }, { from: 'lcd1.gnd', to: 'board.GND.1' }] };
+  const there = changeBoard(old, uno.name), to = at => there.circuit.wires.find(w => w.from === at).to;
+  assert.equal(there.lost.length, 0); assert.deepEqual([to('lcd1.sda'), to('lcd1.scl'), to('lcd1.vcc')], ['board.A4', 'board.A5', 'board.5V']);
+  assert.match(changeInWords(there, '#include <WiFi.h>\nvoid setup() {}'), /^The Arduino Uno R3 has no Wi-Fi, and this sketch needs it\. So it cannot run on this board\./);
+  assert.match(changeInWords(there, '#include <BLEDevice.h>'), /no Bluetooth/); assert.doesNotMatch(changeInWords(there, 'void setup() {}'), /Wi-Fi|Bluetooth/);
+  const back = changeBoard(there.circuit, usual), home = at => back.circuit.wires.find(w => w.from === at).to;
+  assert.equal(back.lost.length, 0); assert.deepEqual([home('lcd1.sda'), home('lcd1.scl'), home('lcd1.vcc')], ['board.D21', 'board.D22', 'board.VIN']);
+});
+
+test('the list of downloads has the package for AVR chips for every computer', () => {
+  const { avr } = JSON.parse(readFileSync(join(root, 'server/real/downloads.json')));
+  for (const piece of [avr, ...avr.tools]) for (const system of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']) {
+    const f = piece.files[system] || piece.files.all;
+    assert.match(f.url, /^https?:\/\/downloads\.arduino\.cc\//); assert.match(f.sha256, /^[\da-f]{64}$/); assert.ok(f.size > 0 && f.url.endsWith(f.name), f.name);
+  }
+});
+
+// The real arduino-cli and our installer, with tiny files from a server on this computer instead of the real ones, as in real.test.mjs.
+test('a computer without the package: it comes as a whole, and no emulated ESP32 comes with it', async t => {
+  const { cli } = await find();
+  if (!cli) return t.skip('there is no arduino-cli on this computer');
+  const at = join(folder, 'installer'), engine = join(at, 'engine'), list = JSON.parse(readFileSync(join(root, 'server/real/downloads.json'))), files = new Map(), loaded = [];
+  for (const f of ['server', 'parts', 'package.json']) cpSync(join(root, f), join(at, f), { recursive: true });
+  const small = (piece, data) => { for (const f of Object.values(piece.files)) { files.set(f.name, data); Object.assign(f, { size: data.length, sha256: sum(data) }); } };
+  small(list.avr, writeZip({ 'avr/platform.txt': `name=Arduino AVR Boards\nversion=${list.avr.version}\n`, 'avr/boards.txt': 'uno.name=Arduino Uno\n' }));
+  for (const p of list.avr.tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name }));
+  mkdirSync(engine, { recursive: true }); writeFileSync(join(at, 'server/real/downloads.json'), JSON.stringify(list));
+  const server = createServer((req, res) => { const name = decodeURIComponent(req.url.slice(1)); if (!files.has(name)) { res.statusCode = 404; return res.end(); } loaded.push(name); res.end(files.get(name)); });
+  await new Promise(done => server.listen(0, '127.0.0.1', done)); t.after(() => server.close());
+  const env = { ...process.env, SIMULATOR_ENGINE: engine, SIMULATOR_DOWNLOADS: `http://127.0.0.1:${server.address().port}/`, ARDUINO_DIRECTORIES_DATA: join(at, 'no-ide'), ARDUINO_CLI: cli };
+  const code = `const { install, state } = await import(${JSON.stringify(pathToFileURL(join(at, 'server/real/install.mjs')).href)}); const before = await state('atmega328p'); await install('atmega328p'); const now = await state('atmega328p'); console.log(JSON.stringify([before, now]));`;
+  const [before, now] = JSON.parse(await new Promise((done, failed) => execFile(process.execPath, ['--input-type=module', '-e', code], { env }, (e, out) => e ? failed(e) : done(out))));
+  assert.equal(before.ready, false); assert.deepEqual(before.pieces.map(p => [p.id, !!p.have]), [['package', false], ['cli', true], ['chip', true]]);
+  const [piece] = before.pieces; assert.ok(piece.size > 0); assert.match(piece.from, /arduino\.cc/); assert.match(piece.license, /GPL/);
+  assert.equal(now.ready, true);
+  assert.deepEqual(readdirSync(join(engine, 'arduino/packages')), ['arduino']); assert.deepEqual(readdirSync(join(engine, 'arduino/packages/arduino/tools')), ['avr-gcc']);
+  assert.equal(loaded.length, 2); assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')), []);
+});
+
+const ready = (await state('atmega328p')).ready, skip = ready ? false : 'the package arduino:avr is not on this computer';
+let count = 0;
+/** Runs a sketch on a board, as an example with its test.json does. */
+async function play(steps, code, model = uno.name, parts = [], wires = []) {
+  const r = await runTest({ id: `uno-test-${++count}-${process.pid}`, name: 'uno-test', project: { name: 'uno-test', files: { 'uno-test.ino': code }, circuit: { parts: [{ id: 'board', type: 'board', props: { model } }, ...parts], wires } }, test: { steps }, fresh: true, made: list => { for (const b of list) { b.patience = 3; b.s.setBaud(9600); } } });
+  assert.ok(r.ok, `${r.error}\n${JSON.stringify(r.errors || '')}`);
+}
+test('a sketch on the chip: 16 bits, the EEPROM over a reset, the Serial Monitor in both directions, and the watchdog', { skip }, () => play([
+  { wait: 'start 1' }, { wait: '2 bytes' }, { type: 'hello' }, { wait: 'I got hello' }, { restart: true }, { wait: 'start 2' }, { type: 'hang' }, { wait: 'start 3' }, { erase: true }, { restart: true }, { wait: 'start 1' }
+], `#include <EEPROM.h>
+#include <avr/wdt.h>
+void setup() {
+  wdt_disable(); Serial.begin(9600);
+  byte n = EEPROM.read(3); n = n == 255 ? 1 : n + 1; EEPROM.write(3, n);
+  Serial.print(F("start ")); Serial.println(n); Serial.print(sizeof(int)); Serial.println(F(" bytes"));
+}
+void loop() {
+  if (!Serial.available()) return;
+  String s = Serial.readStringUntil('\\n'); Serial.println("I got " + s);
+  if (s == "hang") { wdt_enable(WDTO_250MS); while (true) {} }
+}`));
+test('a sketch on the Nano: A7 is only analog', { skip }, () => play([
+  { wait: 'A7 512' }, { set: 'knob1.value', to: 100 }, { wait: 'A7 1023' }
+], 'void setup() { Serial.begin(9600); }\nvoid loop() { Serial.print(F("A7 ")); Serial.println(analogRead(A7)); delay(200); }', nano.name,
+[{ id: 'knob1', type: 'potentiometer', x: 500, y: 0 }], [{ from: 'knob1.sig', to: 'board.A7' }, { from: 'knob1.vcc', to: 'board.5V' }, { from: 'knob1.gnd', to: 'board.GND.1' }]));

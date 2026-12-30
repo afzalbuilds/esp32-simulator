@@ -2,7 +2,7 @@
 import { create, parts, pinsOf, sizeOf } from '../index.mjs';
 import { hides, layWires, makeRoom } from '../wires.mjs';
 import { range } from './chips.mjs';
-import { behind, boardOf, boards, numberOf, pinOf, usbModeOf, usual, wordFor } from './index.mjs';
+import { behind, boardOf, boards, hasRadio, numberOf, pinOf, usbModeOf, usual, wordFor } from './index.mjs';
 import { schemesOf } from './schemes.mjs';
 
 /** The work of a pin that belongs to a bus or to a serial port. The libraries take the usual pins of the board for it. */
@@ -99,6 +99,7 @@ export function changeInWords({ circuit, write, bus = [], lost }, code = '') {
   const label = end => { const [id, ...pin] = end.split('.'), p = circuit.parts.find(q => q.id === id); return p ? `${parts[p.type].label} ${pinsOf(create(p))[pin.join('.')]?.label || pin.join('.')}` : end; };
   const board = circuit.parts.find(p => p.type === 'board'), name = boardOf(board).name;
   const { better } = boardOf(board), silent = better && bus.some(([, now]) => now === String(better.SDA)) && !write.some(([, now]) => now === String(better.SDA));   // the sketch takes the usual pins, and does not say so
-  return [write.length ? `The ${name} has other pins. In the sketch, write ${instead(write)}.` : '', silent ? `On this board, write Wire.begin(${better.SDA}, ${better.SCL}); in setup(), before the parts with I2C begin.` : '',
+  const air = !hasRadio(boardOf(board)) && (/^[ \t]*#[ \t]*include[ \t]*[<"](WiFi|HTTPClient|WebServer|ESPAsync|esp_now|ArduinoIoTCloud|ESPmDNS|ArduinoOTA)/m.test(code) ? 'Wi-Fi' : /^[ \t]*#[ \t]*include[ \t]*[<"](BLE|BluetoothSerial|NimBLE)/m.test(code) ? 'Bluetooth' : '');
+  return [air ? `The ${name} has no ${air}, and this sketch needs it. So it cannot run on this board.` : '', write.length ? `The ${name} has other pins. In the sketch, write ${instead(write)}.` : '', silent ? `On this board, write Wire.begin(${better.SDA}, ${better.SCL}); in setup(), before the parts with I2C begin.` : '',
     lost.length ? `These wires found no free pin and are gone: ${join([...new Set(lost.map(w => label(w.from.startsWith(`${board.id}.`) ? w.to : w.from)))])}.` : ''].filter(Boolean).join(' ');
 }
