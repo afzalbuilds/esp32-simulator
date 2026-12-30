@@ -8,7 +8,7 @@ import { makeWires, MS, US } from './wires.mjs';
 
 const { job, port, bell } = workerData, { chip: about } = boardOf({ props: { model: job.model } });
 const STEP = 1000 * MS / HERTZ, TX = 1, RX = 0, SDA = 18, SCL = 19, SCK = 13, MISO = 12, MOSI = 11;   // STEP: one cycle of this chip, in the time of the lines
-const at = name => job.symbols?.[name] ? job.symbols[name].at & 0xffff : 0;   // a variable of the program. The compiler adds 0x800000 to the addresses of the memory
+const at = name => (job.symbols?.[name] || 0) & 0xffff;   // a variable of the program. The compiler adds 0x800000 to the addresses of the memory
 const received = at('twi_masterBufferLength'), heap = at('__brkval'), last = at('__bss_end');
 
 // What the sketch writes into the EEPROM is in the file at once. A new upload does not change it, as on the real board.

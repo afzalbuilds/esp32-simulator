@@ -80,5 +80,16 @@
     { "name": "esp32c6-libs", "version": "3.3.7", "license": "Apache-2.0", "chips": ["esp32c6"], "unpacked": 245000000, "files": {
       "all": {"name": "esp32c6-libs-3.3.7.zip", "url": "https://github.com/espressif/arduino-esp32/releases/download/3.3.7/esp32c6-libs-3.3.7.zip", "size": 63715770, "sha256": "d5ab38ddfc888f70000a7134ea2ecd0a1a29901a9cfe0905cef6cf9cd1ff3008"}
     } }
+  ] },
+  "avr": { "version": "1.8.7", "unpacked": 24000000, "files": {
+    "all": {"name": "avr-1.8.7.tar.bz2", "url": "https://downloads.arduino.cc/cores/staging/avr-1.8.7.tar.bz2", "size": 7161883, "sha256": "6ae7000b1b6c004c4a208d6d924a8046b417580e4a10cfd3f88930b6660a51db"}
+  }, "tools": [
+    { "name": "avr-gcc", "version": "7.3.0-atmel3.6.1-arduino7", "license": "GPL-3.0", "unpacked": 215000000, "files": {
+      "darwin-arm64": {"name": "avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-apple-darwin14.tar.bz2", "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-apple-darwin14.tar.bz2", "size": 36684546, "sha256": "f6ed2346953fcf88df223469088633eb86de997fa27ece117fd1ef170d69c1f8"},
+      "darwin-x64": {"name": "avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-apple-darwin14.tar.bz2", "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-apple-darwin14.tar.bz2", "size": 36684546, "sha256": "f6ed2346953fcf88df223469088633eb86de997fa27ece117fd1ef170d69c1f8"},
+      "linux-arm64": {"name": "avr-gcc-7.3.0-atmel3.6.1-arduino7-aarch64-pc-linux-gnu.tar.bz2", "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-aarch64-pc-linux-gnu.tar.bz2", "size": 38045723, "sha256": "03d322b9df6da17289e9e7c6233c34a8535d9c645c19efc772ba19e56914f339"},
+      "linux-x64": {"name": "avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2", "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2", "size": 37630618, "sha256": "bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e"},
+      "win32-x64": {"name": "avr-gcc-7.3.0-atmel3.6.1-arduino7-i686-w64-mingw32.zip", "url": "https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-i686-w64-mingw32.zip", "size": 52519412, "sha256": "a54f64755fff4cb792a1495e5defdd789902a2a3503982e81b898299cf39800e"}
+    } }
   ] }
 }

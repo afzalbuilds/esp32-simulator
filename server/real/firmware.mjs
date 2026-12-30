@@ -1,4 +1,4 @@
-// Real hardware mode: the official ESP32 package of the Arduino IDE compiles the sketch to the same firmware that a real board gets.
+// Real hardware mode: the official package of the Arduino IDE for the board compiles the sketch to the same firmware that a real board gets.
 // arduino-cli does that, the program that also works inside of the Arduino IDE. Where it is, and what else is needed: install.mjs.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -24,8 +24,10 @@ const readAnswer = text => { try { return JSON.parse(text); } catch { return {};
 const quoted = path => `"${path}"`, exe = process.platform === 'win32' ? '.exe' : '';
 // Three small changes. The table of the flash memory comes from our own program, which needs no Python and makes the same file.
 // There is no "merged" file: it is a copy of the others, 4 MB big, and nobody needs it here. And the compiler warns of the same mistakes as in the usual way.
-const changes = [`tools.gen_esp32part.cmd=${quoted(process.execPath)} ${quoted(fileURLToPath(new URL('./parttable.mjs', import.meta.url)))}`, 'recipe.hooks.objcopy.postobjcopy.3.pattern=',
-  'compiler.warning_flags.default=-Wall -Wno-unused -Wno-format -Wno-sign-compare -Wno-deprecated-declarations'];
+const warnings_ = 'compiler.warning_flags.default=-Wall -Wno-unused -Wno-format -Wno-sign-compare -Wno-deprecated-declarations';
+const changes = [`tools.gen_esp32part.cmd=${quoted(process.execPath)} ${quoted(fileURLToPath(new URL('./parttable.mjs', import.meta.url)))}`, 'recipe.hooks.objcopy.postobjcopy.3.pattern=', warnings_];
+// A chip of the family AVR: its firmware is one file, and these variables tell the emulated chip something. See avr.mjs.
+const avr = { ends: ['.hex', '.elf'], wanted: ['twi_masterBufferLength', '__brkval', '__bss_end'] }, isAvr = board => board.chip.arch === 'avr';
 
 /**
  * As in Arduino Cloud: a sketch can use the names SECRET_... without an include line for them. In the usual way the compiler gets this wish.
@@ -68,12 +70,23 @@ function libraries() {
 const helper = `tools.ctags.pattern=${quoted(process.execPath)} ${quoted(fileURLToPath(new URL('./functions.mjs', import.meta.url)))} "{source_file}"`;
 /** Too big for the board: what the linker and arduino-cli say about it, in words for beginners. */
 export function tooBig(text, said, scheme, board = boardOf()) {
+  if (isAvr(board)) return tooBigForAvr(text, said, board);
   const mb = n => `${(n / 1048576).toFixed(2)} MB`, [, used, most] = /uses (\d+) bytes .*?program storage.*? (\d+) bytes/.exec(said) || [], [, area, more] = /region `?(iram|dram)\w+' overflowed by (\d+) bytes/.exec(text) || [];
   if (area === 'dram') return `The variables of the sketch need ${more} bytes more memory than the ${board.chip.name} has for them. Make big arrays smaller, or get their memory while the sketch runs: with new or malloc().`;
   if (area) return `The functions with IRAM_ATTR need ${more} bytes more than the ${board.chip.name} has for them. Use IRAM_ATTR only for short functions.`;
   if (!used || +used <= +most) return '';
   const [huge, [, , flash]] = Object.entries(schemesOf(board)).at(-1), choose = scheme === huge ? 'Use fewer libraries.' : `Click the ESP32 board in the circuit, open "Tools", and choose "${huge}" as Partition Scheme. For a real board, the Arduino IDE has the same menu under Tools${board === boardOf() ? ', with the board "ESP32 Dev Module"' : ''}.${flash ? ` There, choose ${flash}MB as Flash Size first.` : ''}`;
   return `The sketch is too big for its place in the flash memory: it has ${mb(used)}, and there is room for ${mb(most)}. ${choose}`;
+}
+
+function tooBigForAvr(text, said, { chip, name }) {
+  const all = `${text}\n${said}`, [, program, room] = /uses (\d+) bytes .*?program storage.*? (\d+) bytes/.exec(all) || [], [, variables, ram] = /Global variables use (\d+) bytes .*? (\d+) bytes/.exec(all) || [];
+  if (+variables > +ram) return `The variables of the sketch need ${variables} bytes, and the ${name} has only ${ram} bytes of memory for them. Make big arrays smaller, use byte in place of int for small numbers, and write texts as F("text"): then they stay in the flash memory.`;
+  if (+program > +room) return `The sketch is too big for the ${name}: it has ${program} bytes, and there is room for ${room} bytes. Use fewer or smaller libraries, or a board with more memory, for example an ESP32.`;
+  if (/section `?\.(?:bss|data|noinit)'? is not within region|region `data' overflowed/.test(text)) return `The variables of the sketch are much too big for the ${chip.name}. It has only 2048 bytes of memory for them. Make big arrays smaller.`;
+  if (/region `text' overflowed|section `?\.text'? will not fit|relocation truncated to fit/.test(text)) return `The sketch is much too big for the ${name}: its chip has 32 KB of flash memory. Use fewer or smaller libraries, or a board with more memory, for example an ESP32.`;
+  if (/bad CPU type|not supported on this Mac/i.test(text)) return 'The compiler for this board is a program for Intel processors, and this Mac cannot run it yet. It needs Rosetta, a free part of macOS. Open the program Terminal and write: softwareupdate --install-rosetta';
+  return '';
 }
 
 // A newer version of the simulator can build in another way, or look for other functions. Then the old firmware is not right any more.
@@ -84,7 +97,7 @@ async function stateOf(used, ...all) {
   return createHash('sha1').update(JSON.stringify([await program, all, await Promise.all(libraryFolders().map(f => readdir(f).catch(() => []))), await Promise.all(used.map(ages))])).digest('hex');
 }
 /** The files that the chip needs. Every board has its own copy, because another window can build the same project again. */
-const bring = async (from, to) => { await mkdir(dirname(to), { recursive: true }); await Promise.all(['.bin', '.bootloader.bin', '.partitions.bin', '.elf'].map(end => copyFile(from + end, to + end, constants.COPYFILE_FICLONE))); };
+const bring = async (from, to, ends) => { await mkdir(dirname(to), { recursive: true }); await Promise.all(ends.map(end => copyFile(from + end, to + end, constants.COPYFILE_FICLONE))); };
 
 /** Deletes everything in a folder, only not these names. */
 const keep = async (folder, names) => { for (const f of await readdir(folder)) if (!names.includes(f)) await rm(join(folder, f), { recursive: true }); };
@@ -121,10 +134,10 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   await keep(place, [folder, '.written', '.last.json']);
   await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
-  const schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
+  const small = isAvr(board), ends = small ? avr.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = small ? {} : schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0] || [], own = libraries(), wishes = small ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
   const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbnOf(board)).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name, cable: !!board.chip.otg && (/USBMode=default/.test(board.options) || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(Object.values(files).join('\n'))) } });
-  if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary).then(() => true, () => false)) return { ...good(before.answer), same: true };
+  if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary, ends).then(() => true, () => false)) return { ...good(before.answer), same: true };
   report('Compiling the real firmware');
   await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more
   const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', fqbnOf(board), '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
@@ -147,16 +160,17 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = knownTroubles(used, files, board), warnings = all.filter(m => m.kind === 'warning' && isMine(m));
   if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]),
     errors: all.some(m => m.kind === 'error') ? explainAll(all.filter(m => m.kind === 'error'), files, board, troubles) : troubles.some(t => t.refuses) ? troubles.filter(t => t.refuses) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
-  const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, wanted);
+  const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, small ? avr.wanted : wanted);
   const addr2line = `${about.get('compiler.path') || ''}${about.get('compiler.prefix') || ''}addr2line${exe}`;
   const kind = 'lfs_mount' in places ? 'littlefs' : 'SPIFFS_mount' in places ? 'spiffs' : '', tool = join(about.get(`runtime.tools.mk${kind}.path`) || '', `mk${kind}${exe}`);
   const sizes = Object.fromEntries((r.said.builder_result.executable_sections_size || []).map(s => [s.name, [s.size, s.max_size]]));
   // The warnings of the files that did not change are still true.
   const times = await objects(), again = Object.keys(times).filter(f => times[f] !== before.times?.[f]);
   const object = file => `${file.endsWith('.ino') ? `${main}.cpp` : file}.o`, old = (before.answer?.warnings || []).filter(w => w.file).filter(w => object(w.file) in times ? !again.includes(object(w.file)) : !again.length);
-  const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
+  if (small && sizes.data && sizes.data[0] > 0.8 * sizes.data[1]) troubles.push({ file: '', line: 0, text: `The variables of the sketch need ${sizes.data[0]} of the ${sizes.data[1]} bytes of memory. The rest is for the functions while they run, and that can be too little. Then a sketch does strange things or starts again. Write texts as F("text"), and make arrays smaller.` });
+  const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: small ? { source: place, symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])) } : { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
     bluetooth: places[bluetooth[0]] ? bluetooth.filter(n => places[n]).map(n => `${n} ${places[n].at.toString(16)} ${places[n].size.toString(16)}`).join('\n') : '', use: kind ? { kind, tool } : null } }, folders = used.map(l => l.install_dir);
-  await bring(firmware, binary);
+  await bring(firmware, binary, ends);
   await writeFile(note, JSON.stringify({ state: await state(folders), used: folders, firmware, times, answer }));
   return good(answer);
 }
