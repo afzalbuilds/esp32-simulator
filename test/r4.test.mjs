@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { changeBoard, changeInWords } from '../parts/boards/change.mjs';
 import { boards, chipInWords, factsOf, fqbnOf, hasRadio, hasWifi, onlyReal, usual } from '../parts/boards/index.mjs';
+import { explainHeader } from '../server/explain.mjs';
 import { careful, explainForOthers, foreign } from '../server/explain-others.mjs';
 import { tooBigForR4 } from '../server/real/firmware.mjs';
 import { known, state } from '../server/real/install.mjs';
@@ -34,6 +35,8 @@ test('a sketch for the ESP32 gets a clear answer', () => {
   ]) assert.match(say(text, line), answer, text);
   assert.match(say('WiFi.h: No such file or directory', '', minima), /The Arduino Uno R4 Minima has no Wi-Fi/); assert.match(say("'SPIClass' was not declared", '', nano), /^$/); assert.match(say("no matching function for call to 'TwoWire::begin(int, int)'", '', nano), /SCK is D13/);
   assert.deepEqual(foreign({ 'a.ino': '#include <WiFiS3.h>\n#include <Preferences.h>' }, wifi).map(e => e.line), [2]);
+  // And the other way round: this library with another board.
+  assert.match(say('WiFiS3.h: No such file or directory', '', minima), /for the Arduino Uno R4 WiFi\. Choose this board/); assert.match(say('WiFiS3.h: No such file or directory', '', boards.get('Raspberry Pi Pico W')), /Choose this board/); assert.match(explainHeader('WiFiS3.h'), /or write #include <WiFi\.h> for the ESP32/);
 });
 
 test('what the compiler does not say: pins without interrupts, and 4095', () => {

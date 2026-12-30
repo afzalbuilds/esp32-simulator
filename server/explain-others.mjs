@@ -8,6 +8,7 @@ const other = 'Choose a board with an ESP32 for this sketch.', isPico = b => b.c
 /** Header files of the ESP32: [which ones, what to say]. The first one that fits counts. */
 const headers = [
   [/^(BluetoothSerial|BLE\w*|NimBLE\w*|esp_bt\w*|esp_gap\w*|esp_spp\w*)\.h$/, b => noAir(b) && `The ${b.name} has no Bluetooth. ${other}`],
+  [/^WiFiS3\.h$/, b => !b.wifi && 'This library is for the Arduino Uno R4 WiFi. Choose this board for the sketch.'],
   [/^(WiFi\w*|WebServer|HTTP\w*|ESPmDNS|ESP8266\w*|ESPAsync\w*|AsyncTCP|AsyncUDP|DNSServer|ArduinoOTA|Update|Network\w*|esp_now|esp_wifi|esp_http\w*|esp_sntp|ArduinoIoTCloud|Arduino_ConnectionHandler|ETH|lwip\/\w+)\.h$/, b => noAir(b) && `The ${b.name} has no Wi-Fi. ${other}`],
   [/^(WebServer|HTTPClient|WiFiClientSecure|WiFiMulti|ESPmDNS|ESPAsync\w*|AsyncTCP|AsyncUDP|ArduinoOTA|Update|Network\w*)\.h$/, b => b.wifi && `This library belongs to the ESP32. The ${b.name} has #include <WiFiS3.h>, with WiFiServer, WiFiClient, WiFiSSLClient and WiFiUDP. To load web pages, the library ArduinoHttpClient helps.`],
   [/^(BluetoothSerial|BLE\w*|NimBLE\w*)\.h$/, b => b.wifi && `This library belongs to the ESP32, and the simulator does not have the Bluetooth of the ${b.name} yet. ${other}`],
