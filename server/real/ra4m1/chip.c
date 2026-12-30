@@ -25,7 +25,7 @@
 enum { A_SYSTICK, A_GPT, A_AGT = A_GPT + 8, A_SCI = A_AGT + 2, A_SCI_IN = A_SCI + 4, A_IIC = A_SCI_IN + 4, A_SPI = A_IIC + 2, A_ADC = A_SPI + 2, A_RTC, A_WDT, A_IWDT, A_DMA, A_USB, A_HOST, ALARMS };
 static int64_t alarms[ALARMS], next_alarm; static void set_alarm(int which, int64_t at);
 static bool zero_stops; // a division by zero is a fault
-#define IO_WAIT 3
+#define IO_WAIT 9
 #ifdef CORE_ONLY
 static bool one_step;
 #endif
@@ -79,7 +79,7 @@ static uint32_t io_read(uint32_t at, int size) {
     case 0x442: if (at == 0x40044204) return 0; break;
     case 0x1e0: if (at == 0x4001e03c) return 0x2d; break;      // OSCSF: all clocks are ready
     case 0x1e4: if (at == 0x4001e4b1) return IO8(at) | 0x10; break;     // VBTSR: the registers with an own battery can be read
-    case 0x5c0: case 0x5c2: case 0x5e0: case 0x00d: case 0x060: case 0x061: case 0x062: case 0x063: case 0x050: case 0x052: case 0x054: case 0x410: case 0x470: case 0x1e3: case 0x1c0: case 0x1c1: case 0x40d: case 0x800: break;
+    case 0x904: case 0x5c0: case 0x5c2: case 0x5e0: case 0x00d: case 0x060: case 0x061: case 0x062: case 0x063: case 0x050: case 0x052: case 0x054: case 0x410: case 0x470: case 0x1e3: case 0x1c0: case 0x1c1: case 0x40d: case 0x800: break;
     default: unknown(at, 0, -size);
   }
   return io_get(at, size);
@@ -105,7 +105,7 @@ static void io_write(uint32_t at, uint32_t x, int size) {
     case 0x40d: if (at == 0x40040d03 && IO8(at) & 0x80 && x & 0x40) x &= ~0x40u; break;   // PWPR: the first write takes the lock away, the second one opens the registers
     case 0x1e0: if (at == 0x4001e0a0 || at == 0x4001e0aa) x &= ~0x10u; io_put(at, x, size); if (at >> 2 == 0x4001e020 >> 2) clocks_changed(); return;
     case 0x1c1: if (at == 0x4001c104) return; break;            // the flash cache is empty at once
-    case 0x5c2: case 0x00d: case 0x470: case 0x1e3: case 0x1e4: case 0x1c0: case 0x800: break;
+    case 0x904: case 0x5c2: case 0x00d: case 0x470: case 0x1e3: case 0x1e4: case 0x1c0: case 0x800: break;
     default: unknown(at, x, size);
   }
   io_put(at, x, size);
@@ -190,5 +190,6 @@ EXPORT(state) uint32_t state(int which) {
   switch (which) { case 0: return faults_seen; case 1: return seen_pc; case 2: return seen_at; case 3: return seen_lr; case 4: return seen_what; case 5: return locked_up; case 6: { bool x = eeprom_changed; eeprom_changed = false; return x; } case 7: return m.r[13]; }
   return 0;
 }
+EXPORT(now) double now(void) { return now_t(); }
 EXPORT(volts_of_board) void volts_of_board(int millivolts) { supply = millivolts; }
 #endif

@@ -32,8 +32,9 @@ static uint32_t io_read(uint32_t at, int size);
 static void io_write(uint32_t at, uint32_t value, int size);
 static uint32_t rare(uint32_t pc);        // does one instruction, and returns the address of the next one
 static uint32_t watched_call(uint32_t pc);
-/** How many cycles more an access to a peripheral needs: they hang on slower buses. See timing in ports.h. */
-static inline int io_cycles(uint32_t at, bool write) { return at >= 0xe0000000u ? 0 : write ? 1 : IO_WAIT; }
+/** How many cycles more an access to a peripheral needs: most of them hang on a bus with half the speed of the processor. IO_WAIT is measured, not read
+ *  from the manual: pulseIn() of the Arduino package counts turns of a loop that reads a port, and its makers found 18 cycles for a turn on the real board. */
+static inline int io_cycles(uint32_t at, bool write) { return at >= 0xe0000000u ? 0 : write ? 1 : at - 0x40040000u < 0x38000 || at - 0x40080000u < 0x20000 ? IO_WAIT : 3; }
 
 /** Decodes the instruction at pc. An IT block is decoded as a whole, also over the end of a page. */
 static void decode_block(uint32_t at, uint32_t it) {
