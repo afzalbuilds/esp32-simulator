@@ -1,0 +1,138 @@
+// The chips of the Pico series (RP2040 and RP2350) come from the open source emulator rp2350js.
+// Its makers publish it as TypeScript and, made from the same source, as one C file: rp2350js-c.h.
+// This script takes that C file and writes a changed copy that our chip.c includes. Every change is listed here with its reason,
+// and every change has to fit: when the makers release a new file, the script stops at the first place that looks different.
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+export const SOURCE = {
+  file: 'rp2350js-c.h', version: '2.0.1', license: 'MIT',
+  sha256: '286e96d5c0532b5fdfa7fddaf74c2698aff3e839afba8276c7a6419d9a46742f',
+};
+
+/** The body of a C function, from its first line to its closing bracket. */
+function find(lines, name) {
+  const from = lines.findIndex((l) => /^[a-z].*\{$/.test(l) && l.includes(` ${name}(`));
+  if (from < 0) throw new Error(`prepare: there is no function ${name}`);
+  let to = from; while (lines[to] !== '}') to++;
+  return [from, to];
+}
+
+/**
+ * 1. Functions inside functions are an extension of GCC that clang does not have. They become ordinary functions,
+ *    which get the variables they use from outside as extra parameters.
+ */
+function lift(lines) {
+  const head = /^  (int32_t|void) (\w+)\((.*)\) \{$/, out = [];
+  const outside = {
+    addWithFlags: [['M33Registers* regs', 'regs']], subWithFlags: [['M33Registers* regs', 'regs']],
+    writeRd: [['M33Registers* regs', 'regs'], ['int32_t* deltaP', '&deltaCycles']], w: [],
+  };
+  let top = 0, undo = [], count = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const m = head.exec(lines[i]);
+    if (!m) {
+      if (/^\w.*\{$/.test(lines[i])) top = out.length;
+      out.push(lines[i]);
+      if (lines[i] === '}' && undo.length) { out.push(...undo.map((n) => `#undef ${n}`)); undo = []; }
+      continue;
+    }
+    const inside = [];
+    for (let depth = 1; ;) {
+      const line = lines[++i];
+      depth += line.split('{').length - line.split('}').length;
+      if (!depth) break;
+      inside.push(line);
+    }
+    const [, type, name, list] = m, names = list.split(',').map((p) => p.trim().split(' ').pop()), text = inside.join('\n');
+    const extra = outside[name] || [['CortexM33Core* core', 'core'], ['M33Registers* regs', 'regs'], ['int32_t rd', 'rd'],
+      ...(text.includes('sBit') ? [['bool sBit', 'sBit'], ['bool teCarry', 'teCarry']] : [['bool setFlags', 'setFlags'], ['bool shiftCarry', 'shiftCarry']])];
+    const own = `inner${++count}`;
+    out.splice(top, 0, `static inline ${type} ${own}(${[...extra.map((e) => e[0]), list].join(', ')}) {`, text.replaceAll('(deltaCycles++)', '((*deltaP)++)'), '}');
+    top += 3;
+    out.push(`#define ${name}(${names.map((n) => 'p_' + n).join(', ')}) ${own}(${[...extra.map((e) => e[1]), ...names.map((n) => 'p_' + n)].join(', ')})`);
+    undo.push(name);
+  }
+  if (count !== 7) throw new Error(`prepare: ${count} inner functions instead of 7`);
+  return out;
+}
+
+export function prepare(text) {
+  const sum = createHash('sha256').update(text).digest('hex');
+  if (sum !== SOURCE.sha256) throw new Error(`prepare: this is not ${SOURCE.file} of version ${SOURCE.version}`);
+  let lines = lift(text.split('\n'));
+  /** Replaces a piece of text that has to be there exactly `times` times. */
+  const change = (from, to, times = 1, name) => {
+    const [a, b] = name ? find(lines, name) : [0, lines.length - 1];
+    let all = lines.slice(a, b + 1).join('\n'), n = 0;
+    all = all.replaceAll(from, (...m) => { n++; return typeof to === 'function' ? to(...m) : to; });
+    if (n !== times) throw new Error(`prepare: ${n} places instead of ${times} for ${from}`);
+    lines = [...lines.slice(0, a), ...all.split('\n'), ...lines.slice(b + 1)];
+  };
+  /** Gives a function a new body. */
+  const body = (name, text) => { const [a, b] = find(lines, name); lines = [...lines.slice(0, a + 1), text, ...lines.slice(b)]; };
+
+  // 2. The translation to C could not translate one line of the timer SysTick: the program stopped at its first interrupt.
+  change(/\(__extension__\(\{ fprintf\(stderr, "cts2c: unsupported: %s\\n", "iface assign \[src\/peripherals\/ppb_rp2350[^\n]*/g,
+    '((CortexM33Core*)core.obj)->interruptsUpdated = true;', 1, 'SystickAlarmCallback_fire');
+  // 3. WebAssembly checks the type of a function that is called through a table. Three did not fit to their table.
+  change('static void RP2350OTPData_writeUint32(RP2350OTPData* self);', 'static void RP2350OTPData_writeUint32(RP2350OTPData* self, int32_t offset, int32_t value);');
+  change('static void RP2350OTPData_writeUint32(RP2350OTPData* self) {', 'static void RP2350OTPData_writeUint32(RP2350OTPData* self, int32_t offset, int32_t value) {');
+  for (const pwm of ['RPPWM', 'RPPWM__RP2040']) {
+    change(`.writeUint32 = (void*)${pwm}_writeUint32,`, `.writeUint32 = (void*)${pwm}_write,`);
+    change(`static int32_t ${pwm}_writeUint32(${pwm}* self, int32_t offset, int32_t value);`,
+      `static int32_t ${pwm}_writeUint32(${pwm}* self, int32_t offset, int32_t value);\nstatic void ${pwm}_write(${pwm}* self, int32_t offset, int32_t value) { ${pwm}_writeUint32(self, offset, value); }`);
+  }
+  // 4. A listener of a pin does not learn which pin it was. Ours is a function of chip.c: chip_pin(number, level).
+  for (const pin of ['GPIOPin', 'GPIOPin__RP2040']) change('(self->lastValue = value);', '(self->lastValue = value); chip_pin(self->index, value, (void*)self);', 1, `${pin}_checkForUpdates`);
+  // 5. Code that changes while the program runs: our fast core keeps decoded instructions, so it has to know about every write to the RAM.
+  body('RP2350_invalidateSramDecode', '  chip_changed(address - RAM_START_ADDRESS, len);');
+  body('RP2350_invalidatePsramDecode', '');
+  body('RP2350_invalidateDecodeCache', '  chip_flash(0, FLASH_SIZE__rp2350);');
+  for (const chip of ['RP2040', 'RP2350']) body(`${chip}_invalidateFlashDecode`, '  chip_flash(address & 0xffffff, len);');
+  for (const name of ['RP2040_writeUint32', 'RP2040_writeUint16', 'RP2040_writeUint8']) {
+    change(/address \+ RAM_START_ADDRESS|\(address - RAM_START_ADDRESS\)/g, '(chip_changed(address - RAM_START_ADDRESS, 4), address - RAM_START_ADDRESS)', 1, name);
+  }
+  //    And our PIO blocks jump over quiet time, so they have to be up to date before somebody uses one of their registers.
+  for (const pio of ['RPPIO', 'RPPIO__RP2040']) {
+    change(`static void ${pio}_writeUint32(${pio}* self, int32_t offset, int32_t value) {`, (all) => `${all}\n  chip_pio();`);
+    change(`static int32_t ${pio}_readUint32(${pio}* self, int32_t offset) {`, (all) => `${all}\n  chip_pio();`);
+  }
+  // 6. The memory for decoded RISC-V instructions (80 MB): we use only the Arm cores.
+  change(/self->(flash|sram|psram)Decode = calloc\([^;]*sizeof\(uint64_t\)\)/g, (_, which) => `self->${which}Decode = calloc(1, sizeof(uint64_t))`, 3, 'RP2350_new');
+
+  // 7. The table of peripherals has 5 MB of entries, and an address behind its end read foreign memory. In JavaScript it finds nothing.
+  for (const [chip, size] of [['RP2040', 328449], ['RP2350', 329217]]) {
+    change(`calloc(${size}, sizeof(Peripheral))`, (all) => all); // has to be there
+    body(`${chip}_findPeripheral`, `  uint32_t at = (address >> 14) << 2;\n  return at < ${size} ? self->peripherals[at] : (Peripheral){ 0 };`);
+  }
+  // 8. A program that writes to the ROM or straight to the flash crashes on a real RP2040. The emulator changed the content.
+  change('(bootrom[(address / 4)] = value);', 'chip_stop();', 1, 'RP2040_writeUint32');
+  // 9. Four flags of the Cortex-M0+ were wrong in rare cases: the carry of a shift to the left by more than 32, of a shift to the right by 0, and the carry and
+  //    overflow of ADCS and SBCS when the carry in makes the second number overflow (sums of 64 bits).
+  change('(self->C = (shiftCount ? (!(!((int32_t)(input) & (int32_t)(((int32_t)((uint32_t)(1) << (((int32_t)((32 - shiftCount))) & 31))))))) : self->C));',
+    '(self->C = (shiftCount ? shiftCount <= 32 && (input >> ((32 - shiftCount) & 31) & 1) : self->C));', 1, 'CortexM0Core_executeInstruction');
+  change('(self->C = (((int32_t)(input) & (int32_t)(((int32_t)((uint32_t)(1) << (((int32_t)((shiftN - 1))) & 31))))) ? true : false));',
+    '(self->C = shiftN ? input >> (shiftN - 1) & 1 : self->C);', 2, 'CortexM0Core_executeInstruction');
+  change('(self->C = ((shiftAmount <= 32) ? (!(!((int32_t)(((uint32_t)(input) >> (((int32_t)((shiftAmount - 1))) & 31))) & (int32_t)(1)))) : false));',
+    '(self->C = shiftAmount == 0 ? self->C : shiftAmount <= 32 ? input >> (shiftAmount - 1) & 1 : 0);', 1, 'CortexM0Core_executeInstruction');
+  change(/(int32_t result = [^\n]*\(32 - shift\)[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n)[^\n]*/g, (all, before) => before + '  if (self->registers[Rm] & 255) self->C = (uint32_t)result >> 31;', 1, 'CortexM0Core_executeInstruction');
+  const addition = (x, y) => `{ uint32_t x = ${x}, y = ${y}; uint64_t sum = (uint64_t)x + y + (self->C ? 1 : 0); uint32_t r = (uint32_t)sum; self->registers[Rdn] = r; self->N = r >> 31; self->Z = r == 0; self->C = sum >> 32; self->V = (~(x ^ y) & (x ^ r)) >> 31 & 1; }`;
+  change('(self->registers[Rdn] = CortexM0Core_addUpdateFlags(self, self->registers[Rm], (self->registers[Rdn] + (self->C ? 1 : 0))));', addition('self->registers[Rdn]', 'self->registers[Rm]'), 1, 'CortexM0Core_executeInstruction');
+  change('(self->registers[Rdn] = CortexM0Core_substractUpdateFlags(self, self->registers[Rdn], (self->registers[Rm] + (1 - (self->C ? 1 : 0)))));', addition('self->registers[Rdn]', '~self->registers[Rm]'), 1, 'CortexM0Core_executeInstruction');
+  // 10. The two boot ROMs are not part of the file. The one of the RP2350 (BSD-3-Clause) is a file of its own that we load; the one of
+  //    the RP2040 has parts that may only run on a real RP2040, so we wrote our own (rom2040.h). For tests against the emulator they can stay.
+  change(/^static const uint32_t (bootromB1|bootrom_rp2350)\[\] = \{(.*)\};$/gm, (all, name) => `#ifdef WITH_ROMS\n${all}\n#else\nstatic const uint32_t ${name}[] = {0};\n#endif`, 2);
+
+  return `// Made by prepare.mjs from ${SOURCE.file} of rp2350js ${SOURCE.version} (${SOURCE.license}). Do not edit.\n` + lines.join('\n');
+}
+
+/** The boot ROM of the RP2350 as bytes. */
+export function rom2350(text) {
+  return Buffer.from(Uint32Array.from(/^static const uint32_t bootrom_rp2350\[\] = \{(.*)\};$/m.exec(text)[1].split(',').map(Number)).buffer);
+}
+
+if (import.meta.main ?? process.argv[1]?.endsWith('prepare.mjs')) {
+  const [from, to] = process.argv.slice(2);
+  writeFileSync(to, prepare(readFileSync(from, 'utf8')));
+}
