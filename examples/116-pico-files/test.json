@@ -1,0 +1,9 @@
+{
+  "steps": [
+    {"wait": "This board has started 1 times", "within": 8000},
+    {"restart": true},
+    {"wait": "This board has started 2 times", "within": 8000},
+    {"restart": true},
+    {"wait": "This board has started 3 times", "within": 8000}
+  ]
+}

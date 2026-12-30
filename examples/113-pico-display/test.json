@@ -1,0 +1,15 @@
+{
+  "libraries": ["Adafruit SSD1306", "Adafruit GFX Library"],
+  "steps": [
+    {"wait": "Ready", "within": 6000},
+    {"lit": "oled1", "area": [0, 24, 128, 32], "above": 50, "within": 2000},
+    {"press": "button1.pressed"},
+    {"wait": "Count 1"},
+    {"press": "button1.pressed"},
+    {"wait": "Count 2"},
+    {"lit": "oled1", "area": [0, 0, 128, 8], "above": 50},
+    {"cut": "oled1.sda"},
+    {"restart": true},
+    {"wait": "No display at the address", "within": 8000}
+  ]
+}

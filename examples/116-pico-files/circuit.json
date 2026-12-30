@@ -1,0 +1,8 @@
+{
+  "title": "A file that stays (Pico 2 W)",
+  "about": "The board counts its starts in a file. Restart it: the number goes up.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Raspberry Pi Pico 2 W", "scheme": "4MB (Sketch: 4032KB, FS: 64KB)"}}
+  ],
+  "wires": []
+}

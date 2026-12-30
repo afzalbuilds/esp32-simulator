@@ -1,0 +1,8 @@
+{
+  "title": "The temperature of the chip (Pico W)",
+  "about": "The sensor inside the chip. The light on the board shows each measurement.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Raspberry Pi Pico W"}}
+  ],
+  "wires": []
+}

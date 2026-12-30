@@ -1,0 +1,15 @@
+{
+  "title": "LED ring with a comet (Pico 2)",
+  "about": "A bright point with a fading tail goes round the ring. Each round has a new color.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Raspberry Pi Pico 2"}},
+    {"id": "ring1", "type": "neopixel", "x": 720, "y": 100, "props": {"shape": "ring of 16"}},
+    {"id": "r1", "type": "resistor", "x": 650, "y": 575, "props": {"ohms": "330"}}
+  ],
+  "wires": [
+    {"from": "ring1.vcc", "to": "board.VBUS", "color": "red", "via": [[833,444],[592,444],[592,78]]},
+    {"from": "ring1.gnd", "to": "board.GND.5", "color": "black", "via": [[789,418],[568,418],[568,132]]},
+    {"from": "board.GP16", "to": "r1.a", "color": "green"},
+    {"from": "r1.b", "to": "ring1.din", "color": "green", "via": [[877,591]]}
+  ]
+}

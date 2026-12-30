@@ -1,0 +1,18 @@
+{
+  "title": "Turn the light up and down (Pico)",
+  "about": "The knob is an analog sensor: 0 to 4095. It sets the brightness of the light.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Raspberry Pi Pico"}},
+    {"id": "knob1", "type": "potentiometer", "x": 640, "y": 150, "props": {"name": "Knob"}, "input": {"value": 50}},
+    {"id": "r1", "type": "resistor", "x": 150, "y": 575, "props": {"ohms": "220"}},
+    {"id": "led1", "type": "led", "x": 40, "y": 430, "props": {"color": "red"}}
+  ],
+  "wires": [
+    {"from": "knob1.sig", "to": "board.GP26", "color": "yellow", "via": [[735,321]]},
+    {"from": "knob1.gnd", "to": "board.GNDA", "color": "black", "via": [[700,267]]},
+    {"from": "knob1.vcc", "to": "board.3V3", "color": "red", "via": [[770,288],[568,288],[568,186]]},
+    {"from": "board.GP15", "to": "r1.b", "color": "green"},
+    {"from": "r1.a", "to": "led1.anode", "color": "green", "via": [[66,591]]},
+    {"from": "led1.cathode", "to": "board.GND.4", "color": "black", "via": [[86,558],[302,558],[302,537]]}
+  ]
+}

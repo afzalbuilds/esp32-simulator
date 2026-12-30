@@ -1,0 +1,8 @@
+{
+  "steps": [
+    {"wait": "Chip: ", "within": 6000},
+    {"part": "board.led", "above": 0.5},
+    {"part": "board.led", "is": 0, "within": 1500},
+    {"wait": "Chip: ", "within": 4000}
+  ]
+}

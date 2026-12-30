@@ -1,0 +1,12 @@
+{
+  "steps": [
+    {"wait": "First core: slow work starts", "within": 6000},
+    {"part": "led1.light", "above": 0.5, "within": 1000},
+    {"part": "led1.light", "is": 0, "within": 1000},
+    {"part": "led1.light", "above": 0.5, "within": 1000},
+    {"part": "led1.light", "is": 0, "within": 1000},
+    {"wait": "First core: done. The second core blinked", "within": 6000},
+    {"wait": "First core: slow work starts"},
+    {"part": "led1.light", "above": 0.5, "within": 1000}
+  ]
+}

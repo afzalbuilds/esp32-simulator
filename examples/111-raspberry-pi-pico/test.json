@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {"wait": "Hello from the Raspberry Pi Pico", "within": 6000},
+    {"wait": "The light on the board is on"},
+    {"part": "board.led", "above": 0.5},
+    {"part": "led1.light", "is": 0},
+    {"pin": "GP15", "is": "low"},
+    {"wait": "The red light is on"},
+    {"part": "board.led", "is": 0},
+    {"part": "led1.light", "above": 0.5},
+    {"pin": "GP15", "is": "high"},
+    {"wait": "The light on the board is on", "after": 900, "within": 1200}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "steps": [
+    {"wait": "120 cm, beep every", "within": 6000},
+    {"set": "sonic1.distance", "to": 20},
+    {"wait": "20 cm, beep every"},
+    {"part": "buzzer1.hz", "above": 900, "within": 1000},
+    {"set": "sonic1.distance", "to": 300},
+    {"wait": "300 cm, no beep"},
+    {"part": "buzzer1.hz", "is": 0, "within": 1000},
+    {"cut": "r1.b"},
+    {"wait": "Nothing there", "within": 3000}
+  ]
+}

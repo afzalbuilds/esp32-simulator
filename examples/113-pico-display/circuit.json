@@ -1,0 +1,17 @@
+{
+  "title": "Count on an OLED display (Pico)",
+  "about": "Press the button. The display counts the presses.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Raspberry Pi Pico"}},
+    {"id": "oled1", "type": "oled", "x": 660, "y": 60},
+    {"id": "button1", "type": "button", "x": 150, "y": 520, "props": {"color": "green", "name": "Count"}}
+  ],
+  "wires": [
+    {"from": "oled1.sda", "to": "board.GP4", "color": "blue", "via": [[602,188],[602,24],[302,24],[302,213]]},
+    {"from": "oled1.scl", "to": "board.GP5", "color": "yellow", "via": [[626,160],[626,0],[278,0],[278,240]]},
+    {"from": "oled1.vcc", "to": "board.3V3", "color": "red", "via": [[578,132],[578,186]]},
+    {"from": "oled1.gnd", "to": "board.GND.5", "color": "black", "via": [[568,104],[568,132]]},
+    {"from": "board.GP15", "to": "button1.2b", "color": "green"},
+    {"from": "button1.1b", "to": "board.GND.4", "color": "black"}
+  ]
+}

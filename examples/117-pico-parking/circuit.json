@@ -1,0 +1,22 @@
+{
+  "title": "Parking sensor (Pico)",
+  "about": "Move the wall with the slider. The closer it is, the faster are the beeps.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Raspberry Pi Pico"}},
+    {"id": "sonic1", "type": "hcsr04", "x": 720, "y": 40, "input": {"distance": 120}},
+    {"id": "r1", "type": "resistor", "x": 650, "y": 535, "props": {"ohms": "1000"}},
+    {"id": "r2", "type": "resistor", "x": 650, "y": 610, "props": {"ohms": "1000"}},
+    {"id": "buzzer1", "type": "buzzer", "x": 140, "y": 390, "props": {"kind": "passive"}}
+  ],
+  "wires": [
+    {"from": "sonic1.vcc", "to": "board.VBUS", "color": "red", "via": [[779,230],[592,230],[592,78]]},
+    {"from": "sonic1.gnd", "to": "board.GND.5", "color": "black", "via": [[911,252],[568,252],[568,132]]},
+    {"from": "sonic1.trig", "to": "board.GP17", "color": "green", "via": [[823,516],[568,516],[568,564]]},
+    {"from": "sonic1.echo", "to": "r1.b", "color": "blue", "via": [[867,551]]},
+    {"from": "r1.a", "to": "board.GP16", "color": "blue", "via": [[592,551],[592,591]]},
+    {"from": "r2.a", "to": "board.GP16", "color": "blue", "via": [[568,626],[568,591]]},
+    {"from": "r2.b", "to": "board.GND.6", "color": "black", "via": [[778,626],[778,402]]},
+    {"from": "buzzer1.plus", "to": "board.GP15", "color": "orange", "via": [[180,591]]},
+    {"from": "buzzer1.minus", "to": "board.GND.4", "color": "black", "via": [[210,537]]}
+  ]
+}
