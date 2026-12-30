@@ -42,6 +42,12 @@ enum {
 };
 #define NONE 99 // no register
 
+// Where the flash memory of the chip is, and its size. The chip of the Arduino Uno R4 uses this file too, and its flash is at 0: ../ra4m1/core.h
+#ifndef FLASH_AT
+#define FLASH_AT 0x10000000u
+#define FLASH_BYTES 0x1000000u
+#endif
+
 #define PAGE 4096
 #define PAGE_ENTRIES (1 + PAGE / 2 + 2) // one in front (the instruction before the page), two behind (the end)
 static Entry *flash_pages[4096], *ram_pages[132], *rom_pages[8];
@@ -55,7 +61,7 @@ static Entry* new_page(void) {
 /** The decoded page of an address, or nothing when it is no usual place for a program. */
 static inline Entry* page_of(uint32_t pc) {
   Entry** slot;
-  if (pc - 0x10000000u < 0x1000000) slot = &flash_pages[(pc >> 12) & 4095];
+  if (pc - FLASH_AT < FLASH_BYTES) slot = &flash_pages[(pc >> 12) & 4095];
   else if (pc - 0x20000000u < ram_size) slot = &ram_pages[(pc - 0x20000000u) >> 12];
   else if (pc < 0x8000) slot = &rom_pages[pc >> 12];
   else return 0;
@@ -84,7 +90,7 @@ static void forget_flash(uint32_t at, uint32_t length) {
 static int32_t loadUseStall(int32_t opcode, int32_t opcode2, bool wide, int32_t loadDest);
 static bool setsFlags16(int32_t opcode);
 static inline uint32_t code16(uint32_t pc) {
-  if (pc - 0x10000000u < 0x1000000) return *(uint16_t*)(flash + (pc - 0x10000000u));
+  if (pc - FLASH_AT < FLASH_BYTES) return *(uint16_t*)(flash + (pc - FLASH_AT));
   if (pc - 0x20000000u < ram_size) return *(uint16_t*)(ram + (pc - 0x20000000u));
   return pc < rom_size ? *(uint16_t*)(rom + pc) : 0xde00;
 }
@@ -140,7 +146,7 @@ static void decode_short(Entry* e, uint32_t pc, uint32_t c, bool flags, bool m0)
       if (M < 15 && !d) SET(c & 0x80 ? BL_REG : BX, 0, 0, M, (pc + 2) | 1, 0);
       return;
     }
-    case 9: { uint32_t at = ((pc + 4) & ~3u) + i8 * 4; if (at - 0x10000000u < 0x1000000) SET(LDR_C, d8, 0, 0, *(uint32_t*)(flash + (at - 0x10000000u)), 0); else SET(LDR_A, d8, 0, 0, at, 0); return; }
+    case 9: { uint32_t at = ((pc + 4) & ~3u) + i8 * 4; if (at - FLASH_AT < FLASH_BYTES) SET(LDR_C, d8, 0, 0, *(uint32_t*)(flash + (at - FLASH_AT)), 0); else SET(LDR_A, d8, 0, 0, at, 0); return; }
     case 10: case 11: { static const uint8_t all[8] = { STR_X, STRH_X, STRB_X, LDRSB_X, LDR_X, LDRH_X, LDRB_X, LDRSH_X }; SET(all[c >> 9 & 7], d, n, m, 0, 0); return; }
     case 12: SET(STR_I, d, n, 0, i5 * 4, 0); return;
     case 13: SET(LDR_I, d, n, 0, i5 * 4, 0); return;
@@ -281,7 +287,7 @@ static void decode_wide(Entry* e, uint32_t pc, uint32_t a, uint32_t b) {
     int kind = load ? (sign ? 3 + size : size == 2 ? 0 : 1 + size) : 5 + (size == 2 ? 0 : 1 + size); // in the order of LDR_I ... STRH_I
     if (n == 15) {
       uint32_t at = ((pc + 4) & ~3u) + (a & 0x80 ? (b & 0xfff) : -(b & 0xfff));
-      if (load && size == 2 && at - 0x10000000u < 0x1000000 && !(at & 3)) SET(LDR_C, t, 0, 0, *(uint32_t*)(flash + (at - 0x10000000u)), 0); else if (load && size == 2) SET(LDR_A, t, 0, 0, at, 0);
+      if (load && size == 2 && at - FLASH_AT < FLASH_BYTES && !(at & 3)) SET(LDR_C, t, 0, 0, *(uint32_t*)(flash + (at - FLASH_AT)), 0); else if (load && size == 2) SET(LDR_A, t, 0, 0, at, 0);
       return;
     }
     if (a & 0x80) { SET(LDR_I + kind, t, n, 0, b & 0xfff, 0); return; }
