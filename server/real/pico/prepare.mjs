@@ -157,9 +157,16 @@ export function prepare(text) {
   return `// Made by prepare.mjs from ${SOURCE.file} of rp2350js ${SOURCE.version} (${SOURCE.license}). Do not edit.\n` + lines.join('\n');
 }
 
-/** The boot ROM of the RP2350 as bytes. */
+/** The official boot ROM: bootrom-combined.bin of the release A4, https://github.com/raspberrypi/pico-bootrom-rp2350/releases/tag/A4 */
+export const ROM = { release: 'A4', sha256: 'c5f9c48c6539f043c423344a53ceaea3774dd1e4c337af49da741a5d259c84bc', at: 0x7df0, revision: 0xc6cdb171 };
+
+/** The boot ROM of the RP2350 as bytes. rp2350js has it from a real chip. There, only the number of the source version is another one: 4 bytes, and no program uses them to run.
+ *  We write the number of the official release, and then the whole file must be the official one. */
 export function rom2350(text) {
-  return Buffer.from(Uint32Array.from(/^static const uint32_t bootrom_rp2350\[\] = \{(.*)\};$/m.exec(text)[1].split(',').map(Number)).buffer);
+  const rom = Buffer.from(Uint32Array.from(/^static const uint32_t bootrom_rp2350\[\] = \{(.*)\};$/m.exec(text)[1].split(',').map(Number)).buffer);
+  rom.writeUInt32LE(ROM.revision, ROM.at);
+  if (createHash('sha256').update(rom).digest('hex') !== ROM.sha256) throw new Error(`prepare: this boot ROM is not the official release ${ROM.release}`);
+  return rom;
 }
 
 if (import.meta.main ?? process.argv[1]?.endsWith('prepare.mjs')) {

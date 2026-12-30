@@ -72,7 +72,7 @@ So we chose esp32sim. What we decided about it:
 
 - **The chips are [rp2350js](https://github.com/c1570/rp2350js), MIT.** It emulates both, the RP2040 and the RP2350. We take its C file, change a copy of it (`server/real/pico/prepare.mjs` lists every change) and compile it to WebAssembly together with our own code.
 - **The built chip is in the repository.** It is about 600 KB, so users download nothing for it.
-- **Two boot ROMs.** For the RP2040 we wrote our own, because a part of the original may only run on a real RP2040, or under the GPL. For the RP2350 it is the one that comes with rp2350js, with the license BSD-3-Clause.
+- **Two boot ROMs.** For the RP2040 we wrote our own, because a part of the original may only run on a real RP2040, or under the GPL. For the RP2350 it is the official one of Raspberry Pi, release A4, with the license BSD-3-Clause. The copy in rp2350js was read from a real chip and has another number of the source version (4 bytes), so we write the official number and check the SHA-256. Now everybody can compare our file with the official one.
 - **The compiler is the package arduino-pico by Earle F. Philhower,** through arduino-cli. The simulator does not use the package of Arduino (Mbed OS) for these boards.
 - **Wi-Fi and Bluetooth are not done.** The two W boards work without them.
 

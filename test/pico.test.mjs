@@ -1,6 +1,7 @@
 // The Raspberry Pi Pico boards: what is different from the ESP32 family and from the Uno. The emulated chips themselves are in server/real/pico/test, and the examples 111 to 118 run on them.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { after } from 'node:test';
@@ -10,10 +11,17 @@ import { filesOf, schemesOf } from '../parts/boards/schemes.mjs';
 import { careful, explainForOthers, foreign } from '../server/explain-others.mjs';
 import { buildFirmware, tooBigForPico } from '../server/real/firmware.mjs';
 import { known, state } from '../server/real/install.mjs';
+import { ROM } from '../server/real/pico/prepare.mjs';
 import { runTest } from '../server/steps.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'pico-')), of = word => boards.get(`Raspberry Pi Pico${word}`), pico = of(''), picoW = of(' W'), pico2 = of(' 2'), pico2W = of(' 2 W'), all = [pico, picoW, pico2, pico2W], room = '4MB (Sketch: 4032KB, FS: 64KB)';
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
+
+test('the boot ROM of the Pico 2 is the official file, and its three licenses are with it', () => {
+  const at = f => new URL(`../server/real/pico/${f}`, import.meta.url), licenses = readFileSync(at('licenses/bootrom-rp2350.txt'), 'utf8');
+  assert.equal(createHash('sha256').update(readFileSync(at('rom-rp2350.bin'))).digest('hex'), ROM.sha256);
+  for (const who of ['Copyright 2020 (c) 2020 Raspberry Pi', 'Copyright 2024 (c) 2020 Raspberry Pi', 'Copyright (c) 2020 Western Digital Corporation']) assert.ok(licenses.includes(who), who);
+});
 
 test('four boards with the same pins, 3.3 V, and no Wi-Fi in the simulator', () => {
   for (const b of all) {

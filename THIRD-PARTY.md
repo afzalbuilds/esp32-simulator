@@ -6,7 +6,7 @@
 |---|---|
 | [avr8js](https://github.com/wokwi/avr8js) 0.21.2, the emulated chip of the Arduino Uno and the Arduino Nano. In `server/real/avr8js`, without changes, together with the license | MIT. Copyright (c) 2019-2025 Uri Shaked |
 | [rp2350js](https://github.com/c1570/rp2350js) 2.0.1, the emulated chips RP2040 and RP2350 of the Raspberry Pi Pico boards. It is inside of `server/real/pico/chip-pico.wasm`, together with code of our own. Changed: `server/real/pico/prepare.mjs` lists every change. License: [rp2350js.txt](server/real/pico/licenses/rp2350js.txt) | MIT. Copyright (c) 2021-2025 Uri Shaked, Copyright (c) 2023-2026 github.com/c1570 |
-| Boot ROM of the RP2350, `server/real/pico/rom-rp2350.bin`. It comes from rp2350js, whose source says it was read from a chip of the type A3. License: [bootrom-rp2350.txt](server/real/pico/licenses/bootrom-rp2350.txt) | BSD-3-Clause. Copyright 2020 (c) 2020 Raspberry Pi (Trading) Ltd. |
+| Boot ROM of the RP2350, `server/real/pico/rom-rp2350.bin`. It is the same file as `bootrom-combined.bin` in the [official release A4](https://github.com/raspberrypi/pico-bootrom-rp2350/releases/tag/A4) of Raspberry Pi, compared on 30 December 2026. `prepare.mjs` makes it from the copy in rp2350js and checks its SHA-256. It contains two libraries, armulet and Sweet B. All three licenses: [bootrom-rp2350.txt](server/real/pico/licenses/bootrom-rp2350.txt) | BSD-3-Clause, all three. Copyright 2020 (c) 2020 Raspberry Pi (Trading) Ltd., Copyright 2024 (c) 2020 Raspberry Pi (Trading) Ltd., Copyright (c) 2020 Western Digital Corporation or its affiliates |
 
 The boot ROM of the RP2040 is not here: a part of it may only run on a real RP2040, or under the GPL. `server/real/pico/rom2040.h` was written for this project instead.
 
