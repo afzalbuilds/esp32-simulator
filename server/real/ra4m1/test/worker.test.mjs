@@ -80,12 +80,25 @@ on(ALL, 'keeps', 'the EEPROM stays, the calendar, and the ways to restart', {}, 
   await b.ask('k', /alive/);
   await b.ask('r', /start 2/);
   await b.ask('w', /start 3/);
+  assert.match((await b.ask('t', /date (.*)\./))[1], /^2027-01-01T00:00:/);                     // the calendar went on through both restarts
   await b.stop();
   b = await board();                                     // Stop and Start
   await b.until(/start 4/);
   b.send('v'); await b.until(/start 5/);                 // the voltage was gone for a moment
+  assert.match((await b.ask('t', /date (.*)\./))[1], /^2026-12-31T23:59:/);                     // and the calendar with it
   b.type('x'); await b.until(() => b.hints().some(h => /crashed/.test(h)));
   if (process.env.RA4M1_ADDR2LINE) assert.match(b.hints().join(), /breaks\(\), keeps.ino line \d+/);
+});
+
+on(ALL, 'restarts', 'twelve restarts in a row leave nothing behind', {}, async board => {
+  const b = await board(); let level = 0; const taps = setInterval(() => b.send(`D 3 ${level ^= 1}`), 4);   // someone presses a button all the time, also while it restarts
+  try { await b.until(/done/, 20000); } finally { clearInterval(taps); }
+  const starts = [...b.text.matchAll(/start (\d+) left (.*?)\r/g)], runs = [...b.text.matchAll(/ran (\d+) (\d+) (\d+) (\d+) early (\d+)/g)].map(m => m.slice(1).map(Number));
+  assert.deepEqual(starts.map(m => +m[1]), Array.from({ length: 13 }, (_, i) => i + 1));
+  for (const m of starts) assert.equal(m[2], starts[0][2], `start ${m[1]} is like the first one`);
+  assert.equal(runs.length, 13); assert.ok(runs.some(r => r[2] > 0), 'the button works');
+  for (const [n, turns, edges, calls, early] of runs) { assert.equal(early, 0, `an old interrupt came in run ${n}`); near(turns, runs[0][1], 15, `the timer in run ${n}`); near(calls, 15, 2, `the calendar in run ${n}`); }
+  assert.deepEqual(b.hints(), []);
 });
 
 on(ALL, 'lights', 'NeoPixels', {}, async board => {

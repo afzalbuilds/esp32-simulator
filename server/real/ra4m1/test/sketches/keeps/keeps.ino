@@ -6,7 +6,7 @@ void setup() {
   Serial.begin(115200);
   int starts = EEPROM.read(0); if (starts == 255) starts = 0;
   EEPROM.write(0, ++starts); EEPROM.put(100, 3.5f);
-  RTC.begin(); RTCTime t(31, Month::DECEMBER, 2026, 23, 59, 58, DayOfWeek::THURSDAY, SaveLight::SAVING_TIME_INACTIVE); RTC.setTime(t);
+  RTC.begin(); RTCTime t(31, Month::DECEMBER, 2026, 23, 59, 58, DayOfWeek::THURSDAY, SaveLight::SAVING_TIME_INACTIVE); if (!RTC.isRunning()) RTC.setTime(t);   // as the example RTC_Reset: the calendar goes on through a restart
   while (!Serial) delay(1);
   float f = 0; EEPROM.get(100, f);
   Serial.print("start "); Serial.print(starts); Serial.print(", "); Serial.print(f); Serial.print(", size "); Serial.println(EEPROM.length());

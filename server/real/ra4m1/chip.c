@@ -141,7 +141,10 @@ static void restart_registers(void) {
 EXPORT(restart) void restart(int why) {
   int64_t now = m.cycles; uint16_t watchdog = IO16(0x4001e0c0) & 2; static bool begun; if (!begun) { begun = true; pins_begin(); memset(flash_pages, 0, sizeof flash_pages); }
   if (why == 0) { memset(ram, 0, sizeof ram); forget_ram(0, sizeof ram); }
+  // The calendar goes on through every restart, only a start without power stops it. The package counts on that: RTC.begin() leaves a running calendar alone.
+  uint8_t calendar[0x80]; bool ticking = why && rtc_on; if (why) memcpy(calendar, &IO8(RTC(0)), sizeof calendar);
   memset(&m, 0, sizeof m); m.cycles = now; m.zr = 1; restart_registers();
+  if (why) { memcpy(&IO8(RTC(0)), calendar, sizeof calendar); IO8(RTC(0x22)) &= ~7; rtc_on = ticking; rtc_plan(); }   // without its interrupts (not checked on a real chip)
   if (why == 0) IO8(0x4001e410) = 1; else if (why == 1) IO16(0x4001e0c0) = watchdog ? 2 : 4;
   for (int p = 0; p < PINS; p++) if (told[p >> 4] >> (p & 15) & 1) pin_update(p);
   m.control = 0; m.r[14] = 0xffffffff; m.r[13] = *(uint32_t*)(flash + 0x4000); m.r[15] = *(uint32_t*)(flash + 0x4004) & ~1u;
