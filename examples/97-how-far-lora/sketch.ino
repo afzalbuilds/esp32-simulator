@@ -76,4 +76,5 @@ void loop() {
     Serial.println("Got " + heard + ", " + strength);
     show();
   }
+  delay(5);                            // a short rest. The radio still hears every message
 }

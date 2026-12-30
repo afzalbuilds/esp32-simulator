@@ -7,7 +7,8 @@ import { carriedBy, create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { wireColors, wirePath } from '../parts/wires.mjs';
 import { root } from './build.mjs';
 
-const style = readFileSync(join(root, 'web', 'drawing.css'), 'utf8');
+let read = '';   // only when somebody wants a picture: one step of the Dockerfile starts the simulator without the folder web
+const style = () => read ||= readFileSync(join(root, 'web', 'drawing.css'), 'utf8');
 
 /** The parts on a board, for example its display. In the page, carry() in web/app.mjs does the same. */
 const onBoard = board => carriedBy(board).filter(p => p.carried.at || p.carried.above).map(p => {
@@ -26,5 +27,5 @@ export function pictureOf(what) {
   const xs = all.flatMap(p => [p.x, p.x + sizeOf(p)[0]]).concat(wires.flatMap(w => (w.via || []).map(v => v[0]))), ys = all.flatMap(p => [p.y, p.y + sizeOf(p)[1]]).concat(wires.flatMap(w => (w.via || []).map(v => v[1])));
   // A small part does not get as big as a large one: a resistor stays smaller than a motor.
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], edge = circuit === what ? 24 : 12, w = Math.max(circuit === what ? 0 : 190, x1 - x0 + 2 * edge), h = Math.max(circuit === what ? 0 : 140, y1 - y0 + 2 * edge);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(x0 + x1 - w) / 2} ${(y0 + y1 - h) / 2} ${w} ${h}" width="${w}" height="${h}"><style><![CDATA[${style}]]></style>${all.map(art).join('')}${wires.map(w => `<path class="wire-edge" d="${w.d}"/><path class="wire" stroke="${w.color}" d="${w.d}"/>`).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(x0 + x1 - w) / 2} ${(y0 + y1 - h) / 2} ${w} ${h}" width="${w}" height="${h}"><style><![CDATA[${style()}]]></style>${all.map(art).join('')}${wires.map(w => `<path class="wire-edge" d="${w.d}"/><path class="wire" stroke="${w.color}" d="${w.d}"/>`).join('')}</svg>`;
 }

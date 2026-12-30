@@ -43,7 +43,7 @@ function goOn(p, now, api) {
   const r = chip(p), m = mode(r);
   if (m === SEND && now >= r.until) { flag(r, SENT); rest(r); p.mem.news = r.sent; api.changed(); }
   else if (m === SEARCH && now >= r.until) { flag(r, SEARCHED | (r.air.some(a => same(r, a, true) && a.start < now && a.end > r.from && a.level > weakest(a)) ? FOUND : 0)); rest(r); }
-  else if (r.now && now >= r.now.end) arrived(p, r, api);
+  else if (r.now && now >= r.now.end && !(r.now.going?.() && Date.now() < r.now.latest)) arrived(p, r, api);
   else if (m === ONCE && !r.now && now >= r.until) { flag(r, TIMEOUT); rest(r); r.deaf = r.until; }
   r.air = r.air.filter(a => a.end > now - 200);
   lines(p, r, api);
@@ -86,7 +86,9 @@ function send(p, r, now, api) {
   if (s.sf === 6 && !s.plain) api.hint('Spreading factor 6 works only with messages that have a fixed length: LoRa.beginPacket(true), and LoRa.parsePacket(length) at the other board.');
   if (s.symbol > 16 && !s.slow) api.hint('With this spreading factor and bandwidth, one symbol takes more than 16 ms. Then the bit LowDataRateOptimize must be on.');
   p.mem.news = `Sends ${length} bytes ...`; api.changed();
-  api.air({ kind: 'lora', ...s, data, ms, turned: reg[0x33] & 1 ? 0 : 1, dbm: powerOf(r) + antenna(p, s.mhz), way: metres(p.input.way) });
+  // A message ends for all radios at the same moment. The clock of an emulated chip can be late, and without this the others would answer while this radio still sends.
+  const turn = r.turn = {};
+  api.air({ kind: 'lora', going: () => p.mem.on && p.mem.radio === r && r.turn === turn && mode(r) === SEND, latest: Date.now() + 20 * ms + 10000, ...s, data, ms, turned: reg[0x33] & 1 ? 0 : 1, dbm: powerOf(r) + antenna(p, s.mhz), way: metres(p.input.way) });
 }
 /** A new mode in register 1. Between LoRa and FSK the chip changes only while it sleeps. */
 function change(p, r, value, now, api) {

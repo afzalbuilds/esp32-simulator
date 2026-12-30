@@ -55,3 +55,14 @@ test('the wrong frequency and a missing antenna are explained', () => {
   const r = radio(); r.write(6, 0xD9); r.write(7, 0); r.p.input.antenna = false; r.write(1, 0x83);
   assert.ok(r.hints.some(h => /868 MHz/.test(h))); assert.ok(r.hints.some(h => /without an antenna/.test(h)));
 });
+
+test('a message ends for the others only when the sender has finished, also when its clock is late', async () => {
+  const from = radio(), to = radio(); from.api.exact = to.api.exact = true;   // both clocks are the ones of emulated chips
+  to.write(1, 0x85); from.write(0x22, 3); from.write(1, 0x83);
+  const m = from.sent[0]; to.hears(m);
+  to.api.time = (m.ms + 50) * 1000; assert.equal(to.read(0x12), 0);   // here the time is over, but the sender still sends
+  from.api.time = (m.ms + 1) * 1000; assert.equal(from.read(0x12), 8); assert.equal(to.read(0x12), 0x50);
+  // A sender that loses its power does not hold up the others.
+  to.write(0x12, 0xFF); from.write(0x12, 0xFF); from.write(1, 0x83); to.hears(from.sent[1]); from.p.mem.on = false;
+  to.api.time += (m.ms + 50) * 1000; assert.equal(to.read(0x12), 0x50);
+});

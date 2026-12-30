@@ -1,7 +1,9 @@
 // What Windows, Linux and macOS say in different words. These tests need none of the other systems.
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { arduinoFolder, knownHeaders, missingHeaders, readErrors, root, undefinedNames } from '../server/build.mjs';
@@ -23,6 +25,17 @@ test('every library of the examples is known by its name', () => {
       assert.ok(knownHeaders[header] || header === 'arduino_secrets.h' || existsSync(join(root, 'runtime/include', header)) || existsSync(join(dir, header)), `${header} of ${name}`), checked++;
   }
   assert.ok(checked > 50, `only ${checked} headers`);
+});
+
+test('the libraries can be installed with only the files that the Dockerfile has at that moment', t => {
+  if (!existsSync(join(root, 'Dockerfile'))) return;   // in the container itself
+  const step = readFileSync(join(root, 'Dockerfile'), 'utf8').split(/^FROM /m).find(s => s.startsWith('tools AS libraries')), dir = mkdtempSync(join(tmpdir(), 'simulator-step-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const names = [...step.matchAll(/^COPY (.+) \S+$/gm)].flatMap(m => m[1].split(' '));
+  assert.ok(names.includes('server'), names.join(' '));
+  for (const name of names) cpSync(join(root, name), join(dir, name), { recursive: true });
+  const r = spawnSync(process.execPath, ['simulator.mjs', '--install'], { cwd: dir, encoding: 'utf8' });   // without a name it installs nothing
+  assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Which library/);
 });
 
 test('compiler errors of Clang and GCC', () => {
