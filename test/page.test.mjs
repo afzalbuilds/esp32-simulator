@@ -175,7 +175,7 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.type('s3-devkit'); await page.key('Enter'); await page.until(`document.querySelector('[data-part=board]').textContent.includes('S3 DevKitC-1')`);
     await page.key('Escape'); await page.key('Escape'); await page.until(`!document.querySelector('#code').hidden`);
     await takeBoard('ESP32 DevKit V1'); await fits('#boards', 'the list of boards');
-    assert.deepEqual(await page.js(`[...document.querySelectorAll('#board-list h3')].map(h => h.textContent)`), ['Many makers', 'Arduino', 'Espressif', 'Seeed Studio']);
+    assert.deepEqual(await page.js(`[...document.querySelectorAll('#board-list h3')].map(h => h.textContent)`), ['Many makers', 'Arduino', 'Raspberry Pi', 'Espressif', 'Seeed Studio']);
     const names = await page.js(`[...document.querySelectorAll('#board-list [data-model]')].map(o => o.dataset.model)`); assert.ok(names.length > 10);
     for (const name of names) { await takeBoard(name); assert.equal(await page.js(`document.querySelector('#board-list [aria-pressed=true]').dataset.model`), name); await box('About'); await page.until(`document.querySelector('#inspector h2')?.textContent === '${name}' && document.querySelectorAll('#inside-About li').length > 2`); await fits('#inspector', name); assert.ok(await page.js(`document.querySelector('#inspector').scrollWidth <= document.querySelector('#inspector').clientWidth`), name); }
   });

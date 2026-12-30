@@ -6,8 +6,8 @@
     {"id": "sonic1", "type": "hcsr04", "x": 720, "y": 40, "input": {"distance": 120}},
     {"id": "r1", "type": "resistor", "x": 650, "y": 535, "props": {"ohms": "1000"}},
     {"id": "r2", "type": "resistor", "x": 650, "y": 610, "props": {"ohms": "1000"}},
-    {"id": "r3", "type": "resistor", "x": 190, "y": 575, "props": {"ohms": "220"}},
-    {"id": "buzzer1", "type": "buzzer", "x": 140, "y": 390, "props": {"kind": "passive"}}
+    {"id": "r3", "type": "resistor", "x": 150, "y": 575, "props": {"ohms": "220"}},
+    {"id": "buzzer1", "type": "buzzer", "x": 100, "y": 390, "props": {"kind": "passive"}}
   ],
   "wires": [
     {"from": "sonic1.vcc", "to": "board.VBUS", "color": "red", "via": [[779,230],[592,230],[592,78]]},
@@ -17,8 +17,8 @@
     {"from": "r1.a", "to": "board.GP16", "color": "blue", "via": [[592,551],[592,591]]},
     {"from": "r2.a", "to": "board.GP16", "color": "blue", "via": [[568,626],[568,591]]},
     {"from": "r2.b", "to": "board.GND.6", "color": "black", "via": [[778,626],[778,402]]},
-    {"from": "buzzer1.plus", "to": "r3.a", "color": "orange", "via": [[180,591]]},
+    {"from": "buzzer1.plus", "to": "r3.a", "color": "orange", "via": [[140,591]]},
     {"from": "r3.b", "to": "board.GP15", "color": "orange"},
-    {"from": "buzzer1.minus", "to": "board.GND.4", "color": "black", "via": [[210,537]]}
+    {"from": "buzzer1.minus", "to": "board.GND.4", "color": "black", "via": [[170,537]]}
   ]
 }
