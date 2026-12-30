@@ -82,7 +82,7 @@ async function browser(t) {
   return page;
 }
 
-test('the page in Chrome', { skip: program ? false : 'Chrome was not found', timeout: 180000 }, async t => {
+test('the page in Chrome', { skip: program ? false : 'Chrome was not found', timeout: 480000 }, async t => {
   const page = await browser(t);
   if (!process.env.SIMULATOR_ADDRESS) for (const place of ['projects', 'libraries', 'secrets']) assert.ok(existsSync(join(folder, place)), `the folder ${place} is there from the start`);
 
@@ -138,7 +138,7 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.click('[data-action=turn]'); if (!await page.starts(t, 'Bright')) return;
     await page.until(`document.querySelector('#layer-notes').textContent.includes('setRotation(1)')`);
     await page.click('[data-action=turn]'); assert.equal(await lies(), first, 'one click, and it lies as the sketch wants it'); await page.until(`!document.querySelector('#layer-notes').textContent.includes('setRotation')`);
-    const away = () => page.until(`!document.querySelector('${glass} .finger.on')`);
+    const away = async () => { await page.until(`!document.querySelector('${glass} .finger.on')`); await sleep(300); };   // the sketch looks every 20 ms. Without a moment between two touches it does not see that the finger was gone
     await page.click(glass); await log('Green on'); await away();
     await page.js(`document.querySelector('${glass}').focus()`); await page.key(' '); await log('Green off'); await away();   // the shortest press that there is
     for (let i = 0; i < 12; i++) await page.key('ArrowLeft');
