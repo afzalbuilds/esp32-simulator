@@ -24,7 +24,7 @@ const number = new Map(board.reach.map(n => [board.pins[n], n]));     // from th
 
 const wires = makeWires({ job, port, bell, numbers: board.reach, input: (n, level) => x.input(board.pins[n], level), alarm: t => x.alarm(t) });
 const num = pin => number.get(pin) ?? -1;
-let u8, socket = [], usbTold = false;
+let u8, socket = [], modem = [], usbTold = false;
 const bytes = () => { if (u8?.buffer !== x.memory.buffer) u8 = new Uint8Array(x.memory.buffer); return u8; };
 const letter = count => { const at = x.place(AT_LETTER); return bytes().slice(at, at + count); };
 const host = {
@@ -37,7 +37,7 @@ const host = {
   read(t, sda, scl, hertz, address, count) { const data = wires.i2cRead(t, num(sda), num(scl), hertz, address, count); bytes().set(data, x.place(AT_LETTER)); return data.length; },
   serial(t, unit, baud, byte) {
     if (unit === board.monitor) wires.monitor(baud, byte);
-    else if (unit === board.modem) wires.hint('The simulator does not have the Wi-Fi chip of this board yet. So Wi-Fi and Bluetooth do not work. Everything else does.');
+    else if (unit === board.modem) modem.push(byte);     // the second chip on the board, see ra4m1/modem.mjs
     else if (unit === 2) wires.serial(t, 1, 0, 1, baud, [byte]);
   },
   analog(t, pin, millivolts) { const n = num(pin); if (n >= 0) wires.say(millivolts < 0 ? `V ${n}` : `V ${n} ${millivolts}`); },
@@ -96,14 +96,15 @@ function type() {
 x.restart(0);
 wires.restart(0);
 wires.run({
-  hear(number, data) { typed.push({ unit: number === 1 ? 2 : board.usb ? 'usb' : board.monitor, data }); },
+  hear(number, data) { typed.push({ unit: number === 'modem' ? board.modem : number === 1 ? 2 : board.usb ? 'usb' : board.monitor, data }); },
   dip() { x.restart(0); wires.restart(x.now(), true); },
   run(until) {
     if (typed.length) type();
     let t = x.run(until);
-    if (t < 0) { t = -t; wires.restart(t); x.restart(1); usbTold = false; }
+    if (t < 0) { t = -t; wires.restart(t); x.restart(1); usbTold = false; if (board.modem) { modem = []; port.postMessage({ modem: null }); } }
     if (x.state(0) !== crashes) { if (!crashes) crashed(); crashes = x.state(0); }
     if (x.state(6)) writeSync(file, eeprom(), 0, EEPROM, 0);
+    if (modem.length) { port.postMessage({ modem: Buffer.from(modem) }); modem = []; }
     if (socket.length) { port.postMessage({ text: Buffer.from(socket) }); socket = []; }
     if (matrix && t - matrix.since >= LOOK) lights(t);
     return t;
