@@ -46,7 +46,7 @@ on(ALL, 'pins', 'pins, interrupts, PWM, a servo, tone(), analog values and the D
   await b.ask('w', /more/); await b.until(() => !b.pwm[6] && b.levels[6] === 1 && b.pwm[10]); near(b.pwm[10].share, 0.5, 0.01, 'the share of analogWrite()');
   await b.ask('v', /voltage/); await b.until(() => b.lines.some(l => /^V 14 25\d\d$/.test(l)));
   near(+(await b.ask('m', /time (\d+)/))[1], 250, 1, 'delay(250)');
-  b.send('D 5 0'); b.text = ''; b.type('p'); await pause(40); b.send('i 5 500 1500 1000'); near(+(await b.until(/pulse (\d+)/))[1], 1500, 6, 'pulseIn()');
+  b.send('D 5 0'); b.text = ''; b.type('p'); await pause(40); b.send('i 5 500 1500 1000'); /* interrupts take some turns away from its loop, as on the real board */ near(+(await b.until(/pulse (\d+)/))[1], 1500, 15, 'pulseIn()');
   assert.deepEqual(b.hints(), []);
 });
 
@@ -75,7 +75,7 @@ on(ALL, 'buses', 'I2C, SPI and the serial port at the pins', { spi: d => d.map(v
 on(ALL, 'keeps', 'the EEPROM stays, the calendar, and the ways to restart', {}, async (board, kind) => {
   let b = await board();
   await b.until(/start 1, 3.50, size 8192/);
-  await pause(1500); assert.match((await b.ask('t', /date (.*)\./))[1], /2027-01-01T00:00:0\d|2026-12-31T00:00:0\d/);
+  await pause(2300); assert.match((await b.ask('t', /date (.*)\./))[1], /^2027-01-01T00:00:0\d$/);   // it was 2026-12-31 23:59:58
   near(+(await b.ask('p', /ticks (\d+)/))[1], 64, 1, 'the calls of the calendar in a second');
   await b.ask('k', /alive/);
   await b.ask('r', /start 2/);

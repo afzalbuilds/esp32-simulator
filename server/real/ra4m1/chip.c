@@ -87,7 +87,9 @@ static uint32_t io_read(uint32_t at, int size) {
 static void io_write(uint32_t at, uint32_t x, int size) {
   if (at >= 0xe0000000u) { own_write(at, x, size); return; }
   if (at - 0x407ec000u < 0x4000) { flash_writes(at, x, size); return; }
-  if (at - 0x40000000u >= sizeof io) { if (at < FLASH_BYTES || at - 0x40100000u < sizeof eeprom) set_fault(BUS_ERROR, m.r[15], at); else set_fault(BUS_ERROR, m.r[15], at); return; }
+  // A write to the program memory does nothing. Two libraries for this board do it (Servo before its timer is open, RTC without its carry interrupt), and they work on the real one.
+  if (at < FLASH_BYTES) return;
+  if (at - 0x40000000u >= sizeof io) { set_fault(BUS_ERROR, m.r[15], at); return; }
   switch (at >> 8 & 0xfff) {
     case 0x400: case 0x401: port_write(at, x, size); return;
     case 0x408: case 0x409: case 0x40a: pfs_write(at, x, size); return;
