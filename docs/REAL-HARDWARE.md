@@ -259,7 +259,7 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 node test/run.mjs --real
 ```
 
-This runs all examples and test sketches in real hardware mode, and the tests that need the chip: Start, Stop and EN at bad moments, uploads through the port, faults, AI agents. You can also name some examples or test sketches: `node test/run.mjs --real 01-blink crash`. A step in `test.json` can have other values for this mode: `"real": { "wait": "…" }`, or `"real": false` to leave it out. With `--slower=4`, the chip runs as on a computer that is four times slower.
+This runs all examples and test sketches in real hardware mode, and the tests that need the chip: Start, Stop and EN at bad moments, uploads through the port, faults, AI agents. You can also name some examples or test sketches: `node test/run.mjs --real 01-blink crash`. A step in `test.json` can have other values for this mode: `"real": { "wait": "…" }`, or `"real": false` to leave it out. With `--slower=4`, the chip runs as on a computer that is four times slower. With `--part=1/3`, only every third test runs, so three computers can share the work.
 
 | Variable | For |
 |---|---|
