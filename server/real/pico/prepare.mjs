@@ -74,7 +74,11 @@ export function prepare(text) {
 
   // 2. The translation to C could not translate one line of the timer SysTick: the program stopped at its first interrupt.
   change(/\(__extension__\(\{ fprintf\(stderr, "cts2c: unsupported: %s\\n", "iface assign \[src\/peripherals\/ppb_rp2350[^\n]*/g,
-    '((CortexM33Core*)core.obj)->interruptsUpdated = true;', 1, 'SystickAlarmCallback_fire');
+    '((CortexM33Core*)core.obj)->interruptsUpdated = true; ((CortexM33Core*)core.obj)->waiting = false;', 1, 'SystickAlarmCallback_fire');
+  //    It did not wake a sleeping core either. And the timer has to start with its value, not with 0: the first tick came after 2^24 steps.
+  change('Timer32_enable_set(st->systickTimer, (((int32_t)(value) & (int32_t)(1)) != 0));',
+    'if ((value & 1) && !Timer32_enable_get(st->systickTimer) && !Timer32_counter_get(st->systickTimer)) Timer32_set(st->systickTimer, st->systickReload, false);\n  Timer32_enable_set(st->systickTimer, (value & 1) != 0);', 1, 'RPPPB2350_writeUint32ViaCore');
+  change('Timer32_set(st->systickTimer, 0, false);', 'Timer32_set(st->systickTimer, Timer32_enable_get(st->systickTimer) ? st->systickReload : 0, false);', 1, 'RPPPB2350_writeUint32ViaCore');
   // 3. WebAssembly checks the type of a function that is called through a table. Three did not fit to their table.
   change('static void RP2350OTPData_writeUint32(RP2350OTPData* self);', 'static void RP2350OTPData_writeUint32(RP2350OTPData* self, int32_t offset, int32_t value);');
   change('static void RP2350OTPData_writeUint32(RP2350OTPData* self) {', 'static void RP2350OTPData_writeUint32(RP2350OTPData* self, int32_t offset, int32_t value) {');
@@ -120,6 +124,10 @@ export function prepare(text) {
   change(/  \/\* TODO: log [^\n]*Write to undefined address[^\n]*/g, '  chip_other_write(address, value);', 1, 'RP2040_writeUint32');
   // 14. The chip is the version B2, as on all boards since 2021. For an older one, the USB code of the Arduino package takes GPIO 15 for a moment.
   change('  return 268445991;', '  return 0x20002927;', 1, 'RP2040SysInfo_readUint32');
+  // 15. The RP2350 has 4 bits for the priority of an interrupt. The emulator used 3, and FreeRTOS, which needs the level 0x10, did not start.
+  change('(int32_t)(224)', '(int32_t)(240)', 2, 'CortexM33Core_checkForInterrupts');
+  change('(int32_t)(224)', '(int32_t)(240)', 4, 'CortexM33Core_exceptionPriority');
+  change(/\(regs->basepri = \(\(int32_t\)\(value\) & \(int32_t\)\(255\)\)\);/g, '(regs->basepri = ((int32_t)(value) & (int32_t)(240)));', 2);
   // 7. The table of peripherals has 5 MB of entries, and an address behind its end read foreign memory. In JavaScript it finds nothing.
   for (const [chip, size] of [['RP2040', 328449], ['RP2350', 329217]]) {
     change(`calloc(${size}, sizeof(Peripheral))`, (all) => all); // has to be there

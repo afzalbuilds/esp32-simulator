@@ -153,3 +153,11 @@ on('wireless', 'the light of a Pico W, and a hint about Wi-Fi', { wireless: true
   assert.equal((await b.ask('w', /wifi (\d)/))[1], '0');
   await b.until(() => b.hints().some(h => /wireless chip/.test(h)));
 });
+
+on('tasks', 'FreeRTOS with a task on each core', {}, async board => {
+  const b = await board();
+  await b.until(/ready/);
+  const [, fast, slow, core] = await b.ask('t', /tasks (\d+) (\d+) on (\d)/);
+  near(+fast, 50, 2, 'the task every 10 ms'); near(+slow, 20, 2, 'the task every 25 ms'); assert.equal(core, '1');
+  assert.deepEqual(b.hints(), []);
+});
