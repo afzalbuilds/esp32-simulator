@@ -9,7 +9,9 @@ import { basename, join } from 'node:path';
 import { callers } from './elf.mjs';
 
 const task = name => name === 'loopTask' ? 'loop()' : `the task "${name}"`;
-const fullStack = name => `The stack of ${task(name)} is full. Usual reasons: a function that calls itself again and again, or local variables that are too big.`;
+// The two tasks ipc0 and ipc1 set up interrupts for the other core, for example in attachInterrupt(). On the ESP32-S3 we measured 76 free bytes in ipc1, and an interrupt at this moment needs more than 200.
+const fullStack = name => /^ipc[01]$/.test(name) ? `The small task "${name}" of the ESP32 package had no room left in its stack. Usually this is not a mistake in your sketch. On the ESP32-S3 it can happen when attachInterrupt() or a similar function sets up an interrupt, and another interrupt comes at the same moment. A real board runs the same program, so it can happen there, too. The board starts again by itself.`
+  : `The stack of ${task(name)} is full. Usual reasons: a function that calls itself again and again, or local variables that are too big.`;
 const memory = 'It used memory that it does not own. Usual reasons: an array index that is too big, or a pointer that is still empty.';
 const borders = 'It wrote over the end of its memory, or it gave memory back two times. Look at malloc(), free(), new, delete and at arrays that are too small.';
 
