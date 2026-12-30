@@ -36,7 +36,7 @@ test('finds projects by folder and by name, starts each test with an empty board
   assert.deepEqual(readdirSync(join(work, 'starts')).sort(), ['starts.ino', 'test.json']);
 });
 
-test('two boards run two projects, and a broker of the test brings their messages', async () => {
+test('two boards run two projects, and a broker of the test brings their messages', async t => {
   const mqtt = (topic, loop) => `#include <ArduinoMqttClient.h>\n#include <WiFi.h>\nWiFiClient net; MqttClient mqtt(net);\nvoid take(int) { String t = mqtt.messageTopic(); Serial.println(t + " = " + mqtt.readString()); }\nvoid setup() {\n  Serial.begin(115200); mqtt.onMessage(take); WiFi.begin("Simulator-WiFi", "12345678"); while (WiFi.status() != WL_CONNECTED) delay(50);\n  Serial.println(mqtt.connect("broker.example.com", 1883) ? "connected" : "no broker"); mqtt.subscribe("${topic}");\n}\nvoid loop() { mqtt.poll(); ${loop} delay(20); }\n`;
   put('pair/ask/ask.ino', mqtt('pair/+/answer', 'static bool said; if (!said && millis() > 1500) { said = true; mqtt.beginMessage("pair/ask", true); mqtt.print("how warm"); mqtt.endMessage(); }'));
   put('pair/reply/sketch.ino', mqtt('pair/#', '')); put('pair/reply/circuit.json', { parts: [{ id: 'board', type: 'board', x: 0, y: 0, props: { model: 'XIAO ESP32C3' } }], wires: [] });
@@ -47,6 +47,7 @@ test('two boards run two projects, and a broker of the test brings their message
     { name: 'nobody listens', steps: [{ publish: 'other/topic', within: 300 }] },
     { name: 'no such project', others: ['nothing'], steps: [{ pause: 1 }] }] });
   const r = await run(['--test', join(top, 'pair', 'ask')]);
+  if (r.out.includes('Library missing: ArduinoMqttClient')) return t.skip('library missing: ArduinoMqttClient');
   assert.match(r.out, /ok {6}ask: talk/, r.out + r.err); assert.match(r.out, /ok {6}ask: kept/, r.out);
   assert.match(r.out, /FAILED {2}ask: nobody listens: .*no board has subscribed to other\/topic/); assert.match(r.out, /FAILED {2}ask: no such project: .*there is no project "nothing" next to this one/);
 });

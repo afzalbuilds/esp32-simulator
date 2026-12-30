@@ -52,13 +52,20 @@ async function browser(t) {
   const mouse = (type, p, clickCount = 1) => send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount });
   const key = async (name, modifiers = 0) => { const code = { Enter: 13, Escape: 27, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }[name] || name.toUpperCase().charCodeAt(0); for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: name, windowsVirtualKeyCode: code, modifiers, ...(type === 'keyDown' && { Enter: 1, ' ': 1 }[name] ? { text: name === 'Enter' ? '\r' : name } : {}) }); };
   await send('Runtime.enable'); await send('Page.enable');
-  return {
+  const page = {
     js, at, until, errors, answers, key, press: async where => mouse('mousePressed', await at(where)), move: async where => mouse('mouseMoved', await at(where)), release: async where => mouse('mouseReleased', await at(where)),
     type: text => send('Input.insertText', { text }),
     wheel: async (where, deltaY, modifiers = 0) => { const p = await at(where); await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: p.x, y: p.y, deltaX: 0, deltaY, modifiers }); },
     text: where => js(`document.querySelector(${JSON.stringify(where)}).textContent`),
     width: (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }),
     go: url => send('Page.navigate', { url }),
+    /** Presses Start and waits for this text of the sketch. False without the library for it: then the rest of this test is skipped. */
+    async starts(t, text) {
+      const no = `document.body.innerText.includes('is missing. Install it in the tab')`;
+      await page.click('#run'); await until(`document.querySelector('#log').textContent.includes(${JSON.stringify(text)}) || ${no}`, 90000);
+      if (!await js(no)) return true;
+      t.skip('library missing'); return false;
+    },
     /** Code that runs before the page, every time that one opens. Call the answer to end that. */
     async early(source) { const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source }); return () => send('Page.removeScriptToEvaluateOnNewDocument', { identifier }); },
     async open(example) { await send('Page.navigate', { url: `${address}/?example=${example}` }); await until(`location.search.includes('${example}') && !!document.querySelector('[data-part=board]')`); },
@@ -72,6 +79,7 @@ async function browser(t) {
       return [...marked].join('');
     }
   };
+  return page;
 }
 
 test('the page in Chrome', { skip: program ? false : 'Chrome was not found', timeout: 180000 }, async t => {
@@ -121,13 +129,14 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.open('54-xiao-esp32s3-sense'); await page.click('#tab-files'); await page.until(`document.querySelector('[data-place="sd-board-card"] h3')?.textContent.includes('on the board')`); await page.click('#tab-serial');
   });
 
-  await t.test('a board with a touch display: the mouse and the keys are a finger, and the button Turn turns it', async () => {
+  await t.test('a board with a touch display: the mouse and the keys are a finger, and the button Turn turns it', async t => {
     await page.width(1512, 787); await page.open('67-yellow-display');
     const glass = '[data-part=board-display] [data-touch]', wide = () => page.js(`(() => { const r = document.querySelector('${glass}').getBoundingClientRect(); return r.width > r.height; })()`), log = text => page.until(`document.querySelector('#log').textContent.includes(${JSON.stringify(text)})`, 90000);
     const lies = () => page.js(`(() => { const m = document.querySelector('${glass}').getScreenCTM(); return [m.a, m.b, m.c, m.d].map(v => Math.sign(Math.round(v * 100))).join(' '); })()`), first = await lies(), ways = [];
     for (let i = 0; i < 4; i++) { ways.push(`${await lies()} ${await wide()}`); await page.click('[data-action=turn]'); }
     assert.equal(new Set(ways).size, 4, 'four positions'); assert.deepEqual(ways.map(w => w.endsWith('true')), [true, false, true, false]); assert.equal(await lies(), first, 'after four times it lies as before');
-    await page.click('[data-action=turn]'); await page.click('#run'); await log('Bright'); await page.until(`document.querySelector('#layer-notes').textContent.includes('setRotation(1)')`);
+    await page.click('[data-action=turn]'); if (!await page.starts(t, 'Bright')) return;
+    await page.until(`document.querySelector('#layer-notes').textContent.includes('setRotation(1)')`);
     await page.click('[data-action=turn]'); assert.equal(await lies(), first, 'one click, and it lies as the sketch wants it'); await page.until(`!document.querySelector('#layer-notes').textContent.includes('setRotation')`);
     const away = () => page.until(`!document.querySelector('${glass} .finger.on')`);
     await page.click(glass); await log('Green on'); await away();
@@ -335,8 +344,8 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.match(await page.js(`fetch('${own}/off').then(r => r.text())`), /The lamp is off/);
   });
 
-  await t.test('the phone joins the Wi-Fi of the board, and the page of the board opens by itself', async () => {
-    await page.open('72-message-board'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Join the network')`, 90000);
+  await t.test('the phone joins the Wi-Fi of the board, and the page of the board opens by itself', async t => {
+    await page.open('72-message-board'); if (!await page.starts(t, 'Join the network')) return;
     await page.click('#tab-phone'); await page.until(`document.querySelector('[data-join] button')`); await page.click('[data-join] button');
     await page.until(`document.querySelector('#phone-screen').open`, 30000);
     assert.equal(await page.js(`document.querySelector('#phone-address').value`), 'http://192.168.4.1/');
@@ -381,12 +390,12 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     assert.equal(html, '<h2>A &#60;img src=x onerror=alert(1)&#62;</h2><ul><li>one &#60;b&#62;</li><li><code>&#60;i&#62;</code> <b>two</b></li></ul><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>&#60;u&#62;</td><td>2</td></tr></tbody></table>');
   });
 
-  await t.test('a sketch over Wi-Fi: the window finds the board, sends the changed sketch, and the field for the Serial Monitor still works', async () => {
+  await t.test('a sketch over Wi-Fi: the window finds the board, sends the changed sketch, and the field for the Serial Monitor still works', async t => {
     assert.deepEqual(await page.js(`[...document.querySelectorAll('[id]')].map(e => e.id).filter((id, i, all) => all.indexOf(id) !== i)`), [], 'no name twice');
     await page.open('04-serial'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Type on or off')`, 90000);
     await page.js(`document.querySelector('#line').value = 'on'; document.querySelector('#line').form.requestSubmit()`); await page.until(`document.querySelector('#line').value === '' && document.querySelector('#log').textContent.includes('The light is on')`);
     await page.open('75-sketch-over-wifi'); await page.click('#more'); await page.click('#send-sketch'); await page.until(`document.querySelector('#send-text').textContent.includes('Start a sketch with ArduinoOTA first')`);
-    assert.equal(await page.js(`document.querySelector('#send-go').disabled`), true); await page.click('#send-close'); await page.click('#run'); await page.until(`document.querySelector('#log').textContent.includes('Version 1 waits')`, 90000);
+    assert.equal(await page.js(`document.querySelector('#send-go').disabled`), true); await page.click('#send-close'); if (!await page.starts(t, 'Version 1 waits')) return;
     await page.js(`(() => { const t = document.querySelector('#text'); t.value = t.value.replace('VERSION = 1', 'VERSION = 2'); t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
     await page.click('#more'); await page.click('#send-sketch'); await page.until(`!document.querySelector('#send-go').disabled`); assert.match(await page.text('#send-to'), /^my-board \(192\.168\.4\.\d+\), this window/);
     await page.click('#send-go'); await page.until(`document.querySelector('#send-text').textContent.includes('has the new sketch')`, 90000); await page.until(`document.querySelector('#log').textContent.includes('Version 2 waits')`, 20000);

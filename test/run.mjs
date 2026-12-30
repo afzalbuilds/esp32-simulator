@@ -49,7 +49,7 @@ const moreSteps = {
   /** The board's own network: its name, or null when there is none. */
   network: (b, step, within) => b.until(() => b.s.state().network === step.network, within, () => `the own network is ${b.s.state().network}`),
   /** The sketch must not compile, and the simulator must say why. */
-  async fails(b, step) { const r = await b.s.run(b.project.files), all = (r.errors || []).map(e => e.text).join(' | '); if (r.ok || !all.includes(step.fails)) throw new Error(r.ok ? 'it compiles, but it must not' : `the error is ${all}`); },
+  async fails(b, step) { const r = await b.s.run(b.project.files), all = (r.errors || []).map(e => e.text).join(' | '); if (r.missingLibraries?.length) throw Object.assign(new Error('library missing'), { missing: r.missingLibraries }); if (r.ok || !all.includes(step.fails)) throw new Error(r.ok ? 'it compiles, but it must not' : `the error is ${all}`); },
   /** The compiler must warn of this line, also when it had nothing to compile again. */
   warns(b, step) { const all = b.built.warnings.map(sayWarning); if (!all.some(w => w.includes(step.warns))) throw new Error(`the compiler warns of ${all.join(' | ') || 'nothing'}`); },
   /** How the flash memory is shared, for real hardware mode. And what a number in the sketch means, for an Arduino Nano ESP32. */
