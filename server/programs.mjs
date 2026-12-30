@@ -14,7 +14,11 @@ const chips = { esp32: ['ESP32', 0], esp32s3: ['ESP32-S3', 9], esp32c3: ['ESP32-
 export function pack(binary, { chip, name }) {
   const data = readFileSync(binary), id = createHash('sha1').update(data).digest('hex'), folder = join(places, id), file = join(folder, basename(binary)), now = new Date();
   mkdirSync(folder, { recursive: true });
-  if (!existsSync(file)) { copyFileSync(binary, `${file}.new`); chmodSync(`${file}.new`, 0o755); renameSync(`${file}.new`, file); }
+  if (!existsSync(file)) {
+    const fresh = `${file}.${process.pid}.new`;   // a second simulator may store the same program at this moment
+    copyFileSync(binary, fresh); chmodSync(fresh, 0o755);
+    try { renameSync(fresh, file); } catch (e) { rmSync(fresh, { force: true }); if (!existsSync(file)) throw e; }
+  }
   writeFileSync(join(folder, 'program.json'), JSON.stringify({ file: basename(binary), chip, name }));
   utimesSync(folder, now, now);
   for (const old of readdirSync(places).map(f => [join(places, f), statSync(join(places, f)).mtimeMs]).sort((a, b) => b[1] - a[1]).slice(most)) try { rmSync(old[0], { recursive: true, force: true }); } catch { /* it runs at the moment */ }
