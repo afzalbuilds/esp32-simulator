@@ -29,16 +29,16 @@ export function makePlotter({ canvas, legend, tip }) {
     if (!w || !h) return;
     if (canvas.width !== Math.round(w * sharp) || canvas.height !== Math.round(h * sharp)) { canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); }
     pen.setTransform(sharp, 0, 0, sharp, 0, 0); pen.clearRect(0, 0, w, h);
-    pen.font = '500 15px Barlow, "Avenir Next", "Segoe UI", system-ui, sans-serif'; pen.textBaseline = 'middle';
+    pen.font = '500 14px Geist, system-ui, "Segoe UI", sans-serif'; pen.textBaseline = 'middle';
     const all = held || rows, on = names.map((_, i) => i).filter(i => !hidden.has(names[i]));
-    if (!names.length) { pen.fillStyle = '#c3d0d4'; pen.textAlign = 'center'; pen.fillText('The plotter draws the numbers that a sketch prints, for example  temperature:24.5,humidity:40', w / 2, h / 2); tip.hidden = true; return; }
+    if (!names.length) { pen.fillStyle = '#c6d1cb'; pen.textAlign = 'center'; pen.fillText('The plotter draws the numbers that a sketch prints, for example  temperature:24.5,humidity:40', w / 2, h / 2); tip.hidden = true; return; }
     let low = Infinity, high = -Infinity;
     for (const r of all) for (const i of on) if (r.v[i] !== undefined) { low = Math.min(low, r.v[i]); high = Math.max(high, r.v[i]); }
     if (low > high) { low = 0; high = 1; }
     const ticks = scale(low, high, h > 260 ? 6 : 4), left = 22 + Math.max(...ticks.map(t => pen.measureText(t.text).width)), right = w - 20, top = 12, bottom = h - 30, first = ticks[0].value, last = ticks.at(-1).value;
     const x = i => left + (right - left) * (most - all.length + i) / (most - 1), y = v => bottom - (bottom - top) * (v - first) / (last - first);
     pen.lineWidth = 1; pen.textAlign = 'right';
-    for (const t of ticks) { pen.strokeStyle = '#2a3b44'; pen.beginPath(); pen.moveTo(left, Math.round(y(t.value)) + 0.5); pen.lineTo(right, Math.round(y(t.value)) + 0.5); pen.stroke(); pen.fillStyle = '#a9bac0'; pen.fillText(t.text, left - 10, y(t.value)); }
+    for (const t of ticks) { pen.strokeStyle = '#26332d'; pen.beginPath(); pen.moveTo(left, Math.round(y(t.value)) + 0.5); pen.lineTo(right, Math.round(y(t.value)) + 0.5); pen.stroke(); pen.fillStyle = '#a9b6af'; pen.fillText(t.text, left - 10, y(t.value)); }
     pen.fillText('now', right, h - 13);
     if (all.length > 1) { const ago = (all.at(-1).at - all[0].at) / 1000; pen.textAlign = x(0) > right - 120 ? 'right' : 'left'; if (x(0) < right - 60) pen.fillText(`${ago < 10 ? ago.toFixed(1) : Math.round(ago)} s ago`, x(0), h - 13); }
     pen.lineWidth = 2; pen.lineJoin = pen.lineCap = 'round';
@@ -51,14 +51,14 @@ export function makePlotter({ canvas, legend, tip }) {
     }
     const n = mouse === null ? -1 : Math.round((mouse - left) / (right - left) * (most - 1) - (most - all.length));
     if (n >= 0 && n < all.length) {
-      pen.strokeStyle = '#c3d0d4'; pen.lineWidth = 1; pen.beginPath(); pen.moveTo(x(n), top); pen.lineTo(x(n), bottom); pen.stroke();
+      pen.strokeStyle = '#c6d1cb'; pen.lineWidth = 1; pen.beginPath(); pen.moveTo(x(n), top); pen.lineTo(x(n), bottom); pen.stroke();
       for (const i of on) if (all[n].v[i] !== undefined) dot(x(n), y(all[n].v[i]), colors[i]);
       tip.innerHTML = on.filter(i => all[n].v[i] !== undefined).map(i => `<p><i style="background:${colors[i]}"></i>${esc(names[i])}<b>${show(all[n].v[i])}</b></p>`).join('');
       tip.hidden = false; tip.style.left = `${x(n) > w / 2 ? x(n) - tip.offsetWidth - 14 : x(n) + 14}px`; tip.style.top = '10px';
     } else tip.hidden = true;
     for (const b of legend.children) { const i = names.indexOf(b.dataset.name), v = all.findLast(r => r.v[i] !== undefined)?.v[i]; b.lastChild.textContent = v === undefined ? '' : show(v); }
   }
-  function dot(x, y, color) { pen.fillStyle = '#10191e'; pen.beginPath(); pen.arc(x, y, 6, 0, 7); pen.fill(); pen.fillStyle = color; pen.beginPath(); pen.arc(x, y, 4, 0, 7); pen.fill(); }
+  function dot(x, y, color) { pen.fillStyle = '#0b1210'; pen.beginPath(); pen.arc(x, y, 6, 0, 7); pen.fill(); pen.fillStyle = color; pen.beginPath(); pen.arc(x, y, 4, 0, 7); pen.fill(); }
   function names_() { legend.innerHTML = names.map((n, i) => `<button data-name="${esc(n)}" aria-pressed="${!hidden.has(n)}" title="Show or hide this curve"><i style="background:${colors[i]}"></i><span>${esc(n)}</span><b></b></button>`).join(''); }
 
   legend.addEventListener('click', e => { const n = e.target.closest('button')?.dataset.name; if (!n) return; if (!hidden.delete(n)) hidden.add(n); names_(); draw(); });

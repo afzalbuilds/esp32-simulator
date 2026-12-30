@@ -62,7 +62,8 @@ They are in `web/fonts`, without changes, together with their license. So the pa
 
 | Font | License |
 |---|---|
-| [Barlow and Barlow Condensed](https://github.com/jpt/barlow) | [OFL-1.1](web/fonts/OFL-Barlow.txt) |
+| [Geist](https://github.com/vercel/geist-font), for the page | [OFL-1.1](web/fonts/OFL-Geist.txt) |
+| [Barlow](https://github.com/jpt/barlow), for the letters in the drawing of the circuit | [OFL-1.1](web/fonts/OFL-Barlow.txt) |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | [OFL-1.1](web/fonts/OFL-JetBrains-Mono.txt) |
 
 ## The Docker image
