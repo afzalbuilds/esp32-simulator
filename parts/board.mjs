@@ -1,4 +1,5 @@
 import { boardOf, boards, numberings, usbModes, usual } from './boards/index.mjs';
+import { highOf } from './boards/chips.mjs';
 import { everyScheme } from './boards/schemes.mjs';
 import neopixel, { shine } from './neopixel.mjs';
 import { lying, press, text } from './shared.mjs';
@@ -14,19 +15,19 @@ export default {
   // Without a value: a project that says nothing has the usual board, and its circuit.json stays as it is.
   props: { model: { label: 'Board', options: [...boards.keys()] }, scheme: { label: 'Partition Scheme', options: everyScheme }, numbering: { label: 'Pin Numbering', options: numberings }, usb: { label: 'USB Mode', options: usbModes }, position: { label: 'Position', options: Object.keys(lying) } }, input: { boot: false },
   solve(c, p) {
-    const b = boardOf(p), plus = p.volts ?? 3.3, [ground, ...more] = b.grounds, light = b.led && b.printed.get(b.led.gpio), button = b.printed.get(b.boot);   // plus: less with an empty battery, see server/faults.mjs
+    const b = boardOf(p), plus = p.volts ?? 3.3, five = p.volts ? plus + 0.5 : 5, high = highOf(b.chip) > 4 ? five : plus, [ground, ...more] = b.grounds, light = b.led && b.printed.get(b.led.gpio), button = b.printed.get(b.boot);   // plus: less with an empty battery, see server/faults.mjs
     for (const pin of more) c.resistor(ground, pin, 0.01);
     for (const pin of b.plus3) c.source(pin, ground, plus, 0.2);
-    for (const pin of b.plus5) c.source(pin, ground, p.volts ? plus + 0.5 : 5, 0.3);
-    if (b.reset) c.source(b.reset, ground, plus, 10000);
-    if (button) { c.source(button, ground, plus, 10000); if (p.input.boot) c.resistor(button, ground, 0.1); }
+    for (const pin of b.plus5) c.source(pin, ground, five, 0.3);
+    if (b.reset) c.source(b.reset, ground, high, 10000);
+    if (button) { c.source(button, ground, high, 10000); if (p.input.boot) c.resistor(button, ground, 0.1); }
     for (const [n, ohms] of Object.entries(b.pulls || {})) c.resistor(b.printed.get(+n), b.plus3[0], ohms);
     for (const [n, name] of b.printed) {
       const io = p.gpio[n];
       if (!io) continue;
       if (io.volts !== undefined) c.source(name, ground, io.volts, 50);
-      else if (io.drive !== null) c.source(name, ground, io.drive ? plus : 0, inside);
-      else if (io.pull === 'up') c.source(name, ground, plus, 45000);
+      else if (io.drive !== null) c.source(name, ground, io.drive ? high : 0, inside);
+      else if (io.pull === 'up') c.source(name, ground, high, 45000);
       else if (io.pull === 'down') c.resistor(name, ground, 45000);
       c.probe(name);
     }
@@ -39,8 +40,8 @@ export default {
     return { led: led?.transistor ? io && c.volts(printed.get(led.gpio)) > 2 ? (3.3 - led.volts) * 1000 / led.ohms : 0 : io && io.drive !== null ? mA('led') : 0, ...(trio ? Object.fromEntries(three.map(color => [color, mA(color)])) : {}) };
   },
   view(m, p) {
-    const { led, trio } = boardOf(p), share = (color, i) => Math.round(255 * Math.min(1, Math.max(0, m[color] || 0) * (trio.ohms + inside) / 995 / (3.3 - trio.volts[i])));
-    return { ...(led ? { led: Math.min(1, Math.sqrt(Math.max(0, m.led) / (led.full ?? 920 * (3.3 - led.volts) / led.ohms))) } : {}), ...(p.rgb ? { colors: neopixel.view(null, p.rgb).colors } : trio ? { colors: three.map((color, i) => share(color, i).toString(16).padStart(2, '0')).join('') } : {}) };   // p.rgb: the light with a chip inside, see server/circuit.mjs
+    const { led, trio, chip } = boardOf(p), top = highOf(chip), share = (color, i) => Math.round(255 * Math.min(1, Math.max(0, m[color] || 0) * (trio.ohms + inside) / 995 / (3.3 - trio.volts[i])));
+    return { ...(led ? { led: Math.min(1, Math.sqrt(Math.max(0, m.led) / (led.full ?? 920 * (top - led.volts) / led.ohms))) } : {}), ...(p.rgb ? { colors: neopixel.view(null, p.rgb).colors } : trio ? { colors: three.map((color, i) => share(color, i).toString(16).padStart(2, '0')).join('') } : {}) };   // p.rgb: the light with a chip inside, see server/circuit.mjs
   },
   draw(p) {
     const b = boardOf(p), look = `part-text ${b.dark ? '' : 'light '}pin-name`;

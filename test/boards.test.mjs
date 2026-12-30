@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test, { after } from 'node:test';
 import { changeBoard, changeInWords, numbersInstead } from '../parts/boards/change.mjs';
 import { chips, range } from '../parts/boards/chips.mjs';
-import { behind, boardOf, boards, builtAs, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usbModeOf, usbModes, usual } from '../parts/boards/index.mjs';
+import { behind, boardOf, boards, builtAs, chipInWords, complete, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usbModeOf, usbModes, usual } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { hides, makeRoom } from '../parts/wires.mjs';
 import { everyScheme, filesOf, schemesOf } from '../parts/boards/schemes.mjs';
@@ -49,6 +49,20 @@ test('names of pins: numbers for the DevKit, printed names for the others', () =
   assert.equal(pinsInWords('0 2 4 12-15', devkit), 'GPIO 0, 2, 4 or 12 to 15'); assert.equal(pinsInWords('0-4', c3), 'D0 to D2'); assert.equal(pinsInWords('2 4 21', c3), 'D0, D2 or D6'); assert.equal(pinsInWords('12', c3), 'another pin');
 });
 
+test('a chip with 5 V: other voltages, other words, another package', () => {
+  const draw = () => '', uno = complete({ name: 'Test board', chip: 'atmega328p', arduino: 'uno', maker: 'Test', left: '5V 3V3 GND A0=14 A5=19', right: '13 9 2', names: 'A0=14 A5=19 SDA=18 SCL=19', led: { gpio: 13, on: 1, volts: 2, ohms: 1000, colors: ['#111', '#fff'] }, boot: null, width: 200, height: 200, top: 40, draw });
+  assert.deepEqual([fqbnOf(uno), chipInWords(uno)], ['arduino:avr:uno', 'ATmega328P, 16 MHz, 32 KB flash, 2 KB RAM']);
+  assert.equal(named('GPIO 9 has a short circuit. Use GPIO 2 or GPIO 14.', uno), 'Pin 9 has a short circuit. Use pin 2 or A0.'); assert.equal(pinsInWords('2 9 13', uno), 'pin 2, 9 or 13');
+  assert.ok(factsOf(uno).some(f => f.includes('HIGH is 5 V')) && factsOf(uno).every(f => !/undefined|Wi-Fi|dacWrite/.test(f)), factsOf(uno).join('\n'));
+  const board = { id: 'board', type: 'board' }, volts = (from, model) => { const c = new Circuit({ parts: [board, { id: 'r1', type: 'resistor', props: { ohms: 1000 } }], wires: [{ from: 'r1.a', to: `board.${from}` }, { from: 'r1.b', to: 'board.2' }] }); return c.model === model ? c.solve() : null; };
+  boards.set(uno.name, uno); board.props = { model: uno.name };
+  try {
+    let r = volts('5V', uno); assert.equal(r.pins[2].level, 1); assert.ok(Math.abs(r.pins[2].mv - 5000) < 20); assert.deepEqual(r.faults, []);
+    r = volts('GND', uno); assert.equal(r.pins[2].level, 0);
+    const c = new Circuit({ parts: [board], wires: [] }); c.setPin(9, { mode: 3, output: 1 }); assert.ok(Math.abs(c.solve().pins[9].mv - 5000) < 20); c.setPin(9, { mode: 5 }); assert.ok(c.solve().pins[9].mv > 4900);
+  } finally { boards.delete(uno.name); }
+});
+
 test('Arduino Nano ESP32: the numbers of the sketch are not the numbers of the GPIOs', () => {
   // The pin map of the maker, in the order of the numbers: https://docs.arduino.cc/hardware/nano-esp32/
   const map = 'D0 44 D1 43 D2 5 D3 6 D4 7 D5 8 D6 9 D7 10 D8 17 D9 18 D10 21 D11 38 D12 47 D13 48 LED_RED 46 LED_GREEN 0 LED_BLUE 45 A0 1 A1 2 A2 3 A3 4 A4 11 A5 12 A6 13 A7 14'.match(/\S+ \d+/g).map(s => s.split(' '));
@@ -86,7 +100,7 @@ test('a library that wants the GPIO, on a board with numbers of its own: the pag
 });
 
 // The same numbers stand in two places: a sketch and its libraries ask sdkconfig.h, and everything else asks chips.mjs.
-for (const [id, chip] of Object.entries(chips)) test(`${chip.name}: sdkconfig.h and chips.mjs say the same`, { skip: !compiler && 'no compiler' }, () => {
+for (const [id, chip] of Object.entries(chips)) if (!chip.core) test(`${chip.name}: sdkconfig.h and chips.mjs say the same`, { skip: !compiler && 'no compiler' }, () => {
   const text = String(execFileSync(compiler.cxx, ['-E', '-dM', '-x', 'c++', ...(id === 'esp32' ? [] : [`-DCONFIG_IDF_TARGET_${id.toUpperCase()}=1`]), join(root, 'runtime', 'include', 'sdkconfig.h')], { windowsHide: true, maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'ignore'] }));
   const all = new Map([...text.matchAll(/^#define (\w+)(?: (.*))?$/gm)].map(m => [m[1], m[2].trim()])), has = name => all.has(name), value = name => all.get(all.get(name)) ?? all.get(name), number = name => Number(value(name).replace(/U?L*$/, ''));
   const mask = pins => range(pins).reduce((sum, n) => sum | 1n << BigInt(n), 0n), big = name => BigInt(value(name).replace(/U?L*$/, '')), outputs = range(chip.gpio).filter(n => !range(chip.readOnly).includes(n)).join(' ');

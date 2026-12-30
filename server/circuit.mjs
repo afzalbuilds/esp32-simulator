@@ -3,6 +3,7 @@
 // Every wire joins two pins to one node. Parts add resistors, voltage sources and diodes between nodes. Then one
 // linear equation per node is solved. LEDs are not linear, so their state is guessed and corrected until it fits.
 import { carriedBy, create, parts, pinsOf } from '../parts/index.mjs';
+import { highOf, levelsOf } from '../parts/boards/chips.mjs';
 import { boardOf } from '../parts/boards/index.mjs';
 import { png } from './png.mjs';
 
@@ -195,7 +196,7 @@ export class Circuit {
 
   /** Solves everything. Returns levels and millivolts for the sketch and fills part.view for the page. */
   solve(picture = false, moments = null) {
-    const sums = new Map(this.parts.map(p => [p.id, {}])), pins = {}, faults = new Set();
+    const sums = new Map(this.parts.map(p => [p.id, {}])), pins = {}, faults = new Set(), { chip } = this.model, high = highOf(chip), [low, up] = levelsOf(chip), mA = chip.mA ?? 40;
     if (moments) {
       for (const [mask, share] of moments.list) {
         if (mask === moments.now) continue;
@@ -210,10 +211,10 @@ export class Circuit {
         const v = b.volts(pin), floating = b.floating(pin), q = pins[n] ||= { mv: 0 };
         q.mv += v * 1000 * share;
         q.floating = floating;
-        q.level = floating ? 2 : v > 2.4 ? 1 : v < 0.9 ? 0 : (this.lastPins?.[n]?.level === 1 ? 1 : 0);
-        if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > 0.045) faults.add(this.shorted(pin, result) ? `GPIO ${n} has a short circuit. It is connected directly to GND, to a power pin or to another output.`
-          : `GPIO ${n} has to carry too much current. A pin can carry about 40 mA, and a real board can break. An LED needs a resistor. A motor or a pump needs a power supply of its own, and a relay, a transistor or a driver.`);
-        if ((v > 3.7 || v < -0.4) && this.push(this.node.get(`${this.board.id}.${pin}`), v > 0 ? 3.6 : -0.3, result) > 0.00035) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ${this.model.chip.name} allows only 3.3 V. A real board can break.`);
+        q.level = floating ? 2 : v > up ? 1 : v < low ? 0 : (this.lastPins?.[n]?.level === 1 ? 1 : 0);
+        if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > mA * 1.125e-3) faults.add(this.shorted(pin, result) ? `GPIO ${n} has a short circuit. It is connected directly to GND, to a power pin or to another output.`
+          : `GPIO ${n} has to carry too much current. A pin can carry about ${mA} mA, and a real board can break. An LED needs a resistor. A motor or a pump needs a power supply of its own, and a relay, a transistor or a driver.`);
+        if ((v > high + 0.4 || v < -0.4) && this.push(this.node.get(`${this.board.id}.${pin}`), v > 0 ? high + 0.3 : -0.3, result) > 0.00035) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ${chip.name} allows only ${high} V. A real board can break.`);
       }
       if (this.model.plus3.some(pin => b.sourceCurrent(pin) > 0.9) || this.model.plus5.some(pin => b.sourceCurrent(pin) > 2)) faults.add('Short circuit: a power pin is connected to GND.');
     });
