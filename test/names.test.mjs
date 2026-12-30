@@ -1,7 +1,7 @@
 // Names in the home network: the messages of the Domain Name System, and what the boards say to each other. See server/names.mjs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressOf, find, forget, heard, live, nameOf, readDns, services, told, writeDns } from '../server/names.mjs';
+import { addressOf, find, forget, heard, live, nameOf, network, readDns, services, told, writeDns } from '../server/names.mjs';
 
 const hex = s => Buffer.from(s).toString('hex');
 /** A board with this name at this address, and a web server. */
@@ -40,6 +40,14 @@ test('two boards with one name: the higher address keeps it', () => {
   assert.deepEqual(said, ['a esp32-2', 'b ESP32-3']); assert.deepEqual([a, b, c].map(nameOf), ['esp32-2', 'ESP32-3', 'esp32']);
   told(a, [hex('esp32'), '', `${hex('_http._tcp')}:80:`]); assert.equal(nameOf(a), 'esp32-2', 'one more service changes nothing'); assert.equal(said.length, 2);
   [a, b, c].forEach(forget);
+});
+
+test('a test has a network of its own', () => {
+  const a = board('lamp', '192.168.4.20'), b = { room: 'test 1' }, c = { room: 'test 1' };
+  live(b, '192.168.4.21'); told(b, [hex('lamp'), hex('')]); live(c, '192.168.4.22');
+  assert.equal(nameOf(b), 'lamp', 'the lamp outside has the same name, and nobody minds'); assert.equal(nameOf(a), 'lamp');
+  assert.equal(find(c, 'lamp').board, b); assert.deepEqual(network(a), []); assert.deepEqual(network(c).map(n => n.board), [b]);
+  for (const x of [a, b, c]) forget(x);
 });
 
 test('real chips hear each other, and hear when a board has their name', async () => {

@@ -1,0 +1,17 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "CAN is ready" },
+    { "board": 2, "wait": "CAN is ready" },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Sent: 1" },
+    { "board": 2, "wait": "says: 1" },
+    { "board": 2, "part": "led1.light", "above": 0.4, "within": 800 },
+    { "part": "led1.light", "is": 0 },
+    { "set": "button1.pressed", "to": false },
+    { "board": 2, "wait": "says: 0" },
+    { "board": 2, "set": "button1.pressed", "to": true },
+    { "wait": "says: 1" },
+    { "part": "led1.light", "above": 0.4, "within": 800 }
+  ]
+}

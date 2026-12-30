@@ -148,7 +148,7 @@ const board = text('Name of the board, from start_board. Not needed when only on
 const STEPS = `Look and wait:
 {"wait":"text"} until this text comes in the Serial Monitor · {"never":"text","for":1000} it must not come · {"part":"led1.light","above":0.5} a value of a part · {"pin":"D4","is":"high"} high, low, pwm or float · {"hint":"text"} a warning of the simulator · {"pause":500}
 part, pin, lit, pixel and colors compare with is, above or below. Without them the value comes back in "values".
-{"lit":"oled1","area":[x,y,w,h]} points that are on · {"pixel":"tft1","at":[x,y]} · {"colors":"strip1","led":0} · {"file":"littlefs/log.txt","has":"text"} · {"phone":"text"} the phone shows this text
+{"lit":"oled1","area":[x,y,w,h]} points that are on · {"pixel":"tft1","at":[x,y]} · {"colors":"strip1","led":0} · {"file":"littlefs/log.txt","has":"text"} · {"phone":"text"} the phone shows this text · {"computer":{"text":"Hello"}} what the computer at the USB port has, when an ESP32-S3 is a USB keyboard or mouse: text, keys, pointer {x, y}, lights, volume
 Do something:
 {"press":"button1.pressed","for":150} press and let go, a key with "to":"5" · {"set":"dht1.celsius","to":30} · {"pulse":"pir1.motion"} · {"type":"on\\n"} into the Serial Monitor · {"visit":"/led?on=1","has":"text"} open the web page of the board (also "form":{}, "status":404, and "upload":{"name":"a.bin","field":"update","firmware":true} the program of this project as a file) · {"mqtt":"plant/soil","has":"60"} a message that came to the broker of a test, and {"publish":"plant/limit","text":"50"} somebody sends one: only in a test.json with "answers":{"broker.example.com:1883":{"mqtt":true}} · {"ota":true} send the program to a sketch with ArduinoOTA (also "password") · {"socket":"/ws","send":"text","has":"text"}
 {"router":{"on":false}} the Wi-Fi (also "internet":false, "rssi":-85, "ssid", "password") · {"cut":"led1.anode"} take off the wires of a pin until the next start · {"restart":true} the EN button · {"erase":true} stop and delete the flash memory · {"baud":9600} speed of the Serial Monitor · {"phone":{"what":"connect","kind":"ble"}} also say, read, write, listen, disconnect; for Wi-Fi {"what":"join"} the own network of the board, {"what":"open","value":"http://esp32.local"}
@@ -293,7 +293,7 @@ export const tools = {
   read_board: {
     title: 'Look at a board', readOnly: true,
     about: 'Shows a running board: status, Wi-Fi, warnings and what you ask for in "include". Without a name it lists all boards when there are several.\nserial: the last text of the Serial Monitor · parts: values and inputs of all parts · pins: high, low, pwm or float · pictures: what the displays show · files: files in the flash memory and on the card (read one with the step "file") · phone: the Bluetooth phone.',
-    input: object({ board, include: { type: 'array', items: { type: 'string', enum: ['serial', 'parts', 'pins', 'pictures', 'files', 'phone'] }, description: 'Usually serial and parts.' }, since: { type: 'integer', minimum: 0, description: 'Only text after this place: "next_serial" of an earlier answer.' } }),
+    input: object({ board, include: { type: 'array', items: { type: 'string', enum: ['serial', 'parts', 'pins', 'pictures', 'files', 'phone', 'computer'] }, description: 'Usually serial and parts.' }, since: { type: 'integer', minimum: 0, description: 'Only text after this place: "next_serial" of an earlier answer.' } }),
     async run({ board: name, include = ['serial', 'parts'], since }, call) {
       if (!name && this.boards.size !== 1) return { data: { boards: [...this.boards.values()].map(b => ({ board: b.name, project: b.ref, status: b.building ? 'building' : b.s.status })) } };
       const b = this.board(name), s = b.s, out = {}, images = [];
@@ -303,6 +303,7 @@ export const tools = {
       if (include.includes('pins')) out.pins = s.state().levels;
       if (include.includes('files')) out.files = (await listFiles(s.store || s.project)).flatMap(({ place, files }) => files.map(f => ({ file: `${place}${f.path}`, bytes: f.size }))).slice(0, 200);
       if (include.includes('phone')) out.phone = s.phone.view;
+      if (include.includes('computer')) out.computer = s.computer.view;
       if (include.includes('pictures')) for (const p of s.circuit.parts) if (p.view.image) images.push({ name: p.id, png: picture(p) });
       if (include.includes('pictures') && !images.length) out.pictures = 'No display shows a picture now.';
       return { data: b.news(call, out), images };

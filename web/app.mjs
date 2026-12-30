@@ -1,5 +1,5 @@
 import { changeBoard, changeInWords, numbersInstead } from '/parts/boards/change.mjs';
-import { boardOf, factsOf, noPort, notReal, numberingOf, numberings } from '/parts/boards/index.mjs';
+import { boardOf, factsOf, noPort, notReal, numberingOf, numberings, usbModeOf, usbModes } from '/parts/boards/index.mjs';
 import { schemesOf } from '/parts/boards/schemes.mjs';
 import { carriedBy, create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc, lying, usualPosition } from '/parts/shared.mjs';
@@ -35,7 +35,7 @@ const shelf = makeShelf({
   changed: view => { if (view !== 'code' && isOpen && narrow.matches) closeSettings(); }
 });
 const gallery = makeGallery({ open: (folder, name) => choose(folder, name), file: async () => openFile((await panels.pick())[0]), now: () => $('#project').dataset.open });
-const hasPort = () => port.mode(real.on() && !watching && !noPort(boardOf(boardPart())));
+const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.on() && !watching && !noPort(b)); panels.board(b); };
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
 
@@ -203,10 +203,10 @@ function inspect(open = isOpen) {
   const title = name => `<div class="title"><h2>${esc(name)}</h2><button data-close aria-label="Close the settings" title="Close: Esc">${icon('x')}</button></div>`;
   if (!isOpen) { panel.innerHTML = ''; return; }
   if (board) {
-    const b = boardOf(it.part), numbers = numberingOf(b), choice = (key, names, now) => `<label>${esc(parts.board.props[key].label)}<select data-prop="${key}">${names.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    const b = boardOf(it.part), numbers = numberingOf(b), usual = usbModeOf(b.usualUsb || b), choice = (key, names, now) => `<label>${esc(parts.board.props[key].label)}<select data-prop="${key}">${names.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     const inside = {
       // The settings of the menu "Tools" in the Arduino IDE.
-      Tools: `${numbers ? `${choice('numbering', numberings, it.part.props.numbering)}<p>${esc(numbers)}</p>` : ''}${choice('scheme', Object.keys(schemesOf(b)), it.part.props.scheme)}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button><p>As in the menu Tools of the Arduino IDE.</p>`,
+      Tools: `${usual ? choice('usb', [usual, ...usbModes.filter(m => m !== usual)], it.part.props.usb) : ''}${numbers ? `${choice('numbering', numberings, it.part.props.numbering)}<p>${esc(numbers)}</p>` : ''}${choice('scheme', Object.keys(schemesOf(b)), it.part.props.scheme)}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button><p>As in the menu Tools of the Arduino IDE.</p>`,
       About: `<ul>${factsOf(b).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`,
       Faults: `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}${onBoard(it.part).map(([p, name]) => faultList(p.id, name, 'good', faultsOf(p))).join('')}`
     };
@@ -254,7 +254,7 @@ $('#inspector').addEventListener('change', e => {
     if (name === 'numbering') { hintAt(told)?.remove(); told = numbersInstead(circuit(), before, boardOf(it.part), Object.values(project.files).join('\n')); if (told) hint(told); }
   }
   if ('color' in e.target.dataset) { wires[selected.wire].color = e.target.value; drawWires(); }
-  if (/^(scheme|numbering)$/.test(e.target.dataset.prop) && isOn()) hint(`The next Start uses the new ${parts.board.props[e.target.dataset.prop].label}.`);
+  if (/^(scheme|numbering|usb)$/.test(e.target.dataset.prop) && isOn()) hint(`The next Start uses the new ${parts.board.props[e.target.dataset.prop].label}.`);
   circuitChanged();
 });
 $('#inspector').addEventListener('click', e => {
@@ -546,6 +546,7 @@ const handle = {
     if (document.activeElement !== $('#rssi')) $('#rssi').value = e.router.rssi;
     $('#wifi-on').checked = e.router.on; $('#internet-on').checked = e.router.internet; $('#rssi-text').textContent = `−${Math.abs(e.router.rssi)} dBm`;
     if (e.phone) panels.phone(e.phone);
+    if (e.computer) panels.computer(e.computer);
   }
 };
 /** The state of the Wi-Fi at its button, more about it in its window, and a link to every web page of the sketch. */

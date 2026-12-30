@@ -1,0 +1,104 @@
+{
+ "tests": [
+  {
+   "name": "ESP32 DevKit V1",
+   "model": "ESP32 DevKit V1",
+   "steps": [
+    {
+     "wait": "install ESP_OK",
+     "within": 8000
+    },
+    {
+     "wait": "start ESP_OK"
+    },
+    {
+     "hint": "the chip needs a module for the two wires of the bus"
+    },
+    {
+     "wait": "alone: state 2, out 1, counters 255 0, failed 1"
+    },
+    {
+     "wait": "recover ESP_OK"
+    },
+    {
+     "wait": "after: state 0, out 0, counters 0 0"
+    }
+   ]
+  },
+  {
+   "name": "ESP32-S3-DevKitC-1",
+   "model": "ESP32-S3-DevKitC-1",
+   "steps": [
+    {
+     "wait": "install ESP_OK",
+     "within": 8000
+    },
+    {
+     "wait": "start ESP_OK"
+    },
+    {
+     "hint": "the chip needs a module for the two wires of the bus"
+    },
+    {
+     "wait": "alone: state 2, out 2, counters 127 0, failed 0"
+    },
+    {
+     "wait": "recover ESP_OK"
+    },
+    {
+     "wait": "after: state 0, out 0, counters 0 0"
+    }
+   ]
+  },
+  {
+   "name": "ESP32-C3-DevKitM-1",
+   "model": "ESP32-C3-DevKitM-1",
+   "steps": [
+    {
+     "wait": "install ESP_OK",
+     "within": 8000
+    },
+    {
+     "wait": "start ESP_OK"
+    },
+    {
+     "hint": "the chip needs a module for the two wires of the bus"
+    },
+    {
+     "wait": "alone: state 2, out 2, counters 127 0, failed 0"
+    },
+    {
+     "wait": "recover ESP_OK"
+    },
+    {
+     "wait": "after: state 0, out 0, counters 0 0"
+    }
+   ]
+  },
+  {
+   "name": "ESP32-C6-DevKitC-1",
+   "model": "ESP32-C6-DevKitC-1",
+   "steps": [
+    {
+     "wait": "install ESP_OK",
+     "within": 8000
+    },
+    {
+     "wait": "start ESP_OK"
+    },
+    {
+     "hint": "the chip needs a module for the two wires of the bus"
+    },
+    {
+     "wait": "alone: state 2, out 2, counters 127 0, failed 0"
+    },
+    {
+     "wait": "recover ESP_OK"
+    },
+    {
+     "wait": "after: state 0, out 0, counters 0 0"
+    }
+   ]
+  }
+ ]
+}

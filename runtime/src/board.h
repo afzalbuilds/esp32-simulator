@@ -22,11 +22,13 @@ struct Board {
   int spis; int8_t spiBus, spi[4], otherSpi[4];     // spis: bus numbers below this one exist. spiBus: the number of SPI. spi: SCK, MISO, MOSI, SS. otherSpi: the usual pins of the other bus
   int8_t slowUart, slowI2c, slowSda, slowScl;       // ports that work only at some pins
   int i2s; bool pdm;                                // i2s: how many ports for sound. pdm: it can make numbers out of the bits of a PDM microphone
+  int cans; uint32_t canClock; int canDivider;       // cans: how many CAN controllers. canDivider: the biggest one for the clock
   int pwmChannels, pwmBits; uint32_t pwmClock; int pwmFrequencies; bool fadeHangs;   // pwmFrequencies: so many different ones at the same time. fadeHangs: ledcFade() never comes back on the real board
   int rmt, counters, timers; uint32_t timerHz[2];   // how many there are. timerHz: the lowest and the highest frequency for timerBegin()
   int16_t rgb, rgbName, rgbAt;                      // a light with a chip inside: the GPIO and the number that belong to RGB_BUILTIN, and the GPIO where the light really is. -1: there is none
   const char *analogPins, *touchPins, *ext1Pins, *gpioWakePins;   // for hints: "GPIO 32 to 39" or "D0, D1 or D2"
   const char *numbersInWords;                       // "D0 to D13 are 0 to 13"
+  const char *usbName, *usbMaker; uint16_t usbVid, usbPid;   // what the board tells a computer as a USB device
 };
 extern const Board board;
 /** The GPIO for a number that the sketch wrote. The functions for single pins get the GPIO already, see SIM_NUMBERS in Arduino.h. -1, "no pin", stays -1. */

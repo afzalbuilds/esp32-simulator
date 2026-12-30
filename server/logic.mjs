@@ -15,10 +15,12 @@
 //   sound: { way, pins, ... }         an amplifier or a microphone with I2S, see sound.mjs
 //   tick(p, api)                      about 20 times a second
 //   onInput(p, key, api)              the user changed p.input[key]
+//   can: { way, pins, ... }           something at a CAN bus, see can.mjs. api.can(frame) sends
+//   loud: ['p0']                      pins of listens that also drive something, such as a light. quiet: more pins that only carry a signal
 //   hears(p, message, api)            a message through the air, from a radio of another board, or from another radio of this board. api.air(message) sends one
 //   joins: ['r1', 'c1']               it can connect one pin of the board with another, like a keypad, or a button in a home-made one. The sketch writes to one and reads the other at once,
 //                                     so every change counts, also when there are many
-// The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), exact (true: it is the time of a chip, false: of a busy computer), hint(text), changed(), uart(bytes, baud), bus(bytes, baud, ago),
+// The api: level(pin), out(pin, 0 | 1 | null), time (microseconds), exact (true: it is the time of a chip, false: of a busy computer), hint(text), changed(), solve() (the voltages now, after out()), uart(bytes, baud), bus(bytes, baud, ago),
 // pulses({ pin: [delay, LOW, HIGH, LOW ...] })   in microseconds. All pins start together, after the pulses before. pulses({ ... }, 1): HIGH first, for a line that is LOW at rest
 import { performance } from 'node:perf_hooks';
 import { gpioOf } from '../parts/boards/index.mjs';
@@ -33,10 +35,10 @@ export class Logic {
     this.circuit = circuit; this.board = board; this.time = 0;
     this.nets = new Map();
     this.gpio = new Map();   // GPIO number → its net
-    this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.bus || kind.colors || kind.sound || kind.tick || kind.onInput);
+    this.chips = circuit.parts.map(p => ({ p, kind: parts[p.type], pins: pinsOf(p) })).filter(({ kind }) => kind.listens || kind.i2c || kind.spi || kind.uart || kind.bus || kind.colors || kind.sound || kind.can || kind.tick || kind.onInput);
     for (const c of this.chips) c.spi = [c.kind.spi || []].flat().map((does, i) => ({ c, does, state: i ? `spi${i + 1}` : 'spi', at: { sck: 'sck', mosi: 'mosi', miso: 'miso', cs: 'cs', ...does.pins } }));
     // Pins that only carry a signal. A change of it cannot change any voltage elsewhere.
-    const quiet = new Set(this.chips.flatMap(({ p, kind, spi }) => [...(kind.listens || []), ...spi.flatMap(s => Object.values(s.at)), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...Object.values(kind.sound?.pins || {}), ...(kind.quiet || [])].map(pin => `${p.id}.${pin}`)));
+    const quiet = new Set(this.chips.flatMap(({ p, kind, spi }) => [...(kind.listens || []), ...spi.flatMap(s => Object.values(s.at)), ...(kind.i2c ? ['sda', 'scl'] : []), ...(kind.uart ? ['rx', 'tx'] : []), ...(kind.colors ? ['din', 'dout'] : []), ...Object.values(kind.sound?.pins || {}), ...(kind.quiet || [])].filter(pin => !kind.loud?.includes(pin)).map(pin => `${p.id}.${pin}`)));
     const isGpio = end => end.startsWith(`${circuit.board.id}.`) && gpioOf(end.slice(circuit.board.id.length + 1), circuit.model) !== null;
     this.same = resistorsInLines(circuit, end => quiet.has(end) || isGpio(end));
     const at = (p, pin) => {
@@ -50,12 +52,14 @@ export class Logic {
       for (const pin of new Set([...(kind.listens || []), ...buses.keys()])) if (c.pins[pin]) (net[pin] = at(p, pin)).ears.push({ c, pin, ...buses.get(pin) });
       for (const pin of Object.keys(c.pins)) net[pin] ||= circuit.node.has(`${p.id}.${pin}`) ? at(p, pin) : null;
       c.api = p.api = {
-        level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), show: () => board.show(), air: message => { this.air(message, c); board.air?.(message); },
+        level: pin => net[pin]?.level, out: (pin, level) => this.out(c, pin, level), hint: text => board.hint(text), changed: () => board.changed(), solve: () => board.solve?.(), show: () => board.show(), air: message => { this.air(message, c); board.air?.(message); }, can: frame => board.can?.(p, frame),
         uart: (bytes, baud) => this.fromUart(c, bytes, baud), bus: (bytes, baud, ago = 0) => this.onBus(c, bytes, baud, ago), pulses: (rows, first = 0) => { const all = Object.entries(rows).flatMap(([pin, times]) => (net[pin]?.gpios || []).map(n => [n, ...times].join(' '))); if (all.length) board.send(`${first ? 'i' : 'I'} ${all.join(';')}`); }
       };
       Object.defineProperties(c.api, { time: { get: () => this.time }, exact: { get: () => !!board.exact?.() } });
       p.mem.out ||= {};
     }
+    // The calculation of the voltages does not know the data line of a chip on an SPI bus: see answer().
+    this.back = this.chips.flatMap(c => c.spi.filter(s => s.does.answers && c.net[s.at.miso]).map(s => ({ mem: c.p.mem, pin: s.at.miso, net: c.net[s.at.miso] })));
     const rest = circuit.atRest();
     for (const net of this.nets.values()) { net.level = net.rest = rest(net.k); for (const n of net.gpios) this.gpio.set(n, net); }
     // A line is pure when it only joins the board with chips.
@@ -114,10 +118,12 @@ export class Logic {
     if (!net) return;
     net.c = level;
     this.settle(net);
-    if (net.pure && net.level !== undefined) { for (const n of net.gpios) this.board.level(n, net.level); this.board.show(); } else this.board.changed();
+    // While the voltages of a calculation go out (volts), a chip can answer to one of them. The numbers of this calculation are too old then, so there must be another one.
+    if (net.pure && net.level !== undefined && !this.telling) { for (const n of net.gpios) this.board.level(n, net.level); this.board.show(); } else this.board.changed();
   }
   /** The voltages are known. Lines that nobody drives get their level from there, for example from a button or a resistor. */
   volts(circuit) {
+    this.telling = true;
     for (const net of this.nets.values()) {
       if (!net.ears.length) continue;
       if (net.g !== null || net.c !== null) continue;
@@ -125,6 +131,7 @@ export class Logic {
       net.rest = v === null ? undefined : v > 1.6 ? 1 : 0;
       this.settle(net);
     }
+    this.telling = false;
   }
 
   // ---------- moments: which outputs were on, and how long ----------
@@ -162,6 +169,8 @@ export class Logic {
     if (role !== 'sck' || !this.selected(chip)) return;
     if (level === 1) { s.in = (s.in << 1 | (c.net[at.mosi]?.level === 1 ? 1 : 0)) & 255; if (++s.bits === 8) { s.bits = 0; s.out = does.byte(c.p, s.in, c.api) ?? 0; } } else if (does.answers) this.out(c, at.miso, s.out >> (7 - s.bits) & 1);
   }
+  /** The level that a chip on an SPI bus gives to this pin of the board now. undefined: no chip answers there. */
+  answer(n) { const net = this.gpio.get(n); return net && net.g === null && this.back.some(b => b.net === net && b.mem.out[b.pin] != null) ? net.level : undefined; }
   selected({ c, at }) { return !c.pins[at.cs] || c.net[at.cs]?.level === 0; }
   /** Bytes of the SPI hardware. sck and mosi: "18", or "18+25" when more pins have this signal. Returns what comes back on MISO. */
   spi(sck, miso, mosi, data, wanted) {

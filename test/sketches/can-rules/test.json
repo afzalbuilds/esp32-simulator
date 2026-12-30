@@ -1,0 +1,32 @@
+{
+  "boards": 2,
+  "steps": [
+    { "wait": "ready" }, { "board": 2, "wait": "ready" },
+    { "type": "go 500 n\n" }, { "wait": "install ESP_OK, start ESP_OK" },
+    { "board": 2, "type": "go 500 n\n" }, { "board": 2, "wait": "install ESP_OK, start ESP_OK" },
+    { "type": "send 123 0 3\n" }, { "wait": "send ESP_OK" },
+    { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 123 flags 0 dlc 3: 03 13 23." },
+    { "type": "alerts\n" }, { "wait": "alerts 00003 ESP_OK" }, { "type": "alerts\n" }, { "wait": "alerts 00000 ESP_ERR_TIMEOUT" },
+    { "board": 2, "type": "alerts\n" }, { "board": 2, "wait": "alerts 00004 ESP_OK" },
+    { "type": "send 12345678 1 8\n" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 12345678 flags 1 dlc 8: 08 18 28 38 48 58 68 78." },
+    { "type": "send 7FF 2 5\n" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 7FF flags 2 dlc 5:." },
+    { "type": "send 55 8 1\n" }, { "type": "read\n" }, { "wait": "got 55 flags 0 dlc 1: 01." }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 55 flags 0 dlc 1: 01." },
+    { "type": "read\n" }, { "wait": "read ESP_ERR_TIMEOUT" },
+    { "type": "status\n" }, { "wait": "state 1, out 0, in 0, counters 0 0, failed 0, missed 0, lost 0, errors no" },
+    { "board": 2, "type": "off\n" }, { "board": 2, "wait": "off ESP_ERR_INVALID_STATE" },
+    { "board": 2, "type": "stop\n" }, { "board": 2, "wait": "stop ESP_OK" }, { "board": 2, "type": "stop\n" }, { "board": 2, "wait": "stop ESP_ERR_INVALID_STATE" },
+    { "board": 2, "type": "off\n" }, { "board": 2, "wait": "off ESP_OK" },
+    { "board": 2, "type": "go 500 n 24600000 001FFFFF 1 5 5\n" }, { "board": 2, "wait": "install ESP_OK, start ESP_OK" },
+    { "type": "send 122 0 1\n" }, { "type": "send 123 0 2\n" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 123 flags 0 dlc 2: 02 12." },
+    { "board": 2, "type": "read\n" }, { "board": 2, "wait": "read ESP_ERR_TIMEOUT" },
+    { "board": 2, "type": "stop\n" }, { "board": 2, "type": "off\n" }, { "board": 2, "wait": "off ESP_OK" },
+    { "board": 2, "type": "go 500 n 24602000 000F000F 0 5 5\n" }, { "board": 2, "wait": "install ESP_OK, start ESP_OK" },
+    { "type": "send 111 0 1\n" }, { "type": "send 123 0 1\n" }, { "type": "send 100 0 4\n" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 123 flags 0 dlc 1" },
+    { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 100 flags 0 dlc 4" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "read ESP_ERR_TIMEOUT" },
+    { "board": 2, "type": "stop\n" }, { "board": 2, "type": "off\n" }, { "board": 2, "wait": "off ESP_OK" },
+    { "board": 2, "type": "go 500 n A0000000 00000007 1 5 5\n" }, { "board": 2, "wait": "install ESP_OK, start ESP_OK" },
+    { "type": "send 14000001 1 1\n" }, { "type": "send 14000000 1 1\n" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "got 14000000 flags 1 dlc 1" }, { "board": 2, "type": "read\n" }, { "board": 2, "wait": "read ESP_ERR_TIMEOUT" },
+    { "type": "many 200 200 8\n" }, { "wait": "many 200 in " },
+    { "type": "send 1 0 9\n" }, { "wait": "send ESP_ERR_INVALID_ARG" }, { "hint": "at most 8 bytes, but data_length_code is 9", "real": false }
+  ]
+}

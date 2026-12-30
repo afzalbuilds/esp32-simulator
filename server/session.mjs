@@ -16,6 +16,7 @@ import { Logic, oneBus } from './logic.mjs';
 import * as datagrams from './datagrams.mjs';
 import { dial, openBridge, openDoor } from './netbridge.mjs';
 import * as names from './names.mjs';
+import { Computer } from './computer.mjs';
 import { Phone } from './phone.mjs';
 import { pack, take } from './programs.mjs';
 import { buildFirmware } from './real/firmware.mjs';
@@ -23,6 +24,7 @@ import { FlashFiles } from './real/flashfs.mjs';
 import { find } from './real/install.mjs';
 import { Port } from './real/port.mjs';
 import { loadSecrets } from './secrets.mjs';
+import * as can from './can.mjs';
 import { Sound } from './sound.mjs';
 
 const reasons = { power: 1, button: 1, software: 3, crash: 4, interrupts: 5, watchdog: 6, deepsleep: 8, brownout: 9 };
@@ -60,8 +62,10 @@ export class Session extends EventEmitter {
     this.circuit = new Circuit(); this.pending = this.dirty = false; this.log = '';
     this.told = new Map(); this.uarts = new Map(); this.doors = new Map(); this.network = null; this.exact = new Set(); this.sent = {}; this.sentDevices = new Map();
     this.number = 1; while ([...boards].some(b => b.number === this.number)) this.number++;   // each board has its own MAC address
+    this.room = '';   // boards hear each other over Wi-Fi, ESP-NOW, LoRa and CAN only in the same room. Every test has a room of its own
     boards.add(this);
     const session = this;
+    this.computer = new Computer({ send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, changed: () => this.show() });
     this.phone = new Phone({ number: this.number, send: line => this.toSketch(line), mask: t => session.secrets ? session.secrets.mask(t) : t, cover: b => session.secrets ? session.secrets.cover(b) : b, pieces: show => session.secrets ? session.secrets.pieces(show) : show, changed: () => this.show(), real: () => !!this.job,
       own: () => this.network, home: () => names.addressOf(this), called: () => names.nameOf(this), doors: () => [...this.doors.values()], other: name => { const o = names.find(this, name); return o && { ip: o.ip, doors: [...o.board.doors.values()] }; }, dial: (port, from) => this.bridge && this.child ? dial(this.bridge, port, from) : null });
     this.faults = new Faults(this); this.sound = new Sound(this);
@@ -83,7 +87,7 @@ export class Session extends EventEmitter {
     this.changed();
   }
   connectLogic() {
-    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), show: () => this.show(), ports: () => this.uarts.values(), exact: () => this.real, air: message => { for (const other of boards) if (other !== this && other.child) other.logic.air(message); },
+    this.logic = new Logic(this.circuit, { send: line => this.toSketch(line), hint: text => this.hint(text), changed: () => this.changed(), solve: () => { if (this.dirty) this.solve(); }, show: () => this.show(), ports: () => this.uarts.values(), exact: () => this.real, air: message => { for (const other of boards) if (other !== this && other.child && other.room === this.room) other.logic.air(message); }, can: (p, frame) => { if (this.child) can.from(this, p, frame); },
       level: (n, level) => { if (this.sent[n]?.level !== level) { this.toSketch(`D ${n} ${level}`); this.sent[n] = { ...this.sent[n], level }; } } });
     this.unwired = new Set([...this.circuit.gpioAt].filter(([k]) => !this.logic.wired(k)).flatMap(([, list]) => list).filter(n => !this.circuit.model.own.has(n)));
     if (this.child) this.tellExact();
@@ -164,7 +168,7 @@ export class Session extends EventEmitter {
   async start(reason, wake = {}) {
     this.circuit.reset(reason === 'power' || reason === 'brownout');
     this.connectLogic();
-    this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.usb = false; this.wifi = 'off'; this.uarts.clear(); this.sound.clear(); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset();
+    this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.usb = false; this.wifi = 'off'; this.uarts.clear(); this.sound.clear(); can.clear(this); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset(); this.computer[reason === 'power' ? 'reset' : 'unplug']();
     const mine = this.beginning = {};   // only the last start counts, also when somebody clicks EN two times
     let child, rest = '', next = null;
     // The sketch checks its own Wi-Fi state. Asking for it here would be too early: that message may still be on the way.
@@ -212,7 +216,7 @@ export class Session extends EventEmitter {
     this.setStatus('running', { reason });
     this.serialOut(`\n--- Board started: ${{ power: 'power on', button: 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n${program?.name ? `--- It runs the program "${program.name}", which it got as a .bin file. Start brings back the sketch of this window. ---\n` : ''}`, true);
     clearInterval(this.ticker);
-    this.ticker = setInterval(() => { this.logic.tick(); this.sound.check(); }, 50);
+    this.ticker = setInterval(() => { this.logic.tick(); this.sound.check(); can.check(this); }, 50);
   }
   /** Windows reports a program that a security program blocks at once, as an exception. Other problems come a moment later. */
   refused(e) {
@@ -225,7 +229,7 @@ export class Session extends EventEmitter {
       this.serialOut(`\n--- The sketch crashed. ${crash} ---\n`, true);
       this.hint(`The sketch crashed. ${crash}`);
     }
-    this.closeDoors(); this.phone.reset(); clearInterval(this.ticker);
+    this.closeDoors(); this.phone.reset(); this.computer.unplug(); clearInterval(this.ticker); can.clear(this);
     if (!reason) { this.setStatus('stopped'); return; }
     if (reason.startsWith('sleep')) return this.sleep(reason.split(' ').slice(1));
     this.crashes = [...this.crashes.filter(t => Date.now() - t < 10000), Date.now()];
@@ -327,7 +331,7 @@ export class Session extends EventEmitter {
   }
   stop(tell = true) {
     if (tell) this.port?.interrupt();
-    this.beginning = null; clearTimeout(this.timer); clearInterval(this.ticker); this.sleeping = null; this.closeDoors(); this.network = null; this.phone.reset();
+    this.beginning = null; clearTimeout(this.timer); clearInterval(this.ticker); can.clear(this); this.sleeping = null; this.closeDoors(); this.network = null; this.phone.reset(); this.computer.unplug();
     const child = this.child, channel = this.channel; this.child = null; this.channel = null;
     if (child) { child.kill('SIGKILL'); channel?.destroy(); this.bridge.close(); }
     this.circuit.reset(tell); this.connectLogic(); this.wifi = 'off'; this.changed();
@@ -377,6 +381,8 @@ export class Session extends EventEmitter {
     else if (kind === 'f') this.newProgram = false;
     else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); if (n === 254 && this.job) names.forget(this); if (n !== 3 || b) names.live(this, n === 3 ? b : ''); this.changed(); }   // visitors of the own network stay
     else if (kind === 'b') this.phone.line(line.slice(2));
+    else if (kind === 'h') this.computer.line(line.slice(2));   // USB keyboard and mouse
+    else if (kind === 't') can.line(this, line.split(' ').slice(1));
     else if (kind === 'd') datagrams.send(this, n, b, +line.split(' ')[3], Buffer.from(line.split(' ')[4] || '', 'hex'));
     else if (kind === 'm') { names.told(this, line.split(' ').slice(1)); this.show(); }
     else if (kind === 'y') { const { child } = this; names.heard(this, Buffer.from(b || '', 'hex')).then(answer => { if (answer && this.child === child) this.toSketch(`y ${a} ${answer.toString('hex')}`); this.show(); }); }   // real firmware talks to everybody in the network
@@ -384,7 +390,7 @@ export class Session extends EventEmitter {
     else if (kind === 'O') this.openDoor(n);
     else if (kind === 'o') this.closeDoor(n);
     else if (kind === 'A') { this.network = a === undefined ? null : { ssid: Buffer.from(a.slice(1), 'hex').toString(), password: Buffer.from((b || 'p').slice(1), 'hex').toString() }; if (!this.network) this.phone.leaveNetwork(); this.show(); }
-    else if (kind === 'n') { for (const other of boards) if (other !== this && other.child) other.toSketch(line); }   // ESP-NOW
+    else if (kind === 'n') { for (const other of boards) if (other !== this && other.child && other.room === this.room) other.toSketch(line); }   // ESP-NOW
     else if (kind === 'z') { if (n) { this.closeDoors(); this.network = null; this.setStatus('sleeping', { seconds: b === '-' ? null : +b }); } else this.setStatus('running', { reason: 'deepsleep' }); }   // the emulated chip sleeps and wakes up by itself
     else if (kind === 'v') {   // the answer to a short dip of the voltage. 1: the chip starts again, and all parts lose what they know, too
       if (n) { board.reset(true); this.connectLogic(); this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.tellExact(true); this.solve(true); }
@@ -495,8 +501,8 @@ export class Session extends EventEmitter {
     this.logic.volts(this.circuit);
     if (this.child) {
       for (const [n, p] of Object.entries(pins)) {
-        const old = this.sent[n], mv = p.floating ? -1 : Math.max(0, Math.round(p.mv));
-        const level = this.real && this.unwired.has(+n) ? 2 : p.level;   // nothing is connected: the emulated chip knows its own pull resistors, and must not wait for us
+        const old = this.sent[n], answer = this.logic.answer(+n), mv = answer !== undefined ? answer * 3300 : p.floating ? -1 : Math.max(0, Math.round(p.mv));
+        const level = answer ?? (this.real && this.unwired.has(+n) ? 2 : p.level);   // nothing is connected: the emulated chip knows its own pull resistors, and must not wait for us
         if (all || !old || old.level !== level) this.toSketch(`D ${n} ${level}`);
         if (all || !old || old.mv !== mv) this.toSketch(`A ${n} ${mv}`);
         this.sent[n] = { level, mv };
@@ -531,14 +537,14 @@ export class Session extends EventEmitter {
   /** Text that a display or a terminal shows can have a key in it. */
   covered(view) { if (!this.secrets || !Object.values(view).some(v => typeof v === 'string' || Array.isArray(v))) return view; return Object.fromEntries(Object.entries(view).map(([k, v]) => [k, k === 'image' ? v : typeof v === 'string' ? this.secrets.mask(v) : Array.isArray(v) ? v.map(x => typeof x === 'string' ? this.secrets.mask(x) : x) : v])); }
   state() {
-    return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), name: names.nameOf(this), network: this.network?.ssid ?? null, phone: this.phone.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
+    return { doors: [...this.doors.values()].filter(d => d.address && (this.wifi === 'connected' || this.network)).map(d => ({ port: d.port, address: d.address })), name: names.nameOf(this), network: this.network?.ssid ?? null, phone: this.phone.view, computer: this.computer.view, status: this.status, wifi: this.wifi, router: this.router, monitorBaud: this.monitorBaud, sketchBaud: this.sketchBaud, levels: this.circuit.board.levels || {},
       parts: Object.fromEntries(this.circuit.parts.map(p => [p.id, { view: this.covered(p.view), input: p.hand || p.input }])), faults: this.faults.list, real: !!this.real, port: this.port?.state ?? null };
   }
   show() { if (this.showing) return; this.showing = setTimeout(() => { this.showing = null; this.circuit.picture(this.logic); this.say('state', this.news()); if (this.circuit.pictureTaken()) this.changed(); }, 30); }
   /** For the page: only the parts that changed since the last time. */
   news() {
-    const { phone, parts, ...all } = this.state(), changed = (id, value) => { const text = JSON.stringify(value); if (this.told.get(id) === text) return false; this.told.set(id, text); return true; };
-    return { ...all, parts: Object.fromEntries(Object.entries(parts).filter(([id, s]) => changed(id, s))), ...(changed('phone of the page', phone) ? { phone } : {}) };
+    const { phone, computer, parts, ...all } = this.state(), changed = (id, value) => { const text = JSON.stringify(value); if (this.told.get(id) === text) return false; this.told.set(id, text); return true; };
+    return { ...all, parts: Object.fromEntries(Object.entries(parts).filter(([id, s]) => changed(id, s))), ...(changed('phone of the page', phone) ? { phone } : {}), ...(changed('computer at the USB port', computer) ? { computer } : {}) };
   }
 
   setInput(id, key, value) {

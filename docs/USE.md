@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code says what is wrong, and the line is marked. **Go to line** brings you there.
 
-There are 98 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
+There are 102 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
 
 Most examples are short and have one topic: a sensor, a display, a web page. The **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
 
@@ -212,7 +212,7 @@ Do not copy the tab with your secrets into the page. The file in the folder `sec
 1. Open the address of the simulator in a second browser window. Each window is its own board.
 2. Choose a project there and press **Start** in both windows.
 
-The two boards can talk directly with **ESP-NOW**: try the example **Two boards with ESP-NOW**. They can also use Bluetooth LE: one board is the server, the other one searches for it with `BLEScan` and connects with `BLEClient`. With **LoRa** radios they send small messages over kilometers: try **Messages with LoRa**, and move a radio away with its slider. Or they talk over the internet, for example with MQTT or Arduino Cloud.
+The two boards can talk directly with **ESP-NOW**: try the example **Two boards with ESP-NOW**. They can also use Bluetooth LE: one board is the server, the other one searches for it with `BLEScan` and connects with `BLEClient`. With **LoRa** radios they send small messages over kilometers: try **Messages with LoRa**, and move a radio away with its slider. With a cable, the **CAN bus** connects them: try **Two boards on a CAN bus**. Or they talk over the internet, for example with MQTT or Arduino Cloud.
 
 In Arduino Cloud, each board needs its own device ID and key. Make a second file in `secrets` with the name of the project. For the project `my-board-2` it is `secrets/my-board-2.h`. Copy the content of `arduino_secrets.h` into it and change the ID and the key.
 

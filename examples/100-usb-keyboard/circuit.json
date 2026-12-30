@@ -1,0 +1,18 @@
+{
+  "title": "USB keyboard and mouse",
+  "about": "The board writes, makes the sound louder and draws on a computer, as a USB keyboard and mouse.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 400, "y": 150, "props": { "model": "XIAO ESP32S3", "usb": "USB-OTG (TinyUSB)" } },
+    { "id": "button1", "type": "button", "x": 80, "y": 60, "props": { "color": "blue", "name": "Write" } },
+    { "id": "button2", "type": "button", "x": 80, "y": 200, "props": { "color": "blue", "name": "Louder" } },
+    { "id": "button3", "type": "button", "x": 80, "y": 340, "props": { "color": "blue", "name": "Draw" } }
+  ],
+  "wires": [
+    { "from": "button1.1b", "to": "board.D0", "color": "yellow", "via": [[382,84],[382,226]] },
+    { "from": "button2.1b", "to": "board.D1", "color": "green", "via": [[364,224],[364,253]] },
+    { "from": "button3.1b", "to": "board.D2", "color": "blue", "via": [[382,364],[382,280]] },
+    { "from": "button1.2a", "to": "button2.2a", "color": "black", "via": [[62,124],[62,264]] },
+    { "from": "button2.2a", "to": "button3.2a", "color": "black", "via": [[52,264],[52,404]] },
+    { "from": "button3.2b", "to": "board.GND", "color": "black", "via": [[388,404],[388,440],[618,440],[618,253]] }
+  ]
+}

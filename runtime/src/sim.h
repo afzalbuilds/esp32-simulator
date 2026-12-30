@@ -18,6 +18,8 @@
 //                     R: it is ready, so the server says everything       z 1 seconds, z 0: deep sleep, only in real hardware mode
 //                     m name instance type:port:texts ...: MDNS.begin() and MDNS.addService(), m: MDNS.end(). texts: key, 0, value, 0 ... Q id mdns name, Q id mdns type s: questions about other boards
 //                     y flow data: real firmware sends a message to all in the network (mDNS). The answer has the same letter
+//                     t ...: CAN, see twai.cpp and server/can.mjs. The answer has the same letter
+//                     h ...: USB keyboard and mouse, see usbhid.cpp. The answer has the same letter
 //                     d port address port data: a message with UDP to another board, or to all of them. The first port is that of the sketch
 //                     j address: the phone is in the own network of the board     g data: the answer of the DNS server in the sketch
 //                     v 1|0: the answer to v, the chip starts again, or it did not notice it. Only in real hardware mode
@@ -126,10 +128,12 @@ bool pulsesMeasure(int pin, int state, uint64_t timeout, unsigned long *width);
 // Other parts of the runtime.
 void bluetoothLine(const char *line);
 void bluetoothTick();
+void keyboardLights(int leds);     // Caps Lock and others, from the computer at the USB port
 void radioTakes(uint32_t bytes);   // free memory that the radio needs for itself
 void radio(int which);             // 1 = Wi-Fi, 2 = Bluetooth
 void boardLine(const char *line);
 void boardTick();
+void canLine(const char *line);
 void uartReceived(int number, const std::string &data);
 void visitor(int port, const std::string &id);
 void datagram(const char *line);                    // a message with UDP

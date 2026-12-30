@@ -48,7 +48,7 @@ const changed = new RegExp(`\\b(${Object.values(withPin).join(' ').replaceAll(' 
 /** The other way to count the pins, for a board with numbers of its own. */
 const legacy = 'Choose the Pin Numbering "By GPIO number (legacy)", and write names in the sketch: D4 and not 4.';
 /** What a message of the compiler means, or ''. line: this line of the sketch. Some rules have a second sign for it. */
-const explain = (text, board, line = '') => (board ? [...onBoard(board), ...names] : names).find(([sign, , code]) => sign.test(text) && (!code || code.test(line)))?.[1] || '';
+const explain = (text, board, line = '') => { const own = text.replace(/; did you mean '[^']*'\??/g, ''); return (board ? [...onBoard(board), ...names] : names).find(([sign, , code]) => sign.test(own) && (!code || code.test(line)))?.[1] || ''; };   // the name after "did you mean" is only a guess of the compiler
 /** Adds to each error what it means. Every explanation comes only once. files: { name: text } of the sketch. troubles: from knownTroubles(). They come first. A library that does not know this chip has many errors inside of itself. They say nothing to a beginner, so they go. */
 export function explainAll(errors, files, board, troubles = []) {
   const said = new Set();

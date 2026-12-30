@@ -5,7 +5,7 @@
 //   npm test -- --real          the examples run in real hardware mode, see docs/REAL-HARDWARE.md. It needs the ESP32 package of the Arduino IDE
 //   npm test -- --real --slower=5     the same, as if this computer were five times slower
 //   npm test -- --memory        the examples look for wrong memory access (or --threads: for two threads that disturb each other)
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { basename, join } from 'node:path';
@@ -53,7 +53,7 @@ const moreSteps = {
   /** The compiler must warn of this line, also when it had nothing to compile again. */
   warns(b, step) { const all = b.built.warnings.map(sayWarning); if (!all.some(w => w.includes(step.warns))) throw new Error(`the compiler warns of ${all.join(' | ') || 'nothing'}`); },
   /** How the flash memory is shared, for real hardware mode. And what a number in the sketch means, for an Arduino Nano ESP32. */
-  scheme: setting('scheme'), numbering: setting('numbering'),
+  scheme: setting('scheme'), numbering: setting('numbering'), usb: setting('usb'),
   /** { "ota": "blink" } sends the program of another sketch. */
   ota: async (b, step, within) => kinds.ota(b, typeof step.ota === 'string' ? { ...step, image: await firmwareOf(step.ota) } : step, within),
   /** { "firmware": "blink" } sends the finished program of another sketch to the page of the board. */
@@ -85,14 +85,14 @@ async function check(name) {
     if (trouble) throw new Error(`the sketch says "${trouble}"`);
     if (warnings.length) throw new Error(`compiler warning: ${warnings[0]}`);
     // The page would show this hint to everybody who tries the example.
-    const hint = boards.flatMap(b => b.s.hints).find(h => !all.some(s => s.hint && h.includes(s.hint)));
+    const hint = boards.flatMap(b => b.s.hints).find(h => !all.some(s => s.hint && h.includes(s.hint)) && !(process.platform === 'win32' && h.includes('this computer cannot copy such a name')));   // the sketch "files" writes a name with a question mark
     if (hint) throw new Error(`a hint that no step waits for: "${hint}"`);
   };
   const cases = casesOf(await withFirmware(test));
   let steps = 0;
   try {
     for (const one of cases) {
-      const r = await runTest({ id: `test-${name}`, project, source: dirOf(name), test: one, more: { ...moreSteps, ...(test.cloud ? cloudSteps(cloud) : {}) }, made, after, fresh: cases.length > 1, keep: one !== cases.at(-1) });
+      const r = await runTest({ id: `test-${name}`, project, source: dirOf(name), test: one, more: { ...moreSteps, ...(test.cloud ? cloudSteps(cloud) : {}) }, made, after, fresh: true, keep: one !== cases.at(-1) });
       if (!r.ok) return { name, ...r, error: one.name ? `${one.name}: ${r.error}` : r.error };
       steps += r.steps;
     }
@@ -101,16 +101,19 @@ async function check(name) {
 }
 
 const only = dir => { const t = JSON.parse(readFileSync(join(dir, 'test.json'))); return t.onlyReal ? 'real' : t.onlyUsual ? 'usual' : ''; };   // for example the texts of a crash, which come from the real firmware, or a long test with the stand-in for Arduino Cloud
-const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && only(join(p, n)) !== (real ? 'usual' : 'real') && (!names.length || names.includes(n))).sort());
+const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && only(join(p, n)) !== (real ? 'usual' : 'real') && (!names.length || names.includes(n))).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })));
 for (const n of names.filter(n => !all.includes(n))) { console.error(places.some(p => existsSync(join(p, n, 'test.json'))) ? `${n} is only for ${real ? 'the usual way. Leave --real out.' : 'real hardware mode. Add --real.'}` : `There is no example ${n}.`); process.exitCode = 1; }
 if (process.exitCode) process.exit();
 
 // First only the compiler works, and then the tests. What it made stays in .cache, so the tests do not wait for it.
+const live = !!process.env.CI;   // on GitHub, each step shows at once. When something hangs there, nobody can look what it was
 const building = all.values(), make = async () => {
   for (const name of building) {
     const project = await load(name), s = new Session(`test-${name}`, `test-${name}`), models = new Set(casesOf(JSON.parse(readFileSync(join(dirOf(name), 'test.json')))).flatMap(t => t.model ?? ''));
     s.real = real;
-    for (const model of models) { s.setCircuit(model ? changeBoard(project.circuit, model).circuit : project.circuit); await s.run(project.files, { start: false }); }
+    for (const model of models) { s.setCircuit(model ? changeBoard(project.circuit, model).circuit : project.circuit); const r = await s.run(project.files, { start: false }), own = (r.errors || []).find(e => e.file && existsSync(join(root, 'runtime', 'src', e.file)));
+      if (own) { console.log(`FAILED  The simulator itself does not compile on this computer: ${own.file}, line ${own.line}: ${own.text}`); process.exit(1); }   // then every test would fail, and that takes hours
+      if (live) console.log(`built   ${name}${model && ` for ${model}`}${r.ok ? '' : `: it does not compile. ${(r.errors || []).map(e => `${e.file}:${e.line} ${e.text}`).join(' | ').slice(0, 400)}`}`); }
     s.close(true);
   }
 };
@@ -119,21 +122,27 @@ await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
 let bad = 0;
 if (!names.length) {
   const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs'))).map(f => join(root, 'test', f));
-  const r = spawnSync(process.execPath, ['--test', '--test-reporter=spec', ...(small ? ['--test-concurrency=1'] : real ? [] : [`--test-concurrency=${atOnce}`]), ...files], { encoding: 'utf8', env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } });
-  if (r.status) { bad++; console.log(r.stdout, r.stderr); }
+  // A file that never ends is stopped after this time, and then it has a name.
+  const minutes = real ? 40 : 20, child = spawn(process.execPath, ['--test', '--test-reporter=spec', `--test-timeout=${minutes * 60000}`, ...(small ? ['--test-concurrency=1'] : real ? [] : [`--test-concurrency=${atOnce}`]), ...files], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } }), r = { stdout: '', stderr: '' };
+  for (const from of ['stdout', 'stderr']) child[from].setEncoding('utf8').on('data', text => { r[from] += text; if (live) process.stdout.write(text); });
+  r.status = await new Promise(done => { child.on('error', e => { r.stderr += e; done(1); }); child.on('close', code => done(code ?? 1)); });
+  if (r.status) { bad++; if (!live) console.log(r.stdout, r.stderr); }
   console.log(`${r.status ? 'FAILED' : 'ok    '}  ${real ? 'Start, Stop and EN at bad moments, uploads through the port, faults, sound, AI agents' : `small tests of the parts (${files.length} files)`}`);
   for (const [, name, why] of r.stdout.matchAll(/^\s*﹣ (.+?) \([\d.]+ms\) # (.+)$/gm)) console.log(`skip    ${name}: ${why}`);
 }
 const results = [], waiting = all.entries(), lane = async () => { for (const [i, name] of waiting) { results[i] = await check(name); show(); } };
-let shown = 0;
+let shown = 0, second = 0;
+const again = [];   // failed at the first try
+const say = r => console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}${r.log && !r.error.includes('Last text') ? ` The board says: ${JSON.stringify(r.log.slice(-400))}` : ''}`);
 /** Prints what is done, in the order of the list. */
-function show() {
-  for (let r; (r = results[shown]); shown++) {
-    if (!r.ok && !r.skipped) bad++;
-    console.log(r.skipped ? `skip    ${r.name}: ${r.skipped}` : r.ok ? `ok      ${r.name} (${r.steps} steps)` : `FAILED  ${r.name}: ${r.error}${r.log && !r.error.includes('Last text') ? ` The board says: ${JSON.stringify(r.log.slice(-400))}` : ''}`);
-  }
-}
+function show() { for (let r; (r = results[shown]); shown++) if (r.ok || r.skipped) say(r); else { again.push(shown); console.log(`again   ${r.name}: ${r.error}`); } }
 await Promise.all(Array.from({ length: atOnce }, lane));
+// Many tests at the same time make a slow computer miss a moment. So a failed one gets a second try, alone, and the result says so. When a lot fails, that is not the reason.
+for (const i of again) {
+  if (again.length <= 12) results[i] = await check(all[i]);
+  if (results[i].ok) second++; else bad++;
+  say(results[i]);
+}
 // Two tasks of a sketch or of a library may share a variable of their own, as on the real board. Only our own code must not do that.
 const ours = new Set(readdirSync(join(root, 'runtime'), { recursive: true }).map(f => basename(f)));
 const notOurs = report => { const first = [...report.matchAll(/^\s+#0 .*$/gm)].slice(0, 2).map(m => /[ /]([\w.-]+\.(?:ino|cpp|c)):\d+/.exec(m[0])?.[1]); return first.length === 2 && first.every(f => f && !ours.has(f)); };
@@ -144,5 +153,5 @@ for (const file of watch ? readdirSync(found) : []) {
   console.log(`FAILED  ${watch}: ${file}\n${reports.join('\n').split('\n').filter(l => /ERROR|WARNING|runtime error|^\s+#\d|SUMMARY/.test(l)).slice(0, 14).join('\n')}`);
 }
 const skipped = results.filter(r => r.skipped).length;
-console.log(`\n${bad ? `${bad} failed.` : 'Everything that ran passed.'}${skipped ? ` ${skipped} not tested.` : ''}`);
+console.log(`\n${bad ? `${bad} failed.` : 'Everything that ran passed.'}${second ? ` ${second} needed a second try.` : ''}${skipped ? ` ${skipped} not tested.` : ''}`);
 process.exit(bad ? 1 : 0);

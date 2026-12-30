@@ -39,12 +39,15 @@ for (const n of examples) {
   const file = join(root, 'examples', n, 'guide.md'), guide = existsSync(file) ? readFileSync(file, 'utf8') : null;
   if (guide === null) continue;
   for (const t of ['Try it', 'How it works', 'If something does not work', 'Make it your own', 'Short examples about its parts']) if (!guide.includes(`\n## ${t}\n`)) problems.push(`examples/${n}/guide.md has no title "${t}"`);
-  for (const [, name] of guide.matchAll(/\| (\d\d-[\w-]+) \|/g)) if (!examples.includes(name)) problems.push(`examples/${n}/guide.md: there is no example ${name}`);
+  for (const [, name] of guide.matchAll(/\| (\d{2,3}-[\w-]+) \|/g)) if (!examples.includes(name)) problems.push(`examples/${n}/guide.md: there is no example ${name}`);
   for (const [, title] of guide.matchAll(/(?:example|project|Choose) \*\*([^*]+)\*\*/g)) if (!titles.includes(title)) problems.push(`examples/${n}/guide.md: no example has the title "${title}"`);
 }
 // The documents say how many parts and examples there are. REAL-HARDWARE.md also tells which tests ran with how many examples.
 const count = { parts: types.length, examples: examples.length };
 for (const f of ['README.md', 'docs/PARTS.md', 'docs/LIMITS.md', 'docs/USE.md', 'docs/REAL-HARDWARE.md']) for (const [all, n, what] of readFileSync(join(root, f), 'utf8').matchAll(/\b(\d+) (parts|examples)\b/g)) if (+n !== count[what] && !(what === 'examples' && f === 'docs/REAL-HARDWARE.md')) problems.push(`${f}: "${all}", but there are ${count[what]}`);
+// Two files of the runtime with a type of the same name: the linker takes one of them for both, and a sketch crashes somewhere else.
+const typesOf = new Map();
+for (const f of files.filter(f => /^runtime\/src\/\w+\.cpp$/.test(f))) for (const [, name] of readFileSync(join(root, f), 'utf8').matchAll(/^(?:struct|class|union) (\w+)(?: : [^;{]+)? \{/gm)) { if (typesOf.has(name) && typesOf.get(name) !== f) problems.push(`${f} and ${typesOf.get(name)} both have a type with the name ${name}`); typesOf.set(name, f); }
 // The guide for tests: every step in it must be right, and no step may be missing.
 const { badStep, casesOf, kinds } = await import('../server/steps.mjs'), guide = existsSync(join(root, 'docs/TESTING.md')) ? readFileSync(join(root, 'docs/TESTING.md'), 'utf8') : '';
 try {

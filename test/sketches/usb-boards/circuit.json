@@ -1,0 +1,4 @@
+{
+  "parts": [{ "id": "board", "type": "board", "x": 320, "y": 40, "props": { "model": "XIAO ESP32S3", "usb": "USB-OTG (TinyUSB)" } }],
+  "wires": []
+}

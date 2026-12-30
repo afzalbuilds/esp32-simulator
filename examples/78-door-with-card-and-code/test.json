@@ -106,7 +106,7 @@
     { "set": "reader1.near", "to": "card" },
     { "never": "open", "for": 2500 },
     { "set": "reader1.near", "to": "" },
-    { "pause": 9000 },
+    { "part": "lcd1.text", "is": ["Card or code    ", "                "], "within": 60000 },
     { "set": "reader1.near", "to": "card" },
     { "wait": "open: card DEADBEEF", "within": 4000 },
     { "set": "reader1.near", "to": "" },

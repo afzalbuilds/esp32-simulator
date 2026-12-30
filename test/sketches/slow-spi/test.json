@@ -1,0 +1,8 @@
+{
+  "steps": [
+    {"wait": "alone 3E80"},
+    {"wait": "with another pin 3E80"},
+    {"wait": "with a pull-up 3E80"},
+    {"wait": "at rest 1"}
+  ]
+}

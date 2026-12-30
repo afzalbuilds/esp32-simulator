@@ -1,0 +1,23 @@
+{
+  "steps": [
+    { "wait": "Press a button." },
+    { "part": "led1.light", "is": 0 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Red: on" },
+    { "part": "led1.light", "above": 0.5 },
+    { "part": "led2.light", "is": 0 },
+    { "set": "button3.pressed", "to": true },
+    { "wait": "Green: on" },
+    { "part": "led3.light", "above": 0.4 },
+    { "set": "button1.pressed", "to": false },
+    { "set": "button3.pressed", "to": false },
+    { "never": "Yellow", "for": 300 },
+    { "set": "button1.pressed", "to": true },
+    { "wait": "Red: off" },
+    { "part": "led1.light", "is": 0 },
+    { "part": "led3.light", "above": 0.4 },
+    { "cut": "more1.sda" },
+    { "restart": true },
+    { "wait": "No PCF8574 found. Check the wires." }
+  ]
+}

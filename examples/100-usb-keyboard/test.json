@@ -1,0 +1,14 @@
+{
+  "steps": [
+    { "wait": "Press a button" },
+    { "computer": { "device": { "name": "XIAO_ESP32S3" }, "text": "" } },
+    { "press": "button1.pressed", "for": 200 }, { "wait": "I wrote a line" },
+    { "computer": { "text": "Hello from my ESP32!\n", "held": [] } },
+    { "press": "button2.pressed", "for": 200 }, { "wait": "Louder" },
+    { "computer": { "volume": 52, "keys": "Louder" } },
+    { "press": "button3.pressed", "for": 200 }, { "wait": "A circle" },
+    { "computer": { "pointer": { "clicks": [1, 0, 0], "down": [] } } },
+    { "computer": { "do": "lock", "key": "caps" } }, { "part": "board.led", "above": 0.2 },
+    { "computer": { "do": "lock", "key": "caps" } }, { "part": "board.led", "is": 0 }
+  ]
+}

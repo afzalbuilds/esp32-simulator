@@ -1,0 +1,7 @@
+{
+  "steps": [
+    { "wait": "First question: 0 bytes" },
+    { "hint": "The RS485 module sends nothing, because DE is LOW. Make DE and RE HIGH, send, call flush(), and then make them LOW." },
+    { "wait": "Second question: 9 bytes" }
+  ]
+}

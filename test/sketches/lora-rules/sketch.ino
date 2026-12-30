@@ -19,7 +19,7 @@ void show(int size) {
 
 void start() {
   LoRa.setPins(5, 14, DIO0);
-  Serial.printf("begin %d, version %02X, mode %02X\n", LoRa.begin(433920000), reg(0x42), reg(0x01));
+  int begun = LoRa.begin(433920000); Serial.printf("begin %d, version %02X, mode %02X\n", begun, reg(0x42), reg(0x01));
   LoRa.enableCrc();
 }
 
@@ -59,7 +59,7 @@ void loop() {
       LoRa.sleep(); setReg(0x0D, 0); setReg(0, 0x55); setReg(0x0D, 0);
       Serial.printf("asleep %02X, ", reg(0));
       LoRa.idle(); setReg(0x0D, 7); setReg(0, 0x55); setReg(0, 0x66); setReg(0x0D, 7);
-      Serial.printf("awake %02X %02X, ", reg(0), reg(0)); Serial.printf("pointer %d\n", reg(0x0D));
+      int first = reg(0), second = reg(0); Serial.printf("awake %02X %02X, ", first, second); Serial.printf("pointer %d\n", reg(0x0D));
     } else if (c == 'd') {               // is anybody sending? The chip looks for two symbols
       polling = false;
       LoRa.idle(); setReg(0x12, 0xFF); setReg(1, 0x87);

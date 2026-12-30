@@ -49,7 +49,8 @@ void setup() {
   int up = digitalRead(SECOND);
   pinMode(SECOND, INPUT);
   Serial.printf("A free pin is %d, with INPUT_PULLUP %d, and then %d\n", nothing, up, digitalRead(SECOND));
-  Serial.printf("PWM with 14 bits %s, with 16 bits %s\n", ledcAttach(SECOND, 500, 14) ? "works" : "does not work", (ledcDetach(SECOND), ledcAttach(SECOND, 500, 16)) ? "works" : "does not work");
+  bool bits14 = ledcAttach(SECOND, 500, 14); ledcDetach(SECOND); bool bits16 = ledcAttach(SECOND, 500, 16);
+  Serial.printf("PWM with 14 bits %s, with 16 bits %s\n", bits14 ? "works" : "does not work", bits16 ? "works" : "does not work");
   Serial.printf("Slider %d\n", (int)round(analogRead(FIRST) / 409.5));
 #if SOC_TOUCH_SENSOR_NUM
 #if ARDUINO_NANO_ESP32             // it has no names like T4

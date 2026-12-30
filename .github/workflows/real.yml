@@ -18,7 +18,7 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180    # the official compiler needs much more time than the one of the usual way, most of all on Windows
+    timeout-minutes: 300    # the official compiler needs much more time than the one of the usual way, most of all on Windows
     strategy:
       fail-fast: false      # a problem on one system must not hide the others
       matrix:
@@ -42,6 +42,10 @@ jobs:
         run: node simulator.mjs --install examples tests
       - name: Get the parts of real hardware mode, for each kind of chip
         run: node simulator.mjs --install real "ESP32 DevKit V1" "XIAO ESP32S3" "XIAO ESP32C3" "XIAO ESP32C6"
+
+      # test.yml has no arduino-cli, so this small test runs here.
+      - name: More chips come to a package that is there already
+        run: node --test --test-reporter=spec --test-name-pattern="the parts for more chips" test/real.test.mjs | tee parts.txt && grep 'pass 1$' parts.txt
 
       - name: Run all examples as real firmware
         run: node test/run.mjs --real | tee result.txt

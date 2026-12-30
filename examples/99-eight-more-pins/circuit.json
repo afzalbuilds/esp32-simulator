@@ -1,0 +1,39 @@
+{
+  "title": "Eight more pins",
+  "about": "Two wires give the board eight more pins, for buttons and lights.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 60, "y": 60 },
+    { "id": "more1", "type": "pcf8574", "x": 470, "y": 190 },
+    { "id": "button1", "type": "button", "x": 1060, "y": 40, "props": { "color": "blue", "name": "Red" } },
+    { "id": "button2", "type": "button", "x": 1060, "y": 165, "props": { "color": "blue", "name": "Yellow" } },
+    { "id": "button3", "type": "button", "x": 1060, "y": 290, "props": { "color": "blue", "name": "Green" } },
+    { "id": "r1", "type": "resistor", "x": 800, "y": 430 },
+    { "id": "led1", "type": "led", "x": 960, "y": 440, "props": { "color": "red" } },
+    { "id": "r2", "type": "resistor", "x": 800, "y": 500 },
+    { "id": "led2", "type": "led", "x": 1060, "y": 440, "props": { "color": "yellow" } },
+    { "id": "r3", "type": "resistor", "x": 800, "y": 570 },
+    { "id": "led3", "type": "led", "x": 1160, "y": 440, "props": { "color": "green" } }
+  ],
+  "wires": [
+    { "from": "more1.vcc", "to": "board.3V3", "color": "red", "via": [[404,228],[404,500]] },
+    { "from": "more1.gnd", "to": "board.GND.2", "color": "black", "via": [[380,264],[380,473]] },
+    { "from": "more1.sda", "to": "board.D21", "color": "blue", "via": [[328,300],[328,230]] },
+    { "from": "more1.scl", "to": "board.D22", "color": "yellow", "via": [[356,336],[356,149]] },
+    { "from": "more1.int", "to": "board.D4", "color": "purple", "via": [[328,372],[328,392]] },
+    { "from": "button1.1a", "to": "more1.p0", "color": "orange", "via": [[758,64],[758,214]] },
+    { "from": "button1.2b", "to": "more1.gnd", "color": "black", "via": [[1178,104],[1178,0],[428,0],[428,264]] },
+    { "from": "button2.1a", "to": "more1.p1", "color": "blue", "via": [[776,189],[776,238]] },
+    { "from": "button2.2b", "to": "more1.gnd", "color": "black", "via": [[1196,229],[1196,24],[452,24],[452,264]] },
+    { "from": "button3.1a", "to": "more1.p2", "color": "purple", "via": [[800,314],[800,262]] },
+    { "from": "button3.2b", "to": "more1.gnd", "color": "black", "via": [[1178,354],[1178,420],[452,420],[452,264]] },
+    { "from": "r1.a", "to": "more1.p4", "color": "red", "via": [[776,446],[776,310]] },
+    { "from": "r1.b", "to": "led1.cathode", "color": "red", "via": [[944,446],[944,568],[1006,568]] },
+    { "from": "led1.anode", "to": "board.3V3", "color": "red", "via": [[986,624],[344,624],[344,500]] },
+    { "from": "r2.a", "to": "more1.p5", "color": "yellow", "via": [[758,516],[758,334]] },
+    { "from": "r2.b", "to": "led2.cathode", "color": "yellow", "via": [[928,516],[928,600],[1106,600]] },
+    { "from": "led2.anode", "to": "board.3V3", "color": "red", "via": [[1086,648],[320,648],[320,528],[328,528],[328,500]] },
+    { "from": "r3.a", "to": "more1.p6", "color": "green", "via": [[782,586],[782,468],[788,468],[788,358]] },
+    { "from": "r3.b", "to": "led3.cathode", "color": "green", "via": [[1016,586],[1016,568],[1206,568]] },
+    { "from": "led3.anode", "to": "board.3V3", "color": "red", "via": [[1186,672],[428,672],[428,456],[328,456],[328,500]] }
+  ]
+}

@@ -26,8 +26,8 @@ static esp_now_recv_cb_t receiveCall = nullptr;
 static esp_now_send_cb_t sendCall = nullptr;
 static sim_old_send_cb_t oldSendCall = nullptr;
 static QueueHandle_t jobs = nullptr;
-struct Waiting { Address to; uint64_t until; size_t length; };
-static std::map<unsigned, Waiting> waiting;
+struct Unanswered { Address to; uint64_t until; size_t length; };
+static std::map<unsigned, Unanswered> waiting;
 static unsigned number = 0;
 
 static Address own(wifi_interface_t which = WIFI_IF_STA) { Address a; esp_wifi_get_mac(which, a.b); return a; }

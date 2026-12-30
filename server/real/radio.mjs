@@ -58,16 +58,19 @@ export class Radio {
     if (this.visits.length) this.visitors();
     if (this.joining || this.asks.length) this.phone();
     if (this.datagrams.length) this.neighbours();
+    if (this.joined && !this.home && this.addresses.length && !(now - this.searched < 5 * MS)) { this.searched = now; this.settle(); }   // other boards send their first message at once when it has an address
     if (now - this.looked < 100 * MS && this.addresses.length) return;   // as soon as the radio is on, other boards may send something
     const at = this.x.chip_addresses(), b = this.buffer();
     this.addresses = [hex(b.subarray(at, at + 6)), hex(b.subarray(at + 6, at + 12))].filter(a => +`0x${a}`);
     if (now - this.looked < 100 * MS) return;
     this.looked = now;
     this.servers();
-    if (this.joined) { const home = this.address(); if (home && home !== this.home) { this.home = home; this.say(`L 3 ${dotted(home)}`); } }
+    if (this.joined) this.settle();
     // The own network is over. While the board looks for other networks it is also silent, but it keeps its address.
     if (this.own && now - this.own.seen > (b.subarray(at + 6, at + 12).some(v => v) ? 10000 : 300) * MS) { this.own = null; this.guest = ''; this.say('A'); }
   }
+  /** The board has an address now, or another one. */
+  settle() { const home = this.address(); if (home && home !== this.home) { this.home = home; this.say(`L 3 ${dotted(home)}`); } }
   /** Which ports does the sketch listen on? The network code of the chip has a list of them (lwIP, struct tcp_pcb_listen). */
   servers() {
     const list = this.symbols.tcp_listen_pcbs, now = new Set();

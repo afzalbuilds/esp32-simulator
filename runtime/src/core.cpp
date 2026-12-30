@@ -28,7 +28,7 @@ static int channel = -1;
 static std::mutex sendMutex, routerMutex, irqMutex, askMutex;
 static Router routerNow;
 static std::atomic<uint32_t> ackSeen{0};
-static uint32_t ackNext = 0;             // sendMutex
+static std::atomic<uint32_t> ackNext{0};  // changes only with sendMutex
 static std::string outbox;               // sendMutex
 static std::string openBus;              // sendMutex: the last line of the outbox has bytes for this SPI bus, and more may follow
 static std::atomic<bool> started{false}, stale{false}, spiAnswers{false};
@@ -154,6 +154,8 @@ static void received(const std::string &text) {
   if (line[0] == 'I' || line[0] == 'i') { pulsesLine(line + 1, line[0] == 'i'); return; }
   if (line[0] == 'M') { microphone(line + 1); return; }
   if (line[0] == 'j') { phoneJoins(); return; }
+  if (line[0] == 't') { canLine(line + 1); return; }
+  if (line[0] == 'h') { keyboardLights(atoi(line + 1)); return; }
   if (line[0] == 'd') { datagram(line + 1); return; }
   if (line[0] == 'g') { phoneAsks(unhex(line + 2)); return; }
   if (line[0] == 'J') {
@@ -649,6 +651,7 @@ int digitalRead(uint8_t pin) {
   int level = levelAt(pin);
   if (level != kFloating) return level;
   if (dht[pin].present) return HIGH;
+  if (ackSeen != ackNext) return LOW;   // a very busy computer: the circuit is not calculated yet, so nobody knows if the wires are wrong
   hint("GPIO %d is not connected to HIGH or LOW. Its value has no meaning, and on a real board it can jump. Use INPUT_PULLUP or check the wires.", pin);
   return LOW;   // measured: free pins of a real board read LOW
 }

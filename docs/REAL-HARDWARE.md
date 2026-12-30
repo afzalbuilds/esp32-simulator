@@ -147,9 +147,9 @@ With **No OTA**, **Huge APP** and **Maximum APP**, a board cannot get a new firm
 
 ## What was tested
 
-**ESP32 DevKit V1:** All its 82 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the 31 newest (60 to 66, 68, 69, 71 to 76, 82, 83 and 85 to 98) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run the first 51 of them, too, and repeat that after every change. So these things work:
+**ESP32 DevKit V1:** All its 85 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the 31 newest (60 to 66, 68, 69, 71 to 76, 82, 83 and 85 to 98) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run the first 51 of them, too, and repeat that after every change. So these things work:
 
-Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · sound with I2S, out and in · all 82 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network, a page that opens by itself on the phone (captive portal), names such as `esp32.local` · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over Wi-Fi, from a web page of the board, from a server, or from the window **Send the sketch over Wi-Fi…**.
+Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · sound with I2S, out and in · all 86 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network, a page that opens by itself on the phone (captive portal), names such as `esp32.local` · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over Wi-Fi, from a web page of the board, from a server, or from the window **Send the sketch over Wi-Fi…**.
 
 Arduino Cloud was tested by hand, with the real one: the login, and [new sketches over the air](UPLOAD.md#with-arduino-cloud).
 
@@ -196,8 +196,10 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 
 - **Other boards and chips** than the ones in [BOARDS.md](BOARDS.md)
 - Some kinds of sound: sound at the two analog outputs of the ESP32, another chip that gives the clock (`I2S_ROLE_SLAVE`), and PDM data that the sketch makes or reads itself. The page tells you so
-- Camera, Ethernet, CAN bus: not tested
-- On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), except on the Arduino Nano ESP32, and USB as a keyboard or a mouse
+- Camera, Ethernet: not tested
+- CAN works with the original driver, but only about 120 frames in a second go out, because each frame waits for the simulator. The second controller of the ESP32-C6, and CAN while the chip is in light sleep, were not tested
+- On the newer chips: the radio of the C6 for Zigbee and Thread, the extra memory of the S3 (PSRAM), except on the Arduino Nano ESP32
+- USB, except the Serial Monitor and [a keyboard, a mouse, media keys and a game controller](BOARDS.md#a-usb-keyboard-or-mouse) with the ESP32-S3
 - The camera of the XIAO ESP32S3 Sense
 - Two libraries on some of the newer chips, [as on the real board](BOARDS.md#libraries-on-the-newer-chips)
 - `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **…**, **Send the sketch over Wi-Fi**, or [the port of the board](UPLOAD.md)

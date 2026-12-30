@@ -13,6 +13,7 @@ import { Bluetooth, PIN } from './bluetooth.mjs';
 import { Card } from './card.mjs';
 import { Dht, MS, OneWire, Sonar, US } from './sensors.mjs';
 import { Radio } from './radio.mjs';
+import { Usb } from './usb.mjs';
 
 const { job, port, bell } = workerData;       // bell counts the messages for this thread, so it can sleep until one comes
 const board = boardOf({ props: { model: job.model } });
@@ -85,6 +86,7 @@ function heard(line) {
   else if (kind === 'A' && p) { p.mv = +b; moved = true; }
   else if (kind === 'C' && p) { p.touch = +b >= 0 && +b < 30; moved = true; }
   else if (kind === 'K') answered = +a;
+  else if (kind === 'h') { if (usb) usb.lights = +a; }
   else if (kind === 'J') answers.set(+a, line.split(' ').slice(2));
   else if (kind === 'E' && p) { p.exact = b === '1'; if (p.exact && p.out && p.level !== p.said) tell(p); }
   else if (kind === 'Y') spiAnswers = a === '1' ? line.split(' ').slice(2).map(Number).filter(n => pins[n]) : null;
@@ -102,6 +104,7 @@ function heard(line) {
   else if (kind === 'g') later.push({ ask: unhex(a) });
   else if (kind === 'v') later.push({ dip: true });
   else if (kind === 'b') bluetooth?.line(line.slice(2));
+  else if (kind === 't') later.push({ can: line.slice(2).split(' ') });
   else if (kind === 'M') later.push({ microphone: line.split(' ').slice(1).map(Number) });
   else if (kind === 'G') going = true;
 }
@@ -109,7 +112,7 @@ function heard(line) {
 function insert(list) {
   cards.clear();
   for (const [cs, sck, mosi, miso, id, gb] of list) { if (!models.has(id)) models.set(id, new Card(`${job.files}/sd-${id}`, +gb, hint)); cards.set(+cs, { sck: +sck, mosi: +mosi, miso: +miso, model: models.get(id) }); }
-  for (const [id, model] of models) if (!list.some(c => c[2] === id)) { model.on = false; if (model.save(now)) models.delete(id); }
+  for (const [id, model] of models) if (!list.some(([, , , , other]) => other === id)) { model.on = false; if (model.save(now)) models.delete(id); }
 }
 /** Pulses that a part makes, for example an infrared receiver: for every pin a delay, then the times LOW, HIGH, LOW ... in microseconds. first = 1: HIGH, LOW, HIGH ...
  *  All pins of a line start together. They wait until the pulses before are over, with a pause of 12 ms. */
@@ -254,6 +257,8 @@ function uart(t, number, speed, rx, tx, data) {
   if (known !== baud) say(`B ${baud = known}`);
   text.push(Buffer.from(data));
 }
+/** Text out of the USB socket. It has no speed. */
+function socket(data) { if (baud !== 'usb') say(`B ${baud = 'usb'}`); text.push(Buffer.from(data)); }
 const nap = new Int32Array(new SharedArrayBuffer(4)), float = new Float32Array(1), bits = new Uint32Array(float.buffer);
 const event = {
   1: (t, pin, share, hz) => { bits[0] = hz; pwm(pins[pin], share, float[0]); },
@@ -268,10 +273,24 @@ const event = {
   10: (t, a, b, c, d, frame) => radio.air(t, frame),
   11: (t, id, a, b, c, data) => { if (id === KEPT) { if (a && b) kept ||= t; } else if (id === SECRET) bluetooth.secret(a, b); else radio.called(t, id, a, data); },
   12: (t, a, b, c, d, packet) => bluetooth?.packet(Buffer.from(packet)),
-  13: (t, a, b, c, d, data) => { kept = 0; if (baud !== 'usb') say(`B ${baud = 'usb'}`); text.push(Buffer.from(data)); },   // the USB port has no speed
+  13: (t, a, b, c, d, data) => { kept = 0; socket(data); },
   14: (t, a, b, c, d) => { shared = [[a, b], [c, d]].map(mask => all.map(p => p.n).filter(n => bit(mask, n))); },
-  15: (t, route, pads, rate, steps, data) => sound(route, pads, rate, steps, data)
+  15: (t, route, pads, rate, steps, data) => sound(route, pads, rate, steps, data),
+  16: (t, a, b, c, d, data) => can(a & 255, a >>> 8, b, c, d, data)
 };
+/** The CAN controllers. The bus is in the server, and the lines are those of a sketch in the usual way: see server/can.mjs. */
+const cans = new Set();
+function can(id, what, b, c, d, data) {
+  if (what === 0) { if (b) { cans.add(id); say(`t ${id} + ${pinOr(d & 255)} ${pinOr(d >>> 8 & 255)} ${b} ${String.fromCharCode(c & 255)} ${c >>> 8 & 255} ${c >>> 16 & 255}`); } else if (cans.delete(id)) say(`t ${id} -`); fresh = true; }
+  else say(`t ${id} ${what === 1 ? `> ${b & 255} ${c >>> 0} ${b >>> 8 & 255} ${hex(data)}`.trim() : what === 2 ? 'X' : 'r'}`);
+}
+/** News from the bus. */
+function heardCan([id, what, tec, rec, a, b, c, d]) {
+  const n = 'DFNGOR'.indexOf(what), data = unhex(d || '');
+  if (n < 0) return;
+  const flags = n === 1 ? ['ack', 'bit', 'form', 'lost'].indexOf(a) : +a || 0;
+  give(data, (at, length) => x.chip_can(+id, n, +tec || 0, +rec || 0, flags, +b || 0, +c || 0, at, length));
+}
 /** Sound at an I2S port: where it is, and what goes out. The lines are those of a sketch in the usual way, see runtime/src/sim.h. */
 const sounds = new Map();
 function sound(route, pads, rate, steps, data) {
@@ -288,7 +307,7 @@ function sound(route, pads, rate, steps, data) {
 function lost() { dipped = false; say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; p.said = 0; } }
 /** The outputs and the radio are off. */
 /** held: outputs that the sketch keeps through a sleep or a restart, with gpio_hold_en(). */
-function off(held = [0, 0]) { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = held; modes(now); say('L 254'); for (const [id, route] of sounds) if (route) say(`i ${id}`); sounds.clear(); radio.reset(); bluetooth?.stop(); }
+function off(held = [0, 0]) { for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = held; modes(now); say('L 254'); for (const [id, route] of sounds) if (route) say(`i ${id}`); sounds.clear(); for (const id of cans) say(`t ${id} -`); cans.clear(); radio.reset(); bluetooth?.stop(); }
 const refresh = () => { const b = x.memory.buffer; if (u8?.buffer === b) return; u8 = new Uint8Array(b); u32 = new Uint32Array(b); f64 = new Float64Array(b); };
 const host = {
   host_log: (ptr, len) => { refresh(); log.push(Buffer.from(u8.subarray(ptr, ptr + len)).toString()); if (log.length > 50) log.shift(); if (job.log) writeSync(2, `${log.at(-1)}\n`); },
@@ -349,6 +368,7 @@ function save() {
 x.chip_flash_news();
 const radio = new Radio({ x, give, say, hint, flush, until, later, post: m => port.postMessage(m), peek: at => x.chip_peek(at) >>> 0, buffer: () => { refresh(); return u8; }, flash: () => u8.subarray(flashAt, flashAt + FLASH) });
 
+const usb = job.cable ? new Usb({ x, give, say, text: socket, ms: MS, read: n => { refresh(); const at = x.chip_text(); return Buffer.from(u8.slice(at, at + n)); } }) : null;
 const SECRET = 100, KEPT = 101, bluetooth = job.bluetooth ? new Bluetooth({ x, give, say, hint, own: `02:5a:5e:00:00:${(job.number + 2).toString(16).padStart(2, '0')}`, log: words => { if (job.log) writeSync(2, `${words}\n`); } }) : null;
 
 // ---------- whose program runs? ----------
@@ -386,8 +406,9 @@ let began = performance.now(), need = 1, cpi = 1, work = 0, time = 0, code = 0;
 while (!code) {
   take();
   for (const m of later.splice(0)) {
-    if (m.uart !== undefined) give(m.data, (at, n) => m.uart === 'usb' ? x.chip_usb(at, n) : x.chip_uart(m.uart, at, n));
+    if (m.uart !== undefined) give(m.data, (at, n) => m.uart === 'usb' ? usb?.type(m.data) || x.chip_usb(at, n) : x.chip_uart(m.uart, at, n));
     else if (m.router) radio.router(m.router);
+    else if (m.can) heardCan(m.can);
     else if (m.microphone) { const [pin, side, clk = 255, ws = -1, pdm = 0, db = 0, hz = 0, offset = 0, claps = 0] = m.microphone; x.chip_microphone(pin, side, clk, ws < 0 ? 255 : ws, pdm, db, hz, offset, claps); }
     else if (m.dip) { if (x.chip_brownout()) dipped = true; else say('v 0'); }
     else if (m.forget) { if (!answers.delete(m.forget)) later.push(m); }
@@ -395,7 +416,7 @@ while (!code) {
   }
   const some = news();
   if (some) x.chip_news(some);
-  const use = job.port ? 1 : now < radio.hurry ? Math.min(need, 2) : now < exact || Math.max(...masked) >= 4 ? Math.min(need, 4) : need, slice = sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
+  const use = job.port ? 1 : now < radio.hurry ? Math.min(need, 2) : now < exact || Math.max(...masked) >= 4 ? Math.min(need, 4) : need, slice = usb?.hid || sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
   if (use !== cpi) x.chip_speed(cpi = use, 64);
   const from = performance.now();
   waited = 0;
@@ -406,8 +427,9 @@ while (!code) {
   now = x.chip_time();
   if (now - counted > PICTURE) { counted = now; for (const p of all) if (!p.pwm && (p.count.changes || p.fast)) report(p, now); }
   if (silent) first();
-  radio.after(now); bluetooth?.after(now);
+  radio.after(now); bluetooth?.after(now); usb?.after(now);
   // The official package looks for the USB cable in every tick. When interrupts come back, it does all missed ticks at once, and none of them sees a sign of the computer. The first text of a sketch also waits, but not for long.
+  if (kept && usb?.there) { kept = 0; hint('USB.begin() has taken the USB socket away from Serial, as on the real board. So the Serial Monitor hears nothing any more. Click the board, open "Tools", and choose the USB Mode "USB-OTG (TinyUSB)". Then both work.'); }
   if (kept && now - kept > 100 * MS) { kept = 0; hint('The USB port did not send a text of the sketch, so it waits for the next one. After interrupts were off for a few milliseconds, the official ESP32 package thinks for a moment that the USB cable is gone. The DHT library switches them off while it reads its sensor. Write delay(2); before Serial.print(). A real board runs the same program, so it should do the same.'); }
   if (entries) x.chip_news(taken());
   if (starting) look();

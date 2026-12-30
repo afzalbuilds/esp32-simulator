@@ -6,7 +6,7 @@ import { constants, existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardOf, fqbnOf, notReal } from '../../parts/boards/index.mjs';
+import { boardOf, builtAs, fqbnOf, notReal } from '../../parts/boards/index.mjs';
 import { schemesOf } from '../../parts/boards/schemes.mjs';
 import { home, libraryFolders, readErrors, root } from '../build.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
@@ -99,8 +99,8 @@ let noCtags = false;      // the ctags of the Arduino IDE cannot run on this com
 const last = new Map();   // the last build of every project
 let core = null;          // the first build also compiles the core, which all sketches share. The others wait for it
 /** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. */
-export async function buildFirmware(files, dir, report, { scheme, model, numbering, place }) {
-  const board = boardOf({ props: { model, numbering } });
+export async function buildFirmware(files, dir, report, { scheme, model, numbering, usb, place }) {
+  const board = builtAs(boardOf({ props: { model, numbering, usb } }), usb, Object.values(files).join('\n'));
   if (notReal(board)) return { ok: false, seconds: 0, warnings: [], libraries: [], errors: [{ file: '', line: 0, text: `${notReal(board)} Use the usual way for this board, without "Real hardware".` }] };
   // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other.
   const mine = Promise.allSettled([last.get(place), core]).then(() => make(files, join(dir, 'real', ino), report, scheme, place, board));
@@ -123,7 +123,7 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
   const schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0], own = libraries(), wishes = [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
-  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbnOf(board)).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name } });
+  const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbnOf(board)).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name, cable: !!board.chip.otg && (/USBMode=default/.test(board.options) || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(Object.values(files).join('\n'))) } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary).then(() => true, () => false)) return { ...good(before.answer), same: true };
   report('Compiling the real firmware');
   await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more

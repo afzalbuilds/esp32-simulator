@@ -70,7 +70,7 @@
 
 **A new sketch over Wi-Fi.** Both usual ways work, in the usual way and in real hardware mode.
 
-- `ArduinoOTA`: the menu **More** has **Send the sketch over Wi-Fi…**. It shows the boards that wait for a sketch, asks for the password, and sends the sketch in the window. See [docs/USE.md](docs/USE.md#a-new-sketch-over-wi-fi).
+- `ArduinoOTA`: the button **…** has **Send the sketch over Wi-Fi…**. It shows the boards that wait for a sketch, asks for the password, and sends the sketch in the window. See [docs/USE.md](docs/USE.md#a-new-sketch-over-wi-fi).
 - `Update` with a web page of the board, `HTTPUpdate` and `HTTPUpdateServer`: **Save the program (.bin)** in the same menu gives you the file. The board writes it into its second place, restarts and runs it. The errors are the ones of the real library, for example for a file for another chip.
 - Two boards can send each other messages with UDP, also to all boards at once and to a group.
 - The hint that Wi-Fi and Bluetooth together are too big comes only when the chosen Partition Scheme is really too small.
@@ -103,6 +103,24 @@
 - Servos and lights at the PCA9685 behave as at a pin of the board.
 - Five new examples: how much power, measure exactly, feel the heartbeat, wave your hand, and many servos with two pins.
 - Repaired: choosing another board did not work when a light strip in `circuit.json` had no settings.
+
+**Eight more pins with two wires.** The chip PCF8574 gives the board eight more pins over I2C, for buttons and lights, and its pin INT says when an input has changed. New example: eight more pins. The page explains the usual mistake: an LED between a pin and GND stays dark.
+
+- Repaired, for the 74HC165, too: when a chip answered at the same moment as a button, its answer could get lost.
+
+**The board as a USB keyboard and mouse.** A board with the ESP32-S3 can write text, press keys, move the mouse, change the volume and be a game controller, with the classes of the official package: `USBHIDKeyboard`, `USBHIDMouse`, `USBHIDConsumerControl`, `USBHIDSystemControl` and `USBHIDGamepad`.
+
+- The new tab **USB** shows what the computer gets. Your real computer is not touched.
+- The new setting **USB Mode** in the menu **Tools** of the board, as in the Arduino IDE. A hint says when you need it.
+- Hints for the usual mistakes: `USB.begin()` or `begin()` is missing, a key is sent before the computer is ready, or more than six keys are down.
+- New example: USB keyboard and mouse. Tests have the new step `computer`. See [docs/BOARDS.md](docs/BOARDS.md#a-usb-keyboard-or-mouse).
+
+**The CAN bus, the network of cars and machines.** A module (SN65HVD230), a cable to the boards in your other windows, and a car with an OBD-II socket.
+
+- It works with the driver of the ESP32 package, `driver/twai.h`, in both ways to run a sketch.
+- The rules are those of a real bus: the lower ID goes first, somebody must confirm every message, and a board with too many errors has to leave.
+- The page says why nothing arrives: nobody else is there, another speed, swapped wires, no power, or a sketch that reads too slowly.
+- Two new examples: two boards on a CAN bus, and ask a car for its speed. See [docs/PARTS.md](docs/PARTS.md#can-bus).
 
 **LoRa: messages over kilometers.** A radio with the chip SX1278 (433 MHz) or SX1276 (868 or 915 MHz) sends messages to the boards in your other windows, without Wi-Fi.
 
@@ -141,6 +159,9 @@ In the usual way:
 
 - When the computer stands still for a moment, a sketch does not read an old level of a pin any more. Before, a keypad could report a key twice, or miss one.
 - The hint "Call pinMode first" does not come any more when the sketch does call `pinMode()`. In 0.2.0 it came once in a while, on every computer.
+- On Windows and on older Linux systems, a sketch can use `strlcpy()` and `strlcat()`, as on the board.
+- **Repaired:** when a sketch or a library reads a chip bit by bit, for example the MAX6675, and another pin changes in the middle of a byte, the bits stay right. Before, the sketch could read 0 there, with the hint "is not connected to HIGH or LOW".
+- On a very busy computer, this hint does not come any more for a pin with correct wires.
 - For tests: the time of `within` does not run while the computer stands still.
 - `analogRead` has the curve of a real converter. On the ESP32, that is 0 below about 0.14 V and 4095 from about 3.1 V. The newer chips have their own curves.
 - A division by zero, and a call of a function that is not there, stop the sketch as on the board. Before, a Mac with an Apple chip and Windows on ARM went on.

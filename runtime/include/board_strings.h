@@ -19,6 +19,20 @@ inline char *boardStrstr(const char *a, const char *b) { return const_cast<char 
 inline char *boardStrchr(const char *a, int c) { return const_cast<char *>(strchr(a, c)); }
 inline char *boardStrrchr(const char *a, int c) { return const_cast<char *>(strrchr(a, c)); }
 inline char *boardStrpbrk(const char *a, const char *b) { return const_cast<char *>(strpbrk(a, b)); }
+// The board has strlcpy() and strlcat(). Windows does not, and Linux only since 2023 (glibc 2.38). As templates, they step back when a library brings its own.
+inline size_t boardStrlcpy(char *to, const char *from, size_t size) { size_t n = strlen(from); if (size) { size_t part = n < size ? n : size - 1; memcpy(to, from, part); to[part] = 0; } return n; }
+inline size_t boardStrlcat(char *to, const char *from, size_t size) { size_t has = 0; while (has < size && to[has]) has++; return has + (has < size ? boardStrlcpy(to + has, from, size - has) : strlen(from)); }
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ)
+#if !__GLIBC_PREREQ(2, 38)
+#define SIM_NO_STRLCPY
+#endif
+#elif defined(_WIN32)
+#define SIM_NO_STRLCPY
+#endif
+#ifdef SIM_NO_STRLCPY
+template <int = 0> size_t strlcpy(char *to, const char *from, size_t size) { return boardStrlcpy(to, from, size); }
+template <int = 0> size_t strlcat(char *to, const char *from, size_t size) { return boardStrlcat(to, from, size); }
+#endif
 namespace std { using ::boardStrstr; using ::boardStrchr; using ::boardStrrchr; using ::boardStrpbrk; }
 #define strstr boardStrstr
 #define strchr boardStrchr

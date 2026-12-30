@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test, { after } from 'node:test';
 import { changeBoard, changeInWords, numbersInstead } from '../parts/boards/change.mjs';
 import { chips, range } from '../parts/boards/chips.mjs';
-import { behind, boardOf, boards, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usual } from '../parts/boards/index.mjs';
+import { behind, boardOf, boards, builtAs, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usbModeOf, usbModes, usual } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { hides, makeRoom } from '../parts/wires.mjs';
 import { everyScheme, filesOf, schemesOf } from '../parts/boards/schemes.mjs';
@@ -245,6 +245,8 @@ test('a library that does not work on a real board with this chip: the page says
   // The words of the compiler of the Arduino IDE get the same explanations, each one only once.
   const errors = explainAll([4, 5].map(line => ({ file: 'sketch.ino', line, text: "'BluetoothSerial' does not name a type" })), { 'sketch.ino': '' }, c3);
   assert.match(errors[0].text, /The ESP32-C3 has only Bluetooth LE/); assert.doesNotMatch(errors[1].text, /only Bluetooth LE/);
+  // GCC guesses another name. The explanation belongs to the name in the sketch, not to the guess.
+  const [guess] = explainAll([{ file: 'sketch.ino', line: 1, text: "'D4' was not declared in this scope; did you mean 'T4'?" }], { 'sketch.ino': '' }, boards.get(usual)); assert.match(guess.text, /did you mean 'T4'\?\. These names of pins/); assert.doesNotMatch(guess.text, /touch/);
   // A library that does not know the chip has errors inside of itself. Nobody can repair them in the sketch, so only the sentence about the library stays.
   const inside = readErrors('/a b/libraries/OneWire/util/OneWire_direct_gpio.h:174:5: error: no viable overloaded\nC:\\A\\libraries\\DHT\\DHT.h:3:1: error: another library\nsketch.ino:2:1: error: my own mistake\n', 'OneWire.cpp'), texts = b => explainAll(inside, {}, b, knownTroubles([{ name: 'OneWire', version: '2.3.8' }], {}, b)).map(e => e.text);
   assert.deepEqual(texts(c6).slice(1), ['another library', 'my own mistake']); assert.match(texts(c6)[0], /Choose another board, for example the XIAO ESP32C3\.$/); assert.equal(texts(c3).length, 3);
@@ -272,6 +274,19 @@ test('real hardware mode refuses a board whose chip it does not have', async () 
     assert.ok(!r.ok); assert.match(r.errors[0].text, new RegExp(`does not have the chip of the ${name} yet`));
   } finally { chip.real = real; s.close(); }
 });
+test('USB Mode: only the ESP32-S3 has it, and real hardware mode gets the same choice', () => {
+  const [jtag, otg] = usbModes, as = (model, usb) => boardOf({ props: { model, ...(usb && { usb }) } }), keys = '#include "USBHIDKeyboard.h"\n', plain = 'void setup() {}\n';
+  for (const b of boards.values()) assert.equal(usbModeOf(b) !== undefined, b.chipId === 'esp32s3', b.name);
+  assert.equal(usbModeOf(s3), jtag); assert.equal(usbModeOf(nano), otg);
+  assert.equal(usbModeOf(as(s3.name, otg)), otg); assert.equal(usbModeOf(as(nano.name, jtag)), jtag); assert.equal(as(s3.name, jtag), s3); assert.equal(as(c3.name, otg), c3);
+  assert.match(fqbnOf(as(s3.name, otg)), /USBMode=default/); assert.doesNotMatch(fqbnOf(s3), /USBMode=default/); assert.match(fqbnOf(as(nano.name, jtag)), /USBMode=hwcdc/);
+  // The Arduino Nano ESP32 without a choice: only a sketch that needs TinyUSB gets it. The first texts of a sketch would be lost with it.
+  assert.match(fqbnOf(builtAs(nano, undefined, plain)), /USBMode=hwcdc/); assert.match(fqbnOf(builtAs(nano, undefined, keys)), /USBMode=default/); assert.match(fqbnOf(builtAs(as(nano.name, otg), otg, plain)), /USBMode=default/);
+  const circuit = (model, usb) => ({ parts: [{ id: 'board', type: 'board', x: 0, y: 0, props: { model, usb } }], wires: [] });
+  assert.equal(changeBoard(circuit(s3.name, otg), devkitS3.name).circuit.parts[0].props.usb, otg, 'it stays on another board with this chip');
+  assert.equal(changeBoard(circuit(s3.name, otg), c3.name).circuit.parts[0].props.usb, undefined, 'and is gone on a chip without it');
+});
+
 test('the room for files belongs to the Partition Scheme', () => {
   const of = (b, scheme) => { const { bytes, fat } = filesOf(b, scheme); return `${fat ? 'FFat' : 'LittleFS'} ${bytes}`; }, big = 'Default 4MB with ffat (1.2MB APP/1.5MB FATFS)';
   assert.deepEqual([of(boards.get(usual)), of(c3, big), of(s3), of(nano), of(nano, 'With SPIFFS partition (advanced)'), of(nano, big)], ['LittleFS 1441792', 'FFat 1388544', 'LittleFS 1572864', 'FFat 9711616', 'LittleFS 9830400', 'FFat 9711616']);   // a scheme of another board counts as no choice

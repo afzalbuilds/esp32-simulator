@@ -150,6 +150,12 @@ export const kinds = {
   erase: b => b.s.eraseFlash(),
   run: b => b.start(),
   pause: (b, step) => b.sleep(step.pause),
+  /** The computer at the USB port, for a board that is a keyboard or a mouse: { text, keys, pointer ... } as in computer.mjs, or { "do": "lock", "key": "caps" }. */
+  async computer(b, { computer }, within) {
+    if (computer.do) return b.s.computer.do({ what: computer.do, key: computer.key });
+    const { computer: pc } = b.s, wrong = () => Object.entries(computer).filter(([k, v]) => { const now = pc.view[k]; return Array.isArray(now) && typeof v === 'string' ? !now.includes(v) : v && typeof v === 'object' && !Array.isArray(v) ? !now || Object.entries(v).some(([key, x]) => JSON.stringify(now[key]) !== JSON.stringify(x)) : JSON.stringify(now) !== JSON.stringify(v); });
+    await b.until(() => !wrong().length, within, () => `the computer has ${wrong().map(([k]) => `${k}: ${JSON.stringify(pc.view[k] ?? null)}`).join(', ')}`);
+  },
   /** The phone of the page: a text that it must show, or something to do: connect, say, read, write, listen ... see phone.mjs */
   async phone(b, { phone }, within) {
     if (typeof phone === 'string') return b.until(() => JSON.stringify(b.s.phone.view).includes(phone), within, () => `the phone does not show "${phone}", only ${JSON.stringify(b.s.phone.view)}`);
@@ -278,6 +284,7 @@ export async function runTest({ id, name = id, Kind = Board, project, source, te
     const n = i ? `-${i + 1}` : '', o = others[i - 1];
     return new Kind(`${id}${n}`, { ...project, ...o?.project, circuit: o ? o.project.circuit : circuitFor(i), name: `${name}${n}` }, o?.dir || source);
   });
+  for (const b of boards) b.s.room = `test ${id}`;   // other tests at the same time must not hear them
   const hints = () => { const all = boards.flatMap(b => b.s.hints); return all.length ? ` Hints: ${all.join(' | ')}` : ''; };
   let servers = [], began = Date.now();
   try {

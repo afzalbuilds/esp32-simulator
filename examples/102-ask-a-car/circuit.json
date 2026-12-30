@@ -1,0 +1,22 @@
+{
+  "title": "Ask a car (OBD-II)",
+  "about": "Every car has a socket for a tester. The board asks for speed, engine speed and temperature over the CAN bus. Drag the sliders of the car. Over 5000 rpm, the red lamp goes on.",
+  "parts": [
+    { "id": "board", "type": "board", "x": 330, "y": 60 },
+    { "id": "can1", "type": "canmodule", "x": 740, "y": 60 },
+    { "id": "car1", "type": "car", "x": 1040, "y": 62 },
+    { "id": "led1", "type": "led", "x": 90, "y": 90, "props": { "color": "red" } },
+    { "id": "r1", "type": "resistor", "x": 80, "y": 280, "props": { "ohms": "220" } }
+  ],
+  "wires": [
+    { "from": "can1.vcc", "to": "board.3V3", "color": "red", "via": [[664,96],[664,500]] },
+    { "from": "can1.gnd", "to": "board.GND.2", "color": "black", "via": [[640,126],[640,473]] },
+    { "from": "can1.ctx", "to": "board.D5", "color": "blue", "via": [[598,156],[598,311]] },
+    { "from": "can1.crx", "to": "board.D4", "color": "green", "via": [[616,186],[616,392]] },
+    { "from": "can1.canh", "to": "car1.canh", "color": "yellow" },
+    { "from": "can1.canl", "to": "car1.canl", "color": "green" },
+    { "from": "r1.b", "to": "board.D26", "color": "orange", "via": [[312,296],[312,338]] },
+    { "from": "led1.anode", "to": "r1.a", "color": "orange", "via": [[116,260],[62,260],[62,296]] },
+    { "from": "led1.cathode", "to": "board.GND.1", "color": "black", "via": [[136,260],[292,260],[292,473]] }
+  ]
+}

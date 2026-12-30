@@ -2,7 +2,7 @@
 import { create, parts, pinsOf, sizeOf } from '../index.mjs';
 import { hides, layWires, makeRoom } from '../wires.mjs';
 import { range } from './chips.mjs';
-import { behind, boardOf, boards, numberOf, pinOf, usual } from './index.mjs';
+import { behind, boardOf, boards, numberOf, pinOf, usbModeOf, usual } from './index.mjs';
 import { schemesOf } from './schemes.mjs';
 
 /** The work of a pin that belongs to a bus or to a serial port. The libraries take the usual pins of the board for it. */
@@ -15,7 +15,7 @@ export function changeBoard(circuit, model, draw = false) {
   const list = circuit.parts.some(p => p.type === 'board') ? circuit.parts : [{ id: 'board', type: 'board', x: 0, y: 0 }, ...circuit.parts], old = list.find(p => p.type === 'board'), from = boardOf(old);
   let to = boards.get(model);
   if (!to) throw new Error(`There is no board "${model}". The boards are: ${[...boards.keys()].join(', ')}.`);
-  const { model: _, scheme, numbering, position, ...props } = old.props || {}, part = { ...old, props: { ...props, ...(model === usual ? {} : { model }), ...(Object.hasOwn(schemesOf(to), scheme || '') ? { scheme } : {}), ...(position && to.positions ? { position } : {}) } };
+  const { model: _, scheme, numbering, position, usb, ...props } = old.props || {}, part = { ...old, props: { ...props, ...(model === usual ? {} : { model }), ...(Object.hasOwn(schemesOf(to), scheme || '') ? { scheme } : {}), ...(position && to.positions ? { position } : {}), ...(usb && usbModeOf(to) ? { usb } : {}) } };
   if (!Object.keys(part.props).length) delete part.props;
   to = boardOf(part);
   const [w0, h0] = sizeOf({ type: 'board', props: old.props }), [w1, h1] = sizeOf(part);

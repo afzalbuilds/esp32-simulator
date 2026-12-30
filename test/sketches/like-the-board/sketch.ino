@@ -49,7 +49,7 @@ void setup() {
   Serial.printf("files: %u %u %u %u\n", empty, open, one, LittleFS.usedBytes());
 
   Serial.printf("speed: %lu\n", Serial.baudRate());
-  Serial.printf("sigma-delta: %d %d\n", sigmaDeltaAttach(18, 100000), sigmaDeltaAttach(18, 312500));
+  bool slow = sigmaDeltaAttach(18, 100000), fast = sigmaDeltaAttach(18, 312500); Serial.printf("sigma-delta: %d %d\n", slow, fast);
   sigmaDeltaDetach(18);
 
   // A pin reads its own PWM, and the pulse counter counts what the sketch writes.

@@ -1,0 +1,22 @@
+{
+  "steps": [
+    { "wait": "ready" }, { "hint": "They cannot change any more", "real": false },
+    { "computer": { "device": { "name": "XIAO_ESP32S3", "maker": "Espressif Systems" }, "text": "" } },
+    { "type": "a" }, { "wait": "sent 33" },
+    { "computer": { "text": "Hello, World! #1 [a_b] {C} \\ | ~`" } },
+    { "type": "b" }, { "computer": { "text": "Hello, World! #1 [a_b] {C} \\ | ~`\nabc", "keys": "Backspace" } },
+    { "type": "c" }, { "computer": { "text": "new", "keys": "Ctrl + A" } },
+    { "type": "d" }, { "computer": { "held": "X" } }, { "computer": { "held": [] } },
+    { "type": "c" }, { "computer": { "text": "new" } },
+    { "type": "e" }, { "wait": "Caps 1, Num 0" }, { "computer": { "text": "newAb1", "lights": { "caps": true } } },
+    { "computer": { "do": "lock", "key": "caps" } }, { "wait": "Caps 0, Num 0" },
+    { "type": "f" }, { "computer": { "pointer": { "x": 600, "y": 240, "wheel": -3, "clicks": [1, 1, 0], "down": [] } } },
+    { "type": "g" }, { "computer": { "volume": 52, "plays": true, "keys": "Louder" } },
+    { "type": "h" }, { "computer": { "keys": "Sleep" } },
+    { "type": "i" }, { "wait": "1111110" }, { "hint": "six keys at the same time", "real": false },
+    { "type": "c" }, { "computer": { "text": "new" } },
+    { "type": "j" }, { "wait": "right time" },
+    { "type": "c" }, { "computer": { "text": "new" } },
+    { "type": "k" }, { "computer": { "text": "newQ" } }
+  ]
+}

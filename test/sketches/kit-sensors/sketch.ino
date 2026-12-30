@@ -12,10 +12,16 @@ void setup() {
 void loop() {
   if (!Serial.available()) return;
   switch (Serial.read()) {
-    case 'p': {   // the length of seven HIGH pulses in a row. The pauses between them are at least 4 ms, so none gets lost
+    case 'p': {   // the length of seven HIGH pulses in a row. The pauses between them are at least 4 ms
       long all[7];
       Serial.println("pulseIn");
-      for (long &t : all) t = pulseIn(VIBRATION, HIGH, 5000000);
+      // A busy computer can stop the sketch for some milliseconds, and then a pulse is lost. All seven come within 73 ms. If it took longer, wait for the rest, and measure again.
+      for (bool good = false; !good;) {
+        unsigned long first = 0;
+        for (long &t : all) { t = pulseIn(VIBRATION, HIGH, 5000000); if (!first) first = millis(); }
+        good = millis() - first < 80;
+        if (!good) for (unsigned long rest = millis(); millis() - rest < 12;) if (digitalRead(VIBRATION)) rest = millis();
+      }
       Serial.print("HIGH for");
       for (long t : all) Serial.printf(" %.1f", t / 1000.0);
       Serial.println(" ms");

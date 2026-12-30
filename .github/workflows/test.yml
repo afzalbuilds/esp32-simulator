@@ -18,7 +18,7 @@ jobs:
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false      # a problem on one system must not hide the others
       matrix:
@@ -77,13 +77,13 @@ jobs:
 
       - name: Run all tests
         run: node test/run.mjs | tee result.txt
-      - name: Nothing was skipped
-        run: if grep '^skip' result.txt; then exit 1; fi
+      - name: Nothing was skipped, only the test that needs arduino-cli. It runs in real.yml
+        run: if grep '^skip' result.txt | grep -v 'there is no arduino-cli'; then exit 1; fi
 
   guide:
     name: Windows, with the steps of the install guide
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Keep the line ends as they are in the ZIP file
         run: git config --global core.autocrlf false

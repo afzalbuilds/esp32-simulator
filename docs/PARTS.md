@@ -1,6 +1,6 @@
 # The parts
 
-There are 82 parts. Every part has an example that runs in the automatic test. The last column says which one.
+There are 86 parts. Every part has an example that runs in the automatic test. The last column says which one.
 
 Press **Add part** to choose one. Click a part to change its settings, for example the color of an LED. If something is wrong with a part, the page says it.
 
@@ -182,6 +182,7 @@ Both parts need three pins of the board. One gives the clock (BCLK or SCK), one 
 |---|---|---|---|
 | 74HC595 | as printed | Eight more outputs. OE needs GND, MR needs VCC | Seven-segment counter |
 | 74HC165 | as printed | Eight more inputs. CE needs GND | More inputs with a chip |
+| PCF8574 | VCC, GND, SDA, SCL, INT, P0 to P7 | I2C, eight more pins, for inputs and outputs. The address is 0x20 to 0x27, or 0x38 to 0x3F for the PCF8574A. Connect an LED between VCC and the pin: LOW turns it on. HIGH gives only 0.1 mA, so a button to GND works without a resistor. INT is LOW when an input has changed | Eight more pins |
 | microSD card | VCC, GND, MISO, MOSI, SCK, CS | SPI. The files of the card are in the tab **Files** | Data logger |
 | LoRa radio SX1278 | 3V3, GND, RST, DIO0, DIO1, NSS, SCK, MOSI, MISO | SPI, only 3.3 V. It talks to the LoRa radios of your other windows. The setting "Frequency" chooses the radio: 433 MHz, or 868 and 915 MHz. Which one you may use depends on your country, and also how long you may send. The slider says how far away the radio is. Click on the antenna to take it off. Its library is LoRa | Messages with LoRa |
 | RFID card reader RC522 | SCK, MOSI, MISO, IRQ, GND, RST, 3.3V, SDA | SPI, only 3.3 V. Hold the card or the key ring to it with the mouse. Their numbers are settings | Door with a card |
@@ -189,6 +190,28 @@ Both parts need three pins of the board. One gives the clock (BCLK or SCK), one 
 | Infrared receiver with remote | OUT, GND, VCC | Click the buttons of the remote control | Remote control |
 | Serial terminal | RX, TX, GND | A small window that stands for another device with a serial port | Two boards talk |
 | RS485 module | RO, RE, DE, DI, VCC, B, A, GND | For long cables. With the chip MAX3485 it works with 3.3 V. The MAX485 needs 5 V, and then RO gives 5 V: too much for the ESP32, and it warns you. See [RS485](#rs485) | Soil probe with RS485 |
+| CAN module SN65HVD230 | 3V3, GND, CTX, CRX, CANH, CANL | Only 3.3 V. CTX goes to the TX pin of the sketch, CRX to its RX pin: not crossed, as with a serial port. It counts the messages. See [CAN bus](#can-bus) | Two boards on a CAN bus |
+| CAN cable to other boards | CANH, CANL | The cable goes to the boards in your other windows. Connect CANH with CANH, CANL with CANL | Two boards on a CAN bus |
+| Car with an OBD-II socket | CANH, CANL | Its sliders are speed, engine speed, coolant and fuel. It answers the usual questions of a tester. Click **Ignition** to switch it off, and **No trouble code** to give it a fault. The speed of its bus is a setting | Ask a car (OBD-II) |
+
+### CAN bus
+
+CAN is the network inside of cars and machines. All boards share two wires, CANH and CANL. A message has an ID and up to 8 bytes. When two boards talk at the same moment, the lower ID goes first, and the other one tries again by itself.
+
+The driver is in the ESP32 package, so you need no library: `#include "driver/twai.h"`. Espressif calls CAN "TWAI". Nearly every ESP32 has a controller for it, and the ESP32-C6 has two. But every board also needs a module, because the pins of the chip cannot be connected to CANH and CANL.
+
+What surprises most people, here as on a real bus:
+
+- **One board alone cannot send.** Another board must confirm every message. Without one, the controller tries again and again, and its error counter goes up to 128. For a test with one board, use `TWAI_MODE_NO_ACK`.
+- **All boards need the same speed.** If not, they destroy each other's messages. After 32 errors, the board that sends has to leave the bus ("bus-off"). It comes back with `twai_initiate_recovery()` and then `twai_start()`.
+- **Read often enough.** The driver keeps 5 messages. The next ones are lost.
+- A board with `TWAI_MODE_LISTEN_ONLY` confirms nothing.
+
+The page tells you which of these happened, and also when CTX and CRX or CANH and CANL are swapped.
+
+**With a real car:** the OBD-II socket has CANH at pin 6, CANL at pin 14 and GND at pins 4 and 5. Pin 16 is the battery with 12 V or more: it breaks an ESP32. Only read, and never try your sketch while somebody drives. Many cars since about 2008 use 500 kbit/s and short IDs, as the car here. Others use 250 kbit/s, long IDs or no CAN at this socket.
+
+The names of the pins are those of the usual small blue modules. Their order can be different on yours. We have not yet compared these three parts with real ones.
 
 ### RS485
 

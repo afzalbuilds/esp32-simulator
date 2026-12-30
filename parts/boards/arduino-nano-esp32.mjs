@@ -7,7 +7,7 @@ import { press, text } from '../shared.mjs';
 const width = 212, height = 494, middle = width / 2, word = { class: 'part-text light small' };
 const hole = (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="#c8a951"/><circle cx="${x}" cy="${y}" r="4" fill="#0f2f3b"/>`;
 export default {
-  name: 'Arduino Nano ESP32', inShort: 'By Arduino. The sketch writes D5 or 5, not the GPIO.', maker: 'Arduino', chip: 'esp32s3', arduino: 'nano_nora', macro: 'NANO_ESP32', usb: true, tinyUsb: true, options: 'USBMode=hwcdc', flash: 16, psram: 8, psramOn: true, schemes: 'nano_fat nano_spiffs',
+  name: 'Arduino Nano ESP32', inShort: 'By Arduino. The sketch writes D5 or 5, not the GPIO.', maker: 'Arduino', chip: 'esp32s3', arduino: 'nano_nora', macro: 'NANO_ESP32', usb: true, tinyUsb: true, usbIs: ['Nano ESP32', 'Arduino', 0x2341, 0x0070], options: 'USBMode=hwcdc', flash: 16, psram: 8, psramOn: true, schemes: 'nano_fat nano_spiffs',
   left: 'D13=48 3V3 B0=46 A0=1 A1=2 A2=3 A3=4 A4=11 A5=12 A6=13 A7=14 VBUS B1=0 GND.1 VIN', right: 'D12=47 D11=38 D10=21 D9=18 D8=17 D7=10 D6=9 D5=8 D4=7 D3=6 D2=5 GND.2 RST D0=44 D1=43',
   prints: { D0: 'RX0', D1: 'TX1' }, hidden: { LED_BLUE: { gpio: 45, x: middle + 22, y: 104 } },
   numbers: '44 43 5 6 7 8 9 10 17 18 21 38 47 48 46 0 45 1 2 3 4 11 12 13 14',

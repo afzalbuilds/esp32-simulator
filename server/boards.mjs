@@ -19,9 +19,10 @@ const sim::Board sim::board = {
   ${[chip.adc2?.why === 'never', chip.touchUp, wake.touch, wake.ext1Low === 'any', wake.ext1Each, board.usb, files.fat].map(Boolean).join(', ')},
   ${list(range(chip.touch), 16)}, ${list(range(chip.dac), 2)}, {${(chip.curve || [[0]]).map(c => `{${c.join(', ')}}`).join(', ')}}, ${chip.uart.length}, ${list(chip.uart.map(u => u[0]), 3)}, ${list(chip.uart.map(u => u[1]), 3)}, {${chip.baud.map(mhz => mhz * 1e6).join(', ')}},
   ${chip.i2c}, ${names.SDA ?? -1}, ${names.SCL ?? -1}, ${spi.count}, ${spi.number}, ${list(spiPins, 4)}, ${list(chip.cores === 1 ? spiPins : range(spi.other), 4)},
-  ${[slow.uart, slow.i2c, slow.sda, slow.scl].map(n => n ?? -1).join(', ')}, ${chip.i2s}, ${chip.pdm}, ${chip.ledc[0]}, ${chip.ledc[1]}, ${chip.ledc[2] * 1e6}, ${chip.ledc[3]}, ${!!chip.fadeHangs}, ${chip.rmt}, ${chip.counters}, ${chip.timers}, {${chip.timerHz.join(', ')}},
+  ${[slow.uart, slow.i2c, slow.sda, slow.scl].map(n => n ?? -1).join(', ')}, ${chip.i2s}, ${chip.pdm}, ${chip.can[0]}, ${chip.can[1] * 1e6}, ${chip.can[2]}, ${chip.ledc[0]}, ${chip.ledc[1]}, ${chip.ledc[2] * 1e6}, ${chip.ledc[3]}, ${!!chip.fadeHangs}, ${chip.rmt}, ${chip.counters}, ${chip.timers}, {${chip.timerHz.join(', ')}},
   ${rgb ? [rgb.builtin, rgb.builtin + range(chip.gpio).at(-1) + 1, rgb.gpio].join(', ') : '-1, -1, -1'},
-  ${[chip.adc1, chip.touch, wake.ext1, wake.gpio].map(pins => text(pinsInWords(pins, board))).join(', ')}, ${text(numbers ? numbersInWords(board) : '')}
+  ${[chip.adc1, chip.touch, wake.ext1, wake.gpio].map(pins => text(pinsInWords(pins, board))).join(', ')}, ${text(numbers ? numbersInWords(board) : '')},
+  ${[board.macro, 'Espressif Systems', 0x303a, 0x1001].map((usual, i) => board.usbIs?.[i] ?? usual).map(v => typeof v === 'string' ? text(v) : v).join(', ')}
 };
 `;
 }

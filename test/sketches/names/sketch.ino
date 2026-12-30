@@ -14,7 +14,7 @@ void setup() {
   while (WiFi.status() != WL_CONNECTED) delay(50);
   Serial.printf("empty name %d\n", MDNS.begin(""));
   Serial.printf("begin %d\n", MDNS.begin("Room"));
-  Serial.printf("service %d, again %d\n", MDNS.addService("room", "tcp", 80), MDNS.addService("_room", "_tcp", 81));
+  bool first = MDNS.addService("room", "tcp", 80), again = MDNS.addService("_room", "_tcp", 81); Serial.printf("service %d, again %d\n", first, again);
   MDNS.addServiceTxt("room", "tcp", "path", "/info");
   server.on("/info", []() { server.send(200, "text/plain", "hello from " + WiFi.localIP().toString()); });
   server.begin();
