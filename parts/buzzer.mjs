@@ -4,7 +4,7 @@ export default {
   pins: { plus: { x: 40, y: 122, side: 'bottom', label: '+' }, minus: { x: 70, y: 122, side: 'bottom', label: '−' } },
   props: { kind: { label: 'Kind', options: ['active', 'passive'], value: 'active' } },
   solve(c, p) { c.resistor('plus', 'minus', p.props.kind === 'active' ? 160 : 100); },
-  measure: (c, p) => ({ v: c.volts('plus', 'minus'), hz: c.frequency('plus') || (p.props.kind === 'passive' ? c.frequency('minus') : 0) }),
+  measure: (c, p) => ({ v: c.volts('plus', 'minus'), hz: c.tone('plus') || (p.props.kind === 'passive' ? c.frequency('minus') : 0) }),
   view(m, p) {
     // An active buzzer makes its own tone. A passive one only repeats what the pin does, if people can hear it.
     const active = p.props.kind === 'active', heard = m.hz > (active ? 100 : 20) && m.hz < 20000, v = active ? m.v : Math.abs(m.v), on = active ? v > 1 : v > 0.2 && heard;   // a passive one works both ways around

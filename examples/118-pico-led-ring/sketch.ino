@@ -14,6 +14,7 @@ const uint16_t HUES[] = { 0, 21845, 43690 };   // red, green, blue
 
 void setup() {
   Serial.begin(115200);
+  delay(1000);                       // the computer needs a moment to find the USB port
   ring.begin();
   ring.setBrightness(80);            // not too bright: the USB port gives only little power
 }

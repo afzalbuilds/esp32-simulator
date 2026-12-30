@@ -5,6 +5,7 @@
 
 void setup() {
   Serial.begin(115200);
+  delay(1000);                       // the computer needs a moment to find the USB port
   pinMode(LED_BUILTIN, OUTPUT);
 }
 

@@ -7,6 +7,7 @@ const int LED = 15;
 
 void setup() {
   Serial.begin(115200);
+  delay(1000);                       // the computer needs a moment to find the USB port
   analogReadResolution(12);          // 0 to 4095. Without this line it is 0 to 1023
   pinMode(LED, OUTPUT);
 }

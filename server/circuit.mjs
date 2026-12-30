@@ -123,6 +123,7 @@ export class Circuit {
       joined: (a, b) => at(a) === at(b),
       pullUp: pin => 1 / r.elements.reduce((sum, e) => !e.diode && !e.v && e.g < 1 && e.a !== e.b && (e.a === at(pin) ? v(e.b) : e.b === at(pin) ? v(e.a) : 0) > 2.5 ? sum + e.g : sum, 0),   // ohms to a plus pin
       frequency: pin => this.signal(at(pin)).hertz,
+      tone: pin => this.signal(at(pin)).hertz || this.behindResistors(at(pin), r).map(n => this.board.gpio[n]).map(io => io?.share > 0 ? io.hertz : io?.duty > 0 ? io.frequency : 0).find(Boolean) || 0,   // also through a resistor
       pulse: pin => { const s = this.signal(at(pin)); return s.hertz ? s.share / s.hertz * 1e6 : 0; }   // microseconds that a PWM pin is HIGH
     };
   }

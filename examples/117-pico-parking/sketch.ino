@@ -2,6 +2,7 @@
 // The sensor needs 5 V, from the pin VBUS (the USB cable). So ECHO gives 5 V.
 // A pin of the Pico takes only 3.3 V. Two resistors of 1 kOhm make 2.5 V of the 5 V:
 // ECHO, then the first resistor, then GP16, then the second resistor, then GND.
+// The buzzer has a resistor of 220 Ohm, too: a pin of the Pico can carry only 12 mA.
 
 const int TRIG = 17, ECHO = 16, BUZZER = 15;
 
@@ -17,6 +18,7 @@ float distance() {
 
 void setup() {
   Serial.begin(115200);
+  delay(1000);                       // the computer needs a moment to find the USB port
   pinMode(TRIG, OUTPUT);
   pinMode(ECHO, INPUT);
 }
