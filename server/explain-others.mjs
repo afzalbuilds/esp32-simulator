@@ -43,6 +43,7 @@ const names = b => {
     [/'(LED_RED|LED_GREEN|LED_BLUE)' was not declared/, `The ${b.name} does not have these names. Its light is LED_BUILTIN.`],
     [/'D(\d+)' was not declared/, m => `Here a sketch writes only the number: ${m[1]}, and not D${m[1]}.`],
     [/'(log_[eiwdv]|esp_\w+|ESP_\w+|gpio_\w+|GPIO_NUM_\d+|rtc_\w+|psram\w*|ps_malloc|heap_caps_\w+|temperatureRead|hallRead|getCpuFrequencyMhz|setCpuFrequencyMhz|btStart|btStop|rmt\w+|pcnt_\w+|sigmaDelta\w+)' (was not|does not)/, m => `${m[1]} ${only}`],
+    avr && [/requires #include <initializer_list>/, 'The compiler for this chip does not know a list inside of the for line. Write the list first: const int pins[] = {4, 5, 6}; and then for (int pin : pins)'],
     avr && [/of 'std'|'std' (does not name|has not been declared|is not a)|'std::/, 'The compiler for this chip has no standard library of C++, so there is no std::string. Use String or char.'],
     avr && [/SPIClass|TwoWire::(begin|setPins)|'class SPIClass'|no matching function for call to '(TwoWire|SPIClass)::begin/, `On this board, I2C and SPI have fixed pins: SDA is A4, SCL is A5, SCK is 13, MISO is 12 and MOSI is 11. Write Wire.begin(); and SPI.begin(); without numbers.`]
   ].filter(rule => rule && rule[1]);

@@ -13,6 +13,7 @@ import { boards, factsOf, hasRadio, onlyReal, usual } from '../parts/boards/inde
 import { careful, explainForOthers, foreign } from '../server/explain-others.mjs';
 import { explainAll } from '../server/explain.mjs';
 import { writeZip } from '../server/zip.mjs';
+import { buildFirmware, tooBigForAvr } from '../server/real/firmware.mjs';
 import { find, known, state } from '../server/real/install.mjs';
 import { runTest } from '../server/steps.mjs';
 
@@ -34,7 +35,7 @@ test('a sketch for the ESP32 gets a clear answer', () => {
     ['LittleFS.h: No such file or directory', /no room for files/], ['vector: No such file or directory', /no std::vector/], ['driver/gpio.h: No such file or directory', /belongs to the ESP32/], ['DHT.h: No such file or directory', /^$/],
     ["'Serial2' was not declared in this scope; did you mean 'Serial'?", /only one serial port.*SoftwareSerial/], ["'class HardwareSerial' has no member named 'printf'; did you mean 'print'?", /Serial\.print\("Value: "\)/], ["'ledcAttach' was not declared in this scope", /analogWrite\(pin, value\).*3, 5, 6 or 9 to 11/],
     ["'touchRead' was not declared in this scope", /no touch pins/], ["'D4' was not declared in this scope", /only the number: 4, and not D4/], ["'xTaskCreate' was not declared in this scope", /millis\(\)/], ["'ESP' was not declared in this scope", /wdt_enable/], ["'dacWrite' was not declared in this scope", /PWM/],
-    ["expected initializer before 'pressed'", /Leave the word out/, 'void IRAM_ATTR pressed() {'], ["expected initializer before 'pressed'", /^$/, 'void pressed() {'], ["expected ';' before 'pinMode'", /^$/], ["'string' is not a member of 'std'", /Use String or char/], ["'esp_deep_sleep_start' was not declared in this scope", /belongs to the ESP32/]
+    ["expected initializer before 'pressed'", /Leave the word out/, 'void IRAM_ATTR pressed() {'], ["expected initializer before 'pressed'", /^$/, 'void pressed() {'], ["expected ';' before 'pinMode'", /^$/], ["'string' is not a member of 'std'", /Use String or char/], ["deducing from brace-enclosed initializer list requires #include <initializer_list>", /const int pins\[\]/], ["'esp_deep_sleep_start' was not declared in this scope", /belongs to the ESP32/]
   ]) assert.match(say(text, line), answer, text);
   assert.match(explainAll([{ file: 'a.ino', line: 1, text: "'Serial2' was not declared in this scope" }], { 'a.ino': 'Serial2.begin(9600);' }, uno)[0].text, /SoftwareSerial/);
   assert.match(explainForOthers('WiFi.h: No such file or directory', nano), /The Arduino Nano has no Wi-Fi/);
@@ -53,6 +54,12 @@ test('what the compiler does not say: pins without PWM or interrupt, and 4095', 
   assert.deepEqual(careful({ 'a.ino': 'void setup() { attachInterrupt(digitalPinToInterrupt(2), f, FALLING); } void loop() { analogWrite(5, analogRead(A0) / 4); /* 4095 */ }' }, uno), []);
 });
 
+test('too big: the program and the variables are two different things', () => {
+  const said = (program, variables) => tooBigForAvr('', `Sketch uses ${program} bytes (99%) of program storage space. Maximum is 32256 bytes.\nGlobal variables use ${variables} bytes (68%) of dynamic memory, leaving ${2048 - variables} bytes for local variables. Maximum is 2048 bytes.\n`, uno);
+  assert.equal(said(30000, 1407), '');
+  assert.match(said(32500, 1407), /^The sketch is too big for the Arduino Uno R3: it has 32500 bytes, and there is room for 32256 bytes\./);
+  assert.match(said(30000, 2100), /^The variables of the sketch need 2100 bytes, and the Arduino Uno R3 has only 2048 bytes/);
+});
 test('from an ESP32 to the Uno and back: the wires, the numbers in the sketch, and no Wi-Fi', () => {
   const old = { parts: [{ id: 'board', type: 'board' }, { id: 'led1', type: 'led', x: 900, y: 0 }, { id: 'lcd1', type: 'lcd', x: 900, y: 300 }], wires: [{ from: 'led1.anode', to: 'board.D4' }, { from: 'led1.cathode', to: 'board.GND.1' }, { from: 'lcd1.sda', to: 'board.D21' }, { from: 'lcd1.scl', to: 'board.D22' }, { from: 'lcd1.vcc', to: 'board.VIN' }, { from: 'lcd1.gnd', to: 'board.GND.1' }] };
   const there = changeBoard(old, uno.name), to = at => there.circuit.wires.find(w => w.from === at).to;
@@ -100,6 +107,11 @@ async function play(steps, code, model = uno.name, parts = [], wires = []) {
   const r = await runTest({ id: `uno-test-${++count}-${process.pid}`, name: 'uno-test', project: { name: 'uno-test', files: { 'uno-test.ino': code }, circuit: { parts: [{ id: 'board', type: 'board', props: { model } }, ...parts], wires } }, test: { steps }, fresh: true, made: list => { for (const b of list) { b.patience = 3; b.s.setBaud(9600); } } });
   assert.ok(r.ok, `${r.error}\n${JSON.stringify(r.errors || '')}`);
 }
+test('a library that is not there: its name, and what the button "Install" needs', { skip }, async () => {
+  const of = header => buildFirmware({ 'sketch.ino': `#include <${header}>\nvoid setup() {}\nvoid loop() {}\n` }, join(folder, header), () => {}, { model: uno.name, place: join(folder, `${header}-place`) });
+  const r = await of('NobodyHasThis.h'); assert.equal(r.ok, false);
+  assert.deepEqual([r.errors.length, r.errors[0].header, r.errors[0].line, r.missingLibraries], [1, 'NobodyHasThis.h', 1, ['NobodyHasThis.h']]); assert.match(r.errors[0].text, /^"NobodyHasThis\.h" was not found\. Look for its library in the tab "Libraries"/);
+});
 test('a sketch on the chip: 16 bits, the EEPROM over a reset, the Serial Monitor in both directions, and the watchdog', { skip }, () => play([
   { wait: 'start 1' }, { wait: '2 bytes' }, { type: 'hello' }, { wait: 'I got hello' }, { restart: true }, { wait: 'start 2' }, { type: 'hang' }, { wait: 'start 3' }, { erase: true }, { restart: true }, { wait: 'start 1' }
 ], `#include <EEPROM.h>

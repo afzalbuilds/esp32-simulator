@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardOf, builtAs, fqbnOf, notReal, onlyReal } from '../../parts/boards/index.mjs';
 import { schemesOf } from '../../parts/boards/schemes.mjs';
-import { home, libraryFolders, readErrors, root } from '../build.mjs';
+import { home, knownHeaders, libraryFolders, readErrors, root } from '../build.mjs';
 import { careful, foreign } from '../explain-others.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
@@ -80,8 +80,8 @@ export function tooBig(text, said, scheme, board = boardOf()) {
   return `The sketch is too big for its place in the flash memory: it has ${mb(used)}, and there is room for ${mb(most)}. ${choose}`;
 }
 
-function tooBigForAvr(text, said, { chip, name }) {
-  const all = `${text}\n${said}`, [, program, room] = /uses (\d+) bytes .*?program storage.*? (\d+) bytes/.exec(all) || [], [, variables, ram] = /Global variables use (\d+) bytes .*? (\d+) bytes/.exec(all) || [];
+export function tooBigForAvr(text, said, { chip, name }) {
+  const all = `${text}\n${said}`, [, program, room] = /uses (\d+) bytes .*?program storage.*?Maximum is (\d+) bytes/.exec(all) || [], [, variables, ram] = /Global variables use (\d+) bytes .*?Maximum is (\d+) bytes/.exec(all) || [];
   if (+variables > +ram) return `The variables of the sketch need ${variables} bytes, and the ${name} has only ${ram} bytes of memory for them. Make big arrays smaller, use byte in place of int for small numbers, and write texts as F("text"): then they stay in the flash memory.`;
   if (+program > +room) return `The sketch is too big for the ${name}: it has ${program} bytes, and there is room for ${room} bytes. Use fewer or smaller libraries, or a board with more memory, for example an ESP32.`;
   if (/section `?\.(?:bss|data|noinit)'? is not within region|region `data' overflowed/.test(text)) return `The variables of the sketch are much too big for the ${chip.name}. It has only 2048 bytes of memory for them. Make big arrays smaller.`;
@@ -112,6 +112,14 @@ async function fill(folder, files) {
 let noCtags = false;      // the ctags of the Arduino IDE cannot run on this computer
 const last = new Map();   // the last build of every project
 let core = null;          // the first build also compiles the core, which all sketches share. The others wait for it
+/** Which library has this header. These boards also have libraries that the ESP32 does not know. */
+const libraryWith = header => ({ 'Servo.h': 'Servo', 'TimerOne.h': 'TimerOne', 'LowPower.h': 'Low-Power' })[header] || knownHeaders[header];
+/** "DHT.h: No such file or directory" in words, and with what the page needs for its button "Install". */
+const noLibrary = e => {
+  const header = /^(?:fatal error: )?([\w./-]+): No such file or directory$/.exec(e.text)?.[1], name = header && libraryWith(header);
+  return !header ? e : name ? { ...e, text: `The library "${name}" is missing. Install it in the tab "Libraries", or in the Arduino IDE.`, library: name }
+    : { ...e, text: `"${header}" was not found. Look for its library in the tab "Libraries", or install it in the Arduino IDE.`, header };
+};
 /** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. */
 export async function buildFirmware(files, dir, report, { scheme, model, numbering, usb, place }) {
   const board = builtAs(boardOf({ props: { model, numbering, usb } }), usb, Object.values(files).join('\n'));
@@ -160,8 +168,9 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   const all = readErrors(text, main).filter(once), isMine = m => m.file in files;
   const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = [...knownTroubles(used, files, board), ...(board.chip.core ? careful(files, board) : [])], strange = !r.ok && board.chip.core ? foreign(files, board) : [], warnings = all.filter(m => m.kind === 'warning' && isMine(m));
   if (strange.length) return done({ ok: false, libraries: names_, errors: strange });
-  if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]),
-    errors: all.some(m => m.kind === 'error') ? explainAll(all.filter(m => m.kind === 'error'), files, board, troubles) : troubles.some(t => t.refuses) ? troubles.filter(t => t.refuses) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
+  const absent = [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]);
+  if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: board.chip.core ? absent.map(h => libraryWith(h) || h) : absent,
+    errors: all.some(m => m.kind === 'error') ? (board.chip.core ? list => list.map(noLibrary) : list => list)(explainAll(all.filter(m => m.kind === 'error'), files, board, troubles)) : troubles.some(t => t.refuses) ? troubles.filter(t => t.refuses) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
   const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, small ? avr.wanted : wanted);
   const addr2line = `${about.get('compiler.path') || ''}${about.get('compiler.prefix') || ''}addr2line${exe}`;
   const kind = 'lfs_mount' in places ? 'littlefs' : 'SPIFFS_mount' in places ? 'spiffs' : '', tool = join(about.get(`runtime.tools.mk${kind}.path`) || '', `mk${kind}${exe}`);

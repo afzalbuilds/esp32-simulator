@@ -75,7 +75,9 @@ export const chips = {
     boot: 9, start: '4 5 8 15', heap: [473132, 440500, 435776, 417780], real: true
   },
   // The numbers are those of a sketch: 14 to 21 are A0 to A7. Pins, PWM and memory: variants/standard/pins_arduino.h and boards.txt of the package arduino:avr 1.8.7.
-  // Voltages and current: not compared with the datasheet of the ATmega328P yet.
+  // The datasheet of the ATmega328P, Atmel-42735B of November 2016, https://docs.arduino.cc/resources/datasheets/Atmel-42735-8-bit-AVR-Microcontroller-ATmega328-328P_Datasheet.pdf,
+  // tables 32-1 and 32-2 (pages 365 and 366), at 5 V: LOW is up to 0.3 VCC = 1.5 V, HIGH from 0.6 VCC = 3 V on. A pin allows 40 mA (all together 200 mA: nobody checks that here).
+  // INPUT_PULLUP has 20 to 50 kiloohms, and an output loses up to 0.9 V at 20 mA. The simulator takes 45 kiloohms and 25 ohms, as for the other chips.
   atmega328p: {
     name: 'ATmega328P', core: 'arduino:avr', about: '16 MHz, 32 KB flash, 2 KB RAM', cores: 1, mhz: [16], arch: 'avr', volts: 5, levels: [1.5, 3], ratio: true, word: 'pin',
     gpio: '0-21', readOnly: '20 21', onlyAnalog: '20 21', flash: '', usb: '', open: '0-21', adc1: '14-21', adc2: null, touch: '', dac: '', pwm: '3 5 6 9-11', interrupts: '2 3', uart: [[0, 1]], i2c: 1
