@@ -2,7 +2,7 @@
 import { create, parts, pinsOf, sizeOf } from '../index.mjs';
 import { hides, layWires, makeRoom } from '../wires.mjs';
 import { highOf, range } from './chips.mjs';
-import { behind, boardOf, boards, hasRadio, numberOf, pinOf, usbModeOf, usual, wordFor } from './index.mjs';
+import { behind, boardOf, boards, hasRadio, hasWifi, numberOf, pinOf, usbModeOf, usual, wordFor } from './index.mjs';
 import { schemesOf } from './schemes.mjs';
 
 /** The work of a pin that belongs to a bus or to a serial port. The libraries take the usual pins of the board for it. */
@@ -101,10 +101,11 @@ export function changeInWords({ circuit, write, bus = [], lost }, code = '') {
   const label = end => { const [id, ...pin] = end.split('.'), p = circuit.parts.find(q => q.id === id); return p ? `${parts[p.type].label} ${pinsOf(create(p))[pin.join('.')]?.label || pin.join('.')}` : end; };
   const board = circuit.parts.find(p => p.type === 'board'), name = boardOf(board).name;
   const { better } = boardOf(board), silent = better && bus.some(([, now]) => now === String(better.SDA)) && !write.some(([, now]) => now === String(better.SDA));   // the sketch takes the usual pins, and does not say so
-  const air = !hasRadio(boardOf(board)) && (/^[ \t]*#[ \t]*include[ \t]*[<"](WiFi|HTTPClient|WebServer|ESPAsync|esp_now|ArduinoIoTCloud|ESPmDNS|ArduinoOTA)/m.test(code) ? 'Wi-Fi' : /^[ \t]*#[ \t]*include[ \t]*[<"](BLE|BluetoothSerial|NimBLE)/m.test(code) ? 'Bluetooth' : '');
+  const air = (/^[ \t]*#[ \t]*include[ \t]*[<"](WiFi|HTTPClient|WebServer|ESPAsync|esp_now|ArduinoIoTCloud|ESPmDNS|ArduinoOTA)/m.test(code) ? !hasWifi(boardOf(board)) && 'Wi-Fi' : /^[ \t]*#[ \t]*include[ \t]*[<"](BLE|BluetoothSerial|NimBLE)/m.test(code) && !hasRadio(boardOf(board)) ? 'Bluetooth' : '');
+  const otherWifi = boardOf(board).wifi && /^[ \t]*#[ \t]*include[ \t]*[<"](WiFi|HTTPClient|WebServer)\.h/m.test(code);
   // A knob at 3.3 V turns only up to 675 on a board that measures up to 5 V.
   const own = `${board.id}.`, { chip, plus3 } = boardOf(board), weak = highOf(chip) < 4 ? [] : [...new Set((circuit.wires || []).flatMap(w => [[w.from, w.to], [w.to, w.from]]).filter(([a]) => a.startsWith(own) && plus3.includes(a.slice(own.length))).map(([, b]) => circuit.parts.find(p => p.id === b.split('.')[0])).filter(p => /^(potentiometer|joystick)$/.test(p?.type)).map(p => parts[p.type].label))];
-  return [air ? `The ${name} has no ${air}, and this sketch needs it. So it cannot run on this board.` : '', write.length ? `The ${name} has other pins. In the sketch, write ${instead(write)}.` : '', silent ? `On this board, write Wire.begin(${better.SDA}, ${better.SCL}); in setup(), before the parts with I2C begin.` : '',
+  return [air ? `${boardOf(board).wireless ? `The simulator does not have the ${air} of the ${name} yet` : `The ${name} has no ${air}`}, and this sketch needs it. So it cannot run on this board.` : '', otherWifi ? 'The library for Wi-Fi is another one on this board: #include <WiFiS3.h>.' : '', write.length ? `The ${name} has other pins. In the sketch, write ${instead(write)}.` : '', silent ? `On this board, write Wire.begin(${better.SDA}, ${better.SCL}); in setup(), before the parts with I2C begin.` : '',
     weak.length ? `analogRead() measures up to ${highOf(chip)} V here. ${join(weak)}: move the wire from 3V3 to 5V, or the number stays under 676.` : '',
     lost.length ? `These wires found no free pin and are gone: ${join([...new Set(lost.map(w => label(w.from.startsWith(`${board.id}.`) ? w.to : w.from)))])}.` : ''].filter(Boolean).join(' ');
 }

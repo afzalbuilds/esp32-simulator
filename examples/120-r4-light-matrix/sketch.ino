@@ -1,6 +1,5 @@
 // The Arduino Uno R4 WiFi has a matrix of 12 x 8 red lights on the board.
 // This sketch shows a heart that beats. Press the button to see the next picture.
-// (Wi-Fi of this board does not work in the simulator yet. This sketch does not use it.)
 #include <Arduino_LED_Matrix.h>
 
 ArduinoLEDMatrix matrix;

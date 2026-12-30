@@ -80,6 +80,10 @@ describe('the Wi-Fi of the Uno R4 WiFi', { concurrency: 3, skip }, () => {
     const door = net.createServer({ pauseOnConnect: true }, s => b.line_(`c 80 ${b.bridge.visitor(s, null)}`)), port = await listen(door);
     try {
       for (let i = 1; i <= 3; i++) { const r = await fetch(`http://127.0.0.1:${port}/turn${i}`); assert.equal(r.status, 200); assert.equal(await r.text(), '<p>Hello from the R4</p>'); await b.until(new RegExp(`visitor GET /turn${i} HTTP`)); }
+      // Browsers often open one more connection and say nothing on it. The sketch must not wait for it.
+      const quiet = net.connect(port, '127.0.0.1'); await b.until(() => b.modem.server(80).waiting.length === 1);
+      const all = await Promise.all([4, 5, 6].map(i => fetch(`http://127.0.0.1:${port}/turn${i}`).then(r => r.text()))); assert.deepEqual(new Set(all), new Set(['<p>Hello from the R4</p>']));
+      quiet.destroy(); await b.until(() => !b.modem.server(80).waiting.length && !b.modem.clients.size);
     } finally { door.close(); }
   }));
   test('UDP: the time from the internet, and a message to another board with its answer', () => world(async b => {

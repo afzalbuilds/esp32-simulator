@@ -1,0 +1,8 @@
+{
+  "title": "Clock from the internet (Uno R4 WiFi)",
+  "about": "The board asks a time server over Wi-Fi. The light matrix shows the hours, then the minutes with a dot.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R4 WiFi"}}
+  ],
+  "wires": []
+}

@@ -1,5 +1,5 @@
 import { changeBoard, changeInWords, numbersInstead } from '/parts/boards/change.mjs';
-import { boardOf, factsOf, hasRadio, noPort, notReal, numberingOf, numberings, usbModeOf, usbModes } from '/parts/boards/index.mjs';
+import { boardOf, factsOf, hasRadio, hasWifi, noPort, notReal, numberingOf, numberings, usbModeOf, usbModes } from '/parts/boards/index.mjs';
 import { schemesOf, schemeWord } from '/parts/boards/schemes.mjs';
 import { carriedBy, create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc, lying, usualPosition } from '/parts/shared.mjs';
@@ -35,7 +35,7 @@ const shelf = makeShelf({
   changed: view => { if (view !== 'code' && isOpen && narrow.matches) closeSettings(); }
 });
 const gallery = makeGallery({ open: (folder, name) => choose(folder, name), file: async () => openFile((await panels.pick())[0]), now: () => $('#project').dataset.open });
-const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.chosen() && !watching && !noPort(b)); panels.board(b); $('#air').hidden = $('#send-sketch').hidden = !hasRadio(b); $('#program-end').textContent = b.chip.file || '.bin'; };
+const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.chosen() && !watching && !noPort(b)); panels.board(b); $('#air').hidden = !hasWifi(b); $('#send-sketch').hidden = !hasRadio(b); $('#program-end').textContent = b.chip.file || '.bin'; };
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.chosen() ? '&real=1' : ''}`); }
 
@@ -210,7 +210,7 @@ function inspect(open = isOpen) {
       // The settings of the menu "Tools" in the Arduino IDE.
       Tools: `${usual ? choice('usb', [usual, ...usbModes.filter(m => m !== usual)], it.part.props.usb) : ''}${numbers ? `${choice('numbering', numberings, it.part.props.numbering)}<p>${esc(numbers)}</p>` : ''}${schemes.length ? choice('scheme', schemes, it.part.props.scheme, schemeWord(b)) : ''}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase ${memoryOf(b)}</button><p>${memoryOf(b) === 'EEPROM' ? 'The EEPROM keeps its values without power, and also after a new sketch.' : 'As in the menu Tools of the Arduino IDE.'}</p>`,
       About: `<ul>${factsOf(b).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`,
-      Faults: `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${hasRadio(b) ? faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow']) : ''}${onBoard(it.part).map(([p, name]) => faultList(p.id, name, 'good', faultsOf(p))).join('')}`
+      Faults: `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${hasWifi(b) ? faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow']) : ''}${onBoard(it.part).map(([p, name]) => faultList(p.id, name, 'good', faultsOf(p))).join('')}`
     };
     panel.innerHTML = `${title(b.name)}<button class="quiet" data-boards>${icon('board')}Choose another board</button><div class="boxes" role="tablist" aria-label="Settings of the board">${boxes.map(n => `<button role="tab" id="box-${n}" data-box="${n}" aria-controls="inside-${n}" aria-selected="${n === box}" tabindex="${n === box ? 0 : -1}">${n}</button>`).join('')}</div>${boxes.map(n => `<div class="inside" role="tabpanel" id="inside-${n}" aria-labelledby="box-${n}"${n === box ? '' : ' hidden'}>${inside[n]}</div>`).join('')}`;
     markFaults();

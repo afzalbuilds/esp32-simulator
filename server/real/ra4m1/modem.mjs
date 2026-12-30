@@ -182,7 +182,12 @@ export class Modem {
   }
   /** Ends the connection. What has arrived can still be read. */
   drop(c) { const s = this.sockets.flows.get(c.id); this.flows.delete(c.id); this.sockets.flows.delete(c.id); c.open = false; if (s) { s.gone = true; s.destroySoon(); } }
-  close(n) { const c = this.clients.get(n); if (c) { this.drop(c); this.clients.delete(n); } }
+  close(n) {   // the next visitor can get the same number, so the server must forget it, too
+    const c = this.clients.get(n), { server } = c || {};
+    if (!c) return;
+    this.drop(c); this.clients.delete(n);
+    if (server) { server.waiting = server.waiting.filter(w => w !== n); if (server.now === n) server.now = -1; }
+  }
   async open([n, host, port], secure) {
     const c = this.clients.get(+n);
     if (!c || this.status !== CONNECTED) return FAIL;
@@ -226,7 +231,7 @@ export class Modem {
     for (const n of [...server?.waiting || []]) {
       const c = this.clients.get(n);
       if (c.data.length) { server.waiting.splice(server.waiting.indexOf(n), 1); return server.now = n; }
-      if (!c.open) { server.waiting.splice(server.waiting.indexOf(n), 1); this.close(n); }
+      if (!c.open) this.close(n);
     }
     return -1;
   }

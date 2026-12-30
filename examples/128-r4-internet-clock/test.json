@@ -1,0 +1,8 @@
+{
+  "steps": [
+    { "wait": "It is ", "within": 15000 },
+    { "pixel": "board", "at": [11, 7], "is": true, "within": 5000 },
+    { "pixel": "board", "at": [11, 7], "is": false, "within": 5000 },
+    { "never": "No answer from the time server", "for": 300 }
+  ]
+}

@@ -1,5 +1,5 @@
 // The lower right area: Serial Monitor, plotter, phone, files of the board, and libraries.
-import { hasRadio } from '/parts/boards/index.mjs';
+import { hasWifi } from '/parts/boards/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { makeComputer } from '/web/computer.mjs';
 import { makePlotter } from '/web/plotter.mjs';
@@ -70,7 +70,7 @@ export function makePanels(sim) {
     if (next !== shape) {
       shape = next;
       const typed = new Map([...phone.querySelectorAll('input[name]')].map(i => [i.name, i.value])), focus = document.activeElement?.name;
-      phone.innerHTML = `${code ? `<p class="big">Code of the board: <b>${esc(code)}</b></p>` : ''}${note ? `<p class="note">${esc(note)}</p>` : ''}${!link && !finds.length && !web.own && !web.at ? `<p class="note">This phone finds a board that uses Bluetooth or Wi-Fi. ${mine && !hasRadio(mine) ? `The ${esc(mine.name)} has none of them.` : 'The sketch does not use them now.'}</p>` : ''}
+      phone.innerHTML = `${code ? `<p class="big">Code of the board: <b>${esc(code)}</b></p>` : ''}${note ? `<p class="note">${esc(note)}</p>` : ''}${!link && !finds.length && !web.own && !web.at ? `<p class="note">This phone finds a board that uses Bluetooth or Wi-Fi. ${mine && !hasWifi(mine) ? `The ${esc(mine.name)} has none of them.` : 'The sketch does not use them now.'}</p>` : ''}
         ${web.own ? `<form class="find" data-join><b>${esc(web.own.name)}</b><span>Wi-Fi of the board${web.own.locked ? ', with password' : ''}${web.joined ? ', the phone is in it' : ''}</span><button class="quiet">${web.joined ? 'Join again' : 'Join'}</button></form>` : ''}
         ${web.at ? `<form class="find" data-open><label for="web-address">Browser</label><input id="web-address" name="address" autocomplete="off" spellcheck="false" value="${esc(web.address)}"><button class="quiet">Open</button></form>` : ''}
         ${web.note ? `<p class="note" role="status">${esc(web.note)}</p>` : ''}

@@ -1,0 +1,8 @@
+{
+  "title": "A web page switches the lights (Uno R4 WiFi)",
+  "about": "Open the page of the board and choose a picture for its light matrix. It uses the library WiFiS3.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R4 WiFi"}}
+  ],
+  "wires": []
+}

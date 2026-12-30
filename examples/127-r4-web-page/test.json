@@ -1,0 +1,13 @@
+{
+  "steps": [
+    { "wait": "The page is ready: http://", "within": 15000 },
+    { "visit": "/", "has": "The matrix shows nothing" },
+    { "visit": "/heart", "has": "The matrix shows a heart" },
+    { "wait": "The matrix shows a heart" },
+    { "lit": "board", "area": [0, 0, 12, 8], "is": 40, "within": 3000 },
+    { "visit": "/smile", "has": "The matrix shows a smile", "browser": true },
+    { "lit": "board", "area": [0, 0, 12, 8], "is": 18, "within": 3000 },
+    { "visit": "/off", "has": "The matrix shows nothing" },
+    { "lit": "board", "area": [0, 0, 12, 8], "is": 0, "within": 3000 }
+  ]
+}

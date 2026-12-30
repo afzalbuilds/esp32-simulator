@@ -23,7 +23,7 @@
 //                      above: its place over the board, as in "transform". Without a place, it cannot be seen. resets: the pin RST of the board restarts it, too
 //   better             pins that are better than the usual ones, because those have other work on this board: { SDA: 27, SCL: 22 }
 //   interrupts         the pins for attachInterrupt(), when they are others than those in chips.mjs. matrix: { across, down }: lights on the board with data-id "m0", "m1" and so on, row by row
-//   radio              true: a board with a chip of another maker has Wi-Fi and Bluetooth, too. wireless: true: the real board has them, but the simulator does not have its Wi-Fi chip
+//   wireless           true: a board with a chip of another maker that has Wi-Fi and Bluetooth. wifi: true: the Wi-Fi works here, too. radio: true: both work
 //   notes              what a beginner must know about this board, in short sentences: for the page and for AI agents
 //   boot               the GPIO of the BOOT button, or null. usb: is Serial the USB socket? tinyUsb: the Arduino IDE takes TinyUSB for it. options: for real hardware mode, more choices in the menus of the Arduino IDE
 //   usbIs              the name, the maker and the two numbers that a computer reads from the USB device. Without it: the usual ones of the ESP32 package
@@ -171,7 +171,7 @@ export function factsOf(board) {
   const { chip, led, rgb, trio, names } = board, there = pins => board.sockets ? range(pins).filter(n => pinOf(n, board)).join(' ') : pins;   // a board with a few sockets: only the pins that somebody can reach
   const serial = board.better?.SDA !== undefined ? '' : [names.SDA, names.SCL].every(n => n !== undefined) ? `I2C: SDA is ${place(names.SDA, board)}, SCL is ${place(names.SCL, board)}.` : '';
   return [
-    chip.about ? `Chip ${chip.name}: ${chip.about}${flashOf(board)}.${board.wireless ? ' The simulator does not have the Wi-Fi and Bluetooth of this board yet.' : ''}${chip.volts ? ` HIGH is ${chip.volts} V.` : ''}` : `Chip ${chip.name}: ${chip.cores === 1 ? 'one core' : 'two cores'}, ${chip.mhz[0]} MHz, ${board.flash} MB flash${board.psram ? `, ${board.psram} MB PSRAM${board.psramOn ? '' : ' (off in the usual settings)'}` : ''}. ${chip.classic ? 'Wi-Fi, Bluetooth LE and Bluetooth Classic' : 'Wi-Fi and Bluetooth LE, no Bluetooth Classic'}.`,
+    chip.about ? `Chip ${chip.name}: ${chip.about}${flashOf(board)}.${board.wifi ? ' Wi-Fi works with #include <WiFiS3.h>. The simulator does not have the Bluetooth of this board yet.' : board.wireless ? ' The simulator does not have the Wi-Fi and Bluetooth of this board yet.' : ''}${chip.volts ? ` HIGH is ${chip.volts} V.` : ''}` : `Chip ${chip.name}: ${chip.cores === 1 ? 'one core' : 'two cores'}, ${chip.mhz[0]} MHz, ${board.flash} MB flash${board.psram ? `, ${board.psram} MB PSRAM${board.psramOn ? '' : ' (off in the usual settings)'}` : ''}. ${chip.classic ? 'Wi-Fi, Bluetooth LE and Bluetooth Classic' : 'Wi-Fi and Bluetooth LE, no Bluetooth Classic'}.`,
     numberingOf(board),
     `analogRead: ${pinsInWords(there(chip.adc1), board)}.${(!board.numbered || board.sockets) && chip.adc2?.why === 'wifi' && range(chip.adc2.pins).some(n => pinOf(n, board)) ? ` Without Wi-Fi also ${pinsInWords(there(chip.adc2.pins), board)}.` : ''}`, ...(range(chip.touch).length ? [`touchRead: ${pinsInWords(there(chip.touch), board)}.`] : chip.core ? [] : ['It has no touch pins.']), ...(chip.dac || chip.core ? [] : ['It has no dacWrite().']), ...(chip.pwm ? [`analogWrite: ${pinsInWords(there(chip.pwm), board)}.${chip.core && chip.dac ? ` At ${place(+chip.dac, board)} it gives a real voltage (DAC), from 0 to ${chip.volts} V.` : ''}`] : []),
     serial, led ? `LED_BUILTIN is ${place(led.gpio, board)}. It is on at ${led.on ? 'HIGH' : 'LOW'}.` : rgb ? `Its light has every color: rgbLedWrite(${rgb.builtin === rgb.gpio ? 'RGB_BUILTIN' : rgb.gpio}, red, green, blue), each from 0 to 255. It is at GPIO ${rgb.gpio}.` : trio ? 'The name LED_BUILTIN does not exist.' : 'It has no LED for the sketch, and the name LED_BUILTIN does not exist.',
@@ -188,6 +188,8 @@ export const builtAs = (board, usb, code) => board.tinyUsb && (usb || /^\s*#\s*i
 export const onlyReal = board => !!board.chip.core;
 /** Has this board Wi-Fi and Bluetooth? Every ESP32 here has both. A board with another chip says it with "radio". */
 export const hasRadio = board => !board.chip.core || !!board.radio;
+/** Does Wi-Fi work with this board here? */
+export const hasWifi = board => hasRadio(board) || !!board.wifi;
 /** Why real hardware mode cannot run this board, or ''. */
 export const notReal = board => board.chip.real || onlyReal(board) ? '' : `Real hardware mode does not have the chip of the ${board.name} yet: the ${board.chip.name}.`;
 /** Why this board has no port for upload programs, or ''. They talk to the program that is built into the chip, and that was made to work only for the first ESP32. */

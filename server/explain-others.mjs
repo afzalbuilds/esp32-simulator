@@ -4,13 +4,14 @@ import { range } from '../parts/boards/chips.mjs';
 import { behind, hasRadio, pinOf, pinsInWords } from '../parts/boards/index.mjs';
 import { blank } from './sketch.mjs';
 
-const other = 'Choose a board with an ESP32 for this sketch.', isPico = b => b.chip.arch === 'rp2', isR4 = b => b.chip.arch === 'ra4m1', noAir = b => !hasRadio(b) && !b.wireless;   // the packages of the Pico W and of the Uno R4 WiFi have Wi-Fi and Bluetooth, but the simulator does not
+const other = 'Choose a board with an ESP32 for this sketch.', isPico = b => b.chip.arch === 'rp2', isR4 = b => b.chip.arch === 'ra4m1', noAir = b => !hasRadio(b) && !b.wireless;   // the Pico W has Wi-Fi and Bluetooth and the Uno R4 WiFi has Bluetooth, but the simulator does not
 /** Header files of the ESP32: [which ones, what to say]. The first one that fits counts. */
 const headers = [
   [/^(BluetoothSerial|BLE\w*|NimBLE\w*|esp_bt\w*|esp_gap\w*|esp_spp\w*)\.h$/, b => noAir(b) && `The ${b.name} has no Bluetooth. ${other}`],
   [/^(WiFi\w*|WebServer|HTTP\w*|ESPmDNS|ESP8266\w*|ESPAsync\w*|AsyncTCP|AsyncUDP|DNSServer|ArduinoOTA|Update|Network\w*|esp_now|esp_wifi|esp_http\w*|esp_sntp|ArduinoIoTCloud|Arduino_ConnectionHandler|ETH|lwip\/\w+)\.h$/, b => noAir(b) && `The ${b.name} has no Wi-Fi. ${other}`],
-  [/^(WebServer|HTTPClient|WiFiClientSecure|WiFiMulti|ESPmDNS|ESPAsync\w*|AsyncTCP|AsyncUDP|ArduinoOTA|Update|Network\w*)\.h$/, b => isR4(b) && `This library belongs to the ESP32, and the simulator does not have the Wi-Fi of the ${b.name} yet. ${other}`],
-  [/^Preferences\.h$/, b => isR4(b) && b.wireless && `On the ${b.name}, Preferences keeps its values in the Wi-Fi chip, and the simulator does not have that chip. Use the EEPROM: write #include <EEPROM.h>, then EEPROM.put(0, value); and EEPROM.get(0, value);`],
+  [/^(WebServer|HTTPClient|WiFiClientSecure|WiFiMulti|ESPmDNS|ESPAsync\w*|AsyncTCP|AsyncUDP|ArduinoOTA|Update|Network\w*)\.h$/, b => b.wifi && `This library belongs to the ESP32. The ${b.name} has #include <WiFiS3.h>, with WiFiServer, WiFiClient, WiFiSSLClient and WiFiUDP. To load web pages, the library ArduinoHttpClient helps.`],
+  [/^(BluetoothSerial|BLE\w*|NimBLE\w*)\.h$/, b => b.wifi && `This library belongs to the ESP32, and the simulator does not have the Bluetooth of the ${b.name} yet. ${other}`],
+  [/^Preferences\.h$/, b => isR4(b) && b.wireless && `On the ${b.name}, Preferences keeps its values in the Wi-Fi chip, and the simulator does not have that memory. Use the EEPROM: write #include <EEPROM.h>, then EEPROM.put(0, value); and EEPROM.get(0, value);`],
   [/^Preferences\.h$/, b => isPico(b) ? 'Preferences is only for the ESP32. A Pico keeps values with #include <EEPROM.h>: first EEPROM.begin(512); then EEPROM.put(0, value); and EEPROM.commit(); and EEPROM.get(0, value); reads it again.' : `Preferences is only for the ESP32. The ${b.name} keeps values in its EEPROM: write #include <EEPROM.h>, then EEPROM.put(0, value); and EEPROM.get(0, value); The example "Remember a number" shows it.`],
   [/^(SPIFFS|FFat|esp_littlefs)\.h$/, b => isPico(b) && 'This file system belongs to the ESP32. A Pico has LittleFS: write #include <LittleFS.h>, and LittleFS in place of the old name.'],
   [/^(LittleFS|SPIFFS|FFat|FS|esp_littlefs)\.h$/, b => (b.chip.arch === 'avr' || isR4(b)) && `The ${b.name} has no room for files. Use a memory card and #include <SD.h>, or the EEPROM for a few values.`],
@@ -45,7 +46,8 @@ const names = b => {
     r4 && [/'(analogSetAttenuation|analogSetPinAttenuation|ADC_\w+db)' was not declared/, 'On this board, analogRead() measures from 0 to 5 V. Leave this line out.'],
     r4 && [/'(dacWrite|DAC\d)' was not declared/, 'The real analog output of this board is the pin A0: analogWrite(A0, value); with a value from 0 to 255.'],
     r4 && [/'(touchRead|touchAttachInterrupt\w*|T\d)' was not declared/, `touchRead() ${only} Use a button, or a touch sensor with a chip of its own (TTP223).`],
-    r4 && b.wireless && [/'(configTime|configTzTime|getLocalTime|WiFi|WiFiClient|WiFiUDP|HTTPClient|WebServer)' (was not|does not)/, `The library for Wi-Fi is another one on this board: #include <WiFiS3.h>. The simulator does not have the Wi-Fi of the ${b.name} yet. ${other}`],
+    r4 && b.wireless && [/'(configTime|configTzTime|getLocalTime|WiFi|WiFiClient|WiFiUDP|HTTPClient|WebServer)' (was not|does not)/, 'The library for Wi-Fi is another one on this board: #include <WiFiS3.h>. It has no configTime() and no WebServer: WiFi.getTime() gives the seconds since 1970, and WiFiServer answers a browser.'],
+    r4 && [/'(class )?CWifi' has no member named/, 'WiFiS3 has fewer functions than the Wi-Fi of the ESP32. Leave WiFi.mode() out. Write WiFi.beginAP(name, password) for softAP(), and WiFi.status() == WL_CONNECTED for isConnected().'],
     r4 && [/'ESP' was not declared/, 'ESP belongs to the ESP32. Here NVIC_SystemReset(); starts the board again.'],
     r4 && [/'(xTask\w+|vTask\w+|xQueue\w+|xSemaphore\w+|TaskHandle_t|QueueHandle_t|SemaphoreHandle_t|pdMS_TO_TICKS|portMAX_DELAY|portTICK_PERIOD_MS)' (was not|does not)/, 'Tasks need a line at the top of the sketch here: #include <Arduino_FreeRTOS.h>. There is one processor core, so use xTaskCreate() and not xTaskCreatePinnedToCore(). At the end of setup() write vTaskStartScheduler();'],
     avr && [/no matching function for call to '(HardwareSerial|Serial_)::begin/, 'Here Serial.begin() takes only the speed, for example Serial.begin(9600); The pins of Serial are always 0 and 1.'],
