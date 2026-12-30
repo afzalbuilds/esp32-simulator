@@ -135,7 +135,10 @@ export const kinds = {
    *  before it presses again, and without that moment a sketch sees one long press, or misses the next key. */
   async press(b, step) { const { p, id, key } = inputOf(b, step.press), rest = typeof p.input[key] === 'string' ? '' : false, free = (b.letGo[id] || 0) + 150 - Date.now(); if (free > 0) await b.sleep(free); b.s.setInput(id, key, step.to ?? true); try { await b.sleep(step.for ?? 150); } finally { b.s.setInput(id, key, rest); b.letGo[id] = Date.now(); } },
   pulse(b, step) { const { id, key } = inputOf(b, step.pulse); b.s.pulse(id, key); },
-  cut(b, step) { const c = b.project.circuit; b.s.setCircuit({ ...c, parts: b.s.circuit.parts.map(p => ({ ...p })), wires: c.wires.filter(w => w.from !== step.cut && w.to !== step.cut) }); },
+  cut(b, step) {   // from the wires as they are now, so that an earlier "cut" stays. The board adds its own wires itself
+    const now = b.s.circuit;
+    b.s.setCircuit({ ...b.project.circuit, parts: now.parts.map(p => ({ ...p })), wires: now.wires.filter(w => !now.fixed.includes(w) && w.from !== step.cut && w.to !== step.cut) });
+  },
   async type(b, step, within) { await b.until(() => b.s.sketchBaud, within, () => 'the sketch did not call Serial.begin(), so it cannot get text'); b.s.serialIn(step.type); },
   router: (b, step) => b.s.setRouter(step.router),
   /** Something goes wrong on purpose, see faults.mjs: { "break": "dht1", "how": "silent" }. With "for" it is good again after this time. */

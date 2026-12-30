@@ -107,6 +107,19 @@ void loop() {
   } finally { server.close(); }
 });
 
+test('a second "cut" leaves the wires of the first one off', async () => {
+  // A board with wires of its own, to its parts: they must not come twice.
+  const circuit = { parts: [{ id: 'board', type: 'board', props: { model: 'Cheap Yellow Display (ESP32-2432S028R)' } }, { id: 'b1', type: 'button' }, { id: 'b2', type: 'button' }], wires: [{ from: 'b1.1a', to: 'b2.1a' }, { from: 'b1.2a', to: 'b2.2a' }] };
+  const b = new Board('t-fault-cut', { name: 't-fault-cut', files: {}, circuit });
+  open.push(b);
+  const drawn = () => b.s.circuit.wires.filter(w => !b.s.circuit.fixed.includes(w)).map(w => w.from), all = b.s.circuit.wires.length;
+  assert.ok(b.s.circuit.fixed.length);
+  await runSteps([b], [{ cut: 'b1.1a' }]);
+  assert.deepEqual(drawn(), ['b1.2a']);
+  await runSteps([b], [{ cut: 'b2.2a' }]);
+  assert.deepEqual(drawn(), []);
+  assert.equal(b.s.circuit.wires.length, all - 2);
+});
 test('wrong names and numbers get an answer that helps', async () => {
   const b = await board('wrong', senses, parts, wires);
   await refused(b, { break: 'moon' }, /there is no part "moon". What can break: wifi, power, sun, pot, r1, led/);
