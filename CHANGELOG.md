@@ -12,6 +12,21 @@
 - **Errors:** the wrong line is marked in the code, and a button puts the cursor there.
 - **Quick** and **Real hardware** are next to each other at the top. **Save as…** is now **Save**.
 
+**The Arduino Uno R4 WiFi, the Uno R4 Minima and the Nano R4.** Three boards with the chip RA4M1.
+
+- The real program runs: the official package **Arduino UNO R4 Boards** makes it, and an emulated chip runs it. There is no second way for these boards, and no switch.
+- **Wi-Fi and Bluetooth of the Uno R4 WiFi do not work yet.**
+- With the Arduino IDE 2 and version 1.6 or newer (1.x) of this package, there is nothing to download. Without them it is 114 to 146 MB, and 19 to 23 MB more for arduino-cli. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md#the-arduino-uno-r4-and-the-arduino-nano-r4).
+- Pins with 5 V, PWM, interrupts, a real analog output at A0, `Serial` over USB and `Serial1`, I2C, SPI, light strips, sensors with exact times, the matrix of lights of the Uno R4 WiFi, the calendar, EEPROM, the watchdog and FreeRTOS.
+- **Save the program (.bin)** gives you the file for a real board.
+- Sketches for the ESP32 get answers in simple words.
+- A hint when a 3.3 V signal is not HIGH for sure on a 5 V board.
+- When you change the board, a part with many wires gets more room beside it.
+- Eight new examples, 119 to 126.
+- The resistor can have 560 ohms: that is right for an LED at these boards.
+- Repaired: on a board with 5 V, the distance sensor HC-SR04 and the thermocouple said that 5 V is too much for a pin.
+- Nobody has compared these boards with real ones yet. They were not tried on Windows, on Linux or with Docker.
+
 **The Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W.** Four boards with the chips RP2040 and RP2350.
 
 - The real program runs: the package arduino-pico by Earle F. Philhower makes it, and an emulated chip runs it. There is no second way for these boards, and no switch.

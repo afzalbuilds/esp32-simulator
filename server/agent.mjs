@@ -384,7 +384,7 @@ export const tools = {
   }
 };
 
-export const instructions = `This server is a simulator for the ESP32 (Arduino sketches), for the Arduino Uno R3 and the Nano, and for the Raspberry Pi Pico boards. The sketch is really compiled and runs together with its circuit, so you can test it without hardware.
+export const instructions = `This server is a simulator for the ESP32 (Arduino sketches), for the Arduino Uno R3 and the Nano, for the Uno R4 and the Nano R4, and for the Raspberry Pi Pico boards. The sketch is really compiled and runs together with its circuit, so you can test it without hardware.
 Usual way: list_projects or describe_parts to find a start · write_project (with copy_from for an example) · check_project · start_board · run_steps to press buttons, set sensors, wait for text and look at pins · change it and call start_board again · save the steps as a test and use run_test · stop_board.
 The user can watch a board at the address "watch" that start_board gives. Keys of the user are shown as •••••••• and are used by name in a sketch.
 It is a simulation: what differs from a real board is in docs/LIMITS.md of the simulator. With "real_hardware": true, start_board, check_project and run_test use the firmware for a real board on an emulated chip. That is slower, and good for a last check before the real board, or when a crash or the memory matters.`;

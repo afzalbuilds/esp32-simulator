@@ -1,0 +1,17 @@
+{
+  "steps": [
+    {"wait": "The number is 0", "within": 6000},
+    {"press": "button1.pressed"},
+    {"wait": "Saved: 1"},
+    {"press": "button1.pressed"},
+    {"wait": "Saved: 2"},
+    {"restart": true},
+    {"wait": "The number is 2", "within": 6000},
+    {"press": "button1.pressed"},
+    {"wait": "Saved: 3"},
+    {"type": "0\n"},
+    {"wait": "Saved: 0"},
+    {"restart": true},
+    {"wait": "The number is 0", "within": 6000}
+  ]
+}

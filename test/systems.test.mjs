@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { arduinoFolder, knownHeaders, missingHeaders, readErrors, root, undefinedNames } from '../server/build.mjs';
+import { explainHeader } from '../server/explain.mjs';
 import { openBridge } from '../server/netbridge.mjs';
 import { crashReason } from '../server/session.mjs';
 import { toCpp } from '../server/sketch.mjs';
@@ -22,7 +23,7 @@ test('every library of the examples is known by its name', () => {
   for (const place of ['examples', 'test/sketches']) for (const name of readdirSync(join(root, place))) {
     const dir = join(root, place, name), files = existsSync(join(dir, 'sketch.ino')) ? readdirSync(dir) : [];
     for (const file of files.filter(f => /\.(ino|cpp|h)$/.test(f))) for (const [, header] of readFileSync(join(dir, file), 'utf8').matchAll(/^\s*#\s*include\s*[<"]([^>"]+\.h)[>"]/gm))
-      assert.ok(knownHeaders[header] || header === 'arduino_secrets.h' || existsSync(join(root, 'runtime/include', header)) || existsSync(join(dir, header)), `${header} of ${name}`), checked++;
+      assert.ok(knownHeaders[header] || explainHeader(header) || header === 'arduino_secrets.h' || existsSync(join(root, 'runtime/include', header)) || existsSync(join(dir, header)), `${header} of ${name}`), checked++;
   }
   assert.ok(checked > 50, `only ${checked} headers`);
 });

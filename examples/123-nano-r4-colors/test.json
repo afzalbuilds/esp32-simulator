@@ -1,0 +1,26 @@
+{
+  "steps": [
+    {"wait": "Color: off", "within": 6000},
+    {"colors": "board", "led": 0, "is": "#000000"},
+    {"press": "button1.pressed"},
+    {"wait": "Color: red"},
+    {"colors": "board", "led": 0, "is": "#ff0000"},
+    {"press": "button1.pressed"},
+    {"wait": "Color: green"},
+    {"colors": "board", "led": 0, "is": "#00ff00"},
+    {"press": "button1.pressed"},
+    {"wait": "Color: blue"},
+    {"colors": "board", "led": 0, "is": "#0000ff"},
+    {"press": "button1.pressed"},
+    {"wait": "Color: yellow"},
+    {"colors": "board", "led": 0, "is": "#ffff00"},
+    {"press": "button1.pressed"},
+    {"press": "button1.pressed"},
+    {"press": "button1.pressed"},
+    {"wait": "Color: white"},
+    {"colors": "board", "led": 0, "is": "#ffffff"},
+    {"press": "button1.pressed"},
+    {"wait": "Color: off"},
+    {"colors": "board", "led": 0, "is": "#000000"}
+  ]
+}

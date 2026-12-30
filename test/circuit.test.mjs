@@ -158,3 +158,11 @@ test('49E and water level sensor: the volts at S', () => {
   const water = (level, plus) => sensor('water-level', { level }, { plus }).mv;
   assert.equal(water(0), 0); near(water(50), 2600 * 20100 / 48200, 10, 'half'); near(water(100), 2600 * 20100 / 34200, 10, 'full'); assert.ok(water(100, 'board.D25') < water(100) - 150, 'a pin as supply loses some volts under this load');
 });
+
+test('a part that answers with 5 V: a warning on a board with 3.3 V, and none on a board with 5 V', () => {
+  const warn = (model, five, type, from, to) => { const c = new Circuit({ parts: [{ id: 'board', type: 'board', x: 0, y: 0, props: { model } }, { id: 's', type, x: 400, y: 0 }], wires: [{ from: 's.vcc', to: `board.${five}` }, { from: 's.gnd', to: 'board.GND.1' }, { from: `s.${from}`, to: `board.${to}` }] }); c.solve(); c.solve(); const { view } = c.byId.get('s'); assert.equal(view.off, false, model); return view.warn; };
+  for (const [type, pin] of [['hcsr04', 'echo'], ['max6675', 'so']]) {
+    assert.match(warn('ESP32 DevKit V1', 'VIN', type, pin, 'D18'), /5 V/); assert.match(warn('Raspberry Pi Pico', 'VBUS', type, pin, 'GP5'), /5 V/);
+    for (const [model, to] of [['Arduino Uno R3', '5'], ['Arduino Nano', 'D5'], ['Arduino Uno R4 Minima', '5'], ['Arduino Nano R4', 'D5']]) assert.equal(warn(model, '5V', type, pin, to), '', model);
+  }
+});

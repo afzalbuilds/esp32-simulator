@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {"wait": "Ready", "within": 6000},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 32, "within": 2000},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 8, "within": 2000},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 32, "within": 2000},
+    {"press": "button1.pressed"},
+    {"wait": "Picture 1"},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 16, "within": 1000},
+    {"pixel": "board", "at": [2, 4], "is": true},
+    {"press": "button1.pressed"},
+    {"wait": "Picture 2"},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 12, "within": 1000},
+    {"pixel": "board", "at": [9, 3], "is": true},
+    {"press": "button1.pressed"},
+    {"wait": "Picture 0"},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 8, "within": 2000}
+  ]
+}

@@ -5,7 +5,7 @@ const pins = row({ gnd: 'GND', vcc: 'VCC', sck: 'SCK', cs: 'CS', so: 'SO' }, 'le
 export const max6675 = {
   type: 'max6675', label: 'Thermocouple with MAX6675', group: SENSORS.air, size: [330, 168], pins, props: {}, input: { celsius: 25, loose: false },
   solve: c => c.resistor('vcc', 'gnd', 4700),
-  after: (c, p) => power(c, p, 3),
+  after(c, p) { const changed = power(c, p, 3); p.mem.risky = p.mem.volts > 3.9 && c.high < 4; return changed; },
   spi: {
     answers: true, pins: { miso: 'so' },
     select(p, on, api) {
@@ -18,7 +18,7 @@ export const max6675 = {
     },
     byte: p => (p.mem.bits || 0) & 255
   },
-  measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 3, 'The MAX6675 needs 3.3 V.') || (p.mem.volts > 3.9 ? 'With 5 V, SO also gives 5 V: too much for a pin of the board. Use 3V3.' : '') }),
+  measure: () => ({}), view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 3, 'The MAX6675 needs 3.3 V.') || (p.mem.risky ? 'With 5 V, SO also gives 5 V: too much for a pin of the board. Use 3V3.' : '') }),
   draw: () => `${pcb(150, 168, '#1f5f9e', false)}<rect x="68" y="20" width="46" height="34" rx="3" fill="#15191b"/>${text(76, 154, 'MAX6675', { anchor: 'start', class: 'part-text light small' })}<rect x="112" y="66" width="34" height="58" rx="3" fill="#2f8f63"/><circle cx="129" cy="82" r="8" fill="#cfd6d8"/><circle cx="129" cy="108" r="8" fill="#cfd6d8"/>
     <g data-id="wires"><path d="M129 82H196M129 108C160 108 160 90 196 90" fill="none" stroke="#c33d3d" stroke-width="4"/><path d="M129 108C160 108 160 90 196 90" fill="none" stroke="#2f6fed" stroke-width="4"/></g><rect x="194" y="78" width="118" height="16" rx="8" fill="#b9c2c5" stroke="#8a9499" stroke-width="2"/><circle data-id="tip" cx="306" cy="86" r="12"/>
     ${text(238, 122, '', { class: 'part-text strong', id: 'value' })}${slider('celsius', { min: 0, max: 1000, x: 172, y: 146, w: 134, label: 'Temperature at the tip in degrees Celsius' })}

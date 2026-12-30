@@ -128,6 +128,16 @@ static void gpt_input(int output, int level) {
   if (IO32(GPT(n, 0x14)) & bits) gpt_stop(n);
   if (IO32(GPT(n, 0x18)) & bits) gpt_clear(n);
 }
+// An event through the ELC: it can start, stop or clear a timer, or keep its count. SoftwareSerial receives with it.
+static void gpt_signal(int signals) {
+  uint32_t bits = (uint32_t)signals << 16;
+  for (int n = 0; n < 8; n++) {
+    if (IO32(GPT(n, 0x10)) & bits) gpt_start(n);
+    for (int k = 0; k < 2; k++) if (IO32(GPT(n, 0x24 + 4 * k)) & bits) { IO32(GPT(n, CCRA + 4 * k)) = gpt_count(n); IO32(GPT(n, GTST)) |= 1u << k; raise_event(E_GPT + 8 * n + k); }
+    if (IO32(GPT(n, 0x14)) & bits) gpt_stop(n);
+    if (IO32(GPT(n, 0x18)) & bits) gpt_clear(n);
+  }
+}
 static uint32_t gpt_read(uint32_t at, int size) {
   int n = at >> 8 & 7; uint32_t x;
   switch (at & 0xfc) {

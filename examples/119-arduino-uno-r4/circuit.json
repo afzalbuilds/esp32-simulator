@@ -1,0 +1,14 @@
+{
+  "title": "Blink on an Arduino Uno R4",
+  "about": "Another board: the Arduino Uno R4 Minima. Its light L and the red light take turns.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R4 Minima"}},
+    {"id": "r1", "type": "resistor", "x": 700, "y": 10, "props": {"ohms": "560"}},
+    {"id": "led1", "type": "led", "x": 880, "y": 10, "props": {"color": "red"}}
+  ],
+  "wires": [
+    {"from": "board.8", "to": "r1.a", "color": "green", "via": [[763,66],[682,66],[682,26]]},
+    {"from": "r1.b", "to": "led1.anode", "color": "green", "via": [[868,26],[868,138],[906,138]]},
+    {"from": "led1.cathode", "to": "board.GND.1", "color": "black", "via": [[926,242],[601,242]]}
+  ]
+}

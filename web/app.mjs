@@ -47,7 +47,7 @@ const faultList = (what, label, good, ways) => `<label>${label}<select data-faul
 /** How this part can break. */
 const faultsOf = p => ['silent', 'loose', ...(Object.keys(p.input).length ? ['stuck'] : []), ...(/data-(slide|pad)=/.test(parts[p.type].draw(p)) ? ['noisy'] : [])];
 /** Where a sketch keeps its values. */
-const memoryOf = b => b.chip.arch === 'avr' ? 'EEPROM' : 'flash';
+const memoryOf = b => ['avr', 'ra4m1'].includes(b.chip.arch) ? 'EEPROM' : 'flash';
 /** The parts on the board that can break, for example its display. Their short names. */
 const onBoard = board => carriedBy(board).filter(p => p.carried.id !== 'rgb').map(p => [p, parts[p.type].label.replace(' of the board', '')]);
 function showFaults(now) {

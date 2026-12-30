@@ -1,0 +1,13 @@
+{
+  "title": "A thermometer of lights (Uno R4 WiFi)",
+  "about": "The red lights of the board show the temperature as a bar. Move the slider of the sensor.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R4 WiFi"}},
+    {"id": "dht1", "type": "dht22", "x": 1140, "y": 330, "input": {"celsius": 24, "humidity": 45}}
+  ],
+  "wires": [
+    {"from": "dht1.vcc", "to": "board.5V", "color": "red", "via": [[1200,868],[725,868]]},
+    {"from": "dht1.data", "to": "board.2", "color": "yellow", "via": [[1235,520],[1060,520],[1060,242],[941,242]]},
+    {"from": "dht1.gnd", "to": "board.GND.2", "color": "black", "via": [[1270,849],[752,849]]}
+  ]
+}

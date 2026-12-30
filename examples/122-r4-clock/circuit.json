@@ -1,0 +1,14 @@
+{
+  "title": "A clock with a display (Uno R4)",
+  "about": "The calendar inside the chip counts the time. The display shows the date and the time.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R4 Minima"}},
+    {"id": "lcd1", "type": "lcd", "x": 1060, "y": 860}
+  ],
+  "wires": [
+    {"from": "lcd1.sda", "to": "board.A4", "color": "blue", "via": [[968,956]]},
+    {"from": "lcd1.scl", "to": "board.A5", "color": "yellow", "via": [[995,984]]},
+    {"from": "lcd1.vcc", "to": "board.5V", "color": "red", "via": [[725,928]]},
+    {"from": "lcd1.gnd", "to": "board.GND.3", "color": "black", "via": [[779,900]]}
+  ]
+}

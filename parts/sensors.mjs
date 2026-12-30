@@ -1,13 +1,13 @@
 import { legs, moveSlider, pads, pcb, power, round, row, SENSORS, set, slider, text, weak } from './shared.mjs';
 // Sensors with a simple output: a time, a voltage or a resistance.
 
-/** The sensor sends the time that sound needs, see runtime/src/devices/hcsr04.cpp. The older type answers with 5 V, too much for the ESP32. */
+/** The sensor sends the time that sound needs, see runtime/src/devices/hcsr04.cpp. The older type answers with 5 V, too much for a pin of a board with 3.3 V. */
 export const hcsr04 = {
   type: 'hcsr04', label: 'Distance sensor (HC-SR04)', group: SENSORS.move, size: [250, 172], pins: row({ vcc: 'VCC', trig: 'TRIG', echo: 'ECHO', gnd: 'GND' }, 'bottom', 59, 164, 44),
   props: { model: { label: 'Type', options: ['HC-SR04 (5 V)', 'HC-SR04P (3.3 V)'], value: 'HC-SR04 (5 V)' } },
   input: { distance: 50 },
   solve(c, p) { c.resistor('vcc', 'gnd', 330); c.resistor('trig', 'gnd', 100000); if (p.mem.on) c.source('echo', 'gnd', 0, 200); },
-  after(c, p) { const changed = power(c, p, p.props.model.startsWith('HC-SR04P') ? 2.9 : 4.4); p.mem.direct = p.mem.volts > 3.8 && c.gpio('echo').length > 0; return changed; },
+  after(c, p) { const changed = power(c, p, p.props.model.startsWith('HC-SR04P') ? 2.9 : 4.4); p.mem.direct = p.mem.volts > 3.8 && c.high < 4 && c.gpio('echo').length > 0; return changed; },
   device: (c, p) => p.mem.on ? c.gpio('trig').flatMap(trigger => c.gpio('echo', true).map(echo => ({ kind: 'hcsr04', trigger, echo, centimeters: p.input.distance }))) : [],
   measure: () => ({}),
   view: (m, p) => ({ off: !p.mem.on, warn: weak(p, 4.4, p.mem.on ? '' : 'This type needs 5 V. Use the VIN pin.') || (p.mem.direct ? 'ECHO gives 5 V. Use two resistors (1 kΩ and 2 kΩ), or the type HC-SR04P with 3V3.' : '') }),

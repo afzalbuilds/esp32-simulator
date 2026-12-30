@@ -4,7 +4,7 @@ export const ohmText = v => v >= 1e6 ? `${v / 1e6} MΩ` : v >= 1000 ? `${v / 100
 export default {
   type: 'resistor', label: 'Resistor', group: 'Basics', size: [110, 44],
   pins: { a: { x: 4, y: 16, side: 'left', label: '' }, b: { x: 106, y: 16, side: 'right', label: '' } },
-  props: { ohms: { label: 'Value in Ω', options: ['47', '100', '220', '330', '470', '1000', '2200', '4700', '10000', '22000', '47000', '100000', '1000000'], value: '220' } },
+  props: { ohms: { label: 'Value in Ω', options: ['47', '100', '220', '330', '470', '560', '1000', '2200', '4700', '10000', '22000', '47000', '100000', '1000000'], value: '220' } },
   solve(c, p) { c.resistor('a', 'b', Number(p.props.ohms) || 220); },
   draw(p) {
     const v = String(Math.round(Number(p.props.ohms) || 220));

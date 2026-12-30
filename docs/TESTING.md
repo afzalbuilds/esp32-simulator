@@ -138,6 +138,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "pin": "D4", "is": "high" }` | A pin of the board: `high`, `low`, `pwm` or `float` |
 | `{ "lit": "oled1", "area": [0, 0, 128, 16], "above": 20 }` | How many points of a display are on in this area |
 | `{ "pixel": "tft1", "at": [10, 20], "is": "#ff0000" }` | The color of one point |
+| `{ "pixel": "board", "at": [11, 0], "is": true }` | One light of the matrix of the Arduino Uno R4 WiFi: `true` is on. `lit` works with `board`, too |
 | `{ "colors": "strip1", "led": 0, "is": "#00ff00" }` | The color of one light of a strip |
 | `{ "file": "littlefs/log.txt", "has": "start" }` | A file in the flash memory or on a memory card (`sd-card1/log.csv`) |
 | `{ "visit": "/led?on=1", "has": "The light is on" }` | Opens a web page of the board. Also with `"form": { … }` or `"status": 404`. `"upload": { "name": "a.txt", "field": "file", "text": "hello" }` sends a file. With `"firmware": true` instead of `"text"`, the file is the program of this project, for a sketch that uses `Update` |
@@ -253,6 +254,8 @@ This is [real hardware mode](REAL-HARDWARE.md): the same firmware that goes onto
 It is slower. The first build of a project needs 10 to 40 seconds. So a test may take 600 seconds here, and all steps may wait 3 times longer.
 
 **A project for an Arduino Uno or Nano is always tested like this,** with or without `--real`. There, the program is ready after a few seconds. If the package for these boards is missing, the test says so and does not run.
+
+**And for a project for an Arduino Uno R4 or a Nano R4.** Their package is another one.
 
 **The same is true for a project for a Raspberry Pi Pico board.** Its first build takes longer: on a busy Mac, one test sketch needed about 30 seconds.
 

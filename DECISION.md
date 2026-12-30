@@ -76,6 +76,16 @@ So we chose esp32sim. What we decided about it:
 - **The compiler is the package arduino-pico by Earle F. Philhower,** through arduino-cli. The simulator does not use the package of Arduino (Mbed OS) for these boards.
 - **Wi-Fi and Bluetooth are not done.** The two W boards work without them.
 
+### Boards with another chip: Arduino Uno R4 and Nano R4
+
+**30 December 2026:** the Uno R4 WiFi, the Uno R4 Minima and the Nano R4 also have only one way to run, the emulated chip, for the same reasons.
+
+- **The chip is our own.** The one free emulator with the RA4M1 that we found, [Renode](https://github.com/renode/renode) (MIT), had no analog input for it, and it is a big program of its own. We only read about it and did not try it. The processor core of the RA4M1 speaks the same language as the one of the Pico 2, so we could compare every instruction with rp2350js. Everything around the core was written for this project: `server/real/ra4m1`, in C, as one file of 148 KB in the repository.
+- **It shares `server/real/wires.mjs`** with the Uno R3: light strips, sensors with exact times, the clock.
+- **The package has a folder of its own,** `engine/arduino-r4`. It has the same owner as the package for the Uno R3, and arduino-cli replaces everything of an owner. In one folder, one of them would delete the other.
+- **HIGH only from 4 V on.** The datasheet promises HIGH from 0.8 x 5 V. A real board may read 3.3 V as HIGH, too, but nobody promises it. So here it does not count, and a hint says why.
+- **Wi-Fi and Bluetooth are not done.** On the real board, a second chip does them, an ESP32-S3.
+
 ### The port of the board
 
 **28 December 2026:** the simulated board can look like a board on a USB cable, so that the Arduino IDE uploads to it. We tried these ways on a Mac:

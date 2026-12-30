@@ -1,6 +1,6 @@
-// Real Arduino programs on the emulated chip of the Uno R4 WiFi, the Uno R4 Minima and the Nano R4. First: build.mjs of the chip, and build.mjs in this folder.
-//   RA4M1_CHIP=<folder with chip-ra4m1.wasm> RA4M1_SKETCHES=<folder with the built sketches> node --test server/real/ra4m1/test/worker.test.mjs
-// RA4M1_ADDR2LINE: arm-none-eabi-addr2line, then the hint after a crash is tested too. Without the files, all tests are skipped.
+// Real Arduino programs on the emulated chip of the Uno R4 WiFi, the Uno R4 Minima and the Nano R4. First: build.mjs in this folder.
+//   RA4M1_SKETCHES=<folder with the built sketches> node --test server/real/ra4m1/test/worker.test.mjs
+// RA4M1_ADDR2LINE: arm-none-eabi-addr2line, then the hint after a crash is tested too. Without the sketches, all tests are skipped. RA4M1_CHIP is a folder with another chip-ra4m1.wasm.
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { R4 } from './bench.mjs';
 
-const chip = join(resolve(process.env.RA4M1_CHIP || '.cache/ra4m1'), 'chip-ra4m1.wasm'), sketches = resolve(process.env.RA4M1_SKETCHES || '.cache/ra4m1/sketches');
+const chip = join(resolve(process.env.RA4M1_CHIP || 'server/real/ra4m1'), 'chip-ra4m1.wasm'), sketches = resolve(process.env.RA4M1_SKETCHES || '.cache/ra4m1/sketches');
 const ALL = ['unor4wifi', 'minima', 'nanor4'], pause = ms => new Promise(r => setTimeout(r, ms));
 /** Runs a test on the boards, one after the other: exact times need a processor of the computer for each. */
 const on = (kinds, sketch, name, options, f) => { for (const kind of kinds) {
@@ -69,6 +69,19 @@ on(ALL, 'buses', 'I2C, SPI and the serial port at the pins', { spi: d => d.map(v
   await b.ask('u', /told/); await b.until(() => b.lines.filter(l => l.startsWith('u 1 ')).map(l => Buffer.from(l.split(' ')[2], 'hex')).join('') === 'hello pins');
   assert.ok(b.lines.includes('U 1 0 1 9600'));
   b.text = ''; b.post({ uart: 1, data: Buffer.from('AB') }); await b.until(() => /one 41/.test(b.text) && /one 42/.test(b.text));
+  assert.deepEqual(b.hints(), []);
+});
+
+on(ALL, 'port', 'SoftwareSerial sends and receives', {}, async board => {
+  const b = await board(); await b.until(/ready/);
+  for (let i = 0; i < 3; i++) { b.text = ''; const [, back, took] = await b.ask('e', /echo \[(.*)\] in (\d+)/); assert.equal(back, 'Hello 0123456789 ~U'); near(+took, 19 * 10 * 1e6 / 9600, 600, 'the time for 19 bytes with 9600 baud'); }
+  assert.deepEqual(b.hints(), []);
+});
+
+on(ALL, 'tasks', 'FreeRTOS: tasks, a queue and their times', {}, async board => {
+  const b = await board(); await b.until(/got 12 at \d+/);
+  const times = [...b.text.matchAll(/got (\d+) at (\d+)/g)].map(m => +m[2]); times.slice(1).forEach((t, i) => near(t - times[i], 200, 3, 'the time between two numbers'));
+  await b.until(() => b.levels[4] === 1); await b.until(() => b.levels[4] === 0);
   assert.deepEqual(b.hints(), []);
 });
 
@@ -152,7 +165,7 @@ on(ALL, 'pulses', 'two servos, tone() and PWM at the same time', {}, async board
 });
 
 on(['unor4wifi'], 'matrix', 'the 12 x 8 lights', {}, async board => {
-  const b = await board(), shown = () => { const l = b.lines.findLast(l => l.startsWith('l ')); return l ? [...Buffer.from(l.slice(2), 'hex')] : []; }, rows = () => Array.from({ length: 8 }, (_, y) => shown().slice(12 * y, 12 * y + 12).map(v => v > 200 ? '#' : v ? '?' : '.').join('')).join('/');
+  const b = await board(), shown = () => { const l = b.lines.findLast(l => l.startsWith('l ')); return l ? [...l.slice(2)].map(v => 17 * parseInt(v, 16)) : []; }, rows = () => Array.from({ length: 8 }, (_, y) => shown().slice(12 * y, 12 * y + 12).map(v => v > 200 ? '#' : v ? '?' : '.').join('')).join('/');
   await b.until(/ready/);
   await b.ask('c', /corners/); await b.until(() => rows() === '#..........#/............/............/.....#....../............/............/............/#...........');
   await b.ask('h', /heart/);   // the numbers of LEDMATRIX_HEART_BIG in the package

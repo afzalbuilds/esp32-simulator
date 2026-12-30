@@ -5,7 +5,7 @@ The simulator can run a sketch in two ways:
 - **The usual way:** your sketch becomes a program for your computer. It starts in a second. This is the best way to learn and to try things.
 - **Real hardware mode:** your sketch becomes the **same firmware that the Arduino IDE sends to a real board**. It runs on an emulated ESP32 chip, inside of your computer. The start needs some seconds, and a big download is necessary once.
 
-The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards with an ESP32](BOARDS.md) work in both ways, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6. The Arduino Uno R3, the Arduino Nano and the Raspberry Pi Pico boards always run the real program: see [the Uno and the Nano](#the-arduino-uno-and-the-arduino-nano) and [the Pico boards](#the-raspberry-pi-pico-boards).
+The circuit, the parts, the Serial Monitor, the router, the phone and the files are the same in both. All [boards with an ESP32](BOARDS.md) work in both ways, with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6. The Arduino Uno R3, the Arduino Nano, the Uno R4, the Nano R4 and the Raspberry Pi Pico boards always run the real program: see [the Uno and the Nano](#the-arduino-uno-and-the-arduino-nano), [the Uno R4 and the Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) and [the Pico boards](#the-raspberry-pi-pico-boards).
 
 ![The example Blink in real hardware mode: the Serial Monitor shows the start text of the chip](real-hardware.png)
 
@@ -241,6 +241,52 @@ Pins with pull-up and pull-down, interrupts, PWM, `Servo`, `tone()`, analog inpu
 - [The upload from the Arduino IDE](UPLOAD.md)
 - Not tried: I2S, I2C or SPI as a slave, receiving with `SoftwareSerial`, sleep modes, overclocking and extra memory (PSRAM)
 
+## The Arduino Uno R4 and the Arduino Nano R4
+
+The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 have no switch between two ways. The official package of Arduino makes the program, and an emulated RA4M1 (Arm Cortex-M4) runs it. The page shows **Real program**.
+
+**Wi-Fi and Bluetooth of the Uno R4 WiFi do not work yet.** A hint tells you when a sketch talks to the Wi-Fi chip.
+
+Press **Start**. If something is missing, a window says what it is and how big it is. Nothing is loaded before you press **Download**. In the terminal:
+
+```bash
+node simulator.mjs --install real "Arduino Uno R4 WiFi"
+```
+
+The other two boards need nothing more after that.
+
+| What | For | Size | License |
+|---|---|---|---|
+| [Arduino UNO R4 Boards](https://github.com/arduino/ArduinoCore-renesas) 1.6.0 | The official package of Arduino for these boards | 14 MB | LGPL-2.1 and MIT |
+| arm-none-eabi-gcc 7-2017q4 | Its compiler | 100 to 132 MB | GPL-3.0 |
+| [arduino-cli](https://github.com/arduino/arduino-cli) 1.6.1 | It makes the program. The Arduino IDE has the same one inside | 19 to 23 MB | GPL-3.0 |
+
+The package and the compiler together are 119 MB on a Mac, 146 MB on Windows and 114 MB on Linux. Without the Arduino IDE, arduino-cli comes on top. On a Mac it takes about 720 MB on the disk. The simulator keeps this package in a folder of its own, so the package of the Uno R3 stays. **With the Arduino IDE 2 and version 1.6 or newer (1.x) of this package, nothing is missing.**
+
+The emulated chip was written for this project (`server/real/ra4m1`, 148 KB). It is a part of the simulator, so there is nothing to download for it.
+
+- **A Mac with an Apple chip needs Rosetta,** as for [the Uno R3](#the-arduino-uno-and-the-arduino-nano).
+- **The compiled program:** the button **…** gives you the file `.bin`, for a real board.
+
+### How fast it is
+
+On a busy Mac with an Apple M-series chip, a usual sketch could run about 4.5 times as fast as on the real chip, so it runs in real time. Heavy calculations reached 2.9 times.
+
+### What the R4 boards can do
+
+Pins, PWM, `tone()`, `Servo`, analog inputs and the analog output at A0, interrupts, `Serial`, `Serial1`, `SoftwareSerial`, `Wire` (OLED display), SPI (memory card, TFT display), NeoPixel strips, DHT22, HC-SR04, DS18B20, `EEPROM` (it keeps its values over restarts), the watchdog, the calendar, FreeRTOS, the matrix of lights, restarts, and a text after a crash.
+
+### What the R4 boards cannot do
+
+- **Wi-Fi and Bluetooth** of the Uno R4 WiFi
+- CAN, a USB keyboard or mouse, the OPAMP, I2S and sleep modes
+- Another voltage at the pin AREF
+- [The upload from the Arduino IDE](UPLOAD.md)
+- Not tried: the libraries FastLED and AnalogWave
+- Not tried: a part at `Wire1` or at the Qwiic socket, which work with 3.3 V
+- `SoftwareSerial` works in the chip. But the parts with a serial port, the GPS and the soil probe, only listen to `Serial1` at the pins 0 and 1
+- Two things that nobody could check without a real board: a watchdog with a time of 3 to 21 ms or 88 to 174 ms never restarts the simulated board. And the calendar and `Servo` follow the source code of the Arduino package
+
 ## What was tested
 
 **ESP32 DevKit V1:** All its 85 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the 31 newest (60 to 66, 68, 69, 71 to 76, 82, 83 and 85 to 98) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and a Mac with an Intel chip run the first 51 of them, too, and repeat that after every change. So these things work:
@@ -269,6 +315,8 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 Nobody has compared them with a real board. Windows, Linux and Docker were not tried with these two boards.
 
 **Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own eight examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
+
+**Arduino Uno R4 and Nano R4:** On a Mac with an Apple chip, 35 tests of the emulated chip with real sketches pass, and also the eight examples 119 to 126. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
 
 **The other boards** have the same chips. On the same Mac, their own four examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
@@ -304,7 +352,7 @@ You can repeat it with your board, see [test/board](../test/board/README.md). **
 ## What does not work
 
 - **Other boards and chips** than the ones in [BOARDS.md](BOARDS.md)
-- The list for the Arduino Uno and the Nano is [above](#what-is-not-there), and the one for the Pico boards is [here](#what-is-not-there-1)
+- The list for the Arduino Uno and the Nano is [above](#what-is-not-there), the one for the Pico boards is [here](#what-is-not-there-1), and the one for the Uno R4 and Nano R4 is [here](#what-the-r4-boards-cannot-do)
 - Some kinds of sound: sound at the two analog outputs of the ESP32, another chip that gives the clock (`I2S_ROLE_SLAVE`), and PDM data that the sketch makes or reads itself. The page tells you so
 - Camera, Ethernet: not tested
 - CAN works with the original driver, but only about 120 frames in a second go out, because each frame waits for the simulator. The second controller of the ESP32-C6, and CAN while the chip is in light sleep, were not tested
@@ -357,6 +405,7 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 | `firmware.mjs`, `functions.mjs`, `parttable.mjs`, `elf.mjs` | Makes the firmware, or takes the old one when nothing changed. The last three replace small helper programs |
 | `chip.mjs`, `core.mjs` | Run the chip and connect its pins |
 | `pico.mjs`, folder `pico` | The same for the chips of the Raspberry Pi Pico boards |
+| `ra4m1.mjs`, folder `ra4m1` | The same for the chip of the Arduino Uno R4 and Nano R4 |
 | `sensors.mjs`, `card.mjs`, `fat.mjs`, `flashfs.mjs`, `nvs.mjs` | Sensors with exact timing, the memory card, files and settings |
 | `radio.mjs`, `sockets.mjs` | Wi-Fi, internet, web pages of the board, ESP-NOW |
 | `bluetooth.mjs`, `btwords.mjs`, `gatt.mjs`, `pairing.mjs`, `serialbt.mjs` | The phone, as the radio of the chip sees it |

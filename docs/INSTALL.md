@@ -247,6 +247,12 @@ node simulator.mjs --install real "XIAO ESP32C3"
 node simulator.mjs --install real "Arduino Uno R3"
 ```
 
+**Arduino Uno R4 WiFi, Uno R4 Minima or Nano R4?** They always run the real program, too. Their download is 114 to 146 MB, depending on your system, and 19 to 23 MB more for arduino-cli. On a Mac it takes about 720 MB on the disk. With the Arduino IDE 2 and version 1.6 or newer (1.x) of its package **Arduino UNO R4 Boards**, there is nothing to download. On a Mac with an Apple chip, the compiler also needs Rosetta. Wi-Fi and Bluetooth of the Uno R4 WiFi do not work yet. [More about it](REAL-HARDWARE.md#the-arduino-uno-r4-and-the-arduino-nano-r4).
+
+```bash
+node simulator.mjs --install real "Arduino Uno R4 WiFi"
+```
+
 **Raspberry Pi Pico, Pico W, Pico 2 or Pico 2 W?** They always run the real program, too. Their download is bigger: 272 to 350 MB, depending on your system, and about 1.2 GB on the disk on a Mac. With the Arduino IDE 2 and version 6 of the package by Earle F. Philhower, there is nothing to download. On Linux you also need `python3`. Wi-Fi and Bluetooth of the two W boards do not work yet. [More about it](REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
 
 ```bash

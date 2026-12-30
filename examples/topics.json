@@ -11,5 +11,6 @@
   "Inside of the board": ["12-settings", "13-watchdog", "36-data-logger", "45-tasks", "46-deep-sleep", "47-files", "51-when-things-break"],
   "Arduino Uno and Nano": ["103-arduino-uno", "104-uno-button", "105-uno-dimmer", "106-uno-servo", "107-uno-lcd", "108-nano-temperature", "109-nano-led-strip", "110-nano-remember"],
   "Raspberry Pi Pico": ["111-raspberry-pi-pico", "112-pico-knob", "113-pico-display", "114-pico-two-cores", "115-pico-w-temperature", "116-pico-files", "117-pico-parking", "118-pico-led-ring"],
+  "Arduino Uno R4 and Nano R4": ["119-arduino-uno-r4", "120-r4-light-matrix", "121-r4-real-voltage", "122-r4-clock", "123-nano-r4-colors", "124-nano-r4-distance", "125-r4-thermometer", "126-r4-remember"],
   "Other boards": ["52-xiao-esp32c3", "53-xiao-esp32s3", "54-xiao-esp32s3-sense", "55-xiao-esp32c6", "56-rgb-light", "57-esp32-c3-supermini", "58-esp32-devkitc", "59-arduino-nano-esp32", "67-yellow-display", "100-usb-keyboard"]
 }

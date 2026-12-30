@@ -1,0 +1,12 @@
+{
+  "title": "Remember a number (Uno R4)",
+  "about": "The button counts. The EEPROM keeps the number, also over a restart.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R4 Minima"}},
+    {"id": "button1", "type": "button", "x": 900, "y": 60, "props": {"color": "green", "name": "Count"}}
+  ],
+  "wires": [
+    {"from": "board.2", "to": "button1.1a", "color": "yellow", "via": [[941,176],[882,176],[882,84]]},
+    {"from": "button1.2a", "to": "board.GND.1", "color": "black", "via": [[601,124]]}
+  ]
+}

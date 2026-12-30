@@ -1,0 +1,14 @@
+{
+  "title": "A real voltage (Uno R4)",
+  "about": "The knob sets a real voltage at A0. A wire brings it to A1, and the board measures it again.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R4 Minima"}},
+    {"id": "knob1", "type": "potentiometer", "x": 60, "y": 620, "props": {"name": "Knob"}, "input": {"value": 50}}
+  ],
+  "wires": [
+    {"from": "knob1.sig", "to": "board.A2", "color": "yellow", "via": [[155,892],[914,892]]},
+    {"from": "knob1.gnd", "to": "board.GND.2", "color": "black", "via": [[120,868],[752,868]]},
+    {"from": "knob1.vcc", "to": "board.5V", "color": "red", "via": [[190,849],[725,849]]},
+    {"from": "board.A0", "to": "board.A1", "color": "blue", "via": [[860,849],[887,849]]}
+  ]
+}

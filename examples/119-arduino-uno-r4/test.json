@@ -1,0 +1,14 @@
+{
+  "steps": [
+    {"wait": "Hello from the Arduino Uno R4", "within": 6000},
+    {"wait": "L is on"},
+    {"part": "board.led", "above": 0.5},
+    {"part": "led1.light", "is": 0},
+    {"pin": "8", "is": "low"},
+    {"wait": "The red light is on"},
+    {"part": "board.led", "is": 0},
+    {"part": "led1.light", "above": 0.5},
+    {"pin": "8", "is": "high"},
+    {"wait": "L is on", "after": 900, "within": 1200}
+  ]
+}

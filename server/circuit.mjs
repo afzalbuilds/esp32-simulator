@@ -119,6 +119,7 @@ export class Circuit {
       floating: a => !r.reached.has(at(a)),
       current: name => flow(`${p.id}:${name}`),
       sourceCurrent: pin => -flow(`${p.id}.${pin}`),
+      high: highOf(this.model.chip),      // what a pin of this board gives and allows
       gpio: (pin, resistors) => this.gpioAt.get(at(pin)) || (resistors ? this.behindResistors(at(pin), r) : []),
       joined: (a, b) => at(a) === at(b),
       pullUp: pin => 1 / r.elements.reduce((sum, e) => !e.diode && !e.v && e.g < 1 && e.a !== e.b && (e.a === at(pin) ? v(e.b) : e.b === at(pin) ? v(e.a) : 0) > 2.5 ? sum + e.g : sum, 0),   // ohms to a plus pin
@@ -215,7 +216,7 @@ export class Circuit {
         if (v > 2.9 && v < up && !floating && this.board.gpio[n]?.drive === null && !analog.has(n)) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ${chip.name} reads HIGH for sure only from ${up} V on. A real board may read it or not, and here it does not count as HIGH. Use a level shifter from 3.3 V to 5 V, or connect the wire with an analog pin and use analogRead().`);
         q.level = floating ? 2 : v > up ? 1 : v < low ? 0 : (this.lastPins?.[n]?.level === 1 ? 1 : 0);
         if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > mA * 1.125e-3) faults.add(this.shorted(pin, result) ? `GPIO ${n} has a short circuit. It is connected directly to GND, to a power pin or to another output.`
-          : `GPIO ${n} has to carry too much current. A pin can carry about ${mA} mA, and a real board can break. An LED needs a resistor. A motor or a pump needs a power supply of its own, and a relay, a transistor or a driver.`);
+          : `GPIO ${n} has to carry too much current. A pin can carry about ${mA} mA, and a real board can break. An LED needs a ${mA < 10 && high > 4 ? 'large resistor here, 560 ohms or more' : 'resistor'}. A motor or a pump needs a power supply of its own, and a relay, a transistor or a driver.`);
         if ((v > high + 0.4 || v < -0.4) && this.push(this.node.get(`${this.board.id}.${pin}`), v > 0 ? high + 0.3 : -0.3, result) > 0.00035) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ${chip.name} allows only ${high} V. A real board can break.`);
       }
       if (this.model.plus3.some(pin => b.sourceCurrent(pin) > 0.9) || this.model.plus5.some(pin => b.sourceCurrent(pin) > 2)) faults.add('Short circuit: a power pin is connected to GND.');

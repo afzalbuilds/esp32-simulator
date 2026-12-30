@@ -21,12 +21,15 @@ You can choose a board for each project. A project that says nothing about its b
 | **XIAO ESP32C6**, 14 pins | ESP32-C6, 1 core | 160 MHz | 4 MB | GPIO 15, on at LOW | Yes |
 | **Arduino Uno R3**, 32 pins | ATmega328P, 1 core | 16 MHz | 32 KB | Pin 13, on at HIGH | Always |
 | **Arduino Nano**, 30 pins | ATmega328P, 1 core | 16 MHz | 32 KB | D13, on at HIGH | Always |
+| **Arduino Uno R4 WiFi**, 35 pins | RA4M1, 1 core | 48 MHz | 256 KB | Pin 13, on at HIGH | Always |
+| **Arduino Uno R4 Minima**, 32 pins | RA4M1, 1 core | 48 MHz | 256 KB | Pin 13, on at HIGH | Always |
+| **Arduino Nano R4**, 33 pins | RA4M1, 1 core | 48 MHz | 256 KB | Pin 22, on at HIGH. Three more for red, green and blue, on at LOW | Always |
 | **Raspberry Pi Pico**, 40 pins | RP2040, 2 cores | 200 MHz | 2 MB | GP25, on at HIGH | Always |
 | **Raspberry Pi Pico W**, 40 pins | RP2040, 2 cores | 200 MHz | 2 MB | At the Wi-Fi chip, on at HIGH | Always |
 | **Raspberry Pi Pico 2**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | GP25, on at HIGH | Always |
 | **Raspberry Pi Pico 2 W**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | At the Wi-Fi chip, on at HIGH | Always |
 
-The last six are no ESP32. The Uno and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** None of the six is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
+The last nine are no ESP32. The Uno R3 and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 are newer ones, with 5 V and a faster chip. The Uno R4 WiFi has Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** None of the nine is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano), [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
 
 The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, the Nano by Arduino, and the Pico boards by Raspberry Pi. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
 
@@ -35,6 +38,7 @@ The names with **DevKitC** and **DevKitM** are the official boards of Espressif,
 - [A sketch for a newer chip](#a-sketch-for-a-newer-chip)
 - [Libraries on the newer chips](#libraries-on-the-newer-chips)
 - [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano)
+- [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4)
 - [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards)
 - [The pins of the XIAO boards](#the-pins-of-the-xiao-boards)
 - [The pins of the Arduino Nano ESP32](#the-pins-of-the-arduino-nano-esp32)
@@ -51,7 +55,10 @@ Count the pins, and read the metal cover or the big black chip on your board.
 | 30 pins, `ESP-WROOM-32` on the cover | ESP32 DevKit V1 |
 | 30 pins in two rows close together, with names like `D2` and `A0`, and a metal cover with `NORA-W106` or `ESP32` | Arduino Nano ESP32 |
 | The same two rows with 30 pins, but a black square chip with `ATMEGA328P`, and no metal cover | Arduino Nano |
-| A board almost as big as a bank card, with sockets for wires, a big square USB socket, and `UNO` on it. `R3` is mostly on the back | Arduino Uno R3. An Uno R4 is another board, with another chip |
+| A board almost as big as a bank card, with sockets for wires, a big square USB socket, and `UNO` on it. `R3` is mostly on the back | Arduino Uno R3. An Uno R4 is another board, with another chip: see the next two rows |
+| The same size, with `UNO R4` and `WIFI` on it, a USB-C socket and a matrix of small lights | Arduino Uno R4 WiFi |
+| The same size, with `UNO R4` on it, a USB-C socket and no matrix | Arduino Uno R4 Minima |
+| Two rows of 15 pins, a USB-C socket, `NANO R4` on it | Arduino Nano R4 |
 | 40 pins in two long rows, one button `BOOTSEL`, `Pico` on it, the chip `RP2040` and no metal cover | Raspberry Pi Pico |
 | The same with a metal cover, and `Pico W` on it | Raspberry Pi Pico W |
 | 40 pins, `Pico 2` on it, the chip `RP2350` and no metal cover | Raspberry Pi Pico 2 |
@@ -77,9 +84,9 @@ The wires go with it. An analog sensor gets an analog pin again, a display with 
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. And eight are for the Pico boards: 111 to 118.
+The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. Eight are for the Pico boards: 111 to 118. And eight are for the Uno R4 and Nano R4: 119 to 126.
 
-**In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno and the Nano are under **Tools > Board > Arduino AVR Boards**. The Pico boards need one more package, see [In the Arduino IDE](#the-pico-boards-in-the-arduino-ide).
+**In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno R3 and the Nano are under **Tools > Board > Arduino AVR Boards**. The Uno R4 and the Nano R4 are under **Tools > Board > Arduino UNO R4 Boards**. The Pico boards need one more package, see [In the Arduino IDE](#the-pico-boards-in-the-arduino-ide).
 
 | Here | In the Arduino IDE |
 |---|---|
@@ -96,6 +103,9 @@ The board is saved with your project. Ten examples show the newer boards with an
 | XIAO ESP32C6 | XIAO_ESP32C6 |
 | Arduino Uno R3 | Arduino UNO |
 | Arduino Nano | Arduino Nano |
+| Arduino Uno R4 WiFi | Arduino UNO R4 WiFi |
+| Arduino Uno R4 Minima | Arduino UNO R4 Minima |
+| Arduino Nano R4 | Arduino Nano R4 |
 | Raspberry Pi Pico | Raspberry Pi Pico |
 | Raspberry Pi Pico W | Raspberry Pi Pico W |
 | Raspberry Pi Pico 2 | Raspberry Pi Pico 2 |
@@ -283,6 +293,62 @@ These two boards have the chip **ATmega328P**. It is much smaller than an ESP32,
 - **A6 and A7 of the Nano can only do `analogRead()`.** They are no digital pins.
 - **Pins 0 and 1** belong to the Serial Monitor. Leave them free.
 - **The library Servo switches the PWM of pins 9 and 10 off,** and `tone()` the one of pins 3 and 11. A real board does the same.
+
+## The Arduino Uno R4 and the Arduino Nano R4
+
+The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 have the chip **RA4M1**. The sketch, the parts, the wires and the Serial Monitor work as with the other boards.
+
+**Wi-Fi and Bluetooth of the Uno R4 WiFi do not work in the simulator yet.** On a real board, the library for Wi-Fi is `WiFiS3.h`. A hint tells you when a sketch talks to the Wi-Fi chip.
+
+**There is only one way to run a sketch.** The page shows **Real program**. The first time, it needs a download. If you have the Arduino IDE 2 with version 1.6 or newer (1.x) of **Arduino UNO R4 Boards**, there is nothing to download. See [REAL-HARDWARE.md](REAL-HARDWARE.md#the-arduino-uno-r4-and-the-arduino-nano-r4).
+
+### What is different from the Uno R3
+
+| Topic | Uno R4 and Nano R4 | Uno R3 |
+|---|---|---|
+| Voltage of the pins | 5 V. An input is LOW up to 1 V, and HIGH only from 4 V on | 5 V. HIGH from 3 V on |
+| Current of one pin | At most 8 mA | At most 40 mA |
+| `analogRead()` | 0 to 1023. After `analogReadResolution(14)` it is 0 to 16383 | 0 to 1023 |
+| A real analog output | A0: `analogWrite(A0, value)` gives 0 to 5 V | None, only PWM |
+| Memory | 32 KB for variables, 256 KB for the program, 8 KB EEPROM | 2 KB, 32 KB, 1 KB |
+| Serial ports | `Serial` is the USB socket. `Serial1` is at the pins 0 (RX) and 1 (TX) | One, at the pins 0 and 1 |
+| More on the board | A matrix of 12 x 8 lights (Uno R4 WiFi), a calendar | |
+
+- **An LED needs a resistor of 560 ohms or more.**
+- **A sensor with a 3.3 V output,** for example the PIR motion sensor, is not HIGH for sure at a digital pin. The simulator does not count it as HIGH and gives a hint. At an analog pin, with `analogRead()`, it works.
+- **The matrix:** write `#include <Arduino_LED_Matrix.h>`, then `ArduinoLEDMatrix matrix;` and `matrix.begin();`. `matrix.renderBitmap(frame, 8, 12);` shows a picture from `byte frame[8][12]`.
+- **The calendar:** `#include <RTC.h>`. It is a part of the package.
+
+### The pins of the R4 boards
+
+| Work | Uno R4 WiFi | Uno R4 Minima | Nano R4 |
+|---|---|---|---|
+| I2C: SDA, SCL | A4, A5 | A4, A5 | A4, A5 |
+| SPI: SCK, MISO, MOSI, SS | 13, 12, 11, 10 | 13, 12, 11, 10 | D13, D12, D11, D10 |
+| `Serial1`: RX, TX | 0, 1 | 0, 1 | D0, D1 |
+| Analog inputs | A0 to A5 | A0 to A5 | A0 to A7 |
+| PWM | 0 to 13, A4, A5 | 0 to 13, A4, A5 | D0 to D13, A4, A5 |
+| Interrupts | 0 to 3, 6, 8, 11, 12, A1 to A5 | 0 to 3, 8, 12, 13, A1 to A5 | D0 to D3, D8, D12, D13, A1 to A6 |
+| Light on the board, `LED_BUILTIN` | L, pin 13 | L, pin 13 | Pin 22, the yellow light next to the USB socket |
+
+- **On an Uno R4, write the number:** `13`. On the Nano R4, `D4` and `4` are the same pin.
+- **The Nano R4 has an RGB light, too:** `LEDR`, `LEDG` and `LEDB`. Each one is on at LOW.
+- **The program for a real board:** **…**, **Save the program (.bin)**.
+
+### A sketch for an ESP32 on the R4 boards
+
+The page and the compiler tell you what to change. These are the usual surprises:
+
+- **`Serial.printf()` does not exist.** Print one piece after the other.
+- **The first text can get lost.** Write `delay(1000);` after `Serial.begin(115200);`.
+- **Pins have no place in `begin()`.** Write `Wire.begin()`, `SPI.begin()` and `Serial1.begin(9600)` without pin numbers.
+- **`ledcAttach()` and `dacWrite()` do not exist.** Use `analogWrite()`. For a real voltage, use it at A0.
+- **`Preferences` and files in the flash do not exist.** Use the library `EEPROM`.
+- **The limits from an ESP32 are too big:** `analogRead()` gives 0 to 1023 for 0 to 5 V.
+- **For a servo motor,** write `#include <Servo.h>`.
+- **For the watchdog,** write `#include <WDT.h>`, then `WDT.begin(2000);` and `WDT.refresh();`.
+- **To restart the board,** write `NVIC_SystemReset();`.
+- **Tasks** need `#include <Arduino_FreeRTOS.h>`. The chip has one core, so use `xTaskCreate()`, and write `vTaskStartScheduler();` at the end of `setup()`.
 
 ## The Raspberry Pi Pico boards
 
@@ -485,7 +551,7 @@ On these boards, the numbers of the GPIOs are printed, and you write the same nu
 
 ## How exact is it?
 
-The names, the places and the numbers of the pins were compared with the pin maps of the makers, and with the official ESP32 package 3.3.7 for Arduino. What a chip can do is from the documents of Espressif. This was in December 2026. The pins of the Pico boards are from the datasheets of Raspberry Pi and from the package rp2040:rp2040 6.5.0. **Nobody has compared the new boards with a real board yet,** also not the Uno, the Nano and the Pico boards. [What is not there on a Pico](REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
+The names, the places and the numbers of the pins were compared with the pin maps of the makers, and with the official ESP32 package 3.3.7 for Arduino. What a chip can do is from the documents of Espressif. This was in December 2026. The pins of the Uno R4 and Nano R4 are from the documents of Arduino and from the package arduino:renesas_uno 1.6.0. The pins of the Pico boards are from the datasheets of Raspberry Pi and from the package rp2040:rp2040 6.5.0. **Nobody has compared the new boards with a real board yet,** also not the Uno, the Nano, the R4 boards and the Pico boards. [What is not there on a Pico](REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
 
 These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for all boards. Some of them are better in [real hardware mode](REAL-HARDWARE.md), because the real firmware runs there. The table says it.
 

@@ -1,0 +1,11 @@
+{
+  "steps": [
+    {"set": "knob1.value", "to": 0},
+    {"wait": "A0 should give 0.00 V, A1 measures 0.00 V", "within": 6000},
+    {"set": "knob1.value", "to": 100},
+    {"wait": "A0 should give 4.98 V, A1 measures 4.9", "within": 3000},
+    {"set": "knob1.value", "to": 50},
+    {"wait": "A0 should give 2.5", "within": 3000},
+    {"wait": "A1 measures 2.5", "within": 3000}
+  ]
+}

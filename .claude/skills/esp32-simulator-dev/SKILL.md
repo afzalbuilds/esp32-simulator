@@ -1,6 +1,6 @@
 ---
 name: esp32-simulator-dev
-description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual board (ESP32 DevKit V1 or one of eleven others) with parts in the browser. Use it before writing or changing anything in this repository, such as adding a board, adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
+description: Rules, architecture and checks for developing this open source ESP32 simulator, which compiles Arduino sketches for the computer and shows a virtual board (ESP32 DevKit V1 or one of 21 others, also Arduino Uno, Nano, Uno R4, Nano R4 and Raspberry Pi Pico) with parts in the browser. Use it before writing or changing anything in this repository, such as adding a board, adding or fixing a part (LED, button, sensor, relay, display), adding an Arduino or ESP32 function, Wi-Fi, TLS or Arduino Cloud work, the web page, example sketches, tests, docs, licenses, or preparing a release. Also use it when a sketch behaves differently in the simulator than on a real board.
 license: MIT
 ---
 
@@ -116,6 +116,15 @@ Read [references/arduino-cloud.md](references/arduino-cloud.md) first. Test with
 4. There is one chip program for each kind of chip, and their checksums are in `server/real/downloads.json`. Change them only together with a new release that has the programs, their license and all our changes to `esp32sim`.
 5. Every download is named in the page with its size, its source and its license before it starts. Nothing is loaded without a click.
 6. The port of the board takes a program and runs it. So it stays on `127.0.0.1`, it is off until somebody switches it on, and it answers only when the first byte is 255 (a web page cannot send that). The files in `server/ide` are copied into the Arduino folder of the user: they may only use Node built-ins and each other. After an upload the simulator does not know the program, so `look()` in `core.mjs` must not trust the `.elf` file any more.
+
+### Work on a board that is no ESP32
+
+The Uno R3 and the Nano, the Uno R4 and the Nano R4, and the Pico boards have a chip with `core` in `parts/boards/chips.mjs`. They always run the real program: `onlyReal(board)`.
+
+1. `server/real/chip.mjs` starts one worker for each family: `avr.mjs`, `ra4m1.mjs`, `pico.mjs`. They speak the lines of `runtime/src/sim.h`. `server/real/wires.mjs` has what the first two share.
+2. The chips of the Pico and of the R4 boards are C programs, compiled to WebAssembly and committed. After a change in `server/real/pico` or `server/real/ra4m1`, run its `build.mjs` (it needs `clang` and `wasm-ld`) and its tests in the folder `test` there. They need built sketches: `test/build.mjs`. Without them they are skipped, and `npm test` says so.
+3. The packages are in `server/real/downloads.json` and `install.mjs`. Two packages of one owner need folders of their own, see `apart`: arduino-cli replaces everything of an owner.
+4. What a sketch for the ESP32 must change is in `server/explain-others.mjs`. Check every sentence with the compiler and the package, not from memory.
 
 ### Work on the page
 

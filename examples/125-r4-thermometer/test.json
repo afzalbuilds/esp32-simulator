@@ -1,0 +1,17 @@
+{
+  "libraries": ["DHT sensor library", "Adafruit Unified Sensor"],
+  "steps": [
+    {"wait": "24.0 C, columns: 7", "within": 8000},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 28},
+    {"pixel": "board", "at": [6, 2], "is": true},
+    {"pixel": "board", "at": [7, 2], "is": false},
+    {"set": "dht1.celsius", "to": 34},
+    {"wait": "34.0 C, columns: 12", "within": 6000},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 48},
+    {"set": "dht1.celsius", "to": 8},
+    {"wait": "8.0 C, columns: 0", "within": 6000},
+    {"lit": "board", "area": [0, 0, 12, 8], "is": 0},
+    {"cut": "dht1.data"},
+    {"wait": "Sensor does not answer", "within": 6000}
+  ]
+}

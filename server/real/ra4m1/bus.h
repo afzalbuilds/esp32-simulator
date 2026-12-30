@@ -30,12 +30,15 @@ enum { E_IRQ = 1, E_DMAC = 17, E_DTC_END = 22, E_FLASH = 24, E_AGT = 30, E_WDT =
 static uint32_t linked[256];                // for every event: the interrupts that want it, one bit each
 static uint8_t dma_wants[256];              // the same for the four channels of the DMAC
 static uint8_t adc_wants[256];              // and for the starts of the ADC through the ELC
+static uint8_t gpt_wants[256];              // and for the eight signals A to H that the ELC gives to the GPT timers
 static void adc_start(void);
+static void gpt_signal(int signals);
 static void icu_relink(void) {
-  memset(linked, 0, sizeof linked); memset(dma_wants, 0, sizeof dma_wants); memset(adc_wants, 0, sizeof adc_wants);
+  memset(linked, 0, sizeof linked); memset(dma_wants, 0, sizeof dma_wants); memset(adc_wants, 0, sizeof adc_wants); memset(gpt_wants, 0, sizeof gpt_wants);
   for (int i = 0; i < 32; i++) if (IELSR(i) & 0xff) linked[IELSR(i) & 0xff] |= 1u << i;
   for (int i = 0; i < 4; i++) if (IO32(0x40006280 + 4 * i) & 0xff) dma_wants[IO32(0x40006280 + 4 * i) & 0xff] |= 1 << i;
   if (IO8(0x40041000) & 0x80) for (int i = 8; i < 10; i++) if (IO16(0x40041010 + 4 * i) & 0xff) adc_wants[IO16(0x40041010 + 4 * i) & 0xff] = 1;
+  if (IO8(0x40041000) & 0x80) for (int i = 0; i < 8; i++) if (IO16(0x40041010 + 4 * i) & 0xff) gpt_wants[IO16(0x40041010 + 4 * i) & 0xff] |= 1 << i;
 }
 static bool still_wanted(int line) { return line < 32 && IELSR(line) >> 16 & 1 && !(IELSR(line) >> 24 & 1); }
 static bool dtc_run(int slot);
@@ -53,6 +56,7 @@ static void raise_event(int event) {
   for (uint32_t rest = linked[event]; rest; rest &= rest - 1) raise_line(__builtin_ctz(rest));
   for (int rest = dma_wants[event]; rest; rest &= rest - 1) dma_run(__builtin_ctz(rest));
   if (adc_wants[event]) adc_start();
+  if (gpt_wants[event]) gpt_signal(gpt_wants[event]);
 }
 
 // ---- the parts of the chip can reach everything that the program can reach ----

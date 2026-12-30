@@ -10,6 +10,8 @@
 
 The boot ROM of the RP2040 is not here: a part of it may only run on a real RP2040, or under the GPL. `server/real/pico/rom2040.h` was written for this project instead.
 
+The emulated chip RA4M1 of the Arduino Uno R4 and the Nano R4, `server/real/ra4m1`, is our own, too. It was written from the public manuals of Renesas and Arm and from the sources of the Arduino package, and it contains no code of them. Its test `same.c` compares it with rp2350js.
+
 Everything else is our own. There is nothing to install with npm. The drawings and the icons are our own. Only the letters of the page come from somebody else, see [the fonts](#the-fonts-of-the-page).
 
 The simulator uses the real Arduino libraries, without changes. They are not in this repository. There are two ways to get them, and they are not the same for the licenses:
@@ -100,6 +102,8 @@ They are separate programs that come together in one image. The license of one d
 | [ESP32 package for Arduino](https://github.com/espressif/arduino-esp32) | LGPL-2.1 |
 | [Arduino AVR Boards](https://github.com/arduino/ArduinoCore-avr) 1.8.7, only for the Arduino Uno and Nano | LGPL-2.1. Read on 30 December 2026 |
 | Its compiler [avr-gcc](https://github.com/arduino/toolchain-avr) 7.3.0 | GPL-3.0 with the exception for compiled programs. It comes with avr-libc, which has a license like BSD |
+| [Arduino UNO R4 Boards](https://github.com/arduino/ArduinoCore-renesas) 1.6.0, only for the Arduino Uno R4 and the Nano R4 | LGPL-2.1 and MIT. Read on 30 December 2026. It contains other software, for example the drivers of Renesas, TinyUSB and FreeRTOS, each with its own license |
+| Its compiler [GCC for Arm](https://developer.arm.com/downloads/-/gnu-rm) 7-2017q4 | GPL-3.0 with the exception for compiled programs. It runs as a separate program |
 | [arduino-pico](https://github.com/earlephilhower/arduino-pico) 6.5.0 by Earle F. Philhower, only for the Raspberry Pi Pico boards | LGPL-2.1. It contains other software, for example the Pico SDK and FreeRTOS, each with its own license |
 | Its tools: the compiler GCC, Python, [picotool](https://github.com/raspberrypi/picotool), pioasm and [mklittlefs](https://github.com/earlephilhower/mklittlefs) | GPL-3.0, PSF-2.0, BSD-3-Clause, BSD-3-Clause, MIT. They run as separate programs. On Linux, the Python of your system is used |
 | Libraries of Espressif in this package ([ESP-IDF](https://github.com/espressif/esp-idf), Wi-Fi, Bluetooth) | Mostly Apache-2.0. The package has the list |

@@ -1,0 +1,11 @@
+{
+  "libraries": ["LiquidCrystal_PCF8574"],
+  "steps": [
+    {"wait": "The clock runs", "within": 6000},
+    {"wait": "31.12.2026 23:59:5"},
+    {"part": "lcd1.light", "is": 1},
+    {"wait": "01.01.2027 00:00:0", "within": 14000},
+    {"wait": "01.01.2027 00:00:03", "within": 6000},
+    {"part": "lcd1.text", "is": ["01.01.2027      ", "00:00:03        "]}
+  ]
+}

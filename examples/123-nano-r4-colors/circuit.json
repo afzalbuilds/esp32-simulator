@@ -1,0 +1,12 @@
+{
+  "title": "A button for colors (Nano R4)",
+  "about": "Each press of the button shows the next color of the RGB light on the board.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Arduino Nano R4"}},
+    {"id": "button1", "type": "button", "x": 700, "y": 280, "props": {"color": "green", "name": "Next color"}}
+  ],
+  "wires": [
+    {"from": "board.D2", "to": "button1.1a", "color": "yellow", "via": [[550,376],[550,304]]},
+    {"from": "button1.2a", "to": "board.GND.2", "color": "black", "via": [[568,344],[568,403]]}
+  ]
+}
