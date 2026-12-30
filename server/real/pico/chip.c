@@ -249,11 +249,29 @@ static void run_core(int i, int64_t until) {
   if (kind) run_m33(cores[i], until); else run_m0(cores[i], until);
   *cy += (*cy - from) * (slower - 1);
 }
+/** What rp2350js leaves as it was when the RP2040 starts again. An old alarm came before the new program was ready for it, and that was a crash. */
+static void clear_rp2040(void) {
+  for (int i = 0; i < 2; i++) {
+    CortexM0Core* c = a->core[i];
+    c->VTOR = c->SHPR2 = c->SHPR3 = 0; c->N = c->C = c->Z = c->V = c->PM = c->nPRIV = false; c->SPSEL = StackPointerBank_SPmain; c->bankedSP = 0xfffffffc;
+    c->currentMode = ExecutionModeM0_Mode_Thread; c->IPSR = c->interruptNMIMask = c->enabledInterrupts = 0; c->waiting = c->eventRegistered = false;
+    c->interruptPriorities[0] = -1; c->interruptPriorities[1] = c->interruptPriorities[2] = c->interruptPriorities[3] = 0;
+    RPSIOCore__RP2040* s = a->sio->sioCore[i]; s->ROE = s->WOF = false; s->divDividend = s->divDivisor = s->divQuotient = s->divRemainder = s->divCSR = 0;
+  }
+  a->sio->gpioValue = a->sio->gpioOutputEnable = a->sio->qspiGpioValue = a->sio->qspiGpioOutputEnable = a->sio->spinLock = 0; FIFO_reset(a->sio->rxFIFO); FIFO_reset(a->sio->txFIFO);
+  for (int n = 0; n < 30; n++) { GPIOPin__RP2040* p = a->gpio[n]; p->ctrl = 31; p->padValue = 54; p->irqEnableMask = p->irqEnableMask1 = p->irqForceMask = p->irqForceMask1 = p->irqStatus = p->dormantEnableMask = p->dormantForceMask = 0; p->lastValue = GPIOPin__RP2040_value_get(p); }
+  a->ppb->systickIntEnable = a->ppb->systickCountFlag = a->ppb->systickClkSource = false; a->ppb->systickReload = 0; Timer32_enable_set(a->ppb->systickTimer, false); RPPPB_reset(a->ppb); // its alarm stays on: only the timer has a switch in a program
+}
+/** A timer starts at 0 again, without its alarms. So does millis(). */
+#define CLEAR_TIMER(T, t) do { t->intRaw = t->intEnable = t->intForce = 0; t->paused = false; t->latchedTimeHigh = 0; t->tickOffset = -floor(IClock_getNanos(t->clock) / 1000); for (int i = 0; i < 4; i++) { T##_disarmAlarm(t, t->alarms[i]); t->alarms[i]->target = 0; } T##_checkInterrupts(t); } while (0)
 /** The whole chip starts again: the watchdog, or the program wanted it. */
 static void restart(void) {
   chip_pio(); flush_buses(); tell(8, 0, 0, 0, 0, 0, 0);
-  if (kind) { if (b->watchdogResetPending) RP2350_watchdogReset(b); else RP2350_reset(b, false); }
-  else { RP2040_reset(a); RPWatchdog__RP2040_resetAfterTrigger(a->watchdog); }
+  if (kind) { if (b->watchdogResetPending) RP2350_watchdogReset(b); else RP2350_reset(b, false); CLEAR_TIMER(RPTimer, b->timer0); CLEAR_TIMER(RPTimer, b->timer1); }
+  else {
+    clear_rp2040(); RP2040_reset(a); RPWatchdog__RP2040_resetAfterTrigger(a->watchdog); CLEAR_TIMER(RPTimer__RP2040, a->timer0);
+    for (int i = 0; i < 2; i++) { CortexM0Core* c = a->core[i]; c->pendingInterrupts = 0; c->pendingNMI = c->pendingPendSV = c->pendingSVCall = c->pendingSystick = c->interruptsUpdated = false; } // the blocks may have said something while they stopped
+  }
   reset_wanted = false; usb_open = false; ON(usb_again)(); memset(looks, 0, sizeof looks); world++; pio_at = synced; pio_quiet = 0;
   for (int i = 0; i < 2; i++) { sides[i] = (Side){ .last = &nothing }; *cycles_of(i) = synced; wires[i].outs = wires[i].wanted = 0; buses[i].outs = 0; ports[i].free = 0; ports[i].put = ports[i].get = 0; }
   outs = levels = ups = downs = pwms = 0; for (int n = 0; n < PINS; n++) { chip_pin(n, kind ? GPIOPin_value_get(b->gpio[n]) : GPIOPin__RP2040_value_get(a->gpio[n]), kind ? (void*)b->gpio[n] : (void*)a->gpio[n]); see(n); }

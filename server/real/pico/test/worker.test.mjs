@@ -1,6 +1,6 @@
-// Real Arduino programs on the emulated Pico (RP2040) and Pico 2 (RP2350). First: build.mjs of the chip, and build.mjs in this folder.
-//   PICO_CHIP=<folder with chip-pico.wasm> PICO_SKETCHES=<folder with the built sketches> node --test server/real/pico/test/worker.test.mjs
-// Without them, or when they are not there, all tests are skipped.
+// Real Arduino programs on the emulated Pico (RP2040) and Pico 2 (RP2350). First: build.mjs in this folder.
+//   PICO_SKETCHES=<folder with the built sketches> node --test server/real/pico/test/worker.test.mjs
+// Without them, all tests are skipped. PICO_CHIP is a folder with another chip-pico.wasm.
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { Board } from './bench.mjs';
 
-const chip = resolve(process.env.PICO_CHIP || '.cache/pico'), sketches = resolve(process.env.PICO_SKETCHES || '.cache/pico/sketches');
+const chip = resolve(process.env.PICO_CHIP || 'server/real/pico'), sketches = resolve(process.env.PICO_SKETCHES || '.cache/pico/sketches');
 /** Runs a test on both chips, side by side. */
 const on = (sketch, name, options, f) => { for (const kind of ['rp2040', 'rp2350']) {
   const firmware = join(sketches, `${sketch}-${kind}`, `${sketch}.ino`), why = !existsSync(join(chip, 'chip-pico.wasm')) ? 'the emulated chip is not built' : !existsSync(`${firmware}.bin`) ? 'the sketch is not built' : false;
@@ -76,6 +76,7 @@ on('keeps', 'EEPROM and files stay, and the ways to restart', {}, async (board, 
   await b.ask('k', /alive/);
   await b.ask('r', /start 2, file 1 2/);
   await b.ask('w', /start 3, file 1 3, watchdog 1/);
+  assert.ok(+(await b.ask('m', /time (\d+)/))[1] < 3000);   // the time starts at 0 again
   await b.stop();
   b = await board();                                     // Stop and Start
   await b.until(/start 4, file 1 4/);
@@ -154,9 +155,17 @@ on('wireless', 'the light of a Pico W, and a hint about Wi-Fi', { wireless: true
   await b.until(() => b.hints().some(h => /wireless chip/.test(h)));
 });
 
-on('tasks', 'FreeRTOS with a task on each core', {}, async board => {
+/** An alarm from the time before must not reach the new program. That was a crash in one of three restarts. */
+on('keeps', 'twelve restarts by the watchdog, and none of them crashes', {}, async board => {
+  const b = await board({ upload: true });
+  await b.until(/start 1,/);
+  for (let n = 2; n < 14; n++) await b.ask('w', new RegExp(`start ${n}, .* watchdog 1`));
+  assert.deepEqual(b.hints(), []);
+});
+
+on('tasks', 'FreeRTOS with a task on each core, also after a restart', {}, async board => {
   const b = await board();
-  await b.until(/ready/);
+  await b.until(/ready/); await b.ask('r', /ready/);
   const [, fast, slow, core] = await b.ask('t', /tasks (\d+) (\d+) on (\d)/);
   near(+fast, 50, 2, 'the task every 10 ms'); near(+slow, 20, 2, 'the task every 25 ms'); assert.equal(core, '1');
   assert.deepEqual(b.hints(), []);

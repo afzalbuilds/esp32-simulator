@@ -19,6 +19,7 @@ void loop() {
     case 'r': rp2040.reboot(); break;
     case 'w': rp2040.wdt_begin(200); while (true) {} break;
     case 'k': rp2040.wdt_begin(500); for (int i = 0; i < 20; i++) { delay(100); rp2040.wdt_reset(); } Serial.println("alive"); break;
+    case 'm': Serial.printf("time %lu\n", millis()); break;
     case 'b': Serial.printf("button %d\n", (bool)BOOTSEL); break;
     case 'x': breaks((int*)0x30000000); break;
     case 'p': panic("no %s", "way"); break;

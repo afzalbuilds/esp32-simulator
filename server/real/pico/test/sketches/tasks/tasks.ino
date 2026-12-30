@@ -12,6 +12,8 @@ void setup() {
   Serial.println("ready");
 }
 void loop() {
-  if (Serial.read() == 't') { int a = fast, b = slow; delay(500); Serial.printf("tasks %d %d on %d\n", fast - a, slow - b, core); }
+  int c = Serial.read();
+  if (c == 't') { int a = fast, b = slow; delay(500); Serial.printf("tasks %d %d on %d\n", fast - a, slow - b, core); }
+  if (c == 'r') rp2040.reboot();
   delay(1);
 }
