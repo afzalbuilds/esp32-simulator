@@ -98,6 +98,8 @@ export function prepare(text) {
     change(`static void ${pio}_writeUint32(${pio}* self, int32_t offset, int32_t value) {`, (all) => `${all}\n  chip_pio();`);
     change(`static int32_t ${pio}_readUint32(${pio}* self, int32_t offset) {`, (all) => `${all}\n  chip_pio();`);
   }
+  //    The serial ports send every byte at once. How many still wait, chip.c knows.
+  for (const uart of ['RPUART', 'RPUART__RP2040']) change(/^  return (.*);$/gm, (all, flags) => `  return chip_uart(self->base.rpchip->uart[1] == self, ${flags});`, 1, `${uart}_flags_get`);
   // 6. The memory for decoded RISC-V instructions (80 MB): we use only the Arm cores.
   change(/self->(flash|sram|psram)Decode = calloc\([^;]*sizeof\(uint64_t\)\)/g, (_, which) => `self->${which}Decode = calloc(1, sizeof(uint64_t))`, 3, 'RP2350_new');
 
@@ -123,6 +125,9 @@ export function prepare(text) {
   // 10. The two boot ROMs are not part of the file. The one of the RP2350 (BSD-3-Clause) is a file of its own that we load; the one of
   //    the RP2040 has parts that may only run on a real RP2040, so we wrote our own (rom2040.h). For tests against the emulator they can stay.
   change(/^static const uint32_t (bootromB1|bootrom_rp2350)\[\] = \{(.*)\};$/gm, (all, name) => `#ifdef WITH_ROMS\n${all}\n#else\nstatic const uint32_t ${name}[] = {0};\n#endif`, 2);
+
+  // chip.c brings the C library, or the little that we need of it.
+  change(/^#include <[a-z]+\.h>$/gm, '', 7);
 
   return `// Made by prepare.mjs from ${SOURCE.file} of rp2350js ${SOURCE.version} (${SOURCE.license}). Do not edit.\n` + lines.join('\n');
 }

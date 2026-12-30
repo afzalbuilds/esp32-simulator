@@ -282,6 +282,7 @@ slow:
   npc = PC;
 slow_here: {
     PUT_FLAGS; r[15] = npc; core->cycles = cy; steps_slow++;
+    if (UNLIKELY(is_watched(npc))) saw(core == cores[1], npc, (uint32_t*)r);
 #if M33
     Entry* here = page_of(npc); if (here) here += 1 + ((npc & (PAGE - 1)) >> 1);
     if (here && here->op == COND && !M33Registers_itState_get(core->regs)) M33Registers_itState_set(core->regs, here->it);

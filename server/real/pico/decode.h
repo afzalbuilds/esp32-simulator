@@ -279,6 +279,7 @@ static void decode_wide(Entry* e, uint32_t pc, uint32_t a, uint32_t b) {
 static uint32_t next_it(uint32_t it) { return it & 7 ? (it & 0xe0) | (it << 1 & 0x1f) : 0; }
 
 /** Makes the entry for the instruction at `pc`. Inside an IT block `it` is its state at this instruction. */
+static bool is_watched(uint32_t pc);
 static int decode_one(Entry* e, uint32_t pc, uint32_t it, bool m0) {
   uint32_t a = code16(pc), b = 0; bool wide = a >= 0xe800;
   SET(SLOW, 0, 0, 0, 0, 0); e->it = it; e->op2 = 0; e->attr = 0;
@@ -303,6 +304,7 @@ static int decode_one(Entry* e, uint32_t pc, uint32_t it, bool m0) {
 }
 static void decode(Entry* e, uint32_t pc, bool m0) {
   int len = decode_one(e, pc, 0, m0);
+  if (UNLIKELY(is_watched(pc))) { SET(SLOW, 0, 0, 0, 0, 0); return; }
   uint32_t a = code16(pc);
   if (m0 || len == 2 || a >> 8 != 0xbf || !(a & 15)) return;
   // IT: up to four instructions behind it have a condition

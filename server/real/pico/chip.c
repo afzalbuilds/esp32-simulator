@@ -24,6 +24,7 @@ static void chip_pin(int32_t pin, int32_t level, void* which);
 static inline void chip_changed(uint32_t at, int32_t length);
 static void chip_flash(uint32_t at, uint32_t length);
 static void chip_pio(void);
+static int32_t chip_uart(int number, int32_t flags);
 _Noreturn static void chip_stop(void);
 // The emulator writes warnings for its own makers and gives up at a wrong address. Here the warnings are silent, and giving up is a crash of the program on the chip.
 #pragma push_macro("abort")
@@ -80,7 +81,9 @@ static int64_t deadline; // the cores run up to here
 #define PIO_PINS RPPIO_checkChangedPins
 #define PIO_IRQS RPPIO_applyIrqNext
 #include "pio.h"
+#undef CHIP
 
+static bool dirty; static void look_around(void);
 static inline int pio_active(void) { return kind ? b->pioActiveSmCount : a->pioActiveSmCount; }
 static void chip_pio(void) { if (kind) pio_open_2350(b); else pio_open_2040(a); }
 /** The cycle at which the next alarm of the chip is due. */
@@ -123,8 +126,9 @@ static void after_slow(int core) { after(core); }
 // ---- everything that is not RAM or flash ----
 static uint32_t last_address;
 static NOINLINE uint32_t io_read(int core, uint32_t at, int size) {
-  last_address = at;
-  sync(kind ? ((CortexM33Core*)cores[core])->cycles : ((CortexM0Core*)cores[core])->cycles); now_core(core);
+  bool look = false;
+  last_address = at; if (UNLIKELY(dirty) && (at == 0xd0000004 || at == 0xd0000008)) look = true;
+  sync(kind ? ((CortexM33Core*)cores[core])->cycles : ((CortexM0Core*)cores[core])->cycles); now_core(core); if (look) look_around(); // the program reads its pins
   uint32_t v;
   if (kind) {
     CortexM33Core* c = cores[core];
@@ -143,8 +147,8 @@ static NOINLINE void io_write(int core, uint32_t at, uint32_t v, int size) {
     CortexM33Core* c = cores[core];
     if (size == 4) CortexM33Core_writeUint32Unaligned(c, at, v); else if (size == 2) CortexM33Core_writeUint16Unaligned(c, at, v); else RP2350_writeUint8(b, at, v & 255);
   } else {
-    if (at & (size - 1) || at < 0x4000) chip_stop();
-    if (at >> 26 == 4) return; // a write to the flash only empties the cache, which the emulator does not have
+    if (at & (size - 1)) chip_stop();
+    if (at < 0x4000 || at >> 26 == 4) return; // the real chip ignores a write to its ROM too (its USB code does that). One to the flash only empties the cache, which the emulator does not have
     if (size == 4) RP2040_writeUint32(a, at, v); else if (size == 2) RP2040_writeUint16(a, at, v & 0xffff); else RP2040_writeUint8(a, at, v & 255);
   }
   after(core);
@@ -154,6 +158,7 @@ static inline bool conditionPassed_fast(int k, uint32_t nr, uint32_t zr, uint32_
   return yes != (k & 1);
 }
 static uint32_t rom_call(CortexM0Core* core, uint32_t which, uint32_t pc);
+static void saw(int core, uint32_t pc, const uint32_t* r);
 
 #define M33 0
 #define CORE CortexM0Core
@@ -170,35 +175,56 @@ static uint32_t rom_call(CortexM0Core* core, uint32_t which, uint32_t pc);
 #define RUN run_m33
 #include "fast.h"
 
-// ---- the wires ----
-static void chip_pin(int32_t pin, int32_t level, void* which) { world++; pio_quiet = 0; }
+#include "host.h"
 
+// ---- crashes ----
 #ifndef ON_CRASH
 #define ON_CRASH __builtin_trap()
 #endif
-_Noreturn static void chip_stop(void) { ON_CRASH; __builtin_unreachable(); }
+static int running;
+_Noreturn static void chip_stop(void) {
+#ifndef NO_HOST
+  uint32_t* r = kind ? ((CortexM33Core*)cores[running])->regs->r : ((CortexM0Core*)cores[running])->registers;
+  host_event(19, NOW, running, r[15], last_address, r[14], r, 64);
+#endif
+  ON_CRASH; __builtin_unreachable();
+}
 
-static uint32_t rom_call(CortexM0Core* core, uint32_t which, uint32_t pc) { chip_stop(); }
-
-static void chip_flash(uint32_t at, uint32_t length) { forget_flash(at, length); }
+// ---- the flash memory ----
+static uint32_t flash_from = 0xffffffff, flash_to;
+static void chip_flash(uint32_t at, uint32_t length) {
+  forget_flash(at, length); if (at < flash_from) flash_from = at; if (at + length > flash_to) flash_to = at + length;
+}
+#include "rom2040.h"
 
 // ---- running ----
-static void run_core(int i, int64_t until) {
-  if (kind) {
-    CortexM33Core* c = cores[i]; if (c->waiting) { if (c->cycles < until) c->cycles = until; return; }
-    if (c->cycles < until) run_m33(c, until);
-  } else {
-    CortexM0Core* c = cores[i]; if (c->waiting) { if (c->cycles < until) c->cycles = until; return; }
-    if (c->cycles < until) run_m0(c, until);
-  }
-}
 static inline int64_t* cycles_of(int i) { return kind ? &((CortexM33Core*)cores[i])->cycles : &((CortexM0Core*)cores[i])->cycles; }
+/** A slow computer gets a chip that waits after each piece of work, so that its clock stays right. 1: as fast as the real one. */
+static int slower = 1;
+static void run_core(int i, int64_t until) {
+  int64_t* cy = cycles_of(i); if (*cy >= until) return;
+  if (sleeping(i)) { *cy = until; return; }
+  int64_t from = *cy; running = i;
+  if (kind) run_m33(cores[i], until); else run_m0(cores[i], until);
+  *cy += (*cy - from) * (slower - 1);
+}
+/** The whole chip starts again: the watchdog, or the program wanted it. */
+static void restart(void) {
+  chip_pio(); flush_buses(); tell(8, 0, 0, 0, 0, 0, 0);
+  if (kind) { if (b->watchdogResetPending) RP2350_watchdogReset(b); else RP2350_reset(b, false); }
+  else { RP2040_reset(a); RPWatchdog__RP2040_resetAfterTrigger(a->watchdog); }
+  reset_wanted = false; usb_open = false; ON(usb_again)(); memset(looks, 0, sizeof looks); world++; pio_at = synced; pio_quiet = 0;
+  for (int i = 0; i < 2; i++) { sides[i] = (Side){ .last = &nothing }; *cycles_of(i) = synced; wires[i].outs = wires[i].wanted = 0; buses[i].outs = 0; ports[i].free = 0; ports[i].put = ports[i].get = 0; }
+  outs = levels = ups = downs = pwms = 0; for (int n = 0; n < PINS; n++) { chip_pin(n, kind ? GPIOPin_value_get(b->gpio[n]) : GPIOPin__RP2040_value_get(a->gpio[n]), kind ? (void*)b->gpio[n] : (void*)a->gpio[n]); see(n); }
+  ON(button)(true);
+}
 /** With both cores awake they take turns of this many cycles. */
 #define TURN 64
-EXPORT(run) double run(double until) {
-  int64_t end = (int64_t)until;
+static void run_to(int64_t end) {
   while (synced < end) {
-    if (kind) { if (b->coreResetPending) RP2350_applyCoreResets(b); if (b->watchdogResetPending) RP2350_watchdogReset(b); }
+    if (UNLIKELY(kind && b->coreResetPending)) { RP2350_applyCoreResets(b); for (int i = 0; i < 2; i++) if (*cycles_of(i) < synced) *cycles_of(i) = synced; }
+    if (UNLIKELY(reset_wanted || (kind && b->watchdogResetPending))) restart();
+    if (UNLIKELY((kind ? b->clkSys : a->clkSys) != clk_sys)) { clock_changed(); return; }
     int64_t stop = next_alarm(); if (stop > end) stop = end;
     if (pio_active()) { int64_t p = pio_quiet > synced + 32 ? pio_quiet : synced + 32; if (p < stop) stop = p; } // a PIO block may wake a core
     bool s0 = sleeping(0), s1 = sleeping(1);
@@ -212,14 +238,14 @@ EXPORT(run) double run(double until) {
     if (!s1) {
       int64_t before = *cycles_of(1);
       run_core(1, to); if (*cycles_of(1) < to && *cycles_of(1) > before) to = *cycles_of(1);
-    } else if (!sleeping(1)) { if (*cycles_of(1) < to) *cycles_of(1) = to; } // it wakes up now
-    else if (*cycles_of(1) < to) *cycles_of(1) = to;
-    if (s0 && !sleeping(0)) *cycles_of(0) = to; else if (sleeping(0) && *cycles_of(0) < to) *cycles_of(0) = to;
+    } else if (*cycles_of(1) < to) *cycles_of(1) = to; // it sleeps, or it wakes up now
+    if ((s0 || sleeping(0)) && *cycles_of(0) < to) *cycles_of(0) = to;
     if (to > synced) sync(to);
   }
-  return (double)synced;
 }
 
+// ---- for the worker ----
+/** which: 0 is the RP2040, 1 the RP2350. The worker puts the program into the flash memory, and the ROM of the RP2350 into rom_at(). Then it calls start(). */
 EXPORT(create) void create(int which) {
   kind = which;
   if (kind) {
@@ -230,12 +256,41 @@ EXPORT(create) void create(int which) {
     RP2040Options o = { 0 }; a = RP2040_new(&o);
     cores[0] = a->core[0]; cores[1] = a->core[1]; clk = a->clock;
     ram = a->sram; flash = a->flash; rom = (uint8_t*)a->bootrom; ram_size = 264 * 1024; rom_size = 16 * 1024;
+#ifndef WITH_ROMS
+    rom_make();
+#endif
   }
   for (int i = 0; i < 2; i++) sides[i].last = &nothing;
   clock_changed();
 }
-EXPORT(start) void start(void) { if (kind) RP2350_reset(b, false); else RP2040_reset(a); synced = 0; clock_changed(); }
+EXPORT(start) void start(void) {
+  connect_all(); synced = 0; restart(); flash_from = 0xffffffff; flash_to = 0;
+  ON(adc)(4, 876); ON(adc)(3, 2068); // the temperature sensor: 27 degrees. GPIO 29 measures a third of the 5 volts from USB
+}
+/** Runs until this time of the clock, in units of 1/240 microsecond. Returns the time that it is. */
+EXPORT(run) double run(double until) {
+  double ns = until / 0.24;
+  while (clk->nanosCounter < ns) run_to(synced + (int64_t)ceil((ns - clk->nanosCounter) / cycle_ns));
+  end_of_slice();
+  return NOW;
+}
+EXPORT(change) void change(int n) { news(n); }
+EXPORT(slow_down) void slow_down(int n) { slower = n < 1 ? 1 : n; }
+EXPORT(all_changes) void all_changes(int n, int on) { if (on) exact |= pin_bit(n); else exact &= ~pin_bit(n); }
+EXPORT(watch) void watch(uint32_t pc, int what) { if (watch_count < 8) { watched[watch_count] = pc & ~1u; watch_what[watch_count++] = what; } }
+EXPORT(serial_in) void serial_in(int i, int n) {
+  Port* p = &ports[i]; for (int k = 0; k < n; k++) { int next = (p->put + 1) % (int)sizeof p->in; if (next == p->get) break; p->in[p->put] = mail[k]; p->put = next; }
+  if (!p->feeding && p->put != p->get) { p->feeding = true; IAlarm_schedule(p->alarm, 1000); }
+}
+EXPORT(usb_in) void usb_in(int n) { for (int k = 0; k < n; k++) { int next = (typed_put + 1) % (int)sizeof typed; if (next == typed_get) break; typed[typed_put] = mail[k]; typed_put = next; } }
+EXPORT(inbox_at) void* inbox_at(void) { return inbox; }
+EXPORT(reply_at) void* reply_at(void) { return reply; }
+EXPORT(mail_at) void* mail_at(void) { return mail; }
 EXPORT(flash_at) uint8_t* flash_at(void) { return flash; }
 EXPORT(rom_at) uint8_t* rom_at(void) { return rom; }
+EXPORT(flash_news) uint32_t flash_news(void) { uint32_t n = flash_from; flash_from = 0xffffffff; return n; }
+EXPORT(flash_end) uint32_t flash_end(void) { uint32_t n = flash_to; flash_to = 0; return n; }
 EXPORT(clock_hz) double clock_hz(void) { return clk_sys; }
-EXPORT(nanos) double nanos(void) { return clk->nanosCounter; }
+EXPORT(program_at) uint32_t program_at(int core) { return kind ? ((CortexM33Core*)cores[core])->regs->r[15] : ((CortexM0Core*)cores[core])->registers[15]; }
+EXPORT(is_masked) int is_masked(int core) { return kind ? !!((CortexM33Core*)cores[core])->regs->primask : ((CortexM0Core*)cores[core])->PM; }
+EXPORT(is_asleep) int is_asleep(int core) { return sleeping(core); }
