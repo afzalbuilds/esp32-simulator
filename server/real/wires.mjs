@@ -121,7 +121,7 @@ export function makeWires({ job, port, bell, numbers, input, alarm }) {
     p.out = out; p.pull = !out && pull;
     if (mode !== p.mode) {
       p.mode = mode;
-      if (!out && (p.sensor || pull && p.told === NOBODY)) put(p, 1);   // a line with a pull-up resistor is HIGH at once
+      if (!out && (p.sensor ? t >= p.quiet : pull && p.told === NOBODY)) put(p, 1);   // a line with a pull-up resistor is HIGH at once, but not while a sensor holds it LOW
       if (!(p.sensor instanceof OneWire)) { say(`M ${n} ${mode} ${Math.round(t / US)}`); fresh = true; }
     }
     if (out) p.level = level;

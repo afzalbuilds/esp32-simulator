@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { changeBoard, changeInWords } from '../parts/boards/change.mjs';
 import { boards, factsOf, hasRadio, onlyReal, usual } from '../parts/boards/index.mjs';
 import { careful, explainForOthers, foreign } from '../server/explain-others.mjs';
+import { libraryFolders } from '../server/build.mjs';
 import { explainAll } from '../server/explain.mjs';
 import { writeZip } from '../server/zip.mjs';
 import { buildFirmware, tooBigForAvr } from '../server/real/firmware.mjs';
@@ -132,3 +133,17 @@ test('a sketch on the Nano: A7 is only analog', { skip }, () => play([
   { wait: 'A7 512' }, { set: 'knob1.value', to: 100 }, { wait: 'A7 1023' }
 ], 'void setup() { Serial.begin(9600); }\nvoid loop() { Serial.print(F("A7 ")); Serial.println(analogRead(A7)); delay(200); }', nano.name,
 [{ id: 'knob1', type: 'potentiometer', x: 500, y: 0 }], [{ from: 'knob1.sig', to: 'board.A7' }, { from: 'knob1.vcc', to: 'board.5V' }, { from: 'knob1.gnd', to: 'board.GND.1' }]));
+const oneWire = libraryFolders().some(f => existsSync(join(f, 'DallasTemperature')) && existsSync(join(f, 'OneWire')));
+test('a DS18B20 on the Uno: the sensor holds its line LOW, also when the chip lets it go', { skip: skip || (oneWire ? false : 'library missing: DallasTemperature') }, () => play([
+  { wait: 'sensors 1, 21.00' }, { set: 'temp1.celsius', to: -10.5 }, { wait: 'sensors 1, -10.50' }
+], `#include <OneWire.h>
+#include <DallasTemperature.h>
+OneWire line(4);
+DallasTemperature sensors(&line);
+void setup() { Serial.begin(9600); sensors.begin(); }
+void loop() {
+  sensors.requestTemperatures();
+  Serial.print(F("sensors ")); Serial.print(sensors.getDeviceCount()); Serial.print(F(", ")); Serial.println(sensors.getTempCByIndex(0));
+}`, uno.name,
+[{ id: 'temp1', type: 'ds18b20', x: 700, y: 0, input: { celsius: 21 } }, { id: 'r1', type: 'resistor', x: 700, y: 300, props: { ohms: '4700' } }],
+[{ from: 'temp1.vcc', to: 'board.5V' }, { from: 'temp1.gnd', to: 'board.GND.1' }, { from: 'temp1.dq', to: 'board.4' }, { from: 'r1.a', to: 'board.5V' }, { from: 'r1.b', to: 'board.4' }]));
