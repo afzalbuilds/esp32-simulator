@@ -25,7 +25,7 @@ if (args[0] === '--install') {
   process.exit();
 }
 if (args.includes('--mcp')) await (await import('./server/mcp.mjs')).overStdio({ page: !args.includes('--no-page') });   // for AI agents. It ends together with the program that started it
-if (!compiler && !(args[0] === '--test' && args.includes('--real'))) { console.error(noCompiler); process.exit(1); }
+if (!compiler && args[0] !== '--test') { console.error(noCompiler); process.exit(1); }
 if (args[0] === '--test') process.exit(await (await import('./server/testing.mjs')).testCommand(args.slice(1), { version }).catch(e => { console.error(e.message); return 2; }));
 if (args[0] === '--prepare') {
   const { open } = await import('./server/http.mjs'), { Session } = await import('./server/session.mjs'), { prepareSecrets } = await import('./server/secrets.mjs');

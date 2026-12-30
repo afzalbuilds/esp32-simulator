@@ -1,5 +1,5 @@
 import { changeBoard, changeInWords, numbersInstead } from '/parts/boards/change.mjs';
-import { boardOf, factsOf, noPort, notReal, numberingOf, numberings, usbModeOf, usbModes } from '/parts/boards/index.mjs';
+import { boardOf, factsOf, hasRadio, noPort, notReal, numberingOf, numberings, usbModeOf, usbModes } from '/parts/boards/index.mjs';
 import { schemesOf } from '/parts/boards/schemes.mjs';
 import { carriedBy, create, parts, pinsOf, sizeOf } from '/parts/index.mjs';
 import { esc, lying, usualPosition } from '/parts/shared.mjs';
@@ -35,9 +35,9 @@ const shelf = makeShelf({
   changed: view => { if (view !== 'code' && isOpen && narrow.matches) closeSettings(); }
 });
 const gallery = makeGallery({ open: (folder, name) => choose(folder, name), file: async () => openFile((await panels.pick())[0]), now: () => $('#project').dataset.open });
-const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.on() && !watching && !noPort(b)); panels.board(b); };
+const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.chosen() && !watching && !noPort(b)); panels.board(b); $('#air').hidden = $('#send-sketch').hidden = !hasRadio(b); $('#program-end').textContent = b.chip.arch === 'avr' ? '.hex' : '.bin'; };
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
-function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.on() ? '&real=1' : ''}`); }
+function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.chosen() ? '&real=1' : ''}`); }
 
 // ---------- faults on purpose, see server/faults.mjs ----------
 let broken = {};
@@ -46,6 +46,8 @@ const faultWords = { silent: 'no answer', loose: 'loose contact', stuck: 'value 
 const faultList = (what, label, good, ways) => `<label>${label}<select data-fault="${esc(what)}">${['', ...ways].map(w => `<option value="${w}"${w === (broken[what] || '') ? ' selected' : ''}>${w ? faultWords[w] : good}</option>`).join('')}</select></label>`;
 /** How this part can break. */
 const faultsOf = p => ['silent', 'loose', ...(Object.keys(p.input).length ? ['stuck'] : []), ...(/data-(slide|pad)=/.test(parts[p.type].draw(p)) ? ['noisy'] : [])];
+/** Where a sketch keeps its values. */
+const memoryOf = b => b.chip.core ? 'EEPROM' : 'flash';
 /** The parts on the board that can break, for example its display. Their short names. */
 const onBoard = board => carriedBy(board).filter(p => p.carried.id !== 'rgb').map(p => [p, parts[p.type].label.replace(' of the board', '')]);
 function showFaults(now) {
@@ -206,9 +208,9 @@ function inspect(open = isOpen) {
     const b = boardOf(it.part), numbers = numberingOf(b), usual = usbModeOf(b.usualUsb || b), choice = (key, names, now) => `<label>${esc(parts.board.props[key].label)}<select data-prop="${key}">${names.map(o => `<option${o === now ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
     const inside = {
       // The settings of the menu "Tools" in the Arduino IDE.
-      Tools: `${usual ? choice('usb', [usual, ...usbModes.filter(m => m !== usual)], it.part.props.usb) : ''}${numbers ? `${choice('numbering', numberings, it.part.props.numbering)}<p>${esc(numbers)}</p>` : ''}${choice('scheme', Object.keys(schemesOf(b)), it.part.props.scheme)}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase flash</button><p>As in the menu Tools of the Arduino IDE.</p>`,
+      Tools: `${usual ? choice('usb', [usual, ...usbModes.filter(m => m !== usual)], it.part.props.usb) : ''}${numbers ? `${choice('numbering', numberings, it.part.props.numbering)}<p>${esc(numbers)}</p>` : ''}${b.chip.core ? '' : choice('scheme', Object.keys(schemesOf(b)), it.part.props.scheme)}<button class="quiet" data-erase title="Deletes what the sketch saved">Erase ${memoryOf(b)}</button><p>${b.chip.core ? 'The EEPROM keeps its values without power, and also after a new sketch.' : 'As in the menu Tools of the Arduino IDE.'}</p>`,
       About: `<ul>${factsOf(b).map(f => `<li>${esc(f)}</li>`).join('')}</ul>`,
-      Faults: `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow'])}${onBoard(it.part).map(([p, name]) => faultList(p.id, name, 'good', faultsOf(p))).join('')}`
+      Faults: `${faultList('power', 'Power', 'good', ['low'])}<button class="quiet" data-dip title="The voltage falls for a moment, and the board restarts">Short dip of the power</button>${hasRadio(b) ? faultList('wifi', 'Wi-Fi', 'good', ['drops', 'slow']) : ''}${onBoard(it.part).map(([p, name]) => faultList(p.id, name, 'good', faultsOf(p))).join('')}`
     };
     panel.innerHTML = `${title(b.name)}<button class="quiet" data-boards>${icon('board')}Choose another board</button><div class="boxes" role="tablist" aria-label="Settings of the board">${boxes.map(n => `<button role="tab" id="box-${n}" data-box="${n}" aria-controls="inside-${n}" aria-selected="${n === box}" tabindex="${n === box ? 0 : -1}">${n}</button>`).join('')}</div>${boxes.map(n => `<div class="inside" role="tabpanel" id="inside-${n}" aria-labelledby="box-${n}"${n === box ? '' : ' hidden'}>${inside[n]}</div>`).join('')}`;
     markFaults();
@@ -266,7 +268,7 @@ $('#inspector').addEventListener('click', e => {
   if (d.box) { box = d.box; inspect(); $(`#box-${box}`).focus(); }
   if (d.wireOf) { selected = { wire: +d.wireOf }; drawWires(); inspect(); $('#inspector [data-color]').focus(); }
   if ('dip' in d) quiet('fault', { what: 'power', how: 'dip' });
-  if ('erase' in d) { quiet('erase'); hint('The flash memory is empty now.'); }
+  if ('erase' in d) { quiet('erase'); hint(`The ${memoryOf(boardOf(boardPart())) === 'flash' ? 'flash memory' : 'EEPROM'} is empty now.`); }
 });
 $('#inspector').addEventListener('keydown', e => { const way = { ArrowRight: 1, ArrowLeft: 2 }[e.key]; if (way && e.target.dataset.box) { box = boxes[(boxes.indexOf(box) + way) % 3]; inspect(); $(`#box-${box}`).focus(); } });
 const narrow = matchMedia('(max-width: 1400px)');   // there the settings lie over the code, see style.css
@@ -568,8 +570,9 @@ function listen() {
 if (!watching) listen();   // else after the parts are drawn: the first message brings all their values
 
 // ---------- buttons ----------
-$('#run').addEventListener('click', () => {
+$('#run').addEventListener('click', async () => {
   if (isBusy()) return quiet('stop');
+  if (!await real.prepare() || isBusy()) return;
   panels.empty(); $('#hints').replaceChildren(); audio ??= new AudioContext();
   selected = null; drawWires(); inspect(); setStatus('building'); quiet('run', { folder: project.folder, files: project.files, circuit: circuit(), real: real.on() });
 });
@@ -597,8 +600,9 @@ $('#program').addEventListener('click', async () => {
   print('--- Building the program for the file… ---\n');
   const real_ = real.on(), r = await fetch('/api/program', { method: 'POST', body: JSON.stringify({ name: project.name, files: project.files, circuit: circuit(), real: real_ }) }).catch(() => null);
   if (!r?.ok) { const e = await r?.json().catch(() => null); if (e?.errors) problems(e.errors, 'bad'); print('--- There is no file. ---\n'); return hint(e?.error || 'The simulator does not answer.'); }
-  give(await r.blob(), `${project.name}.bin`);
-  print(`--- ${project.name}.bin is in your downloads. ${real_ ? 'It is the real firmware. Your keys and passwords are in it, so do not give it to anybody.' : 'It works in this simulator on this computer, not on a real board.'} ---\n`);
+  const file = `${project.name}${$('#program-end').textContent}`;
+  give(await r.blob(), file);
+  print(`--- ${file} is in your downloads. ${real_ ? 'It is the real firmware. Your keys and passwords are in it, so do not give it to anybody.' : 'It works in this simulator on this computer, not on a real board.'} ---\n`);
 });
 $('#send-sketch').addEventListener('click', () => { more(false); openSend(); });
 async function openFile(file) {

@@ -437,7 +437,7 @@ export class Session extends EventEmitter {
   neighbours(list) { if (this.child && this.job) this.toSketch(`d = ${list.join(',')}`); }
   /** Questions of the sketch that need an answer from a part, or from another board. */
   /** The program as a file, for an upload over Wi-Fi. */
-  async image() { return this.job ? readFile(`${this.binary}.bin`) : pack(this.binary, { chip: this.circuit.model.chipId, name: this.keys || this.project }); }
+  async image() { return this.job ? readFile(`${this.binary}${onlyReal(this.circuit.model) ? '.hex' : '.bin'}`) : pack(this.binary, { chip: this.circuit.model.chipId, name: this.keys || this.project }); }
 
   answer(kind, words) {
     if (kind === 'program') {   // a new one is there: its first bytes, its size

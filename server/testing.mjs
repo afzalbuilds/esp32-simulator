@@ -9,7 +9,8 @@ import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { boardIn, boards as known } from '../parts/boards/index.mjs';
+import { boardIn, boards as known, onlyReal } from '../parts/boards/index.mjs';
+import { compiler, noCompiler } from './build.mjs';
 import { base, cleanName, isCode } from './http.mjs';
 import { installReal, state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
@@ -71,7 +72,7 @@ async function testFolder(dir, { limit, patience, real }) {
     let boards = [];
     const began = Date.now(), late = setTimeout(() => boards.forEach(b => b.s.stop()), limit * 1000);
     const baud = speedOf(project.files);
-    const made = all => { boards = all; for (const b of all) { b.end_ = began + limit * 1000; b.patience = patience; b.s.real = real; b.s.setBaud(baud); } };
+    const made = all => { boards = all; for (const b of all) { b.end_ = began + limit * 1000; b.s.real = real; b.patience = b.s.real ? Math.max(3, patience) : patience; b.s.setBaud(baud); } };
     const r = await runTest({ id, name: id, Kind: Watched, project, source: dir, test, made, fresh: true }).catch(e => ({ ok: false, error: e.message }));
     clearTimeout(late);
     for (const b of boards) await b.s.eraseFlash(true).catch(() => {});
@@ -126,11 +127,10 @@ export async function testCommand(args, { version = '' } = {}) {
   await prepareSecrets();
   const folders = await foldersOf(names);
   if (!folders.length) throw new Error('No project has a test. A test is the file test.json next to the sketch, see docs/TESTING.md.');
-  if (real) {
-    const missing = [];
-    for (const board of await chipsOf(folders)) if (board.chip.real && !(await realHardware(board.chipId)).ready) missing.push(board);
-    if (missing.length) throw new Error(`Real hardware mode is not complete on this computer. Get it with: ${installReal(...missing)}`);
-  }
+  const missing = [], used = await chipsOf(folders);
+  for (const board of used) if ((real && board.chip.real || onlyReal(board)) && !(await realHardware(board.chipId)).ready) missing.push(board);
+  if (missing.length) throw new Error(`${real ? 'Real hardware mode is not complete on this computer.' : `This computer lacks something for the ${missing[0].name}.`} Get it with: ${installReal(...missing)}`);
+  if (!real && !compiler && !used.every(onlyReal)) throw new Error(noCompiler);
   // A report can go to a public place, so the keys of all projects are covered in every word of it.
   const { mask } = await loadSecrets('', { all: true }), github = process.env.GITHUB_ACTIONS === 'true', top = process.env.GITHUB_WORKSPACE || process.cwd();
   const covered = v => typeof v === 'string' ? mask(v) : Array.isArray(v) ? v.map(covered) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, covered(x)])) : v;

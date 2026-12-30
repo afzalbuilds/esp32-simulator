@@ -44,7 +44,7 @@ const packOf = id => packs[chips[id].core?.split(':')[1]] || packs.esp32;
 /** What belongs to a chip: the emulated one and its ROM. The first one is older than the others, so its files have shorter names. */
 const first = 'esp32', ofChip = id => id === first ? { ...emulator, rom: list.rom.inside } : list.chips[id];
 const program = id => packOf(id).builtIn ? '' : join(engine, `chip-${ofChip(id).version}${id === first ? '' : `-${id}`}.wasm`), rom = id => packOf(id).builtIn ? '' : join(engine, ofChip(id).rom);
-export const known = [first, ...Object.keys(list.chips)];
+export const known = [first, ...Object.keys(list.chips), ...Object.keys(chips).filter(id => packOf(id).builtIn)];
 /** The tools in the package that this chip needs. The ESP32 package has two compilers, and libraries for every chip. */
 const toolsOf = id => packOf(id).tools.filter(t => !t.chips || t.chips.includes(id));
 
@@ -242,7 +242,7 @@ async function complete(job) {
   for (const step of steps) {
     const name = about[step].name(id);
     if (step === 'chip') { await put(program(id), gunzipSync(await readFile(await get(ofChip(id), name)))); const kind = f => f.replace(/\d+/, ''); for (const old of await readdir(engine)) if (/^chip-\d+(-\w+)?\.wasm$/.test(old) && kind(old) === kind(basename(program(id))) && old !== basename(program(id))) await rm(join(engine, old)); }
-    if (step === 'rom') { const f = await get(list.rom, name), packed = await readFile(f); for (const chip of known) await put(rom(chip), pick(basename(rom(chip)), f, packed)); }   // the file has the ROM of all chips
+    if (step === 'rom') { const f = await get(list.rom, name), packed = await readFile(f); for (const chip of known) if (rom(chip)) await put(rom(chip), pick(basename(rom(chip)), f, packed)); }   // the file has the ROM of all chips
     if (step === 'cli') { const f = await get(list.cli, name); await put(ownCli, pick(`arduino-cli${exe}`, f, await readFile(f)), true); asked.delete(ownCli); }
     if (step === 'package') {
       const staging = join(own, 'staging', 'packages'), pieces = await missing(id), new_ = pack.builtIn || pieces.includes(pack);   // the package for AVR chips has only one tool, so it always comes as a whole

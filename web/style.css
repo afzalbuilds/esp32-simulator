@@ -50,7 +50,8 @@ h1 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; margin: 0 8px 0 
 #modes { display: flex; gap: 2px; margin: 0; padding: 3px; border: 1px solid var(--dusk-line); border-radius: 10px; background: var(--dusk); min-width: 0; }
 #modes label { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 7px; color: #e4eeea; font-weight: 600; white-space: nowrap; cursor: pointer; }
 #modes label:has(:checked) { background: #e4eeea; color: var(--ink); } #modes label:has(:focus-visible) { outline: 3px solid #7db6f5; outline-offset: 1px; } #modes label:has(:disabled) { cursor: default; } #modes:disabled label:not(:has(:checked)) { opacity: .5; }
-#modes input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; margin: 0; } #real-now { font-weight: 500; } #real-now:empty { display: none; }
+#modes input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; margin: 0; } #real-now, #real-only-now { font-weight: 500; } #real-now:empty, #real-only-now:empty { display: none; }
+#real-only { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; color: #e4eeea; font-weight: 600; white-space: nowrap; }
 #port i { width: 10px; height: 10px; border-radius: 50%; background: #8fa19a; } #port.on i { background: #33c46b; }
 #run { min-width: 116px; background: var(--go); color: #fff; font-size: 19px; font-weight: 700; padding: 0 20px; } #run:hover { background: #0f6231; }
 #run svg { width: 16px; height: 16px; fill: currentColor; } #run path { d: path("M4 2l14 8-14 8z"); }

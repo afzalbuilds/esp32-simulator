@@ -6,13 +6,14 @@ import { constants, existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardOf, builtAs, fqbnOf, notReal } from '../../parts/boards/index.mjs';
+import { boardOf, builtAs, fqbnOf, notReal, onlyReal } from '../../parts/boards/index.mjs';
 import { schemesOf } from '../../parts/boards/schemes.mjs';
 import { home, libraryFolders, readErrors, root } from '../build.mjs';
+import { careful, foreign } from '../explain-others.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
 import { symbols } from './elf.mjs';
-import { find, settings } from './install.mjs';
+import { find, installReal, settings } from './install.mjs';
 import { names } from './radio.mjs';
 
 const keepsText = '_ZL13flushTXBufferPKhj';   // the official package keeps a text for the USB port, because it cannot send it now
@@ -123,7 +124,7 @@ export async function buildFirmware(files, dir, report, { scheme, model, numberi
 }
 async function make(files, binary, report = () => {}, scheme, place, board) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [], ...r }), tools = await find(board.chipId), wrong = (text, file = '') => done({ ok: false, errors: [{ file, line: 0, text }] });
-  if (tools.need.length) return wrong('Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
+  if (tools.need.length) return wrong(onlyReal(board) ? `The ${board.name} needs programs that are not complete on this computer. Press Start in the page: then it says what is missing. Or use this command: ${installReal(board)}` : 'Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
   const main = mainOf(files), given = Object.entries(files);
   if (!main) return wrong('The project has no .ino file.');
   for (const [f] of given) if (!/^[\w-][\w.-]*$/.test(f)) return wrong('A file name can only have letters, numbers, dot, - and _.', f);
@@ -157,7 +158,8 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   }
   const said = new Set(), once = m => { const all = JSON.stringify(m); return !said.has(all) && !!said.add(all); };   // it compiles the .ino files every time
   const all = readErrors(text, main).filter(once), isMine = m => m.file in files;
-  const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = knownTroubles(used, files, board), warnings = all.filter(m => m.kind === 'warning' && isMine(m));
+  const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => `${l.name} ${l.version}`), troubles = [...knownTroubles(used, files, board), ...(board.chip.core ? careful(files, board) : [])], strange = !r.ok && board.chip.core ? foreign(files, board) : [], warnings = all.filter(m => m.kind === 'warning' && isMine(m));
+  if (strange.length) return done({ ok: false, libraries: names_, errors: strange });
   if (!r.ok) return done({ ok: false, libraries: names_, warnings, missingLibraries: [...text.matchAll(/fatal error: ([\w./-]+): No such file/g)].map(m => m[1]),
     errors: all.some(m => m.kind === 'error') ? explainAll(all.filter(m => m.kind === 'error'), files, board, troubles) : troubles.some(t => t.refuses) ? troubles.filter(t => t.refuses) : [{ file: '', line: 0, text: tooBig(text, r.said.compiler_out || '', scheme, board) || text.trim().split('\n').slice(-3).join(' ').slice(0, 600) }] });
   const made = r.said.builder_result.build_path, firmware = join(made, main), about = new Map((r.said.builder_result?.build_properties || []).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)])), places = await symbols(`${firmware}.elf`, small ? avr.wanted : wanted);

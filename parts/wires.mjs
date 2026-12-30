@@ -25,7 +25,7 @@ export const wireColors = { green: '#2fae5b', yellow: '#f0b429', blue: '#3c7ff0'
 
 // A net of lines lies over the circuit, and every piece of it has a price: 1 for each unit of its length, and more for what does not look good.
 const STEP = 12, FIRST = 18;   // from one line to the next one, and how far a wire goes straight on before its first corner
-const CORNER = 40, CROSSING = 40, OVER_A_PART = 60, NEAR_A_PART = 4, ON_A_WIRE = 15, ON_ITS_TWIN = 4, NEAR_A_WIRE = 1;   // twin: a wire at the same pin
+const CORNER = 40, CROSSING = 40, OVER_A_PART = 60, NEAR_A_PART = 4, ON_A_WIRE = 20, ON_ITS_TWIN = 4, NEAR_A_WIRE = 1;   // twin: a wire at the same pin
 
 /** Gives new corners to the wires in "list". circuit: as in circuit.json, list: some of its wires. */
 export function layWires(circuit, list) {
@@ -89,7 +89,7 @@ export function layWires(circuit, list) {
   };
   const own = list.filter(w => ends.has(w)), long = w => { const [a, b] = ends.get(w); return Math.abs(a.out[0] - b.out[0]) + Math.abs(a.out[1] - b.out[1]); };
   own.sort((v, w) => long(v) - long(w));
-  for (let round = 0; round < 2; round++) for (const w of own) {   // the second time, every wire knows the ways of the others
+  for (let round = 0; round < 3; round++) for (const w of own) {   // from the second time on, every wire knows the ways of the others
     const [a, b] = ends.get(w), twin = v => [v.from, v.to].some(e => e === w.from || e === w.to), others = [...lines].filter(([v]) => v !== w).flatMap(([v, l]) => twin(v) ? l.map(p => [...p, true]) : l);
     const points = [[a.x, a.y], ...search(a, b, others), [b.x, b.y]].filter((p, i, all) => !(i && i < all.length - 1 && [0, 1].some(k => all[i - 1][k] === p[k] && p[k] === all[i + 1][k])));
     lines.set(w, pieces(points)); w.via = points.slice(1, -1).map(p => p.map(Math.round));
@@ -106,6 +106,7 @@ export function hides(circuit, wire) {
   return Array.from({ length: 39 }, (_, i) => (i + 1) / 40).some(t => inside(at(t, 0), at(t, 1)));
 }
 const GAP = 110;   // between a part that has grown and its neighbors, so that five or six wires find a way there
+const TIGHT = 80;   // nearer than this, many wires find no good way between two parts
 /** A part has grown, or it lies in another way now, and other parts are under it. They move away, only as far as they must, and all parts of one side together:
     two parts that did not touch each other do not touch each other after it. id: the part that has grown. was: its old place, { x, y, w, h }.
     Returns the parts and the wires, as new objects where something changed, and "again": the wires that need a new way with layWires(). */
@@ -114,7 +115,8 @@ export function makeRoom({ parts, wires }, id, was) {
   const others = parts.filter(p => p !== own).map(p => { const b = place(p); return { ...b, id: p.id, left: b.right <= before.x + 1, after: b.x >= before.right - 1, above: b.bottom <= before.y + 1, below: b.y >= before.bottom - 1 }; }), far = { left: 0, after: 0, above: 0, below: 0 };
   const step = o => [(o.after && far.after) - (o.left && far.left), (o.below && far.below) - (o.above && far.above)].map(Number);
   const lack = (o, gap) => { const [dx, dy] = step(o), need = { left: o.right + dx + gap - now.x, after: now.right + gap - o.x - dx, above: o.bottom + dy + gap - now.y, below: now.bottom + gap - o.y - dy }; return Object.values(need).every(n => n > 0) ? need : null; };
-  if (!others.some(o => (o.left || o.after || o.above || o.below) && lack(o, 0))) return { parts, wires, again: [] };
+  const apart = o => Math.max(before.x - o.right, o.x - before.right, before.y - o.bottom, o.y - before.bottom);
+  if (!others.some(o => (o.left || o.after || o.above || o.below) && (lack(o, 0) || apart(o) >= TIGHT && lack(o, TIGHT)))) return { parts, wires, again: [] };
   for (const o of others.sort((a, b) => (a.left || a.after) + (a.above || a.below) - (b.left || b.after) - (b.above || b.below))) {   // first those that can only go one way
     const need = lack(o, GAP), [side] = need ? Object.keys(far).filter(k => o[k]).sort((a, b) => need[a] - need[b]) : [];
     if (side) far[side] += Math.ceil(need[side]);

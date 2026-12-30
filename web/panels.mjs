@@ -1,4 +1,5 @@
 // The lower right area: Serial Monitor, plotter, phone, files of the board, and libraries.
+import { hasRadio } from '/parts/boards/index.mjs';
 import { esc } from '/parts/shared.mjs';
 import { makeComputer } from '/web/computer.mjs';
 import { makePlotter } from '/web/plotter.mjs';
@@ -8,7 +9,7 @@ const $ = s => document.querySelector(s), size = n => n < 1000 ? `${n} bytes` : 
 /** sim: { api, quiet, hint, project(), cards(), running() } */
 export function makePanels(sim) {
   const plotter = makePlotter({ canvas: $('#plot canvas'), legend: $('#legend'), tip: $('#tip') }), tabs = [...$('#views').children];
-  let view = 'serial';
+  let view = 'serial', mine = null;   // mine: the board of the project
   function show(name, focus = false) {
     view = name;
     for (const t of tabs) { const on = t.dataset.view === name; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; if (on) { delete t.dataset.news; if (focus) t.focus(); } }
@@ -45,6 +46,13 @@ export function makePanels(sim) {
   $('#clear').addEventListener('click', () => log.replaceChildren());
   $('#send').addEventListener('submit', e => { e.preventDefault(); sim.quiet('serial', { text: `${$('#line').value}\n` }); $('#line').value = ''; });
   $('#baud').addEventListener('change', e => sim.quiet('baud', { baud: +e.target.value }));
+  /** Sketches for the Uno and its family have many speeds, mostly 9600. A beginner should not see broken text at the first start, so the Serial Monitor takes the speed of the sketch when a project opens. After it, the usual speed comes back for an ESP32. */
+  let taken = false;
+  function speed() {
+    const found = mine?.chip.core && /\bSerial\s*\.\s*begin\s*\(\s*(\d+)/.exec(Object.values(sim.project().files).join('\n'))?.[1], list = $('#baud'), next = found || (taken ? '115200' : '');
+    taken = !!found;
+    if (next && list.value !== next && [...list.options].some(o => o.value === next)) { list.value = next; sim.quiet('baud', { baud: +next }); }
+  }
   let paused = false;
   $('#hold').addEventListener('click', () => { paused = !paused; $('#hold').textContent = paused ? 'Go on' : 'Pause'; plotter.pause(paused); });
   $('#wipe').addEventListener('click', () => plotter.clear());
@@ -62,7 +70,7 @@ export function makePanels(sim) {
     if (next !== shape) {
       shape = next;
       const typed = new Map([...phone.querySelectorAll('input[name]')].map(i => [i.name, i.value])), focus = document.activeElement?.name;
-      phone.innerHTML = `${code ? `<p class="big">Code of the board: <b>${esc(code)}</b></p>` : ''}${note ? `<p class="note">${esc(note)}</p>` : ''}${!link && !finds.length && !web.own && !web.at ? '<p class="note">This phone finds a board that uses Bluetooth or Wi-Fi. The sketch does not use them now.</p>' : ''}
+      phone.innerHTML = `${code ? `<p class="big">Code of the board: <b>${esc(code)}</b></p>` : ''}${note ? `<p class="note">${esc(note)}</p>` : ''}${!link && !finds.length && !web.own && !web.at ? `<p class="note">This phone finds a board that uses Bluetooth or Wi-Fi. ${mine && !hasRadio(mine) ? `The ${esc(mine.name)} has none of them.` : 'The sketch does not use them now.'}</p>` : ''}
         ${web.own ? `<form class="find" data-join><b>${esc(web.own.name)}</b><span>Wi-Fi of the board${web.own.locked ? ', with password' : ''}${web.joined ? ', the phone is in it' : ''}</span><button class="quiet">${web.joined ? 'Join again' : 'Join'}</button></form>` : ''}
         ${web.at ? `<form class="find" data-open><label for="web-address">Browser</label><input id="web-address" name="address" autocomplete="off" spellcheck="false" value="${esc(web.address)}"><button class="quiet">Open</button></form>` : ''}
         ${web.note ? `<p class="note" role="status">${esc(web.note)}</p>` : ''}
@@ -126,7 +134,7 @@ export function makePanels(sim) {
     if (!force && text === shown) return;
     shown = text;
     place.innerHTML = places.length ? `<div class="places">${places.map(p => `<section data-place="${p.place}"><h3>${esc(p.label)} <small>${esc(p.place.startsWith('sd-board-') ? 'on the board' : p.place.startsWith('sd-') ? p.place.slice(3) : 'in the flash of the board')}</small><button class="quiet" data-up>Add a file…</button></h3>${p.files.map(f => `<p data-path="${esc(f.path)}"${open?.place === p.place && open.path === f.path ? ' class="open"' : ''}><button data-look>${esc(f.path)}</button><small>${size(f.size)}</small><a class="quiet" href="${address(p.place, f.path)}" download>Download</a><button class="quiet" data-gone aria-label="Delete ${esc(f.path)}">Delete</button></p>`).join('') || '<p class="note">No files yet.</p>'}</section>`).join('')}</div><pre id="paper" tabindex="0" aria-label="Text of the file"${open ? '' : ' hidden'}></pre>`
-      : '<p class="note">The files of the board are here when a sketch uses LittleFS, SPIFFS, FFat, or a memory card. This sketch uses none of them.</p>';
+      : `<p class="note">${mine?.chip.core ? `The files of a memory card are here. The ${esc(mine.name)} itself has no place for files.` : 'The files of the board are here when a sketch uses LittleFS, SPIFFS, FFat, or a memory card. This sketch uses none of them.'}</p>`;
     if (open) {
       const r = await fetch(address(open.place, open.path)).catch(() => null), bytes = r?.ok ? new Uint8Array(await r.arrayBuffer()) : null, paper = $('#paper');
       if (!bytes) { open = null; if (paper) paper.hidden = true; return; }
@@ -194,9 +202,9 @@ export function makePanels(sim) {
     phone(state) { const isNews = s => !!(s?.finds.length || s?.code || s?.web?.own), news = isNews(state), before = now; now = state; if (news && view !== 'phone' && !isNews(before)) $('#tab-phone').dataset.news = ''; if (!news && !state.link) delete $('#tab-phone').dataset.news; drawPhone(); },
     computer(state) { computer.state(state, () => { if (view !== 'computer') $('#tab-computer').dataset.news = ''; }); },
     /** The tab is only there for a board that can be a keyboard. */
-    board(board) { if (!computer.board(!!board.chip.otg) && view === 'computer') show('serial'); },
+    board(board) { if (mine !== board) { mine = board; shape = ''; drawPhone(); if (view === 'files') files(true); } if (!computer.board(!!board.chip.otg) && view === 'computer') show('serial'); },
     /** A new sketch, or a new start: nothing of the last one stays. */
     empty() { log.replaceChildren(); plotter.clear(); if (paused) $('#hold').click(); },
-    project() { open = null; shown = ''; files(true); }
+    project() { open = null; shown = ''; files(true); speed(); }
   };
 }

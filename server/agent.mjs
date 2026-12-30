@@ -3,7 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { boardIn, notReal } from '../parts/boards/index.mjs';
+import { boardIn, notReal, onlyReal } from '../parts/boards/index.mjs';
 import { parts, types as every } from '../parts/index.mjs';
 import { compiler, noCompiler } from './build.mjs';
 import { listFiles } from './files.mjs';
@@ -31,7 +31,14 @@ async function needReal(circuit) {
   const board = boardIn(circuit), why = notReal(board);
   if (why) throw new Error(`${why} Without "real_hardware" it works.`);
   const { ready, pieces, size } = await realHardware(board.chipId);
+  if (!ready && onlyReal(board)) throw new Error(`The ${board.name} runs the real program of the Arduino IDE on an emulated chip. For that, this computer lacks: ${pieces.filter(p => !p.have).map(p => p.name).join(', ')} (${Math.max(1, Math.round(size / 1e6))} MB). Ask the user to get it: with Start in the page, or with "${installReal(board)}".`);
   if (!ready) throw new Error(`Real hardware mode is not complete on this computer. Missing: ${pieces.filter(p => !p.have).map(p => p.name).join(', ')} (${Math.max(1, Math.round(size / 1e6))} MB). Ask the user to get it: with the switch "Real hardware" in the page, or with "${installReal(board)}". Without "real_hardware" the usual way works.`);
+}
+/** What this project needs before a build: real hardware mode, or the C++ compiler of this computer. Returns true for real hardware mode. A board that is no ESP32 has no other way. */
+async function ready(circuit, wanted) {
+  const real = wanted || onlyReal(boardIn(circuit));
+  if (real) await needReal(circuit); else if (!compiler) throw new Error(noCompiler);
+  return real;
 }
 /** A long text keeps its start and its end. */
 const cut = (text, most = 4000) => text.length <= most ? text : `${text.slice(0, most / 4)}\n[… ${text.length - most} letters are left out …]\n${text.slice(-most * 3 / 4)}`;
@@ -67,7 +74,7 @@ class Bench extends Board {
   }
   /** Takes the project as it is on the disk now, builds it and starts it. Does not wait for the end. */
   begin(p, real) {
-    this.s.real = real; this.patience = real ? 3 : 1;   // the chip starts, crashes and loses its Wi-Fi as slowly as a real one
+    this.s.real = real; this.patience = real || onlyReal(boardIn(p.circuit)) ? 3 : 1;   // the chip starts, crashes and loses its Wi-Fi as slowly as a real one
     Object.assign(this, { project: { files: p.files, circuit: p.circuit }, ref: p.ref, stamp: p.stamp, result: null, files: 0, seen: this.s.hints.length = 0, from: this.end, first: this.end });
     // Two boards of one project need two memories. The keys are always those of the project.
     Object.assign(this.s, { source: p.dir, project: this.name === p.name ? p.name : `${p.name}-${this.name}`, keys: p.name });
@@ -142,7 +149,7 @@ function picture(p) {
 
 // ---------- the tools ----------
 const text = (description, more = {}) => ({ type: 'string', description, ...more }), object = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
-const hardware = { type: 'boolean', description: 'true: real hardware mode. The official ESP32 package makes the same firmware that a real board gets, and an emulated chip runs it: with the memory, the limits and the crash texts of the board. The build needs 10 to 60 seconds.' };
+const hardware = { type: 'boolean', description: 'true: real hardware mode. The official ESP32 package makes the same firmware that a real board gets, and an emulated chip runs it: with the memory, the limits and the crash texts of the board. The build needs 10 to 60 seconds. The Arduino Uno R3 and the Nano always work in this way.' };
 const board = text('Name of the board, from start_board. Not needed when only one board runs.'), projectName = text('For example "my-lamp", or "examples/01-blink" for an example.');
 const STEPS = `Look and wait:
 {"wait":"text"} until this text comes in the Serial Monitor · {"never":"text","for":1000} it must not come · {"part":"led1.light","above":0.5} a value of a part · {"pin":"D4","is":"high"} high, low, pwm or float · {"hint":"text"} a warning of the simulator · {"pause":500}
@@ -229,7 +236,7 @@ export const tools = {
     input: object({ project: projectName, real_hardware: hardware }, ['project']),
     async run({ project, real_hardware: real = false }, call) {
       const p = await load(project), { problems: bad, warnings, pins } = inspect(p.circuit), out = { circuit: short({ problems: bad, warnings, pins }) };
-      if (real) await needReal(p.circuit); else if (!compiler) throw new Error(noCompiler);
+      await ready(p.circuit, real);
       const s = new Session(`agent-${this.id}-check${++this.count}`, p.name);
       s.real = real; s.setCircuit(p.circuit);   // the board has a setting for the size of the sketch
       s.on('event', e => { if (e.type === 'progress' && e.count) call.say(`Building: ${e.count} files`); });
@@ -252,14 +259,14 @@ export const tools = {
       if (!/^[\w-]{1,40}$/.test(name)) throw new Error('The name of a board has only letters, numbers, - and _.');
       if (!this.boards.has(name) && this.boards.size >= MOST) throw new Error(`There are ${MOST} boards already: ${[...this.boards.keys()].join(', ')}. Stop one with stop_board.`);
       let b = this.boards.get(name);
-      const real = hard ?? !!b?.s.real;
-      if (real) await needReal(p.circuit); else if (!compiler) throw new Error(noCompiler);
+      const real = hard ?? !!b?.s.wanted;
+      await ready(p.circuit, real);
       if (!b) {
         b = new Bench(`agent-${this.id}-${name}`, { name, files: p.files, circuit: p.circuit }, p.dir);
         b.name = name; this.boards.set(name, b); this.gone.delete(name); share(b.s);
       }
       return b.turn(call, async () => {
-        if (!(b.building && b.stamp === p.stamp && b.s.real === real)) b.begin(p, real);
+        if (!(b.building && b.stamp === p.stamp && b.s.wanted === real)) b.begin(p, real);
         if (!await b.ready()) return { data: { ...b.news(call), next: 'Call start_board again to wait for the end of the build.' } };
         const r = b.result, build = { seconds: r.seconds && +r.seconds.toFixed(1), libraries: r.libraries, warnings: problems(r.warnings), ...room(r) };
         if (!r.ok) return { failed: true, data: b.news(call, { status: 'not started', errors: r.cancelled ? [{ text: 'Somebody stopped the board.' }] : problems(r.errors), missing_libraries: r.missingLibraries }) };
@@ -314,7 +321,7 @@ export const tools = {
     input: object({ project: projectName, real_hardware: hardware, limit_seconds: { type: 'integer', minimum: 5, maximum: 600, description: `For long tests, when your client can wait. Usually ${SECONDS}.` } }, ['project']),
     async run({ project, real_hardware: real = false, limit_seconds: limit }, call) {
       const p = await load(project), cases = casesOf(p.test);
-      if (real) await needReal(p.circuit); else if (!compiler) throw new Error(noCompiler);
+      const slow = await ready(p.circuit, real);
       if (!cases[0]?.steps?.length) throw new Error(`"${project}" has no test. Save one with write_project: {"project": "${project}", "test": {"steps": [{"wait": "Ready"}]}}.`);
       if (p.test.cloud) throw new Error('The test of this example needs a stand-in for Arduino Cloud. It works only with: npm test -- 14-arduino-cloud');
       if (limit) call.end = Date.now() + limit * 1000;
@@ -328,7 +335,7 @@ export const tools = {
         for (const test of cases) {
           for (const b of all) { this.tests.delete(b); b.close(); }
           const r = await runTest({ id: `agent-${this.id}-test${++this.count}`, name: names, Kind: Bench, project: { ...p, name: names, keys: p.name }, source: p.dir, test, fresh: true,
-            made: boards => { all = boards; for (const b of all) { b.call = call; b.s.real = real; if (real) b.patience = 3; b.s.setBaud(speedOf(p.files)); this.tests.add(b); } } });
+            made: boards => { all = boards; for (const b of all) { b.call = call; b.s.real = real; if (slow) b.patience = 3; b.s.setBaud(speedOf(p.files)); this.tests.add(b); } } });
           if (call.signal.aborted) throw new Error('The call was cancelled.');
           const one = { ...(test.name ? { test: test.name } : {}), steps: r.steps, of: test.steps?.length, seconds: r.seconds && +r.seconds.toFixed(1) };
           if (r.ok) { passed.push(short(one)); continue; }
@@ -377,7 +384,7 @@ export const tools = {
   }
 };
 
-export const instructions = `This server is a simulator for the ESP32 (Arduino sketches). The sketch is really compiled and runs together with its circuit, so you can test it without hardware.
+export const instructions = `This server is a simulator for the ESP32 (Arduino sketches), and for the Arduino Uno R3 and the Nano. The sketch is really compiled and runs together with its circuit, so you can test it without hardware.
 Usual way: list_projects or describe_parts to find a start · write_project (with copy_from for an example) · check_project · start_board · run_steps to press buttons, set sensors, wait for text and look at pins · change it and call start_board again · save the steps as a test and use run_test · stop_board.
 The user can watch a board at the address "watch" that start_board gives. Keys of the user are shown as •••••••• and are used by name in a sketch.
 It is a simulation: what differs from a real board is in docs/LIMITS.md of the simulator. With "real_hardware": true, start_board, check_project and run_test use the firmware for a real board on an emulated chip. That is slower, and good for a last check before the real board, or when a crash or the memory matters.`;

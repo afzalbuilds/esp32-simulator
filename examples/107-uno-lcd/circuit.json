@@ -3,7 +3,7 @@
   "about": "The display counts the seconds. SDA is A4 and SCL is A5 on the Uno.",
   "parts": [
     {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R3"}},
-    {"id": "lcd1", "type": "lcd", "x": 900, "y": 560}
+    {"id": "lcd1", "type": "lcd", "x": 960, "y": 720}
   ],
   "wires": [
     {"from": "lcd1.sda", "to": "board.A4", "color": "blue"},

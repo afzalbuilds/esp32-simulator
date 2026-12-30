@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test, { after } from 'node:test';
 import { changeBoard, changeInWords, numbersInstead } from '../parts/boards/change.mjs';
 import { chips, range } from '../parts/boards/chips.mjs';
-import { behind, boardOf, boards, builtAs, chipInWords, complete, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usbModeOf, usbModes, usual } from '../parts/boards/index.mjs';
+import { behind, boardOf, boards, builtAs, chipInWords, complete, factsOf, fqbnOf, gpioOf, named, numberingOf, numberings, numberOf, pinOf, pinsInWords, usbModeOf, usbModes, usual, wordFor } from '../parts/boards/index.mjs';
 import { create, parts, pinsOf, sizeOf } from '../parts/index.mjs';
 import { hides, makeRoom } from '../parts/wires.mjs';
 import { everyScheme, filesOf, schemesOf } from '../parts/boards/schemes.mjs';
@@ -52,8 +52,8 @@ test('names of pins: numbers for the DevKit, printed names for the others', () =
 test('a chip with 5 V: other voltages, other words, another package', () => {
   const draw = () => '', uno = complete({ name: 'Test board', chip: 'atmega328p', arduino: 'uno', maker: 'Test', left: '5V 3V3 GND A0=14 A5=19', right: '13 9 2', names: 'A0=14 A5=19 SDA=18 SCL=19', led: { gpio: 13, on: 1, volts: 2, ohms: 1000, colors: ['#111', '#fff'] }, boot: null, width: 200, height: 200, top: 40, draw });
   assert.deepEqual([fqbnOf(uno), chipInWords(uno)], ['arduino:avr:uno', 'ATmega328P, 16 MHz, 32 KB flash, 2 KB RAM']);
-  assert.equal(named('GPIO 9 has a short circuit. Use GPIO 2 or GPIO 14.', uno), 'Pin 9 has a short circuit. Use pin 2 or A0.'); assert.equal(pinsInWords('2 9 13', uno), 'pin 2, 9 or 13');
-  assert.ok(factsOf(uno).some(f => f.includes('HIGH is 5 V')) && factsOf(uno).every(f => !/undefined|Wi-Fi|dacWrite/.test(f)), factsOf(uno).join('\n'));
+  assert.equal(named('GPIO 9 has a short circuit. Use GPIO 2 or GPIO 14.', uno), 'Pin 9 has a short circuit. Use pin 2 or A0.'); assert.equal(pinsInWords('2 9 13', uno), 'pin 2, 9 or 13'); assert.equal(pinsInWords('14 19', uno), 'A0 or A5');
+  assert.ok(factsOf(uno).some(f => f.includes('HIGH is 5 V')) && factsOf(uno).every(f => !/undefined|Wi-Fi|dacWrite|GPIO/.test(f)), factsOf(uno).join('\n'));
   const board = { id: 'board', type: 'board' }, volts = (from, model) => { const c = new Circuit({ parts: [board, { id: 'r1', type: 'resistor', props: { ohms: 1000 } }], wires: [{ from: 'r1.a', to: `board.${from}` }, { from: 'r1.b', to: 'board.2' }] }); return c.model === model ? c.solve() : null; };
   boards.set(uno.name, uno); board.props = { model: uno.name };
   try {
@@ -186,7 +186,7 @@ for (const from of boards.values()) test(`from ${from.name} to every other board
     for (const w of old.wires.filter(own)) {
       const [pin, end] = other(w), now = circuit.wires.filter(own).map(other).find(([, e]) => e === end)?.[0];
       if (now === undefined || typeof from.gpio[pin] !== 'number' || isBus(pin)) continue;
-      const word = from.numbered ? String(from.gpio[pin]) : pin, said = next.get(word) ?? word;
+      const word = wordFor(pin, from), said = next.get(word) ?? word;
       assert.equal(/^\d/.test(said) ? behind(+said, to) : to.names[said] ?? to.gpio[said], to.gpio[now], `${where}: ${end} is at ${now} now, but the sketch says ${said}`);
       if (to.numbered) assert.ok(/^\d+$/.test(said) || said in to.names, `${where}: the ${to.name} has no name ${said}`);
     }
@@ -304,13 +304,14 @@ test('USB Mode: only the ESP32-S3 has it, and real hardware mode gets the same c
 test('the room for files belongs to the Partition Scheme', () => {
   const of = (b, scheme) => { const { bytes, fat } = filesOf(b, scheme); return `${fat ? 'FFat' : 'LittleFS'} ${bytes}`; }, big = 'Default 4MB with ffat (1.2MB APP/1.5MB FATFS)';
   assert.deepEqual([of(boards.get(usual)), of(c3, big), of(s3), of(nano), of(nano, 'With SPIFFS partition (advanced)'), of(nano, big)], ['LittleFS 1441792', 'FFat 1388544', 'LittleFS 1572864', 'FFat 9711616', 'LittleFS 9830400', 'FFat 9711616']);   // a scheme of another board counts as no choice
+  for (const b of boards.values()) assert.equal(!!Object.keys(schemesOf(b)).length, !b.chip.core, b.name);
   for (const b of boards.values()) for (const scheme of Object.keys(schemesOf(b))) { const { bytes, fat } = filesOf(b, scheme); assert.equal(fat, /fat/i.test(scheme), scheme); assert.ok(bytes ? bytes < b.flash * 1048576 || schemesOf(b)[scheme][2] : /No FS/.test(scheme), `${b.name}: ${scheme}`); }
 });
 test('a board has only its own Partition Schemes', () => {
   const said = (model, scheme) => tidy({ parts: [{ id: 'board', type: 'board', props: { ...(model ? { model } : {}), scheme } }], wires: [] }).bad.join('\n');
   for (const b of boards.values()) for (const scheme of everyScheme) {
     const text = said(b.name === usual ? '' : b.name, scheme);
-    if (Object.hasOwn(schemesOf(b), scheme)) assert.equal(text, ''); else assert.ok(text.startsWith(`board: the ${b.name} has no Partition Scheme "${scheme}". It can be: ${Object.keys(schemesOf(b))[0]}`), text);
+    if (Object.hasOwn(schemesOf(b), scheme)) assert.equal(text, ''); else assert.ok(text.startsWith(b.chip.core ? `board: the ${b.name} has no Partition Scheme.` : `board: the ${b.name} has no Partition Scheme "${scheme}". It can be: ${Object.keys(schemesOf(b))[0]}`), text);
   }
   assert.match(said('XIAO ESP32C3', 'Big'), /"scheme" cannot be "Big"/); assert.match(said('XIAO', everyScheme[0]), /"model" cannot be "XIAO"/);
 });
