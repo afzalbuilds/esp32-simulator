@@ -113,7 +113,7 @@ let noCtags = false;      // the ctags of the Arduino IDE cannot run on this com
 const last = new Map();   // the last build of every project
 let core = null;          // the first build also compiles the core, which all sketches share. The others wait for it
 /** Which library has this header. These boards also have libraries that the ESP32 does not know. */
-const libraryWith = header => ({ 'Servo.h': 'Servo', 'TimerOne.h': 'TimerOne', 'LowPower.h': 'Low-Power' })[header] || knownHeaders[header];
+const libraryWith = header => ({ 'TimerOne.h': 'TimerOne', 'LowPower.h': 'Low-Power' })[header] || knownHeaders[header];
 /** "DHT.h: No such file or directory" in words, and with what the page needs for its button "Install". */
 const noLibrary = e => {
   const header = /^(?:fatal error: )?([\w./-]+): No such file or directory$/.exec(e.text)?.[1], name = header && libraryWith(header);

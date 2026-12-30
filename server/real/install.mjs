@@ -105,16 +105,17 @@ const builtIn = { what: 'avr8js by Uri Shaked, a part of this simulator.', from:
 const bytes = async (step, id) => (await about[step]?.files(id) || []).reduce((sum, p) => sum + file(p).size, 0), sum = numbers => numbers.reduce((a, b) => a + b, 0);
 /** What the package needs on the disk, next to the downloaded files. */
 const unpacked = async (need, id) => need.includes('package') ? sum((await missing(id)).map(p => p.unpacked)) : 0;
-let running = null, trouble = '';
+let running = null, trouble = '', failed = first;   // failed: for which chip it was. A trouble with the ESP32 package says nothing about the one for AVR chips
+const troubleOf = chip => packOf(failed) === packOf(chip) ? trouble : '';
 /** Says "news" when something changed, for all open windows. */
 export const installer = new EventEmitter().setMaxListeners(0);
 /** What the page shows for a board with this chip. */
 export async function state(chip = first) {
   let have = await find(chip);
-  if (have.need.join() === 'link' && !running && !trouble) { await install(chip).catch(() => {}); have = await find(chip); }
+  if (have.need.join() === 'link' && !running && !troubleOf(chip)) { await install(chip).catch(() => {}); have = await find(chip); }
   const pack = packOf(chip), need = have.need, sizes = Object.fromEntries(await Promise.all(['package', 'cli', 'rom', 'chip'].map(async s => [s, need.includes(s) ? await bytes(s, chip) : 0]))), size = sum(Object.values(sizes)), more = need.includes('package') && have.version, kept = { cli: have.cli && have.cli !== ownCli, package: have.version && !have.data };
   const names = { ...(have.cli ? { cli: `arduino-cli ${await versionOf(have.cli)}` } : {}), ...(have.version ? { package: `${pack.title} ${have.version}${more ? `, parts for the ${chips[chip].name}` : ''}` } : {}) };
-  return { chip, ready: !need.length, system: !!host, version: have.version, tested: pack.version, size, disk: size + await unpacked(need, chip), short: own.startsWith(engine) ? '' : own, work: running && { text: running.text, share: running.share }, trouble,
+  return { chip, ready: !need.length, system: !!host, version: have.version, tested: pack.version, size, disk: size + await unpacked(need, chip), short: own.startsWith(engine) ? '' : own, work: running && { text: running.text, share: running.share }, trouble: troubleOf(chip),
     pieces: (pack.builtIn ? ['package', 'cli', 'chip'] : ['package', 'cli', 'rom', 'chip']).map(id => ({ id, name: names[id] || about[id].name(chip), what: about[id].what, from: about[id].from || pack.from, license: about[id].license || pack.license, ...(id === 'chip' && pack.builtIn ? builtIn : {}), size: sizes[id], have: need.includes(id) || (id === 'package' && need.includes('link') && !have.version) ? '' : kept[id] ? 'ide' : 'here' })) };
 }
 
@@ -269,7 +270,7 @@ function say(job, text, share) { job.text = text; job.share = Math.min(1, share)
 export function install(id = first) {
   if (running) return running.done;
   const job = running = { id, text: 'Starting', share: 0, stop: new AbortController() };
-  trouble = '';
+  trouble = ''; failed = id;
   job.done = work(job).catch(e => { if (!job.stop.signal.aborted) throw Error(trouble = e.final ? e.message : e.code === 'ENOSPC' ? 'The disk is full.' : `The installation stopped: ${e.message}`); }).finally(() => { running = null; installer.emit('news', id); });
   installer.emit('news', id);
   return job.done;
