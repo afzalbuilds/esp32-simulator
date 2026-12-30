@@ -93,6 +93,13 @@ export const chips = {
   rp2350: {
     name: 'RP2350', core: 'rp2040:rp2040', about: 'two cores, 150 MHz, 520 KB RAM', cores: 2, mhz: [150], arch: 'rp2', levels: [0.8, 2], mA: 12, word: 'pin',
     gpio: '0-29 64', readOnly: '', flash: '', usb: '', open: '0-29', adc1: '26-29', adc2: null, touch: '', dac: '', uart: [[1, 0], [9, 8]], i2c: 2, file: '.uf2'
+  },
+  // The Arduino Uno R4 and Nano R4. The numbers are those of a sketch, as in variants/ of the package arduino:renesas_uno 1.6.0. Pins with PWM and interrupts: pinmux.inc of each board there.
+  // The datasheet R01DS0355EJ0110, https://www.renesas.com/en/document/dst/ra4m1-group-datasheet, table 2.4 (page 30), at 5 V: LOW is up to 0.2 VCC = 1 V, HIGH from 0.8 VCC = 4 V on.
+  // Arduino says 8 mA for a pin: page 10 of https://docs.arduino.cc/resources/datasheets/ABX00080-datasheet.pdf
+  ra4m1: {
+    name: 'RA4M1', core: 'arduino:renesas_uno', about: '48 MHz, 256 KB flash, 32 KB RAM', cores: 1, mhz: [48], arch: 'ra4m1', volts: 5, levels: [1, 4], ratio: true, mA: 8, word: 'pin',
+    gpio: '0-27', readOnly: '', flash: '', usb: '', open: '0-27', adc1: '14-21', adc2: null, touch: '', dac: '14', pwm: '0-13 18 19', interrupts: '0-3 8 12 13 15-19', uart: [[0, 1]], i2c: 1, file: '.bin'
   }
 };
 /** The voltage of HIGH, and what counts as LOW and HIGH at an input. */

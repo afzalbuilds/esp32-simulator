@@ -11,7 +11,7 @@ const width = 212, height = 506, middle = width / 2, small = { class: 'part-text
 const hole = (x, y) => `<circle cx="${x}" cy="${y}" r="7" fill="#c8a951"/><circle cx="${x}" cy="${y}" r="4" fill="#e7ece6"/>`;
 const legs = Array.from({ length: 7 }, (_, i) => `<path d="M${82 + i * 8} 290v-8M${82 + i * 8} 354v8M74 ${298 + i * 8}h-8M138 ${298 + i * 8}h8" stroke="#c3cacc" stroke-width="3.5"/>`).join('');
 export default {
-  name: 'Arduino Nano R4', inShort: 'Small, with an RGB light. HIGH is 5 V.', maker: 'Arduino', from: 'https://docs.arduino.cc/hardware/nano-r4/', chip: 'ra4m1', arduino: 'nanor4', usb: true, flash: 0.25, psram: 0,
+  name: 'Arduino Nano R4', inShort: 'Small, with an RGB light. HIGH is 5 V.', maker: 'Arduino', from: 'https://docs.arduino.cc/hardware/nano-r4/', chip: 'ra4m1', arduino: 'nanor4', usb: true, flash: 0.25, psram: 0, interrupts: '0-3 8 12 13 15-20', better: { RX: 0, TX: 1 },
   left: 'D13=13 3V3 AREF A0=14 A1=15 A2=16 A3=17 A4=18 A5=19 A6=20 A7=21 5V BOOT GND.1 VIN', right: 'D12=12 D11=11 D10=10 D9=9 D8=8 D7=7 D6=6 D5=5 D4=4 D3=3 D2=2 GND.2 RST D0=0 D1=1',
   sockets: [{ side: 'left', x: 36, y: 478, pins: 'SDA1=27' }, { side: 'right', x: width - 36, y: 478, pins: 'SCL1=26' }, { side: 'left', x: 68, y: 417, pins: 'VBATT' }],
   prints: { '3V3': '3.3V' },
@@ -19,6 +19,7 @@ export default {
   names: `SS=10 CS=10 MOSI=11 MISO=12 SCK=13 SDA=18 SCL=19 DAC=14 LED_BUILTIN=22 LEDR=23 LEDG=24 LEDB=25 A0=14 A1=15 A2=16 A3=17 A4=18 A5=19 A6=20 A7=21 ${Array.from({ length: 16 }, (_, i) => `D${i}=${i}`).join(' ')}`,
   uses: {
     22: 'the yellow light', 23: 'red of the RGB light', 24: 'green of the RGB light', 25: 'blue of the RGB light',
+    26: 'SCL of the second I2C bus (Wire1), for parts with 3.3 V only', 27: 'SDA of the second I2C bus (Wire1), for parts with 3.3 V only',
     AREF: 'the reference voltage for analogRead()', RST: 'connected with GND, it restarts the board', BOOT: 'for the boot mode of the chip: connect nothing there', VBATT: 'for a battery of 1.6 to 3.6 V that keeps the clock of the chip running'
   },
   led: { gpio: 22, on: 1, volts: 2, ohms: 1000, colors: ['#5d5636', '#ffd94a'] }, trio: { red: 23, green: 24, blue: 25, volts: [1.8, 2.6, 2.7], ohms: 1000 }, boot: null,
@@ -36,6 +37,7 @@ export default {
     'HIGH is 5 V. A part that works with 3.3 V only can break at these pins.',
     'LED_BUILTIN is not D13 here: it is pin 22, the yellow light next to the USB socket.',
     'The RGB light is three lights: LEDR, LEDG and LEDB. Each one is on at LOW.',
+    'Serial goes to the USB socket. Serial1 is the serial port at the pins D0 (RX) and D1 (TX).',
     'SDA1, SCL1 and the Qwiic socket are a second I2C bus (Wire1). They work with 3.3 V only.',
     'A pin can give 8 mA at most: put a large resistor in front of every LED.'
   ]

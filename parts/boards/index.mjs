@@ -22,6 +22,7 @@
 //   carries            parts that are soldered onto the board: [{ id, type, props, pins: { pin of the part: pin of the board } }]. circuit.json does not have them. at: its place in the picture of the board, or
 //                      above: its place over the board, as in "transform". Without a place, it cannot be seen. resets: the pin RST of the board restarts it, too
 //   better             pins that are better than the usual ones, because those have other work on this board: { SDA: 27, SCL: 22 }
+//   interrupts         the pins for attachInterrupt(), when they are others than those in chips.mjs. matrix: { across, down }: lights on the board with data-id "m0", "m1" and so on, row by row
 //   radio              true: a board with a chip of another maker has Wi-Fi and Bluetooth, too. wireless: true: the real board has them, but the simulator does not have its Wi-Fi chip
 //   notes              what a beginner must know about this board, in short sentences: for the page and for AI agents
 //   boot               the GPIO of the BOOT button, or null. usb: is Serial the USB socket? tinyUsb: the Arduino IDE takes TinyUSB for it. options: for real hardware mode, more choices in the menus of the Arduino IDE
@@ -29,8 +30,11 @@
 //   width, height, top, draw()     the picture. Below "top" there is a pin every 27 points. dark: the names of the pins are dark. draw() gets how often the board is turned to the right
 import { lying, turned } from '../shared.mjs';
 import nanoEsp from './arduino-nano-esp32.mjs';
+import nanoR4 from './arduino-nano-r4.mjs';
 import nano from './arduino-nano.mjs';
 import uno from './arduino-uno-r3.mjs';
+import unoMinima from './arduino-uno-r4-minima.mjs';
+import unoWifi from './arduino-uno-r4-wifi.mjs';
 import yellow from './cheap-yellow-display.mjs';
 import { chips, range } from './chips.mjs';
 import superMini from './esp32-c3-supermini.mjs';
@@ -57,7 +61,7 @@ const kindOf = name => /^GND/.test(name) ? 'ground' : /^3V3/.test(name) ? '3.3 V
 
 /** Everything that can be known from the data of a board. */
 export function complete(b) {
-  const chip = chips[b.chip], numbers = b.numbers ? b.numbers.split(' ').map(Number) : null, names = Object.fromEntries(pairs(b.names)), pins = {}, gpio = {}, printed = new Map(), analog = new Set([...range(chip.adc1), ...(chip.adc2?.why === 'wifi' ? range(chip.adc2.pins) : [])]);
+  const chip = b.interrupts ? { ...chips[b.chip], interrupts: b.interrupts } : chips[b.chip], numbers = b.numbers ? b.numbers.split(' ').map(Number) : null, names = Object.fromEntries(pairs(b.names)), pins = {}, gpio = {}, printed = new Map(), analog = new Set([...range(chip.adc1), ...(chip.adc2?.why === 'wifi' ? range(chip.adc2.pins) : [])]);
   /** The memory needs these pins. Some boards have them on their edge anyway. */
   const flash = range(chip.flash), psram = range(b.memory), taken = n => flash.includes(n) || psram.includes(n);
   /** Does the board have the numbers of the GPIOs printed? Then D4 is GPIO 4. */
@@ -93,7 +97,7 @@ function lie(b, quarters) {
 
 /** The menu "Pin Numbering" of the Arduino IDE. Only boards with "numbers" have it. The first one is what it takes without a choice. */
 export const numberings = ['By Arduino pin (default)', 'By GPIO number (legacy)'];
-export const boards = new Map([devkit, superMini, yellow, uno, nano, pico, picoW, pico2, pico2w, nanoEsp, devkitC, devkitS3, devkitS3v11, devkitC3, devkitC6, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, { ...complete(b), ...(b.numbers ? { withGpios: { ...complete({ ...b, numbers: undefined, options: [b.options, 'PinNumbers=byGPIONumber'].filter(Boolean).join(',') }), byGpio: true } } : {}) }]));
+export const boards = new Map([devkit, superMini, yellow, uno, nano, unoWifi, unoMinima, nanoR4, pico, picoW, pico2, pico2w, nanoEsp, devkitC, devkitS3, devkitS3v11, devkitC3, devkitC6, xiaoC3, xiaoS3, xiaoSense, xiaoC6].map(b => [b.name, { ...complete(b), ...(b.numbers ? { withGpios: { ...complete({ ...b, numbers: undefined, options: [b.options, 'PinNumbers=byGPIONumber'].filter(Boolean).join(',') }), byGpio: true } } : {}) }]));
 export const usual = devkit.name;
 /** maker → the names of its boards, for the lists in the page */
 export const makers = new Map([...Map.groupBy(boards.values(), b => b.maker)].map(([maker, all]) => [maker, all.map(b => b.name)]));
@@ -169,10 +173,11 @@ export function factsOf(board) {
   return [
     chip.about ? `Chip ${chip.name}: ${chip.about}${flashOf(board)}.${board.wireless ? ' The simulator does not have the Wi-Fi and Bluetooth of this board yet.' : ''}${chip.volts ? ` HIGH is ${chip.volts} V.` : ''}` : `Chip ${chip.name}: ${chip.cores === 1 ? 'one core' : 'two cores'}, ${chip.mhz[0]} MHz, ${board.flash} MB flash${board.psram ? `, ${board.psram} MB PSRAM${board.psramOn ? '' : ' (off in the usual settings)'}` : ''}. ${chip.classic ? 'Wi-Fi, Bluetooth LE and Bluetooth Classic' : 'Wi-Fi and Bluetooth LE, no Bluetooth Classic'}.`,
     numberingOf(board),
-    `analogRead: ${pinsInWords(there(chip.adc1), board)}.${(!board.numbered || board.sockets) && chip.adc2?.why === 'wifi' && range(chip.adc2.pins).some(n => pinOf(n, board)) ? ` Without Wi-Fi also ${pinsInWords(there(chip.adc2.pins), board)}.` : ''}`, ...(range(chip.touch).length ? [`touchRead: ${pinsInWords(there(chip.touch), board)}.`] : chip.core ? [] : ['It has no touch pins.']), ...(chip.dac || chip.core ? [] : ['It has no dacWrite().']), ...(chip.pwm ? [`analogWrite: ${pinsInWords(there(chip.pwm), board)}.`] : []),
+    `analogRead: ${pinsInWords(there(chip.adc1), board)}.${(!board.numbered || board.sockets) && chip.adc2?.why === 'wifi' && range(chip.adc2.pins).some(n => pinOf(n, board)) ? ` Without Wi-Fi also ${pinsInWords(there(chip.adc2.pins), board)}.` : ''}`, ...(range(chip.touch).length ? [`touchRead: ${pinsInWords(there(chip.touch), board)}.`] : chip.core ? [] : ['It has no touch pins.']), ...(chip.dac || chip.core ? [] : ['It has no dacWrite().']), ...(chip.pwm ? [`analogWrite: ${pinsInWords(there(chip.pwm), board)}.${chip.core && chip.dac ? ` At ${place(+chip.dac, board)} it gives a real voltage (DAC), from 0 to ${chip.volts} V.` : ''}`] : []),
     serial, led ? `LED_BUILTIN is ${place(led.gpio, board)}. It is on at ${led.on ? 'HIGH' : 'LOW'}.` : rgb ? `Its light has every color: rgbLedWrite(${rgb.builtin === rgb.gpio ? 'RGB_BUILTIN' : rgb.gpio}, red, green, blue), each from 0 to 255. It is at GPIO ${rgb.gpio}.` : trio ? 'The name LED_BUILTIN does not exist.' : 'It has no LED for the sketch, and the name LED_BUILTIN does not exist.',
     ...(chip.interrupts ? [`attachInterrupt: ${pinsInWords(chip.interrupts, board)}.`] : []), ...(chip.arch === 'avr' && 'D2' in board.pins ? ['A sketch writes only the number of a pin: 4 for D4. The names A0 to A7 stay.'] : []),
-    ...(chip.arch === 'rp2' ? ['analogRead() gives 0 to 1023. After analogReadResolution(12) it gives 0 to 4095.', `Serial is the USB socket. ${chip.uart.map(([rx, tx], i) => `Serial${i + 1} is at ${place(tx, board)} (TX) and ${place(rx, board)} (RX)`).join(', ')}.`] : board.usb ? [`Serial is the USB socket. ${chip.uart.length > 2 && !chip.slow ? 'Serial1 and Serial2 are' : 'Serial1 is'} free for other devices: name the pins in begin().`] : []), ...(board.notes || [])
+    ...(chip.arch === 'ra4m1' ? ['analogRead() gives 0 to 1023. After analogReadResolution(14) it gives 0 to 16383.'] : []),
+    ...(chip.arch === 'rp2' ? ['analogRead() gives 0 to 1023. After analogReadResolution(12) it gives 0 to 4095.', `Serial is the USB socket. ${chip.uart.map(([rx, tx], i) => `Serial${i + 1} is at ${place(tx, board)} (TX) and ${place(rx, board)} (RX)`).join(', ')}.`] : board.usb && !chip.core ? [`Serial is the USB socket. ${chip.uart.length > 2 && !chip.slow ? 'Serial1 and Serial2 are' : 'Serial1 is'} free for other devices: name the pins in begin().`] : []), ...(board.notes || [])
   ].filter(Boolean);
 }
 /** The board for arduino-cli, together with its choices in the menus. */

@@ -22,7 +22,7 @@ const message = line => { const datagram = sockets.datagram(line); if (datagram)
 channel.on('error', () => {});
 channel.on('close', () => process.exit(0));   // Stop, or the simulator is gone. The flash memory is already in its file
 
-const { chip: about, usb } = boardOf({ props: { model: job.model } }), CORES = { avr: './avr.mjs', rp2: './pico.mjs' }, core = CORES[about.arch] || './core.mjs';   // another kind of chip has another emulator
+const { chip: about, usb } = boardOf({ props: { model: job.model } }), CORES = { avr: './avr.mjs', rp2: './pico.mjs', ra4m1: './ra4m1.mjs' }, core = CORES[about.arch] || './core.mjs';   // another kind of chip has another emulator
 const monitor = usb ? 'usb' : 0;   // where the Serial Monitor is
 process.stdin.on('data', d => tell({ uart: monitor, data: d }));
 process.stdin.on('error', () => {});

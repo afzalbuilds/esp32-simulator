@@ -15,7 +15,7 @@ import { catalog, change, describe, inspect, load } from './projects.mjs';
 import { installReal, state as realHardware } from './real/install.mjs';
 import { loadSecrets, prepareSecrets } from './secrets.mjs';
 import { Session } from './session.mjs';
-import { badStep, Board, casesOf, kinds, runSteps, runTest, speedOf } from './steps.mjs';
+import { badStep, Board, casesOf, hasPoints, kinds, runSteps, runTest, speedOf } from './steps.mjs';
 
 const SECONDS = 50;       // of one call. Many clients give up after 60
 const MOST = 6;           // boards at the same time
@@ -117,7 +117,7 @@ class Bench extends Board {
 function checkStep(b, step, n) {
   const say = why => { throw new Error(`Nothing was done. Step ${n}, ${quote(step)}: ${why}.`); }, why = badStep(step, { longest: LONGEST });
   const point = typeof step.lit === 'string' ? step.lit : typeof step.pixel === 'string' ? step.pixel : '', shown = b.s.circuit.byId.get(point.split('.')[0]);
-  if (shown && !parts[shown.type].pixel) say(`${'lit' in step ? 'lit' : 'pixel'} is for the points of an oled or tft display. For ${shown.id} (${shown.type}) use {"part":"${shown.id}.value"}. read_board shows its values`);
+  if (shown && !hasPoints(shown)) say(`${'lit' in step ? 'lit' : 'pixel'} is for the points of an oled or tft display. For ${shown.id} (${shown.type}) use {"part":"${shown.id}.value"}. read_board shows its values`);
   if (why) say(why);
   if ('run' in step || 'board' in step) say(`"${'run' in step ? 'run' : 'board'}" is only for the steps of a test`);
   const path = step.set ?? step.press ?? step.pulse;

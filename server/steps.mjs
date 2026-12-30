@@ -97,7 +97,9 @@ function inputOf(b, path) {
   if (!(key in p.input)) throw new Error(`${id} has no input "${key}". Its inputs are: ${names(Object.keys(p.input))}`);
   return { p, id, key };
 }
-function pointOf(b, id) { const { p } = partOf(b, id); if (!parts[p.type].pixel) throw new Error(`${id} has no single points. This works with displays, for example oled and tft`); return p; }
+/** Has this part single points that a step can look at? Of the boards, only the Uno R4 WiFi has them: its matrix of lights. */
+export const hasPoints = p => !!parts[p.type].pixel && (parts[p.type].points?.(p) ?? true);
+function pointOf(b, id) { const { p } = partOf(b, id); if (!hasPoints(p)) throw new Error(`${id} has no single points. This works with displays, for example oled and tft`); return p; }
 /** The name on the board, or the number that a sketch writes: on the DevKit V1, "D4", "4", 4 and "GPIO4" are the same pin. On an Arduino Nano ESP32, 4 is D4 and GPIO 7. */
 export function pinName(pin, board) {
   const text = String(pin).trim(), [, gpio, number] = /^(GPIO\s*)?(\d+)$/i.exec(text) || [], n = number === undefined ? null : gpio ? +number : behind(+number, board);

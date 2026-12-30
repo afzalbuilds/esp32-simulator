@@ -1,23 +1,27 @@
-// For boards that are no ESP32 (their chip has "core" in parts/boards/chips.mjs): the Arduino Uno R3, the Nano and the Raspberry Pi Pico boards. Most sketches here are for the ESP32,
+// For boards that are no ESP32 (their chip has "core" in parts/boards/chips.mjs): the Arduino Uno R3 and the Nano, the Uno R4 and the Nano R4, and the Raspberry Pi Pico boards. Most sketches here are for the ESP32,
 // and somebody can choose another board for them. The compiler only says that a name is unknown. These sentences say why, and what to do.
 import { range } from '../parts/boards/chips.mjs';
 import { behind, hasRadio, pinOf, pinsInWords } from '../parts/boards/index.mjs';
 import { blank } from './sketch.mjs';
 
-const other = 'Choose a board with an ESP32 for this sketch.', isPico = b => b.chip.arch === 'rp2', noAir = b => !hasRadio(b) && !b.wireless;   // the package of the Pico W has Wi-Fi and Bluetooth, but the simulator does not
+const other = 'Choose a board with an ESP32 for this sketch.', isPico = b => b.chip.arch === 'rp2', isR4 = b => b.chip.arch === 'ra4m1', noAir = b => !hasRadio(b) && !b.wireless;   // the packages of the Pico W and of the Uno R4 WiFi have Wi-Fi and Bluetooth, but the simulator does not
 /** Header files of the ESP32: [which ones, what to say]. The first one that fits counts. */
 const headers = [
   [/^(BluetoothSerial|BLE\w*|NimBLE\w*|esp_bt\w*|esp_gap\w*|esp_spp\w*)\.h$/, b => noAir(b) && `The ${b.name} has no Bluetooth. ${other}`],
   [/^(WiFi\w*|WebServer|HTTP\w*|ESPmDNS|ESP8266\w*|ESPAsync\w*|AsyncTCP|AsyncUDP|DNSServer|ArduinoOTA|Update|Network\w*|esp_now|esp_wifi|esp_http\w*|esp_sntp|ArduinoIoTCloud|Arduino_ConnectionHandler|ETH|lwip\/\w+)\.h$/, b => noAir(b) && `The ${b.name} has no Wi-Fi. ${other}`],
+  [/^(WebServer|HTTPClient|WiFiClientSecure|WiFiMulti|ESPmDNS|ESPAsync\w*|AsyncTCP|AsyncUDP|ArduinoOTA|Update|Network\w*)\.h$/, b => isR4(b) && `This library belongs to the ESP32, and the simulator does not have the Wi-Fi of the ${b.name} yet. ${other}`],
+  [/^Preferences\.h$/, b => isR4(b) && b.wireless && `On the ${b.name}, Preferences keeps its values in the Wi-Fi chip, and the simulator does not have that chip. Use the EEPROM: write #include <EEPROM.h>, then EEPROM.put(0, value); and EEPROM.get(0, value);`],
   [/^Preferences\.h$/, b => isPico(b) ? 'Preferences is only for the ESP32. A Pico keeps values with #include <EEPROM.h>: first EEPROM.begin(512); then EEPROM.put(0, value); and EEPROM.commit(); and EEPROM.get(0, value); reads it again.' : `Preferences is only for the ESP32. The ${b.name} keeps values in its EEPROM: write #include <EEPROM.h>, then EEPROM.put(0, value); and EEPROM.get(0, value); The example "Remember a number" shows it.`],
   [/^(SPIFFS|FFat|esp_littlefs)\.h$/, b => isPico(b) && 'This file system belongs to the ESP32. A Pico has LittleFS: write #include <LittleFS.h>, and LittleFS in place of the old name.'],
-  [/^(LittleFS|SPIFFS|FFat|FS|esp_littlefs)\.h$/, b => b.chip.arch === 'avr' && `The ${b.name} has no room for files. Use a memory card and #include <SD.h>, or the EEPROM for a few values.`],
+  [/^(LittleFS|SPIFFS|FFat|FS|esp_littlefs)\.h$/, b => (b.chip.arch === 'avr' || isR4(b)) && `The ${b.name} has no room for files. Use a memory card and #include <SD.h>, or the EEPROM for a few values.`],
   [/^ESP32Servo\.h$/, () => 'ESP32Servo is only for the ESP32. Write #include <Servo.h>. The other lines can stay.'],
   [/^esp_task_wdt\.h$/, b => b.chip.arch === 'avr' && 'The watchdog has another library here: #include <avr/wdt.h>, then wdt_enable(WDTO_2S); in setup() and wdt_reset(); in loop().'],
   [/^esp_task_wdt\.h$/, b => isPico(b) && 'The watchdog needs no file here: rp2040.wdt_begin(2000); in setup() and rp2040.wdt_reset(); in loop().'],
+  [/^esp_task_wdt\.h$/, b => isR4(b) && 'The watchdog has another library here: #include <WDT.h>, then WDT.begin(2000); in setup() and WDT.refresh(); in loop().'],
+  [/^freertos\/\w+\.h$/, b => isR4(b) && 'Here one line is enough: #include <Arduino_FreeRTOS.h>'],
   [/^freertos\/\w+\.h$/, b => isPico(b) && 'Here the files have no folder: #include <FreeRTOS.h> and #include <task.h>.'],
   [/^(esp_sleep|driver\/rtc_io)\.h$/, b => b.chip.arch === 'avr' && 'This chip sleeps in another way: see the library Low-Power, or #include <avr/sleep.h>.'],
-  [/^ESP_I2S\.h$|^driver\/i2s/, b => isPico(b) ? `ESP_I2S and driver/i2s belong to the ESP32. ${other}` : `The ${b.chip.name} has no I2S for sound. ${other}`],
+  [/^ESP_I2S\.h$|^driver\/i2s/, b => isPico(b) || isR4(b) ? `ESP_I2S and driver/i2s belong to the ESP32. ${other}` : `The ${b.chip.name} has no I2S for sound. ${other}`],
   [/^(vector|string|map|list|set|array|deque|queue|functional|memory|algorithm|iostream|sstream|utility|tuple|optional|atomic|mutex|thread|chrono|cstdint|cstring|cmath|cstdio|cstdlib)$/, b => b.chip.arch === 'avr' && 'The compiler for this chip has no standard library of C++, so there is no std::vector and no std::string. Use an array, and String or char.'],
   [/^(esp_|esp32|driver\/|hal\/|soc\/|rom\/|freertos\/|nvs|sdkconfig|USB)/, b => `This file belongs to the ESP32. The ${b.name} has another chip. ${other}`]
 ];
@@ -26,10 +30,19 @@ export const headerForOthers = (name, board) => { for (const [sign, say] of head
 
 /** Names and functions: [sign in the message of the compiler, what to say, a second sign in the line of the sketch]. */
 const names = b => {
-  const { chip } = b, avr = chip.arch === 'avr', pico = isPico(b), only = `belongs to the ESP32. The ${b.name} has another chip.`, net = `The ${b.name} has no Wi-Fi, so it does not know the time or other computers. ${other}`;
+  const { chip } = b, avr = chip.arch === 'avr', pico = isPico(b), r4 = isR4(b), only = `belongs to the ESP32. The ${b.name} has another chip.`, net = `The ${b.name} has no Wi-Fi, so it does not know the time or other computers. ${other}`;
   return [
-    avr && [/no member named 'printf'/, 'Serial.printf() does not exist on this board. Print one piece after the other: Serial.print("Value: "); Serial.println(value);'],
+    (avr || r4) && [/no member named 'printf'/, 'Serial.printf() does not exist on this board. Print one piece after the other: Serial.print("Value: "); Serial.println(value);'],
     avr && [/'?Serial[123]'? was not declared/, `The ${b.name} has only one serial port, and the Serial Monitor uses it. For another device use the library SoftwareSerial: #include <SoftwareSerial.h> and SoftwareSerial port(10, 11); That is RX, TX.`],
+    r4 && [/'?Serial[23]'? was not declared/, `The ${b.name} has Serial for the USB socket and Serial1 at the pins 0 (RX) and 1 (TX). For one more device use the library SoftwareSerial: #include <SoftwareSerial.h> and SoftwareSerial port(10, 11); That is RX, TX.`],
+    r4 && [/no matching function for call to '(UART|_?SerialUSB|arduino::HardwareSerial)::begin/, 'Here begin() takes no pins. Serial1 is always at 0 (RX) and 1 (TX): write only the speed, for example Serial1.begin(9600);'],
+    r4 && [/'(analogWriteFrequency|analogWriteFreq)' was not declared/, 'On this board, nobody can choose the frequency of analogWrite() with one line. Leave this line out.'],
+    r4 && [/'(analogSetAttenuation|analogSetPinAttenuation|ADC_\w+db)' was not declared/, 'On this board, analogRead() measures from 0 to 5 V. Leave this line out.'],
+    r4 && [/'(dacWrite|DAC\d)' was not declared/, 'The real analog output of this board is the pin A0: analogWrite(A0, value); with a value from 0 to 255.'],
+    r4 && [/'(touchRead|touchAttachInterrupt\w*|T\d)' was not declared/, `touchRead() ${only} Use a button, or a touch sensor with a chip of its own (TTP223).`],
+    r4 && b.wireless && [/'(configTime|configTzTime|getLocalTime|WiFi|WiFiClient|WiFiUDP|HTTPClient|WebServer)' (was not|does not)/, `The library for Wi-Fi is another one on this board: #include <WiFiS3.h>. The simulator does not have the Wi-Fi of the ${b.name} yet. ${other}`],
+    r4 && [/'ESP' was not declared/, 'ESP belongs to the ESP32. Here NVIC_SystemReset(); starts the board again.'],
+    r4 && [/'(xTask\w+|vTask\w+|xQueue\w+|xSemaphore\w+|TaskHandle_t|QueueHandle_t|SemaphoreHandle_t|pdMS_TO_TICKS|portMAX_DELAY|portTICK_PERIOD_MS)' (was not|does not)/, 'Tasks need a line at the top of the sketch here: #include <Arduino_FreeRTOS.h>. There is one processor core, so use xTaskCreate() and not xTaskCreatePinnedToCore(). At the end of setup() write vTaskStartScheduler();'],
     avr && [/no matching function for call to '(HardwareSerial|Serial_)::begin/, 'Here Serial.begin() takes only the speed, for example Serial.begin(9600); The pins of Serial are always 0 and 1.'],
     pico && [/no matching function for call to '(?:arduino::)?(TwoWire)::(begin|setPins)/, () => 'Here Wire.begin() takes no pins. Write Wire.setSDA(4); Wire.setSCL(5); and then Wire.begin(); These are the usual pins, so without the first two lines it is the same.'],
     pico && [/no matching function for call to '(SPIClass\w*|\w+::SPIClass\w*|HardwareSPI)::begin/, () => 'Here SPI.begin() takes no pins. Write SPI.setSCK(18); SPI.setMOSI(19); SPI.setMISO(16); and then SPI.begin(); These are the usual pins, so without the first three lines it is the same.'],
@@ -42,7 +55,7 @@ const names = b => {
     [/'(ledc\w+)' was not declared/, `ledcAttach(), ledcWrite() and the others belong to the ESP32. Here write analogWrite(pin, value); with a value from 0 to 255${chip.pwm ? `. It works at ${pinsInWords(chip.pwm, b)}` : ''}.`],
     avr && [/'analogWrite(Frequency|Resolution)' was not declared/, 'Here analogWrite() always takes 0 to 255, and nobody can choose its frequency. Leave this line out.'],
     avr && [/'(analogReadResolution|analogSetAttenuation|analogSetPinAttenuation|ADC_\w+db)' was not declared/, 'On this board, analogRead() always gives 0 to 1023, for 0 to 5 V. Leave this line out.'],
-    [/'analogReadMilliVolts' was not declared/, avr || pico ? `analogReadMilliVolts() belongs to the ESP32. Here write: long millivolts = analogRead(A0) * ${pico ? 3300 : 5000}L / 1023;` : `analogReadMilliVolts() ${only}`],
+    [/'analogReadMilliVolts' was not declared/, avr || pico || r4 ? `analogReadMilliVolts() belongs to the ESP32. Here write: long millivolts = analogRead(A0) * ${pico ? 3300 : 5000}L / 1023;` : `analogReadMilliVolts() ${only}`],
     [/'(dacWrite|dacDisable|DAC\d)' was not declared/, `The ${chip.name} has no real analog outputs. Use analogWrite(): that is PWM.`],
     [/'(touchRead|touchAttachInterrupt\w*|T\d)' was not declared/, `The ${chip.name} has no touch pins. Use a button, or a touch sensor with a chip of its own (TTP223).`],
     [/'(IRAM_ATTR|DRAM_ATTR|RTC_DATA_ATTR|ICACHE_RAM_ATTR)' |(expected (initializer|constructor)|expected ',' or ';') before '(pressed|\w+)'/, 'IRAM_ATTR and RTC_DATA_ATTR belong to the ESP32. Leave the word out.', /\b(IRAM_ATTR|DRAM_ATTR|RTC_DATA_ATTR|ICACHE_RAM_ATTR)\b/],
@@ -56,6 +69,7 @@ const names = b => {
     [/'(log_[eiwdv]|esp_\w+|ESP_\w+|gpio_\w+|GPIO_NUM_\d+|rtc_\w+|psram\w*|ps_malloc|heap_caps_\w+|temperatureRead|hallRead|getCpuFrequencyMhz|setCpuFrequencyMhz|btStart|btStop|rmt\w+|pcnt_\w+|sigmaDelta\w+)' (was not|does not)/, m => `${m[1]} ${only}`],
     avr && [/requires #include <initializer_list>/, 'The compiler for this chip does not know a list inside of the for line. Write the list first: const int pins[] = {4, 5, 6}; and then for (int pin : pins)'],
     avr && [/of 'std'|'std' (does not name|has not been declared|is not a)|'std::/, 'The compiler for this chip has no standard library of C++, so there is no std::string. Use String or char.'],
+    r4 && [/no matching function for call to '(?:arduino::)?(TwoWire|SPIClass|ArduinoSPI)::begin|has no member named 'setPins'/, `On this board, I2C and SPI have fixed pins: SDA is A4, SCL is A5, SCK is ${b.pins.D13 ? 'D13' : '13'}, MISO is ${b.pins.D12 ? 'D12' : '12'} and MOSI is ${b.pins.D11 ? 'D11' : '11'}. Write Wire.begin(); and SPI.begin(); without numbers.`],
     avr && [/SPIClass|TwoWire::(begin|setPins)|'class SPIClass'|no matching function for call to '(TwoWire|SPIClass)::begin/, `On this board, I2C and SPI have fixed pins: SDA is A4, SCL is A5, SCK is 13, MISO is 12 and MOSI is 11. Write Wire.begin(); and SPI.begin(); without numbers.`]
   ].filter(rule => rule && rule[1]);
 };
@@ -91,14 +105,14 @@ export function careful(files, board, room = 0) {
   const pin = word => { for (let i = 0; i < 4 && values.has(word); i++) word = values.get(word); return /^\d+$/.test(word) ? behind(+word, board) : board.names[word]; };
   const each = (pattern, bad, say) => { for (const [file, text] of all) for (const m of text.matchAll(pattern)) { const n = pin(m[1]); if (n === undefined || !bad(n) || said.has(say(n))) continue; said.add(say(n)); out.push({ file, line: text.slice(0, m.index).split('\n').length, kind: 'warning', text: say(n) }); } };
   const pwm = range(chip.pwm), wake = range(chip.interrupts), name = n => { const k = pinOf(n, board) ?? n; return /^\d/.test(k) ? `Pin ${k}` : k; };
-  if (chip.pwm) each(/\banalogWrite\s*\(\s*(\w+)\s*,/g, n => !pwm.includes(n), n => `${name(n)} of the ${board.name} cannot do PWM. analogWrite() only switches it on or off there: off for 0 to 127, on for 128 to 255. Use ${pinsInWords(chip.pwm, board)}.`);
+  if (chip.pwm) each(/\banalogWrite\s*\(\s*(\w+)\s*,/g, n => !pwm.includes(n) && !range(chip.dac).includes(n), n => `${name(n)} of the ${board.name} cannot do PWM. analogWrite() only switches it on or off there: off for 0 to 127, on for 128 to 255. Use ${pinsInWords(chip.pwm, board)}.`);
   if (chip.interrupts) each(/\battachInterrupt\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)(\w+)\s*\)/g, n => !wake.includes(n), n => `attachInterrupt() does nothing at ${name(n).replace('Pin', 'pin')} of the ${board.name}. Use ${pinsInWords(chip.interrupts, board)}.`);
   const find = (sign, text) => { for (const [file, t] of all) { const at = t.search(sign); if (at >= 0) return out.push({ file, line: t.slice(0, at).split('\n').length, kind: 'warning', text }); } };
   // On a Pico without a W, the package builds a sketch with Wi-Fi too, and it never gets a connection.
   const air = isPico(board) && noAir(board) && all.flatMap(([file]) => files[file].split('\n').map((l, i) => ({ file, line: i + 1, name: /^\s*#\s*include\s*[<"]([^>"]+)[>"]/.exec(l)?.[1] }))).find(({ name }) => name && !(name in files) && headers.slice(0, 2).some(([sign]) => sign.test(name)));
   if (air) out.push({ file: air.file, line: air.line, kind: 'warning', text: headerForOthers(air.name, board) });
   if (isPico(board) && !room) find(/\bLittleFS\s*\.\s*begin\s*\(/, 'LittleFS.begin() fails now, because the board has no room for files. Click the board in the circuit, open "Tools", and choose a Flash Size with FS, for example 64KB. For a real board, the Arduino IDE has the same menu under Tools.');
-  if (isPico(board) && /\banalogRead\s*\(/.test(code) && !/\banalogReadResolution\s*\(/.test(code)) find(/\b409[56](\.0*f?)?\b/, `analogRead() gives 0 to 1023 on the ${board.name}, and not 0 to 4095 as on the ESP32. Write 1023 here, or analogReadResolution(12); in setup().`);
+  if ((isPico(board) || isR4(board)) && /\banalogRead\s*\(/.test(code) && !/\banalogReadResolution\s*\(/.test(code)) find(/\b409[56](\.0*f?)?\b/, `analogRead() gives 0 to 1023 on the ${board.name}, and not 0 to 4095 as on the ESP32. Write 1023 here, or analogReadResolution(12); in setup().`);
   if (chip.arch === 'avr' && /\banalogRead\s*\(/.test(code)) for (const [file, text] of all) { const at = text.search(/\b409[56](\.0*f?)?\b/); if (at >= 0 && !said.has('4095')) { said.add('4095'); out.push({ file, line: text.slice(0, at).split('\n').length, kind: 'warning', text: `analogRead() gives 0 to 1023 on the ${board.name}, and not 0 to 4095 as on the ESP32. Write 1023 here.` }); } }
   return out;
 }

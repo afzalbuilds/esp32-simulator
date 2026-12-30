@@ -16,7 +16,7 @@ const body = `${lightL(296, 117)}${lamp(296, 174, 'TX', 'tx')}${lamp(296, 200, '
 
 export default {
   ...uno({ color: '#1a5490', first: 'BOOT', usb: 'c', digital: 530, body }),
-  name: 'Arduino Uno R4 Minima', inShort: 'The newer Uno, much faster. HIGH is 5 V.', from: 'https://docs.arduino.cc/hardware/uno-r4-minima/', chip: 'ra4m1', arduino: 'minima', usb: true, flash: 0.25, psram: 0,
+  name: 'Arduino Uno R4 Minima', inShort: 'The newer Uno, much faster. HIGH is 5 V.', from: 'https://docs.arduino.cc/hardware/uno-r4-minima/', chip: 'ra4m1', arduino: 'minima', usb: true, flash: 0.25, psram: 0, better: { RX: 0, TX: 1 },
   hidden: { LED_TX: { gpio: 21, x: 303, y: 179 }, LED_RX: { gpio: 22, x: 303, y: 205 } },
   names: `SS=10 CS=10 MOSI=11 MISO=12 SCK=13 SDA=18 SCL=19 DAC=14 LED_BUILTIN=13 LED_TX=21 LED_RX=22 A0=14 A1=15 A2=16 A3=17 A4=18 A5=19 ${Array.from({ length: 16 }, (_, i) => `D${i}=${i}`).join(' ')}`,
   uses: {

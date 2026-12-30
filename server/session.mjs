@@ -385,6 +385,7 @@ export class Session extends EventEmitter {
     else if (kind === 'Q') this.toSketch(`J ${a} ${this.answer(b, line.split(' ').slice(3))}`);
     else if (kind === 'B') { if (!this.port?.upload) { this.usb = a === 'usb'; this.sketchBaud = this.usb ? 115200 : n; this.checkBaud(); } }   // a USB socket has no speed: every number is right
     else if (kind === 'H') this.hint(line.slice(2));
+    else if (kind === 'l') { board.board.lights = a; this.show(); }   // the matrix on the board
     else if (kind === 'f') this.newProgram = false;
     else if (kind === 'L') { const was = this.wifi; this.wifi = wifiNames[n] || String(n); if (was === 'connected' && this.wifi !== was) this.bridge?.cut(!this.network); if (n === 254 && this.job) names.forget(this); if (n !== 3 || b) names.live(this, n === 3 ? b : ''); this.changed(); }   // visitors of the own network stay
     else if (kind === 'b') this.phone.line(line.slice(2));

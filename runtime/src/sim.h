@@ -22,6 +22,7 @@
 //                     h ...: USB keyboard and mouse, see usbhid.cpp. The answer has the same letter
 //                     d port address port data: a message with UDP to another board, or to all of them. The first port is that of the sketch
 //                     j address: the phone is in the own network of the board     g data: the answer of the DNS server in the sketch
+//                     l lights: the matrix of an Arduino Uno R4 WiFi, 12 x 8 lights row by row. One hex digit for each: 0 is dark, f is as bright as it can be
 //                     v 1|0: the answer to v, the chip starts again, or it did not notice it. Only in real hardware mode
 //                     f: the flash memory has the new program and the new files. Only in real hardware mode
 //   from the server:  D pin level   | A pin millivolts | T pin celsius humidity 22|11, U pin: a DHT sensor is there, or not any more

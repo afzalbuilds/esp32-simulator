@@ -22,7 +22,7 @@ const body = `<rect x="14" y="262" width="208" height="154" rx="4" fill="#0b0e10
 
 export default {
   ...uno({ color: '#17456b', first: 'BOOT', usb: 'c', digital: 540, body, more: [{ side: 'bottom', x: 189, y: 540, pins: 'OFF GND.4 VRTC' }] }),
-  name: 'Arduino Uno R4 WiFi', inShort: 'With Wi-Fi and a matrix of 96 red lights. HIGH is 5 V.', from: 'https://docs.arduino.cc/hardware/uno-r4-wifi/', chip: 'ra4m1', arduino: 'unor4wifi', usb: true, flash: 0.25, psram: 0,
+  name: 'Arduino Uno R4 WiFi', inShort: 'With Wi-Fi and a matrix of 96 red lights. HIGH is 5 V.', from: 'https://docs.arduino.cc/hardware/uno-r4-wifi/', chip: 'ra4m1', arduino: 'unor4wifi', usb: true, flash: 0.25, psram: 0, wireless: true, interrupts: '0-3 6 8 11 12 15-19', matrix: { across: 12, down: 8 }, better: { RX: 0, TX: 1 },
   names: `SS=10 CS=10 MOSI=11 MISO=12 SCK=13 SDA=18 SCL=19 DAC=14 LED_BUILTIN=13 A0=14 A1=15 A2=16 A3=17 A4=18 A5=19 ${Array.from({ length: 16 }, (_, i) => `D${i}=${i}`).join(' ')}`,
   uses: {
     AREF: 'the reference voltage for analogRead()', IOREF: 'gives 5 V, so that a shield knows the voltage of the board', RST: 'connected with GND, it restarts the board',

@@ -23,6 +23,8 @@ const caches = join({ darwin: join(homedir(), 'Library', 'Caches'), win32: proce
 export const roomy = (folder, platform = process.platform) => platform !== 'win32' || folder.length <= 90;
 /** A small Arduino folder of its own, so that nothing changes in the one of the Arduino IDE. */
 const own = roomy(join(engine, 'arduino')) ? join(engine, 'arduino') : join(caches, 'engine'), ownCli = join(engine, `arduino-cli${exe}`);
+/** The Arduino folder of a package. apart: it has one of its own, because its owner has another package here too, and a new package replaces everything of its owner. */
+const ownOf = pack => own + (pack.apart || '');
 const packageOf = (data, pack) => join(data, 'packages', pack.owner);
 /** Where arduino-cli builds. The ESP32 package hands this path to bash without quotes, so brackets or "&" in it would stop every build.
  *  And below it are long names. Then it is the usual place for such files. */
@@ -33,18 +35,19 @@ const host = { 'darwin-arm64': 'arm64-apple-darwin', 'darwin-x64': 'x86_64-apple
 const file = piece => piece.files[system] || piece.files.all;
 
 // ---------- the packages ----------
-/** The packages of the Arduino IDE. owner and arch: their names there. right: the versions that the simulator can use. builtIn: the emulated chip is a part of the simulator, with this text for the page. */
+/** The packages of the Arduino IDE. owner and arch: their names there. apart: see ownOf(). right: the versions that the simulator can use. builtIn: the emulated chip is a part of the simulator, with this text for the page. */
 const packs = {
   esp32: { ...list.package, title: 'ESP32 package', owner: 'esp32', arch: 'esp32', right: /^3\.\d+\.\d+$/, from: 'github.com/espressif, with two small tools from github.com/earlephilhower and github.com/igrr', license: 'LGPL-2.1, tools GPL', maintainer: 'Espressif Systems', site: 'https://github.com/espressif/arduino-esp32' },   // version 2 has other functions inside, so only 3 counts
   avr: { ...list.avr, title: 'Arduino AVR package', owner: 'arduino', arch: 'avr', right: /^1\.8\.\d+$/, from: 'downloads.arduino.cc', license: 'LGPL-2.1, compiler GPL-3.0', maintainer: 'Arduino', site: 'https://www.arduino.cc/', builtIn: { what: 'avr8js by Uri Shaked, a part of this simulator.', from: 'github.com/wokwi/avr8js', license: 'MIT' } },
-  rp2040: { ...list.rp2040, title: 'Raspberry Pi Pico package', owner: 'rp2040', arch: 'rp2040', right: /^6\.\d+\.\d+$/, from: 'github.com/earlephilhower', license: 'LGPL-2.1, compiler GPL-3.0, Python PSF-2.0', what: 'The package arduino-pico by Earle F. Philhower for the Arduino IDE, with the compiler.', maintainer: 'Earle F. Philhower, III', site: 'https://github.com/earlephilhower/arduino-pico', builtIn: { what: 'rp2350js by Uri Shaked and c1570, a part of this simulator.', from: 'github.com/c1570/rp2350js', license: 'MIT' } }
+  rp2040: { ...list.rp2040, title: 'Raspberry Pi Pico package', owner: 'rp2040', arch: 'rp2040', right: /^6\.\d+\.\d+$/, from: 'github.com/earlephilhower', license: 'LGPL-2.1, compiler GPL-3.0, Python PSF-2.0', what: 'The package arduino-pico by Earle F. Philhower for the Arduino IDE, with the compiler.', maintainer: 'Earle F. Philhower, III', site: 'https://github.com/earlephilhower/arduino-pico', builtIn: { what: 'rp2350js by Uri Shaked and c1570, a part of this simulator.', from: 'github.com/c1570/rp2350js', license: 'MIT' } },
+  renesas_uno: { ...list.renesas_uno, title: 'Arduino UNO R4 package', owner: 'arduino', arch: 'renesas_uno', apart: '-r4', right: /^1\.(?:[6-9]|\d\d)\.\d+$/, from: 'downloads.arduino.cc', license: 'LGPL-2.1 and MIT, compiler GPL-3.0', maintainer: 'Arduino', site: 'https://www.arduino.cc/', builtIn: { what: 'A program that works like the chip, a part of this simulator.', from: 'github.com/afzalbuilds', license: 'MIT' } }
 };
 const packOf = id => packs[chips[id].core?.split(':')[1]] || packs.esp32;
 
 // ---------- the chips ----------
 /** What belongs to a chip: the emulated one and its ROM. The first one is older than the others, so its files have shorter names. */
 const first = 'esp32', ofChip = id => id === first ? { ...emulator, rom: list.rom.inside } : list.chips[id];
-const inside = { rp2040: ['chip-pico.wasm', ''], rp2350: ['chip-pico.wasm', 'rom-rp2350.bin'] }, there = (id, n) => inside[id]?.[n] ? fileURLToPath(new URL(`./pico/${inside[id][n]}`, import.meta.url)) : '';   // these two chips are files in this repository. The one of the Uno R3 is a part of our code
+const inside = { rp2040: ['pico/chip-pico.wasm', ''], rp2350: ['pico/chip-pico.wasm', 'pico/rom-rp2350.bin'], ra4m1: ['ra4m1/chip-ra4m1.wasm', ''] }, there = (id, n) => inside[id]?.[n] ? fileURLToPath(new URL(`./${inside[id][n]}`, import.meta.url)) : '';   // these chips are files in this repository. The one of the Uno R3 is a part of our code
 const program = id => packOf(id).builtIn ? there(id, 0) : join(engine, `chip-${ofChip(id).version}${id === first ? '' : `-${id}`}.wasm`), rom = id => packOf(id).builtIn ? there(id, 1) : join(engine, ofChip(id).rom);
 export const known = [first, ...Object.keys(list.chips), ...Object.keys(chips).filter(id => packOf(id).builtIn)];
 /** The tools in the package that this chip needs. The ESP32 package has two compilers, and libraries for every chip. */
@@ -74,23 +77,24 @@ export const ide = { folder: ideFolder, version: id => packageIn(ideFolder, pack
 /** The parts of the package that an own Arduino folder does not have yet, for this chip. The Arduino IDE always loads the parts for all chips. */
 async function missing(id) {
   const pack = packOf(id);
-  if (await packageIn(own, pack) !== pack.version) return [pack, ...toolsOf(id)];
-  if ((await lstat(packageOf(own, pack)).catch(() => null))?.isSymbolicLink()) return [];
-  return toolsOf(id).filter(t => !existsSync(join(packageOf(own, pack), 'tools', t.name, t.version)));
+  const data = ownOf(pack);
+  if (await packageIn(data, pack) !== pack.version) return [pack, ...toolsOf(id)];
+  if ((await lstat(packageOf(data, pack)).catch(() => null))?.isSymbolicLink()) return [];
+  return toolsOf(id).filter(t => !existsSync(join(packageOf(data, pack), 'tools', t.name, t.version)));
 }
 
 let noLink = false;   // this computer does not allow a link between folders
 /** For a chip: { cli, data, version, chip, rom, need }. data: the Arduino folder, '' means the one of the Arduino IDE. need: what is missing, as names of steps.
  *  The step "link" loads nothing: the own folder gets a link to the package of the Arduino IDE. */
 export async function find(id = first) {
-  const pack = packOf(id), [mine, ide, theirs] = await Promise.all([packageIn(own, pack), packageIn(ideFolder, pack), cliOfIde()]), cli = existsSync(ownCli) && ownCli, need = [];
+  const pack = packOf(id), [mine, ide, theirs] = await Promise.all([packageIn(ownOf(pack), pack), packageIn(ideFolder, pack), cliOfIde()]), cli = existsSync(ownCli) && ownCli, need = [];
   if (!pack.builtIn && !existsSync(program(id))) need.push('chip');
   if (!pack.builtIn && !existsSync(rom(id))) need.push('rom');
   if (!cli && !theirs) need.push('cli');
   const direct = !mine && ide && theirs;   // the usual case: everything of the Arduino IDE is there
   if (!direct && !mine) need.push(ide && !noLink ? 'link' : 'package');
   else if (!direct && (await missing(id)).length) need.push('package');   // it was loaded for another chip
-  return { cli: direct ? theirs : cli || theirs, data: direct ? '' : own, version: mine || ide, chip: program(id), rom: rom(id), need };
+  return { cli: direct ? theirs : cli || theirs, data: direct ? '' : ownOf(pack), version: mine || ide, chip: program(id), rom: rom(id), need };
 }
 /** The settings of arduino-cli. With an own folder it uses only that one. It asks nothing from the internet, also not for updates. */
 export const settings = data => ({ ARDUINO_UPDATER_ENABLE_NOTIFICATION: 'false', ARDUINO_BUILD_CACHE_PATH: built,
@@ -185,23 +189,23 @@ async function put(path, data, program) { if (!data) throw final(`${basename(pat
 const parts = { name: 'parts.zip', data: writeZip({ 'parts/platform.txt': `name=Parts for more chips\nversion=${list.package.version}\n`, 'parts/boards.txt': '# This platform has no boards.\n' }) }, partsAt = () => join(packageOf(own, packs.esp32), 'hardware', 'parts');
 /** The lists of an Arduino folder, with only the parts for this computer, for this chip and for those that are there already. The complete package has all chips, and is much bigger. */
 async function lists(id) {
-  const pack = packOf(id), tools = pack.tools.filter(t => toolsOf(id).includes(t) || existsSync(join(packageOf(own, pack), 'tools', t.name, t.version))), toolsDependencies = tools.map(t => ({ packager: pack.owner, name: t.name, version: t.version }));
+  const pack = packOf(id), data = ownOf(pack), tools = pack.tools.filter(t => toolsOf(id).includes(t) || existsSync(join(packageOf(data, pack), 'tools', t.name, t.version))), toolsDependencies = tools.map(t => ({ packager: pack.owner, name: t.name, version: t.version }));
   const platform = (architecture, f) => ({ name: architecture, architecture, version: pack.version, category: pack.owner, ...entry(f), boards: [{ name: 'All boards' }], toolsDependencies });
   const entry = f => ({ url: f.url, archiveFileName: f.name, checksum: `SHA-256:${f.sha256}`, size: String(f.size) }), tool = t => ({ name: t.name, version: t.version, systems: [{ host, ...entry(file(t)) }] });
-  const write = (name, data) => put(join(own, name), JSON.stringify(data, null, 1));
+  const write = (name, list) => put(join(data, name), JSON.stringify(list, null, 1));
   await write('library_index.json', { libraries: [] });
   await write('package_index.json', { packages: [{ name: 'builtin', maintainer: 'Arduino', websiteURL: 'https://www.arduino.cc/', email: '', platforms: [], tools: [] }] });   // the helpers of arduino-cli: we use none, see functions.mjs
   await write(`package_${pack.arch}_index.json`, { packages: [{ name: pack.owner, maintainer: pack.maintainer, websiteURL: pack.site, email: '',
     platforms: [platform(pack.arch, file(pack)), ...(pack.builtIn ? [] : [platform('parts', { url: 'http://localhost/parts.zip', name: parts.name, size: parts.data.length, sha256: createHash('sha256').update(parts.data).digest('hex') })])],
     tools: tools.map(tool) }] });
-  await mkdir(join(own, 'user'), { recursive: true });
+  await mkdir(join(data, 'user'), { recursive: true });
 }
 /** Deletes a package of our own. A link to the folder of the Arduino IDE is only a link: what is behind it stays. */
 async function remove(path) { const there = await lstat(path).catch(() => null); if (there?.isSymbolicLink()) await unlink(path); else await rm(path, { recursive: true, force: true }); }
 /** Lets the own folder use the package of the Arduino IDE, for a computer where only its arduino-cli cannot be reached, like the AppImage for Linux. */
-async function link(pack) { const to = packageOf(own, pack); await mkdir(dirname(to), { recursive: true }); await remove(to); await symlink(packageOf(ideFolder, pack), to, 'junction'); }
-async function arduino(cli, args, signal) {
-  const r = await run(cli, [...args, '--no-color'], { env: { ...process.env, ...settings(own) }, timeout: 1800000, signal });
+async function link(pack) { const to = packageOf(ownOf(pack), pack); await mkdir(dirname(to), { recursive: true }); await remove(to); await symlink(packageOf(ideFolder, pack), to, 'junction'); }
+async function arduino(data, cli, args, signal) {
+  const r = await run(cli, [...args, '--no-color'], { env: { ...process.env, ...settings(data) }, timeout: 1800000, signal });
   signal.throwIfAborted();
   if (!r.ok) throw final(`arduino-cli could not install the package: ${r.text.trim().split('\n').slice(-2).join(' ').slice(0, 400)}`);
 }
@@ -228,10 +232,10 @@ export async function alone(path = lock) {
 async function work(job) {
   await mkdir(engine, { recursive: true });
   const free = await alone();
-  try { await complete(job); } finally { await rm(join(own, 'tmp'), { recursive: true, force: true }).catch(() => {}); await free(); }   // "tmp": what arduino-cli unpacked before somebody stopped it
+  try { await complete(job); } finally { await rm(join(ownOf(packOf(job.id)), 'tmp'), { recursive: true, force: true }).catch(() => {}); await free(); }   // "tmp": what arduino-cli unpacked before somebody stopped it
 }
 async function complete(job) {
-  const { signal } = job.stop, { id } = job, pack = packOf(id), { need } = await find(id), steps = need.filter(s => s !== 'link'), all = sum(await Promise.all(need.map(s => bytes(s, id)))), down = join(engine, 'downloads');
+  const { signal } = job.stop, { id } = job, pack = packOf(id), data = ownOf(pack), { need } = await find(id), steps = need.filter(s => s !== 'link'), all = sum(await Promise.all(need.map(s => bytes(s, id)))), down = join(engine, 'downloads');
   if (!host) throw final('There are no ready programs for this kind of computer. Real hardware mode works on Windows, Linux and macOS, with an Intel, AMD or ARM64 processor.');
   const room = all * 1.05 + await unpacked(need, id), disk = await statfs(engine).catch(() => null), free = disk ? disk.bavail * disk.bsize : Infinity;
   if (free < room) throw final(`This needs ${size(room)} on the disk, and only ${size(free)} are free.`);
@@ -247,13 +251,13 @@ async function complete(job) {
     if (step === 'rom') { const f = await get(list.rom, name), packed = await readFile(f); for (const chip of known) if (rom(chip)) await put(rom(chip), pick(basename(rom(chip)), f, packed)); }   // the file has the ROM of all chips
     if (step === 'cli') { const f = await get(list.cli, name); await put(ownCli, pick(`arduino-cli${exe}`, f, await readFile(f)), true); asked.delete(ownCli); }
     if (step === 'package') {
-      const staging = join(own, 'staging', 'packages'), pieces = await missing(id), new_ = pack.builtIn || pieces.includes(pack);   // the package for AVR chips has only one tool, so it always comes as a whole
+      const staging = join(data, 'staging', 'packages'), pieces = await missing(id), new_ = pack.builtIn || pieces.includes(pack);   // these packages have all of their tools for every board, so they always come as a whole
       for (const p of pieces) await get(p, name, staging);
       say(job, `${name}: unpacking. This needs one or two minutes.`, 1);
-      if (new_) await remove(packageOf(own, pack));   // half of a package, or a link to the one of the Arduino IDE
+      if (new_) await remove(packageOf(data, pack));   // half of a package, or a link to the one of the Arduino IDE
       else { await rm(partsAt(), { recursive: true, force: true }); await put(join(staging, parts.name), parts.data); }
       await lists(id);
-      await arduino((await find(id)).cli, ['core', 'install', `${pack.owner}:${new_ ? pack.arch : 'parts'}@${pack.version}`, '--additional-urls', pathToFileURL(join(own, `package_${pack.arch}_index.json`)).href.replaceAll(',', '%2C')], signal);   // arduino-cli cuts this list at the commas
+      await arduino(data, (await find(id)).cli, ['core', 'install', `${pack.owner}:${new_ ? pack.arch : 'parts'}@${pack.version}`, '--additional-urls', pathToFileURL(join(data, `package_${pack.arch}_index.json`)).href.replaceAll(',', '%2C')], signal);   // arduino-cli cuts this list at the commas
       await rm(partsAt(), { recursive: true, force: true });
       if ((await missing(id)).length) throw final(`The ${pack.title} is not complete after the installation.`);
     }
@@ -262,7 +266,7 @@ async function complete(job) {
     noLink = true;
     throw final(`This computer does not allow a link to the ${pack.title} of the Arduino IDE. So the simulator needs a copy of its own.`);
   }
-  await rm(down, { recursive: true, force: true }); await rm(join(own, 'staging'), { recursive: true, force: true });
+  await rm(down, { recursive: true, force: true }); await rm(join(data, 'staging'), { recursive: true, force: true });
   const left = (await find(id)).need;
   if (left.length) throw final(`Something is still missing: ${left.map(s => about[s]?.name(id) || 'the link to the Arduino IDE').join(', ')}.`);
 }

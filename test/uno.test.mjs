@@ -22,7 +22,7 @@ const root = fileURLToPath(new URL('..', import.meta.url)), folder = mkdtempSync
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
 test('these boards have one way to run, and no radio', () => {
-  assert.deepEqual([...boards.values()].filter(onlyReal).map(b => b.name), ['Arduino Uno R3', 'Arduino Nano', 'Raspberry Pi Pico', 'Raspberry Pi Pico W', 'Raspberry Pi Pico 2', 'Raspberry Pi Pico 2 W']);
+  assert.deepEqual([...boards.values()].filter(onlyReal).map(b => b.name), ['Arduino Uno R3', 'Arduino Nano', 'Arduino Uno R4 WiFi', 'Arduino Uno R4 Minima', 'Arduino Nano R4', 'Raspberry Pi Pico', 'Raspberry Pi Pico W', 'Raspberry Pi Pico 2', 'Raspberry Pi Pico 2 W']);
   for (const b of boards.values()) assert.equal(hasRadio(b), !onlyReal(b), b.name);
   assert.ok(known.includes('atmega328p'));
   for (const b of [uno, nano]) { const facts = factsOf(b).join('\n'); assert.match(facts, /HIGH is 5 V/); assert.match(facts, /attachInterrupt: (pin 2 or 3|D2 or D3)\./); }
@@ -82,24 +82,26 @@ test('the list of downloads has these packages for every computer', () => {
 });
 
 // The real arduino-cli and our installer, with tiny files from a server on this computer instead of the real ones, as in real.test.mjs.
-for (const [key, id, owner, from] of [['avr', 'atmega328p', 'arduino', /arduino\.cc/], ['rp2040', 'rp2350', 'rp2040', /github\.com\/earlephilhower/]]) test(`a computer without the package for the ${boards.values().find(b => b.chipId === id).name}: it comes as a whole, and no emulated ESP32 comes with it`, async t => {
+for (const [key, id, owner, from, own = 'arduino', also, alsoId] of [['avr', 'atmega328p', 'arduino', /arduino\.cc/], ['rp2040', 'rp2350', 'rp2040', /github\.com\/earlephilhower/], ['renesas_uno', 'ra4m1', 'arduino', /arduino\.cc/, 'arduino-r4', 'avr', 'atmega328p']]) test(`a computer without the package for the ${boards.values().find(b => b.chipId === id).name}: it comes as a whole, and no emulated ESP32 comes with it`, async t => {
   const { cli } = await find();
   if (!cli) return t.skip('there is no arduino-cli on this computer');
   const at = join(folder, `installer-${key}`), engine = join(at, 'engine'), list = JSON.parse(readFileSync(join(root, 'server/real/downloads.json'))), files = new Map(), loaded = [];
   for (const f of ['server', 'parts', 'package.json']) cpSync(join(root, f), join(at, f), { recursive: true });
   const small = (piece, data) => { for (const f of Object.values(piece.files)) { files.set(f.name, data); Object.assign(f, { size: data.length, sha256: sum(data) }); } };
-  small(list[key], writeZip({ [`${key}/platform.txt`]: `name=${key}\nversion=${list[key].version}\n`, [`${key}/boards.txt`]: 'uno.name=Arduino Uno\n' }));
-  for (const p of list[key].tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name }));
+  for (const key_ of [key, also].filter(Boolean)) { small(list[key_], writeZip({ [`${key_}/platform.txt`]: `name=${key_}\nversion=${list[key_].version}\n`, [`${key_}/boards.txt`]: 'uno.name=Arduino Uno\n' }));
+  for (const p of list[key_].tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name })); }
   mkdirSync(engine, { recursive: true }); writeFileSync(join(at, 'server/real/downloads.json'), JSON.stringify(list));
   const server = createServer((req, res) => { const name = decodeURIComponent(req.url.slice(1)); if (!files.has(name)) { res.statusCode = 404; return res.end(); } loaded.push(name); res.end(files.get(name)); });
   await new Promise(done => server.listen(0, '127.0.0.1', done)); t.after(() => server.close());
   const env = { ...process.env, SIMULATOR_ENGINE: engine, SIMULATOR_DOWNLOADS: `http://127.0.0.1:${server.address().port}/`, ARDUINO_DIRECTORIES_DATA: join(at, 'no-ide'), ARDUINO_CLI: cli };
-  const code = `const { install, state } = await import(${JSON.stringify(pathToFileURL(join(at, 'server/real/install.mjs')).href)}); const before = await state('${id}'); await install('${id}'); const now = await state('${id}'); console.log(JSON.stringify([before, now]));`;
-  const [before, now] = JSON.parse(await new Promise((done, failed) => execFile(process.execPath, ['--input-type=module', '-e', code], { env }, (e, out) => e ? failed(e) : done(out))));
+  const code = `const { install, state } = await import(${JSON.stringify(pathToFileURL(join(at, 'server/real/install.mjs')).href)}); const before = await state('${id}'); await install('${id}'); const now = await state('${id}'); let two = []; if ('${alsoId || ''}') { await install('${alsoId || ''}'); two = [(await state('${alsoId || ''}')).ready, (await state('${id}')).ready]; } console.log(JSON.stringify([before, now, two]));`;
+  const [before, now, two] = JSON.parse(await new Promise((done, failed) => execFile(process.execPath, ['--input-type=module', '-e', code], { env }, (e, out) => e ? failed(e) : done(out))));
   assert.equal(before.ready, false); assert.deepEqual(before.pieces.map(p => [p.id, !!p.have]), [['package', false], ['cli', true], ['chip', true]]);
   const [piece] = before.pieces; assert.ok(piece.size > 0); assert.match(piece.from, from); assert.match(piece.license, /GPL/);
   assert.equal(now.ready, true);
-  assert.deepEqual(readdirSync(join(engine, 'arduino/packages')), [owner]); assert.deepEqual(readdirSync(join(engine, `arduino/packages/${owner}/tools`)).sort(), list[key].tools.map(p => p.name).sort());
+  assert.deepEqual(readdirSync(join(engine, own, 'packages')), [owner]); assert.deepEqual(readdirSync(join(engine, own, `packages/${owner}/tools`)).sort(), list[key].tools.map(p => p.name).sort());
+  // The packages for the Uno R3 and for the Uno R4 have the same owner. Both stay, because each one has a folder of its own.
+  if (also) { assert.deepEqual(two, [true, true]); assert.deepEqual([own, 'arduino'].map(f => readdirSync(join(engine, f, 'packages/arduino/hardware'))), [[key], [also]]); loaded.splice(1 + list[key].tools.length); }
   assert.equal(loaded.length, 1 + list[key].tools.length); assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.wasm')), []);
 });
 

@@ -22,21 +22,13 @@ const [AT_FLASH, AT_EEPROM, AT_LETTER, AT_RAM] = [0, 1, 2, 3];
 const FAULTS = ['', 'an address that does not exist', 'a place without a program', 'a place without a program', 'the calculator before it was on', 'an address that does not fit', 'a division by zero', 'a stop'];
 const number = new Map(board.reach.map(n => [board.pins[n], n]));     // from the pin of the chip to the number of Arduino
 
-// A line that a sensor holds LOW stays LOW when the chip lets it go. wires.mjs says HIGH in this moment, so the DS18B20 could never send a 0.
-let part = '';                                 // who changes an input now: 'chip' (its own pin is different) or 'sensor' (its planned pulse)
-const held = new Set();
-function input(n, level) {
-  if (part === 'chip' && held.has(n)) return;
-  if (part === 'sensor') { if (level) held.delete(n); else held.add(n); }
-  x.input(board.pins[n], level);
-}
-const wires = makeWires({ job, port, bell, numbers: board.reach, input, alarm: t => x.alarm(t) });
+const wires = makeWires({ job, port, bell, numbers: board.reach, input: (n, level) => x.input(board.pins[n], level), alarm: t => x.alarm(t) });
 const num = pin => number.get(pin) ?? -1;
-let u8, socket = [], usbTold = false, modem = null;
+let u8, socket = [], usbTold = false;
 const bytes = () => { if (u8?.buffer !== x.memory.buffer) u8 = new Uint8Array(x.memory.buffer); return u8; };
 const letter = count => { const at = x.place(AT_LETTER); return bytes().slice(at, at + count); };
 const host = {
-  pin: (t, pin, out, level, pull) => { const n = num(pin); if (n < 0) return; part = 'chip'; wires.pin(t, n, !!out, level, !!pull); part = ''; },
+  pin: (t, pin, out, level, pull) => { const n = num(pin); if (n >= 0) wires.pin(t, n, !!out, level, !!pull); },
   before: t => wires.before(t),
   volts: (t, pin) => { if (pin === AREF || !number.has(pin)) return -1; wires.before(t); return Math.round(wires.millivolts(num(pin))); },
   spi: (t, sck, miso, mosi, byte) => wires.spi(t, num(sck), num(miso), num(mosi), byte),
@@ -45,12 +37,12 @@ const host = {
   read(t, sda, scl, hertz, address, count) { const data = wires.i2cRead(t, num(sda), num(scl), hertz, address, count); bytes().set(data, x.place(AT_LETTER)); return data.length; },
   serial(t, unit, baud, byte) {
     if (unit === board.monitor) wires.monitor(baud, byte);
-    else if (unit === board.modem) modem?.hear(t, byte);
+    else if (unit === board.modem) wires.hint('The simulator does not have the Wi-Fi chip of this board yet. So Wi-Fi and Bluetooth do not work. Everything else does.');
     else if (unit === 2) wires.serial(t, 1, 0, 1, baud, [byte]);
   },
   analog(t, pin, millivolts) { const n = num(pin); if (n >= 0) wires.say(millivolts < 0 ? `V ${n}` : `V ${n} ${millivolts}`); },
   usb(t, byte) { if (!usbTold) { usbTold = true; wires.say('B usb'); } socket.push(byte); },
-  due: t => { part = 'sensor'; wires.due(t); part = ''; },
+  due: t => wires.due(t),
   watched: () => 0,
   unknown() {}
 };
@@ -73,7 +65,7 @@ process.on('exit', () => closeSync(file));
 const matrix = board.matrix ? { at: x.matrix(1), since: 0, old: new Float64Array(LIGHTS), told: '' } : null;
 function lights(t) {
   const now = new Float64Array(x.memory.buffer, matrix.at, LIGHTS).slice(), cycles = (t - matrix.since) / 5;
-  const next = Buffer.from(now.map((v, i) => 17 * Math.round(15 * Math.min(1, (v - matrix.old[i]) * LIGHTS / cycles)))).toString('hex');
+  const next = Array.from(now, (v, i) => Math.round(15 * Math.min(1, (v - matrix.old[i]) * LIGHTS / cycles)).toString(16)).join('');
   matrix.old = now; matrix.since = t;
   if (next !== matrix.told) wires.say(`l ${matrix.told = next}`);
 }
@@ -105,11 +97,11 @@ x.restart(0);
 wires.restart(0);
 wires.run({
   hear(number, data) { typed.push({ unit: number === 1 ? 2 : board.usb ? 'usb' : board.monitor, data }); },
-  dip() { held.clear(); x.restart(0); wires.restart(x.now(), true); },
+  dip() { x.restart(0); wires.restart(x.now(), true); },
   run(until) {
     if (typed.length) type();
     let t = x.run(until);
-    if (t < 0) { t = -t; held.clear(); wires.restart(t); x.restart(1); usbTold = false; modem?.restart(); }
+    if (t < 0) { t = -t; wires.restart(t); x.restart(1); usbTold = false; }
     if (x.state(0) !== crashes) { if (!crashes) crashed(); crashes = x.state(0); }
     if (x.state(6)) writeSync(file, eeprom(), 0, EEPROM, 0);
     if (socket.length) { port.postMessage({ text: Buffer.from(socket) }); socket = []; }

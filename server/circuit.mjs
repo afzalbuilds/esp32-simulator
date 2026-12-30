@@ -3,7 +3,7 @@
 // Every wire joins two pins to one node. Parts add resistors, voltage sources and diodes between nodes. Then one
 // linear equation per node is solved. LEDs are not linear, so their state is guessed and corrected until it fits.
 import { carriedBy, create, parts, pinsOf } from '../parts/index.mjs';
-import { highOf, levelsOf, middleOf } from '../parts/boards/chips.mjs';
+import { highOf, levelsOf, middleOf, range } from '../parts/boards/chips.mjs';
 import { boardOf } from '../parts/boards/index.mjs';
 import { png } from './png.mjs';
 
@@ -197,7 +197,7 @@ export class Circuit {
 
   /** Solves everything. Returns levels and millivolts for the sketch and fills part.view for the page. */
   solve(picture = false, moments = null) {
-    const sums = new Map(this.parts.map(p => [p.id, {}])), pins = {}, faults = new Set(), { chip } = this.model, high = highOf(chip), [low, up] = levelsOf(chip), mA = chip.mA ?? 40;
+    const sums = new Map(this.parts.map(p => [p.id, {}])), pins = {}, faults = new Set(), { chip } = this.model, high = highOf(chip), [low, up] = levelsOf(chip), mA = chip.mA ?? 40, analog = new Set(range(chip.adc1));
     if (moments) {
       for (const [mask, share] of moments.list) {
         if (mask === moments.now) continue;
@@ -212,6 +212,7 @@ export class Circuit {
         const v = b.volts(pin), floating = b.floating(pin), q = pins[n] ||= { mv: 0 };
         q.mv += v * scale * 1000 * share;
         q.floating = floating;
+        if (v > 2.9 && v < up && !floating && this.board.gpio[n]?.drive === null && !analog.has(n)) faults.add(`GPIO ${n} gets ${v.toFixed(1)} V. The ${chip.name} reads HIGH for sure only from ${up} V on. A real board may read it or not, and here it does not count as HIGH. Use a level shifter from 3.3 V to 5 V, or connect the wire with an analog pin and use analogRead().`);
         q.level = floating ? 2 : v > up ? 1 : v < low ? 0 : (this.lastPins?.[n]?.level === 1 ? 1 : 0);
         if (this.board.gpio[n]?.drive != null && Math.abs(b.sourceCurrent(pin)) > mA * 1.125e-3) faults.add(this.shorted(pin, result) ? `GPIO ${n} has a short circuit. It is connected directly to GND, to a power pin or to another output.`
           : `GPIO ${n} has to carry too much current. A pin can carry about ${mA} mA, and a real board can break. An LED needs a resistor. A motor or a pump needs a power supply of its own, and a relay, a transistor or a driver.`);
@@ -255,7 +256,7 @@ export class Circuit {
   /** One change of a pin that a chip listens to. This must be fast. */
   setLevel(n, level) { const io = this.board.gpio[n] ||= { mode: 0, output: 0 }; io.output = level; io.duty = io.share = undefined; this.applyMode(io); }
   /** power: the parts lose their memory. After the EN button, a display still shows its old picture. But a board can have a display that restarts with it. */
-  reset(power = true) { this.board.gpio = {}; this.lastPins = null; for (const p of this.parts) if (power || p.carried?.resets) p.mem = {}; }
+  reset(power = true) { this.board.gpio = {}; this.board.lights = ''; this.lastPins = null; for (const p of this.parts) if (power || p.carried?.resets) p.mem = {}; }
 }
 
 function gauss(m, n) {

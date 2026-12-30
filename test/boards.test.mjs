@@ -307,20 +307,20 @@ test('USB Mode: only the ESP32-S3 has it, and real hardware mode gets the same c
 test('the room for files belongs to the Partition Scheme', () => {
   const of = (b, scheme) => { const { bytes, fat } = filesOf(b, scheme); return `${fat ? 'FFat' : 'LittleFS'} ${bytes}`; }, big = 'Default 4MB with ffat (1.2MB APP/1.5MB FATFS)';
   assert.deepEqual([of(boards.get(usual)), of(c3, big), of(s3), of(nano), of(nano, 'With SPIFFS partition (advanced)'), of(nano, big)], ['LittleFS 1441792', 'FFat 1388544', 'LittleFS 1572864', 'FFat 9711616', 'LittleFS 9830400', 'FFat 9711616']);   // a scheme of another board counts as no choice
-  for (const b of boards.values()) assert.equal(!!Object.keys(schemesOf(b)).length, b.chip.arch !== 'avr', b.name);
+  for (const b of boards.values()) assert.equal(!!Object.keys(schemesOf(b)).length, !['avr', 'ra4m1'].includes(b.chip.arch), b.name);
   for (const b of boards.values()) for (const scheme of Object.keys(schemesOf(b))) { const { bytes, fat } = filesOf(b, scheme); assert.equal(fat, /fat/i.test(scheme), scheme); assert.ok(bytes ? bytes < b.flash * 1048576 || schemesOf(b)[scheme][2] : /No FS/i.test(scheme), `${b.name}: ${scheme}`); }
 });
 test('a board has only its own Partition Schemes', () => {
   const said = (model, scheme) => tidy({ parts: [{ id: 'board', type: 'board', props: { ...(model ? { model } : {}), scheme } }], wires: [] }).bad.join('\n');
   for (const b of boards.values()) for (const scheme of everyScheme) {
     const text = said(b.name === usual ? '' : b.name, scheme);
-    if (Object.hasOwn(schemesOf(b), scheme)) assert.equal(text, ''); else assert.ok(text.startsWith(b.chip.arch === 'avr' ? `board: the ${b.name} has no Partition Scheme.` : `board: the ${b.name} has no ${schemeWord(b)} "${scheme}". It can be: ${Object.keys(schemesOf(b))[0]}`), text);
+    if (Object.hasOwn(schemesOf(b), scheme)) assert.equal(text, ''); else assert.ok(text.startsWith(['avr', 'ra4m1'].includes(b.chip.arch) ? `board: the ${b.name} has no Partition Scheme.` : `board: the ${b.name} has no ${schemeWord(b)} "${scheme}". It can be: ${Object.keys(schemesOf(b))[0]}`), text);
   }
   assert.match(said('XIAO ESP32C3', 'Big'), /"scheme" cannot be "Big"/); assert.match(said('XIAO', everyScheme[0]), /"model" cannot be "XIAO"/);
 });
 
 /** The names in the menu of the Arduino IDE, where they are not the same as the short name for arduino-cli. */
-const inIde = { uno: 'Arduino UNO', nano: 'Arduino Nano', 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module', jczn_2432s028r: 'ESP32-2432S028R CYD', rpipico: 'Raspberry Pi Pico', rpipicow: 'Raspberry Pi Pico W', rpipico2: 'Raspberry Pi Pico 2', rpipico2w: 'Raspberry Pi Pico 2W' };
+const inIde = { uno: 'Arduino UNO', nano: 'Arduino Nano', 'esp32doit-devkit-v1': 'DOIT ESP32 DEVKIT V1', nano_nora: 'Arduino Nano ESP32', nologo_esp32c3_super_mini: 'Nologo ESP32C3 Super Mini', esp32: 'ESP32 Dev Module', esp32s3: 'ESP32S3 Dev Module', esp32c3: 'ESP32C3 Dev Module', esp32c6: 'ESP32C6 Dev Module', jczn_2432s028r: 'ESP32-2432S028R CYD', rpipico: 'Raspberry Pi Pico', rpipicow: 'Raspberry Pi Pico W', rpipico2: 'Raspberry Pi Pico 2', rpipico2w: 'Raspberry Pi Pico 2W', unor4wifi: 'Arduino UNO R4 WiFi', minima: 'Arduino UNO R4 Minima', nanor4: 'Arduino Nano R4' };
 test('docs/BOARDS.md says the same as the data', () => {
   const text = readFileSync(join(root, 'docs', 'BOARDS.md'), 'utf8'), rows = text.split('\n').filter(l => l.startsWith('| ')).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
   for (const b of boards.values()) {

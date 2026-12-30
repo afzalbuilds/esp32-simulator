@@ -105,7 +105,7 @@ export function hides(circuit, wire) {
   const inside = (x, y) => boxes.some(o => x > o.x && y > o.y && x < o.x + o.w && y < o.y + o.h && Math.min(Math.hypot(x - a.x, y - a.y), Math.hypot(x - b.x, y - b.y)) > 25);
   return Array.from({ length: 39 }, (_, i) => (i + 1) / 40).some(t => inside(at(t, 0), at(t, 1)));
 }
-const GAP = 110;   // between a part that has grown and its neighbors, so that five or six wires find a way there
+const GAP = 110;   // between a part that has grown and its neighbors, so that five or six wires find a way there. A part with more than eight wires to it gets 12 more for each
 const TIGHT = 80;   // nearer than this, many wires find no good way between two parts
 /** A part has grown, or it lies in another way now, and other parts are under it. They move away, only as far as they must, and all parts of one side together:
     two parts that did not touch each other do not touch each other after it. id: the part that has grown. was: its old place, { x, y, w, h }.
@@ -115,10 +115,11 @@ export function makeRoom({ parts, wires }, id, was) {
   const others = parts.filter(p => p !== own).map(p => { const b = place(p); return { ...b, id: p.id, left: b.right <= before.x + 1, after: b.x >= before.right - 1, above: b.bottom <= before.y + 1, below: b.y >= before.bottom - 1 }; }), far = { left: 0, after: 0, above: 0, below: 0 };
   const step = o => [(o.after && far.after) - (o.left && far.left), (o.below && far.below) - (o.above && far.above)].map(Number);
   const lack = (o, gap) => { const [dx, dy] = step(o), need = { left: o.right + dx + gap - now.x, after: now.right + gap - o.x - dx, above: o.bottom + dy + gap - now.y, below: now.bottom + gap - o.y - dy }; return Object.values(need).every(n => n > 0) ? need : null; };
+  const links = other => wires.filter(w => { const ids = [w.from, w.to].map(e => e.split('.')[0]); return ids.includes(id) && ids.includes(other); }).length;
   const apart = o => Math.max(before.x - o.right, o.x - before.right, before.y - o.bottom, o.y - before.bottom);
   if (!others.some(o => (o.left || o.after || o.above || o.below) && (lack(o, 0) || apart(o) >= TIGHT && lack(o, TIGHT)))) return { parts, wires, again: [] };
   for (const o of others.sort((a, b) => (a.left || a.after) + (a.above || a.below) - (b.left || b.after) - (b.above || b.below))) {   // first those that can only go one way
-    const need = lack(o, GAP), [side] = need ? Object.keys(far).filter(k => o[k]).sort((a, b) => need[a] - need[b]) : [];
+    const need = lack(o, GAP + 12 * Math.max(0, links(o.id) - 8)), [side] = need ? Object.keys(far).filter(k => o[k]).sort((a, b) => need[a] - need[b]) : [];
     if (side) far[side] += Math.ceil(need[side]);
   }
   const steps = new Map(others.map(o => [o.id, step(o)])), of = end => steps.get(end.split('.')[0]) || [0, 0], again = [];
