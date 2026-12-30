@@ -36,6 +36,7 @@ MFRC522@1.4.12
 ModbusMaster@2.0.1
 OneWire@2.3.8
 RTClib@2.1.4
+Servo@1.3.0
 SparkFun MAX3010x Pulse and Proximity Sensor Library@1.1.2
 TinyGPSPlus@1.0.3
 TM1637@1.2.0

@@ -15,6 +15,8 @@ import { Session } from './session.mjs';
 const pause = ms => new Promise(r => setTimeout(r, ms));
 const names = list => [...list].join(', ') || 'none';
 
+/** The speed that the sketch gives to Serial, for the Serial Monitor. */
+export const speedOf = files => /\bSerial\s*\.\s*begin\s*\(\s*(\d+)/.exec(Object.values(files).join('\n'))?.[1];
 /** One simulated board, and the text that it sent. */
 export class Board {
   /** project: { name, files, circuit }. source: its folder, for the files that go into the memory of the board. */

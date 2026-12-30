@@ -44,13 +44,14 @@
     <button id="project" class="dark" aria-haspopup="dialog" title="Open another project"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span>Project</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
     <button id="save" class="dark" aria-label="Save" title="Save as your own project: Ctrl+S"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg><span class="wide">Save</span></button>
     <div class="menu"><button id="more" class="dark" aria-label="More" title="More" aria-expanded="false" aria-controls="more-list"><svg class="icon" aria-hidden="true"><use href="#i-dots"/></svg></button>
-      <div id="more-list" class="drop" hidden><button id="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download as a ZIP file</button><button id="program" title="For an upload over Wi-Fi. The Arduino IDE calls it: Export Compiled Binary"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg>Save the program (.bin)</button><button id="send-sketch" title="To a board whose sketch uses ArduinoOTA. In the Arduino IDE it is a network port"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg>Send the sketch over Wi-Fi…</button><button id="open-file"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a ZIP or .ino file…</button><button id="delete-project" class="bad"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete this project…</button></div>
+      <div id="more-list" class="drop" hidden><button id="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download as a ZIP file</button><button id="program" title="For an upload over Wi-Fi. The Arduino IDE calls it: Export Compiled Binary"><svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg>Save the program (<span id="program-end">.bin</span>)</button><button id="send-sketch" title="To a board whose sketch uses ArduinoOTA. In the Arduino IDE it is a network port"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg>Send the sketch over Wi-Fi…</button><button id="open-file"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Open a ZIP or .ino file…</button><button id="delete-project" class="bad"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete this project…</button></div>
       <input type="file" id="file" accept=".zip,.ino" hidden></div>
     <p id="status" role="status"><i></i><span>Stopped</span></p>
     <div class="run">
       <fieldset id="modes"><legend class="hidden">How the sketch runs</legend>
         <label class="quick" title="Starts fast. Good for learning"><input type="radio" name="mode" id="quick" checked>Quick</label>
-        <label class="real" title="Your sketch becomes the same firmware that a real board gets, and it runs on an emulated ESP32 chip. The start takes longer."><input type="radio" name="mode" id="real">Real hardware <span id="real-now"></span></label></fieldset>
+        <label class="real" title="Your sketch becomes the same firmware that a real board gets, and it runs on an emulated ESP32 chip. The start takes longer."><input type="radio" name="mode" id="real">Real hardware <span id="real-now"></span></label>
+        <span id="real-only" title="The real program of the Arduino IDE runs on an emulated chip. This board has no other way." hidden>Real program <span id="real-only-now"></span></span></fieldset>
       <button id="port" class="dark" aria-haspopup="dialog" title="Other programs, for example the Arduino IDE, can upload a sketch to this board" hidden><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><span class="wide">Port</span><i></i></button>
       <button id="restart" class="dark" aria-label="Restart" title="Restart the board" disabled><svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg></button>
       <button id="run" title="Ctrl+Enter"><svg viewBox="0 0 20 20" aria-hidden="true"><path/></svg><span>Start</span></button>
@@ -81,7 +82,7 @@
       <div id="tools">
         <button id="add" class="ink" aria-expanded="false" aria-controls="parts"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add part</button>
         <button id="pick-board" class="quiet" aria-expanded="false" aria-controls="inspector"><svg class="icon" aria-hidden="true"><use href="#i-board"/></svg><span class="wide">Board</span><span class="narrow">Board</span></button>
-        <div class="menu"><button id="wifi" class="quiet" aria-expanded="false" aria-controls="router"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span class="wide">Wi-Fi</span><span id="wifi-now">on</span></button>
+        <div class="menu" id="air"><button id="wifi" class="quiet" aria-expanded="false" aria-controls="router"><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><span class="wide">Wi-Fi</span><span id="wifi-now">on</span></button>
           <fieldset id="router" class="drop" hidden><legend class="hidden">Wi-Fi of the simulator</legend>
             <label><svg class="icon" aria-hidden="true"><use href="#i-router"/></svg>Router<input type="checkbox" id="wifi-on" checked></label>
             <label><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>Internet<input type="checkbox" id="internet-on" checked></label>
@@ -138,7 +139,7 @@
   </dialog>
   <dialog id="real-window" aria-labelledby="real-title">
     <h2 id="real-title">Real hardware mode</h2>
-    <p>Your sketch becomes the same firmware that a real board gets. It runs on an emulated ESP32 chip, inside of this computer. For that, the simulator needs these programs:</p>
+    <p id="real-why"></p>
     <ul id="real-list"></ul>
     <p id="real-sum"></p>
     <progress id="real-bar" max="1" value="0" aria-label="Progress" hidden></progress>

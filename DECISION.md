@@ -57,6 +57,15 @@ So we chose esp32sim. What we decided about it:
 - **The firmware is made by the official tools,** not by us. Then a problem in the sketch is a problem on the real board too.
 - **It is an extra.** 500 MB and a slower start are too much for the first lesson. The usual way stays the first one.
 
+### Boards with another chip: Arduino Uno and Nano
+
+**30 December 2026:** these boards have only one way to run, the emulated chip. The usual way compiles a sketch for the computer, and there `int` has 32 bits and the memory is endless. For an ESP32 that is almost right. For an ATmega328P it is wrong: a beginner would learn things that fail on the real board.
+
+- **The chip is the library [avr8js](https://github.com/wokwi/avr8js), MIT.** It is small, it is JavaScript, and Node.js runs it fast enough. We tried nothing else: simavr is GPL, and our license is MIT. The library is in our repository, without changes. What we add is in files of our own: `server/real/atmega.mjs` for the chip and `server/real/avr.mjs` for the compiled program.
+- **The same lines as before.** The chip speaks to the simulator as a sketch in the usual way does. So the parts, the circuit, the page and the tests stay the same.
+- **One place for all emulated chips of this kind.** `server/real/wires.mjs` does what has nothing to do with AVR: light strips, sensors with exact times, slow and fast changes of a pin, the clock. A Raspberry Pi Pico can use it too.
+- **The compiler is the one of Arduino,** through arduino-cli. It is a program for Intel processors on a Mac, so it needs Rosetta there. Apple keeps the full Rosetta [only up to macOS 27](https://developer.apple.com/news/?id=w5ngl9k2). This is a risk that we know.
+
 ### The port of the board
 
 **28 December 2026:** the simulated board can look like a board on a USB cable, so that the Arduino IDE uploads to it. We tried these ways on a Mac:

@@ -1,0 +1,13 @@
+{
+  "title": "Servo motor (Uno)",
+  "about": "Write an angle from 0 to 180 into the Serial Monitor. The arm of the servo turns to it.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 260, "props": {"model": "Arduino Uno R3"}},
+    {"id": "servo1", "type": "servo", "x": 930, "y": 60}
+  ],
+  "wires": [
+    {"from": "servo1.sig", "to": "board.9", "color": "orange"},
+    {"from": "servo1.vcc", "to": "board.5V", "color": "red", "via": [[892, 138], [892, 668], [598, 668]]},
+    {"from": "servo1.gnd", "to": "board.GND.1", "color": "black"}
+  ]
+}

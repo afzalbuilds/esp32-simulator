@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code says what is wrong, and the line is marked. **Go to line** brings you there.
 
-There are 102 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
+There are 110 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
 
 Most examples are short and have one topic: a sensor, a display, a web page. The **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
 
@@ -224,17 +224,20 @@ Usually, your sketch becomes a program for your computer. With **Real hardware**
 
 The first time, it needs a big download. The page shows how big it is, and asks before it starts. Everything about it is in **[Real hardware mode](REAL-HARDWARE.md)**.
 
-In this mode, the board can also have a port, like a board on a USB cable. Then you can write your sketch in the Arduino IDE and press Upload there: **[Upload from the Arduino IDE](UPLOAD.md)**.
+**With an Arduino Uno R3 or an Arduino Nano,** the sketch always runs like this, and the page has no switch. The download for these boards is small: about 65 to 80 MB, or nothing when you have the Arduino IDE with its package for them.
+
+With the ESP32 DevKit V1, the board can also have a port, like a board on a USB cable. Then you can write your sketch in the Arduino IDE and press Upload there: **[Upload from the Arduino IDE](UPLOAD.md)**.
 
 ## Other useful things
 
 | To do this | Do that |
 |---|---|
 | Start and stop | Ctrl+Enter |
-| Restart the board | Press **EN** on the board (**RST** or **R** on others), or **Restart** |
-| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN`. The Arduino Nano ESP32 has no such button |
+| Restart the board | Press **EN** on the board (**RST**, **R** or **RESET** on others), or **Restart** |
+| Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN`. The boards of Arduino have no such button |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |
 | Delete the values saved with `Preferences`, and all files in the flash | Click the board, then **Tools** and **Erase flash** |
+| Delete the EEPROM of an Arduino Uno or Nano | Click the board, then **Tools** and **Erase EEPROM** |
 | Get more room for a big sketch, only in real hardware mode | Click the board, then **Tools**, and choose a **Partition Scheme** |
 | Hear the buzzer and the speaker, or not | The button with the speaker above the circuit |
 

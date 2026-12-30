@@ -2,14 +2,14 @@
 
 The simulator does not copy the chip. It compiles your sketch for your computer and answers the calls to the ESP32 itself. **A sketch that works here should still be tried on a real board.**
 
-This page is about the usual way. There is a second one: in [real hardware mode](REAL-HARDWARE.md), the same firmware that goes onto a real board runs on an emulated chip. It needs a big download and starts slower, but many of the limits on this page are gone there.
+This page is about the usual way, and about the boards with an ESP32. **The Arduino Uno and the Arduino Nano have a list of their own:** [what works, and what is not there](REAL-HARDWARE.md#the-arduino-uno-and-the-arduino-nano). There is a second one: in [real hardware mode](REAL-HARDWARE.md), the same firmware that goes onto a real board runs on an emulated chip. It needs a big download and starts slower, but many of the limits on this page are gone there.
 
 ## What works
 
 | Topic | What you can use |
 |---|---|
 | The language | Everything of Arduino C++: `String`, `Serial.printf`, your own files, `Ticker`, timers, interrupts |
-| Boards | Thirteen boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
+| Boards | The Arduino Uno R3 and the Arduino Nano. And thirteen boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display, the SuperMini and the small XIAO boards. See [BOARDS.md](BOARDS.md), also for what is not exact there |
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
@@ -27,12 +27,12 @@ This page is about the usual way. There is a second one: in [real hardware mode]
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 102 examples for these things.
+There are 110 examples for these things.
 
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- All 102 examples also compile with the original tools for the real boards (core 3.3.7), without an error.
+- The examples for the ESP32 also compile with the original tools for the real boards (core 3.3.7), without an error. The eight for the Arduino Uno and Nano are always made with the original tools (Arduino AVR Boards 1.8.7).
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. In [real hardware mode](REAL-HARDWARE.md), Arduino Cloud also sent new sketches to the board over the air. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions) after every change.
 
@@ -85,7 +85,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 ## Does not work
 
 - **MicroPython.** The simulator only runs Arduino sketches in C++
-- **Boards that are not in [the list](BOARDS.md)**, for example Arduino Uno or ESP32-S2
+- **Boards that are not in [the list](BOARDS.md)**, for example the Arduino Mega, the Uno R4 or an ESP32-S2
 - Camera, Ethernet, Matter, Zigbee
 - USB, except [a keyboard, a mouse, media keys and a game controller](BOARDS.md#a-usb-keyboard-or-mouse) with the ESP32-S3: no MIDI, no USB stick (`USBMSC`), no HID device of your own, no second serial port (`USBCDC`), no other keyboard layout than the American one, and no device that you plug into the board
 - Some kinds of sound: MP3 files with `playMP3()` (they work in [real hardware mode](REAL-HARDWARE.md)), more than two sides (TDM), another chip that gives the clock (`I2S_ROLE_SLAVE`), raw PDM data, and sound at the two analog outputs of the first ESP32. The simulator tells you so

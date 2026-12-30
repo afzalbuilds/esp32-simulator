@@ -1,6 +1,6 @@
 # Software from other people
 
-**This repository contains no code of other projects.** It has no npm packages. The drawings and the icons are our own. Only the letters of the page come from somebody else, see [the fonts](#the-fonts-of-the-page).
+**This repository contains the code of one other project: [avr8js](https://github.com/wokwi/avr8js) 0.21.2,** the emulated chip of the Arduino Uno and the Arduino Nano. Its license is MIT, Copyright (c) 2019-2025 Uri Shaked. The files are in `server/real/avr8js`, without changes, together with the license. Everything else is our own. There is nothing to install with npm. The drawings and the icons are our own. Only the letters of the page come from somebody else, see [the fonts](#the-fonts-of-the-page).
 
 The simulator uses the real Arduino libraries, without changes. They are not in this repository. There are two ways to get them, and they are not the same for the licenses:
 
@@ -46,6 +46,7 @@ They are in the Docker image, in `/app/libraries`, each one complete with its li
 | [ModbusMaster](https://github.com/4-20ma/ModbusMaster) | Apache-2.0 |
 | [OneWire](https://github.com/PaulStoffregen/OneWire) | MIT, in the source |
 | [RTClib](https://github.com/adafruit/RTClib) | MIT |
+| [Servo](https://github.com/arduino-libraries/Servo) | LGPL-2.1 or later, in the source. Only for the Arduino Uno and Nano |
 | [SparkFun MAX3010x Pulse and Proximity Sensor Library](https://github.com/sparkfun/SparkFun_MAX3010x_Sensor_Library) | MIT for the code. The parts by Maxim Integrated have their own short license, similar to MIT |
 | [TM1637](https://github.com/avishorp/TM1637) | LGPL-3.0 |
 | [TinyGPSPlus](https://github.com/mikalhart/TinyGPSPlus) | LGPL-2.1 or later, in the source |
@@ -86,6 +87,8 @@ They are separate programs that come together in one image. The license of one d
 | [ROM of the ESP32, ESP32-S3, ESP32-C3 and ESP32-C6](https://github.com/espressif/esp-rom-elfs), the programs that are built into the chips | Apache-2.0 |
 | [arduino-cli](https://github.com/arduino/arduino-cli) | GPL-3.0. It runs as a separate program |
 | [ESP32 package for Arduino](https://github.com/espressif/arduino-esp32) | LGPL-2.1 |
+| [Arduino AVR Boards](https://github.com/arduino/ArduinoCore-avr) 1.8.7, only for the Arduino Uno and Nano | LGPL-2.1. Read on 30 December 2026 |
+| Its compiler [avr-gcc](https://github.com/arduino/toolchain-avr) 7.3.0 | GPL-3.0 with the exception for compiled programs. It comes with avr-libc, which has a license like BSD |
 | Libraries of Espressif in this package ([ESP-IDF](https://github.com/espressif/esp-idf), Wi-Fi, Bluetooth) | Mostly Apache-2.0. The package has the list |
 | Tools in this package: the compilers, [esptool](https://github.com/espressif/esptool), [mklittlefs](https://github.com/earlephilhower/mklittlefs), [mkspiffs](https://github.com/igrr/mkspiffs) | GPL-3.0 with the exception for compiled programs, GPL-2.0, MIT, MIT. They run as separate programs |
 

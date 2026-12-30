@@ -1,12 +1,12 @@
 # Tuts ESP32 Simulator
 
-Runs Arduino sketches for the ESP32 on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
+Runs Arduino sketches for the ESP32, the Arduino Uno and the Arduino Nano on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
 
 ![A door lock with a code: the sketch, a keypad, the board, a servo motor and the Serial Monitor](docs/screenshot.png)
 
 - Write a sketch, press **Start**, and watch the parts react.
-- **Thirteen boards** with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display with its touch display, the small SuperMini, and the XIAO boards. [See them all](docs/BOARDS.md).
-- **86 parts:** displays, motors, sensors, a speaker, a microphone, a keypad, a card reader, a radio for long distances, a memory card and more. **102 examples** show how to use them: 96 short ones for one topic each, and 6 bigger projects with a guide.
+- **Fifteen boards.** Thirteen with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display with its touch display, the small SuperMini, and the XIAO boards. And two without Wi-Fi: the Arduino Uno R3 and the Arduino Nano. [See them all](docs/BOARDS.md).
+- **86 parts:** displays, motors, sensors, a speaker, a microphone, a keypad, a card reader, a radio for long distances, a memory card and more. **110 examples** show how to use them: 104 short ones for one topic each, and 6 bigger projects with a guide.
 - Use the mouse: press buttons, move sliders, warm up the temperature sensor.
 - **Wi-Fi works.** The sketch uses the internet connection of your computer, with real encryption. It can also make a web page that you open in your browser.
 - **Bluetooth works** with a simulated phone in the page, and two boards can talk to each other.
@@ -85,6 +85,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Bluetooth and two boards | Bluetooth Serial · Bluetooth LE thermometer · Two boards talk · Two boards with ESP-NOW · Messages with LoRa · How far does LoRa reach? · Two boards on a CAN bus · Ask a car (OBD-II) |
 | Inside of the board | Settings that stay · Files on the board · Data logger · Deep sleep · Watchdog · Two tasks at once · When things break |
 | **Complete projects with a guide** | Weather station with a page · Plant that waters itself · Door with card and code · Two rooms: sensor · Two rooms: display · Lamp that listens |
+| Arduino Uno and Nano | Blink on an Arduino Uno · Button with an interrupt (Uno) · Turn the light up and down (Uno) · Servo motor (Uno) · LCD with two wires (Uno) · Temperature (Arduino Nano) · LED ring (Arduino Nano) · Remember a number (Arduino Nano) |
 | Other boards | XIAO ESP32C3: doorbell · XIAO ESP32S3: touch lamp · USB keyboard and mouse · XIAO ESP32S3 Sense: logger · XIAO ESP32C6: weather display · ESP32-S3-DevKitC-1: RGB light · ESP32-C3 SuperMini: kitchen timer · ESP32-DevKitC V4: traffic lights · Arduino Nano ESP32: color mixer · Cheap Yellow Display: panel |
 
 All parts are listed in [docs/PARTS.md](docs/PARTS.md), and all boards in [docs/BOARDS.md](docs/BOARDS.md).

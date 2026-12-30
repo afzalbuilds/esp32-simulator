@@ -1,0 +1,13 @@
+{
+  "libraries": ["Servo"],
+  "steps": [
+    {"wait": "Write an angle"},
+    {"part": "servo1.angle", "is": 90, "within": 2000},
+    {"type": "0\n"},
+    {"wait": "Angle 0"},
+    {"part": "servo1.angle", "below": 3, "within": 2000},
+    {"type": "180\n"},
+    {"wait": "Angle 180"},
+    {"part": "servo1.angle", "above": 177, "within": 2000}
+  ]
+}

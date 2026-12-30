@@ -426,6 +426,19 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
     await page.until(`!document.querySelector('#real').matches(':disabled')`);
   });
 
+  await t.test('Arduino Uno: no switch and no Wi-Fi, and Start says which programs are missing', { skip: process.env.SIMULATOR_ADDRESS ? 'only with a simulator of its own' : false }, async () => {
+    const there = selector => page.js(`!!document.querySelector('${selector}').getClientRects().length`), all = () => Promise.all(['#real-only', '.real', '#wifi'].map(there));
+    await page.width(1280, 720); await page.open('103-arduino-uno'); await page.until(`!!document.querySelector('#real-only').getClientRects().length`);
+    assert.deepEqual(await all(), [true, false, false]); assert.ok(await page.js('document.documentElement.scrollWidth <= innerWidth'));
+    await page.click('#run'); await page.until(`document.querySelector('#real-window').open`);
+    assert.equal(await page.text('#real-title'), 'Programs for the Arduino Uno R3');
+    assert.match(await page.text('#real-list'), /Arduino AVR package 1\.8\.7/); assert.doesNotMatch(await page.text('#real-list'), /ESP32/);
+    const [, size] = /^Download ([\d.]+) MB$/.exec(await page.text('#real-get')); assert.ok(size > 60 && size < 85, size);
+    await page.click('#real-close'); assert.doesNotMatch(await page.text('#status'), /Running/);
+    await takeBoard('ESP32 DevKit V1'); await page.until(`!!document.querySelector('.real').getClientRects().length`); assert.deepEqual(await all(), [false, true, true]);
+    await page.open('10-wifi'); await takeBoard('Arduino Uno R3'); await page.until(`document.querySelector('#hints').textContent.includes('The Arduino Uno R3 has no Wi-Fi, and this sketch needs it.')`);
+  });
+
   await t.test('the port of the board: its window with the mouse and the keys. The server is pretended here, port.test.mjs has the real one', async () => {
     const end = await page.early(`(() => {
       let port = null, there = false, last, hand; const get = window.fetch, answer = x => new Response(JSON.stringify(x)), Events = window.EventSource; window.asked = [];

@@ -12,6 +12,16 @@
 - **Errors:** the wrong line is marked in the code, and a button puts the cursor there.
 - **Quick** and **Real hardware** are next to each other at the top. **Save as…** is now **Save**.
 
+**The Arduino Uno R3 and the Arduino Nano.** The first two boards that are no ESP32.
+
+- The real program runs: the official Arduino package makes it, and an emulated ATmega328P runs it. So `int` has 16 bits and the memory has 2 KB, as on the board. There is no second way for these boards, and no switch.
+- With the Arduino IDE 2 and its package **Arduino AVR Boards**, there is nothing to download. Without them it is 64 to 81 MB. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md#the-arduino-uno-and-the-arduino-nano).
+- Pins with 5 V, PWM, interrupts, `Serial`, I2C, SPI, light strips, sensors with exact times, the watchdog, and an EEPROM that keeps its values.
+- You can change a project from an ESP32 to an Uno and back. The page says which pins to write, and when a sketch needs Wi-Fi or Bluetooth, which these boards do not have.
+- A sketch for the ESP32 gets answers in simple words, for example for `Serial.printf()`, `ledcAttach()` or `Preferences`. The page also tells you when a pin has no PWM or no interrupt, when the memory is full, and when a sketch is too big.
+- Eight new examples, 103 to 110.
+- Nobody has compared these two boards with a real one yet.
+
 **Twelve more boards.** Official boards of Espressif: ESP32-DevKitC V4 with 38 pins, ESP32-S3-DevKitC-1 in two versions, ESP32-C3-DevKitM-1 and ESP32-C6-DevKitC-1. By Arduino: the Arduino Nano ESP32. With a touch display: the Cheap Yellow Display (ESP32-2432S028R). Small boards: ESP32-C3 SuperMini, XIAO ESP32C3, XIAO ESP32S3, XIAO ESP32S3 Sense and XIAO ESP32C6.
 
 - Choose the board under **Add part**, or click the board in the circuit. The wires go to the right pins of the new board, on new ways around the parts, and the page says which pins to write in the sketch. Ctrl+Z brings the old board back. A project without a choice keeps the ESP32 DevKit V1. See [docs/BOARDS.md](docs/BOARDS.md).

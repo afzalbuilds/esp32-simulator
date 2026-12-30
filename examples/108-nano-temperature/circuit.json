@@ -1,0 +1,13 @@
+{
+  "title": "Temperature (Arduino Nano)",
+  "about": "The small Arduino Nano has the same chip as the Uno. Too warm: the light on the board goes on.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Arduino Nano"}},
+    {"id": "dht1", "type": "dht22", "x": 660, "y": 70, "input": {"celsius": 24, "humidity": 45}}
+  ],
+  "wires": [
+    {"from": "dht1.vcc", "to": "board.5V", "color": "red"},
+    {"from": "dht1.data", "to": "board.D4", "color": "yellow"},
+    {"from": "dht1.gnd", "to": "board.GND.2", "color": "black"}
+  ]
+}

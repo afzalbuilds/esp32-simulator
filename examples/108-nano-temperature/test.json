@@ -1,0 +1,15 @@
+{
+  "libraries": ["DHT sensor library", "Adafruit Unified Sensor"],
+  "steps": [
+    {"wait": "24.0 C, 45 % ok", "within": 6000},
+    {"set": "dht1.celsius", "to": 29.5},
+    {"set": "dht1.humidity", "to": 70},
+    {"wait": "29.5 C, 70 % TOO WARM", "within": 6000},
+    {"part": "board.led", "above": 0.5},
+    {"set": "dht1.celsius", "to": -4.5},
+    {"wait": "-4.5 C, 70 % ok", "within": 6000},
+    {"part": "board.led", "is": 0},
+    {"cut": "dht1.data"},
+    {"wait": "Sensor does not answer", "within": 6000}
+  ]
+}

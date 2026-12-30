@@ -36,8 +36,8 @@ export default {
     if (b.trio) three.forEach((color, i) => { const n = b.trio[color], pin = b.printed.get(n); c.resistor(pin, b.plus3[0], weak); if (p.gpio[n]) c.diode(color, b.plus3[0], pin, b.trio.volts[i], b.trio.ohms); });
   },
   measure(c, p) {
-    const { led, trio, printed } = boardOf(p), io = led && p.gpio[led.gpio], mA = name => c.current(name) * 1000;
-    return { led: led?.transistor ? io && c.volts(printed.get(led.gpio)) > 2 ? (3.3 - led.volts) * 1000 / led.ohms : 0 : io && io.drive !== null ? mA('led') : 0, ...(trio ? Object.fromEntries(three.map(color => [color, mA(color)])) : {}) };
+    const { led, trio, printed, chip } = boardOf(p), io = led && p.gpio[led.gpio], mA = name => c.current(name) * 1000;
+    return { led: led?.transistor ? io && c.volts(printed.get(led.gpio)) > 2 ? (highOf(chip) - led.volts) * 1000 / led.ohms : 0 : io && io.drive !== null ? mA('led') : 0, ...(trio ? Object.fromEntries(three.map(color => [color, mA(color)])) : {}) };
   },
   view(m, p) {
     const { led, trio, chip } = boardOf(p), top = highOf(chip), share = (color, i) => Math.round(255 * Math.min(1, Math.max(0, m[color] || 0) * (trio.ohms + inside) / 995 / (3.3 - trio.volts[i])));

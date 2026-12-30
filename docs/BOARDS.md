@@ -2,7 +2,7 @@
 
 You can choose a board for each project. A project that says nothing about its board gets the ESP32 DevKit V1, as before.
 
-![The thirteen boards of the simulator, from the Cheap Yellow Display with its big screen to the small XIAO boards with 14 pins](boards.png)
+![The thirteen boards with an ESP32, from the Cheap Yellow Display with its big screen to the small XIAO boards with 14 pins](boards.png)
 
 | Board | Chip | Speed | Flash | Light for the sketch | [Real hardware mode](REAL-HARDWARE.md) |
 |---|---|---|---|---|---|
@@ -19,6 +19,10 @@ You can choose a board for each project. A project that says nothing about its b
 | **XIAO ESP32S3**, 14 pins | ESP32-S3, 2 cores | 240 MHz | 8 MB | GPIO 21, on at LOW | Yes |
 | **XIAO ESP32S3 Sense**, 14 pins | ESP32-S3, 2 cores | 240 MHz | 8 MB | GPIO 21, on at LOW | Yes |
 | **XIAO ESP32C6**, 14 pins | ESP32-C6, 1 core | 160 MHz | 4 MB | GPIO 15, on at LOW | Yes |
+| **Arduino Uno R3**, 32 pins | ATmega328P, 1 core | 16 MHz | 32 KB | Pin 13, on at HIGH | Always |
+| **Arduino Nano**, 30 pins | ATmega328P, 1 core | 16 MHz | 32 KB | D13, on at HIGH | Always |
+
+The last two are no ESP32. They are the classic boards of Arduino, with 5 V and without Wi-Fi. They are not in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano) first.
 
 The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, and the Nano by Arduino. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
 
@@ -26,6 +30,7 @@ The names with **DevKitC** and **DevKitM** are the official boards of Espressif,
 - [Choose a board](#choose-a-board)
 - [A sketch for a newer chip](#a-sketch-for-a-newer-chip)
 - [Libraries on the newer chips](#libraries-on-the-newer-chips)
+- [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano)
 - [The pins of the XIAO boards](#the-pins-of-the-xiao-boards)
 - [The pins of the Arduino Nano ESP32](#the-pins-of-the-arduino-nano-esp32)
 - [The Cheap Yellow Display](#the-cheap-yellow-display)
@@ -34,12 +39,14 @@ The names with **DevKitC** and **DevKitM** are the official boards of Espressif,
 
 ## Which one do I have?
 
-Count the pins, and read the metal cover on your board.
+Count the pins, and read the metal cover or the big black chip on your board.
 
 | Your board | Choose |
 |---|---|
 | 30 pins, `ESP-WROOM-32` on the cover | ESP32 DevKit V1 |
-| 30 pins in two rows close together, with names like `D2` and `A0`, made by Arduino | Arduino Nano ESP32 |
+| 30 pins in two rows close together, with names like `D2` and `A0`, and a metal cover with `NORA-W106` or `ESP32` | Arduino Nano ESP32 |
+| The same two rows with 30 pins, but a black square chip with `ATMEGA328P`, and no metal cover | Arduino Nano |
+| A board almost as big as a bank card, with sockets for wires, a big square USB socket, and `UNO` on it. `R3` is mostly on the back | Arduino Uno R3. An Uno R4 is another board, with another chip |
 | A yellow board with a color display of 2.8 inches, and `ESP32-2432S028R` on its back | Cheap Yellow Display |
 | 38 pins, `ESP32-WROOM-32` or a similar name on the cover | ESP32-DevKitC V4. Many cheap boards with 38 pins are copies of it. Some of them have a light at GPIO 2 |
 | 44 pins, two USB sockets, `ESP32-S3-WROOM-1` on the cover | ESP32-S3-DevKitC-1. Does your board say `RGB@IO38`? Then it is version 1.1 |
@@ -57,12 +64,13 @@ Count the pins, and read the metal cover on your board.
 The wires go with it. An analog sensor gets an analog pin again, a display with I2C gets the pins SDA and SCL, and so on. They take new ways around the parts, so they do not hide the names of the pins.
 
 - The page does not change your sketch. It tells you what to write, for example: *In the sketch, write D3 instead of 18.* From a XIAO to a board with numbers, it names the numbers.
+- Has the new board no Wi-Fi or no Bluetooth, and the sketch needs it? Then the page says that it cannot run there.
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Ten examples show the new boards, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples.
+The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110.
 
-**In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board.
+**In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno and the Nano are under **Tools > Board > Arduino AVR Boards**.
 
 | Here | In the Arduino IDE |
 |---|---|
@@ -77,10 +85,13 @@ The board is saved with your project. Ten examples show the new boards, for exam
 | XIAO ESP32C3 | XIAO_ESP32C3 |
 | XIAO ESP32S3 and XIAO ESP32S3 Sense | XIAO_ESP32S3 |
 | XIAO ESP32C6 | XIAO_ESP32C6 |
+| Arduino Uno R3 | Arduino UNO |
+| Arduino Nano | Arduino Nano |
 
 - **SuperMini:** many instructions say *ESP32C3 Dev Module*. That works too, but then set **Tools > USB CDC On Boot** to **Enabled**. Without it, the Serial Monitor stays empty.
 - **Cheap Yellow Display:** many guides choose *ESP32 Dev Module*. That works, too. Only the words that begin with `CYD_`, for example `CYD_LED_RED`, do not exist there.
 - **Arduino Nano ESP32:** two packages have this board. *esp32* is by Espressif, and *Arduino ESP32 Boards* is by Arduino. The simulator does what the one by Espressif does.
+- **Arduino Nano:** the upload fails, and the cable and the port are right? Then your board has an older start program. Choose **Tools > Processor > ATmega328P (Old Bootloader)**. Many cheap copies need this.
 - **The two boards with two USB sockets:** with the usual settings, `Serial` is the socket **UART**. So put the cable there.
 - **Flash Size:** the menu says 4 MB, but the ESP32-S3-DevKitC-1 has 16 MB and the ESP32-C6-DevKitC-1 has 8 MB. Choose the right size there before you choose a bigger **Partition Scheme**.
 
@@ -212,6 +223,53 @@ On another board, write the number of its pin MISO instead of D9: 13 on the ESP3
 The other library for this display, Adafruit ILI9341, works on all of them without a change.
 
 On the Arduino Nano ESP32, some libraries need another setting, too, see [above](#on-the-arduino-nano-esp32).
+
+## The Arduino Uno and the Arduino Nano
+
+These two boards have the chip **ATmega328P**. It is much smaller than an ESP32, so some things are different here. The sketch, the parts, the wires and the Serial Monitor work as with the other boards.
+
+**There is only one way to run a sketch.** The page shows **Real program** in place of **Quick** and **Real hardware**. The official Arduino package makes the same program that a real board gets, and it runs on an emulated chip. The first time, the page needs a download of about 65 to 80 MB. If you have the Arduino IDE 2 with **Arduino AVR Boards**, there is nothing to download. See [REAL-HARDWARE.md](REAL-HARDWARE.md#the-arduino-uno-and-the-arduino-nano).
+
+### What is different from an ESP32
+
+| Topic | Uno and Nano | ESP32 |
+|---|---|---|
+| Voltage of the pins | 5 V. An input is LOW up to 1.5 V, and HIGH from 3 V on | 3.3 V |
+| Current of one pin | At most 40 mA. Better stay under 20 mA | At most 40 mA |
+| `analogRead()` | 0 to 1023, for 0 to 5 V | 0 to 4095, for 0 to 3.3 V |
+| `analogWrite()` | Only pins 3, 5, 6, 9, 10 and 11. The others can only be on or off | Every pin that can be an output |
+| `attachInterrupt()` | Only pins 2 and 3 | Every pin |
+| Serial ports | One: the Serial Monitor, at pins 0 and 1. For another device use the library SoftwareSerial | Two or three |
+| Speed of `Serial` | Mostly 9600. When you open a project, the Serial Monitor takes the number from the sketch | Mostly 115200 |
+| Memory for variables | **2 KB.** An OLED display alone takes 1 KB | More than 200 KB |
+| Memory for the program | 32 KB, minus a small start program: 32,256 bytes on the Uno, 30,720 on the Nano | 1.25 MB and more |
+| `int` | 16 bits: from -32,768 to 32,767. For bigger numbers write `long` | 32 bits |
+| Things that stay without power | The library EEPROM, 1024 bytes | Preferences, files |
+| Wi-Fi, Bluetooth, touch pins, tasks, `Serial.printf()` | They do not exist | Yes |
+
+**A sketch for an ESP32 on these boards?** The page and the compiler tell you what to change, for example: *Serial.printf() does not exist on this board. Print one piece after the other.* These are the usual surprises:
+
+- **`(40 * 1000)` is not 40,000.** The result does not fit into 16 bits. Write `40 * 1000L`.
+- **A knob at 3V3 only reaches 675.** Connect it to 5V.
+- **Limits from an ESP32, such as `if (light < 1200)`, are too big.** The biggest number is 1023 here.
+- **The memory is full, and the sketch does strange things.** Then the page shows a hint. Write texts as `Serial.println(F("text"))`: they stay in the program memory.
+- **Parts for 3.3 V:** some sensors and displays do not like 5 V at their pins. The simulator does not check this. Read the page of the seller before you connect one to a real Uno.
+
+### The pins
+
+| Work | Uno | Nano |
+|---|---|---|
+| I2C: SDA, SCL | A4, A5. The two pins SDA and SCL next to AREF are the same two again | A4, A5 |
+| SPI: SCK, MISO, MOSI, SS | 13, 12, 11, 10 | D13, D12, D11, D10 |
+| Serial: RX, TX | 0, 1 | D0, D1 |
+| Analog pins | A0 to A5 | A0 to A7 |
+| PWM | 3, 5, 6, 9, 10, 11 | D3, D5, D6, D9, D10, D11 |
+| Interrupts | 2, 3 | D2, D3 |
+
+- **On the Nano, write only the number:** `digitalWrite(4, HIGH)` for the pin with the name D4. The names A0 to A7 stay as they are.
+- **A6 and A7 of the Nano can only do `analogRead()`.** They are no digital pins.
+- **Pins 0 and 1** belong to the Serial Monitor. Leave them free.
+- **The library Servo switches the PWM of pins 9 and 10 off,** and `tone()` the one of pins 3 and 11. A real board does the same.
 
 ## The pins of the XIAO boards
 
@@ -348,7 +406,7 @@ On these boards, the numbers of the GPIOs are printed, and you write the same nu
 
 ## How exact is it?
 
-The names, the places and the numbers of the pins were compared with the pin maps of the makers, and with the official ESP32 package 3.3.7 for Arduino. What a chip can do is from the documents of Espressif. This was in December 2026. **Nobody has compared the new boards with a real board yet.**
+The names, the places and the numbers of the pins were compared with the pin maps of the makers, and with the official ESP32 package 3.3.7 for Arduino. What a chip can do is from the documents of Espressif. This was in December 2026. **Nobody has compared the new boards with a real board yet,** also not the Uno and the Nano.
 
 These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for all boards. Some of them are better in [real hardware mode](REAL-HARDWARE.md), because the real firmware runs there. The table says it.
 

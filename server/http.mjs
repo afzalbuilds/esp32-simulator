@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, posix } from 'node:path';
-import { boardIn, noPort, sameBoard } from '../parts/boards/index.mjs';
+import { boardIn, noPort, onlyReal, sameBoard } from '../parts/boards/index.mjs';
 import { cache, home, root } from './build.mjs';
 import { deleteFile, getFile, listFiles, putFile, walk } from './files.mjs';
 import { install, installed, remove, search } from './libraries.mjs';
@@ -160,7 +160,7 @@ const settled = id => { const s = sessions.get(String(id)); return s && !s.child
 /** Somebody changed a file in the tab Files. In real hardware mode the files are in the flash memory of the chip, so a board that runs does not see it yet. */
 function told(id, place) {
   const s = sessions.get(String(id));
-  if (s?.job && s.child) s.hint(place === 'ffat' ? 'In real hardware mode, the tab Files cannot change the files in FFat. With LittleFS it works.' : 'The board runs, so it gets the change in the tab Files at its next start. Press EN on the board.');
+  if (s?.job && s.child && !onlyReal(s.circuit.model)) s.hint(place === 'ffat' ? 'In real hardware mode, the tab Files cannot change the files in FFat. With LittleFS it works.' : 'The board runs, so it gets the change in the tab Files at its next start. Press EN on the board.');
 }
 /** Every window has a folder for its program. The folders of windows that did not end in the usual way are deleted after some days. */
 async function tidy() {
