@@ -1,6 +1,6 @@
 // The board gets a new program over Wi-Fi, without a cable. Try it:
 // 1. Press Start. The lamp blinks slowly.
-// 2. Change VERSION to 2 and BLINK to 100. Do not press Start. Choose More, "Save the program (.bin)".
+// 2. Change VERSION to 2 and BLINK to 100. Do not press Start. Press the button "…", then "Save the program (.bin)".
 //    In the Arduino IDE this is: Sketch, Export Compiled Binary.
 // 3. Open the web page of the board, choose this file, and send it. Now the lamp blinks fast.
 // The new program needs this page, too. Without it, the next update needs a cable again.

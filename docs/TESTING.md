@@ -164,7 +164,7 @@ The steps run one after the other. When a step fails, the test ends. A step wait
 | `{ "restart": true }` | Presses the EN button |
 | `{ "erase": true }` | Stops the board and deletes its flash memory. `{ "run": true }` starts it again |
 | `{ "router": { "on": false } }` | Changes the router. Also `"internet"`, `"ssid"`, `"password"`, `"rssi"` |
-| `{ "cut": "led1.anode" }` | Takes the wires off a pin until the next start |
+| `{ "cut": "led1.anode" }` | Takes the wires off a pin until the end of the test. `restart` and `run` do not put them back, but a second `cut` puts back the wires of the first one |
 | `{ "baud": 9600 }` | Changes the speed of the Serial Monitor. At the start it is the speed in the sketch |
 
 The parts on a board have the name of the board in front. On the Cheap Yellow Display, they are `board-display`, `board-light` and `board-card`: `{ "set": "board-light.light", "to": 0 }` makes the room dark.

@@ -1,6 +1,6 @@
 {
   "title": "A sketch over Wi-Fi",
-  "about": "Change VERSION. Then More, Send the sketch over Wi-Fi.",
+  "about": "Change VERSION. Then press … and Send the sketch over Wi-Fi.",
   "parts": [
     { "id": "board", "type": "board", "x": 60, "y": 60 },
     { "id": "oled1", "type": "oled", "x": 450, "y": 160 }

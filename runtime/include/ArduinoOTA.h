@@ -1,5 +1,5 @@
-// The computer sends a new sketch to the board over Wi-Fi. In the Arduino IDE the board is then a network port. Here it is the button More,
-// "Send the sketch over Wi-Fi". See server/ota.mjs for the other side.
+// The computer sends a new sketch to the board over Wi-Fi. In the Arduino IDE the board is then a network port. Here it is the button "…",
+// then "Send the sketch over Wi-Fi". See server/ota.mjs for the other side.
 #pragma once
 #include <functional>
 #include "ESPmDNS.h"

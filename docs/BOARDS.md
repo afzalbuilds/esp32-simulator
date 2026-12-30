@@ -320,7 +320,7 @@ With the library **TFT_eSPI**, these lines tell it what is where. Here they belo
 #define LOAD_GLCD
 ```
 
-The touch functions of TFT_eSPI do not work with this board, because its touch panel has other pins than its display. The example **Cheap Yellow Display: panel** has a small file `touch.h` that you can copy. Or use the library XPT2046_Touchscreen on your real board. We have not tested that library.
+The touch functions of TFT_eSPI do not work with this board, because its touch panel has other pins than its display. The example **Cheap Yellow Display: panel** has a small file `touch.h` that you can copy. Or use the library XPT2046_Touchscreen. It has an automatic test in the simulator, with the touch display on an ESP32 DevKit V1. We have not tested it with this board.
 
 ## The pins of the other boards
 
