@@ -28,7 +28,7 @@ export function makeGallery({ open, file, now }) {
   $('#gallery-file').addEventListener('click', () => { window_.close(); file(); });
   $('#gallery-close').addEventListener('click', () => window_.close());
   window_.addEventListener('click', e => { if (e.target === window_) window_.close(); });   // beside the window
-  $('#project').addEventListener('click', async () => { find.value = ''; draw(); window_.showModal(); await load().catch(() => {}); draw(); });   // somebody may have saved a project in another window
+  $('#project').addEventListener('click', async () => { find.value = ''; draw(); window_.showModal(); const old = JSON.stringify(list); await load().catch(() => {}); if (JSON.stringify(list) !== old) draw(); });   // somebody may have saved a project in another window. Only then the buttons are new: a click on an old one would be lost
   async function load() { list = { topics: [], ...await (await fetch('/api/list')).json() }; return list; }
   return { load };
 }

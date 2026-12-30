@@ -183,6 +183,8 @@ test('the page in Chrome', { skip: program ? false : 'Chrome was not found', tim
   await t.test('the gallery: topics, search, pictures, the mouse and the keys', async () => {
     await page.width(1512, 787); await page.open('01-blink'); const cards = () => page.js(`[...document.querySelectorAll('#project-list [data-open]')].map(e => e.dataset.open)`), now = () => page.js(`document.querySelector('#project').dataset.open`);
     const list = await page.js(`fetch('/api/list').then(r => r.json())`); assert.ok(list.examples.every(e => list.topics.includes(e.topic)), 'every example has a topic');
+    // It asks for the list again when it opens. When nothing is new, the buttons stay, so that a quick click is not lost.
+    assert.equal(await page.js(`(async () => { document.querySelector('#project').click(); const b = document.querySelector('[data-topic="Complete projects"]'); await fetch('/api/list'); await new Promise(r => setTimeout(r, 300)); document.querySelector('#gallery-close').click(); return b.isConnected; })()`), true, 'the buttons stay');
     await page.click('#project'); await page.until(`document.querySelector('#gallery').open`); assert.equal(await page.js('document.activeElement.id'), 'find-project'); assert.equal((await cards()).filter(c => c.startsWith('examples/')).length, list.examples.length);
     await page.click('[data-topic="Complete projects"]'); assert.deepEqual(await cards(), list.examples.filter(e => e.topic === 'Complete projects').map(e => `examples/${e.name}`));
     await page.until(`[...document.querySelectorAll('#project-list img')].slice(0, 4).every(i => i.complete && i.naturalWidth > 0)`);
