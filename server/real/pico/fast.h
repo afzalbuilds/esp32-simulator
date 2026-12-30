@@ -11,6 +11,7 @@ static NOINLINE void RUN(CORE* core, int64_t limit) {
   uint32_t late = side->late, base = 1, npc, nr, zr, c, v;
   int64_t cy;
 #if M33
+  Entry* stalled = 0; int stall = 0; // the last instruction that had to wait, and how long
 #define GET_FLAGS { uint32_t x = core->regs->xpsr; nr = x; zr = !(x >> 30 & 1); c = x >> 29 & 1; v = x >> 28 & 1; }
 #define PRIMASK_OF(core) (core)->regs->primask
 #define WAITING_IRQ(core) CortexM33Core_wakeEventPending(core)
@@ -68,8 +69,7 @@ far: // to another page
     if (UNLIKELY(u->attr & late)) {
       if (op > PAGE_END) {
         uint32_t both = u->attr & late;
-        if (both & 0xffff) cy += (late & BY_LOAD) && (u->attr & TWICE) ? 2 : 1;
-        if (both & JUMPED) cy++;
+        stall = (both & 0xffff ? (late & BY_LOAD) && (u->attr & TWICE) ? 2 : 1 : 0) + (both & JUMPED ? 1 : 0); stalled = u; cy += stall;
         late = 0;
       }
     } else late = 0;
@@ -92,6 +92,40 @@ far: // to another page
         if (!yes) NEXT
         op = u->op2; goto again;
       }
+      // The FPU. When the program uses it for the first time, or in an interrupt, its registers have to be saved: the emulator does that.
+      // `now` is the cycle in which the instruction starts, without the wait for a register that the loop above has added already.
+#define FP { if (UNLIKELY(!(core->regs->control & 4) || (((M33CoreState*)CortexM33Core_ppb(core))->cpacr & 0x300000) != 0x300000)) { cy--; goto slow; } }
+#define FP_NOW (cy - 1 - (stalled == u ? stall : 0))
+      case JUMP_AT: { // LDR PC, [PC, n]: a jump far away
+        uint32_t at = u->imm, to; if (IN_RAM(at, 4)) to = *(uint32_t*)(mem + (at - 0x20000000u)); else if (IN_FLASH(at)) to = *(uint32_t*)(rofs + (at - 0x10000000u)); else { cy--; goto slow; }
+        if (at & 3 || SPECIAL(to)) { cy--; goto slow; }
+        cy += 3; GO(to & ~1u)
+      }
+      case FP_MATH: { FP
+        uint32_t *s = (uint32_t*)core->regs->s, x = s[u->n], y = s[u->m], z; int64_t now = FP_NOW, wait = fp_wait(core, now, true, u->n, u->m); float p, q; memcpy(&p, &x, 4); memcpy(&q, &y, 4);
+        switch (u->sh) { case 0: p += q; break; case 1: p -= q; break; case 2: p *= q; break; default: p /= q; }
+        memcpy(&z, &p, 4);
+        if (LIKELY((core->regs->fpscr & 0x01c00010) == 0x10 && ((z & 0x7fffffff) - 0x00800001u < 0x7effffffu || (u->sh < 2 && !(z << 1))))) s[u->d] = z; // usual numbers, rounded to the nearest, and the flag for "not exact" is set already
+        else { s[u->d] = binaryBits(core->fpResultScratch, u->sh, x, y, core->regs->fpscr); core->regs->fpscr = core->fpResultScratch->fpscr; }
+        core->fpReady[u->d] = now + wait + (u->sh == 3 ? FP_LONG_BUSY + 1 : FP_LATE); if (u->sh == 3) core->fpBusyUntil = now + wait + FP_LONG_BUSY;
+        cy += wait; NEXT
+      }
+      case FP_MOVE: { FP
+        uint32_t *s = (uint32_t*)core->regs->s, x = s[u->m]; int64_t now = FP_NOW, wait = fp_wait(core, now, false, u->m, u->m);
+        s[u->d] = u->sh == 0 ? x : u->sh == 1 ? x & 0x7fffffff : x ^ 0x80000000; core->fpReady[u->d] = now + wait + 1; cy += wait; NEXT
+      }
+      case FP_IN: { FP core->regs->s[u->n] = r[u->d]; core->fpReady[u->n] = FP_NOW + 1; NEXT }
+      case FP_OUT: { FP int64_t now = FP_NOW; r[u->d] = core->regs->s[u->n]; cy += fp_wait(core, now, false, u->n, u->n); late = 1u << u->d; NEXT }
+      case FP_LOAD: { if ((r[u->n] + u->imm) & 3) { cy--; goto slow; } FP core->fpReady[u->d] = FP_NOW + 1; uint32_t x; READ(x, r[u->n] + u->imm, uint32_t, 4) core->regs->s[u->d] = x; DONE_IO }
+      case FP_LOAD_A: { FP core->fpReady[u->d] = FP_NOW + 1; uint32_t x; READ(x, u->imm, uint32_t, 4) core->regs->s[u->d] = x; DONE_IO }
+      case FP_STORE: { if ((r[u->n] + u->imm) & 3) { cy--; goto slow; } FP int64_t now = FP_NOW; cy += fp_wait(core, now, false, u->d, u->d); WRITE(r[u->n] + u->imm, core->regs->s[u->d], uint32_t, 4) DONE_IO }
+      case FP_CMP: { FP
+        uint32_t *s = (uint32_t*)core->regs->s, x = s[u->d], y = s[u->m]; int64_t now = FP_NOW; float p, q; memcpy(&p, &x, 4); memcpy(&q, &y, 4);
+        if (UNLIKELY(p != p || q != q || core->regs->fpscr & 0x01000000)) goto fp_any;
+        core->regs->fpscr = (core->regs->fpscr & 0x0fffffff) | (p < q ? 8u : p > q ? 2u : 6u) << 28; cy += fp_wait(core, now, true, u->d, u->m); NEXT
+      }
+      case FP_FLAGS: { FP uint32_t x = core->regs->fpscr; nr = x; zr = !(x >> 30 & 1); c = x >> 29 & 1; v = x >> 28 & 1; cy++; NEXT }
+      case FP_ANY: FP fp_any: { core->cycles = FP_NOW; PUT_FLAGS; int n = fpuExecute(core, u->imm >> 16, u->imm & 0xffff); if (n < 0) { cy--; goto slow; } cy += n - 1; NEXT }
       case IT: if (folded != last && !(last->attr & WIDE)) { cy--; folded = u; } else folded = 0; NEXT
 #endif
       case NOP: if (M33) { if (folded != last && !(last->attr & WIDE)) { cy--; folded = u; } else folded = 0; } NEXT

@@ -35,6 +35,8 @@ enum {
   LDM, STM, LDRD, STRD, TBB, TBH,
   B, BL, B_W, BL_REG, BX, B_COND_W, CBZ, CBNZ,
   BEQ, BNE, BCS, BCC, BMI, BPL, BVS, BVC, BHI, BLS, BGE, BLT, BGT, BLE,
+  // The FPU: arithmetic (sh says which), a move between two of its registers, to and from the other registers, the memory, compare, the flags, all others
+  FP_MATH, FP_MOVE, FP_IN, FP_OUT, FP_LOAD, FP_LOAD_A, FP_STORE, FP_CMP, FP_FLAGS, FP_ANY, JUMP_AT,
   IT, NOP, WAIT_1, WAIT_2, CPSID, CPSIE, PRIMASK, PRIMASK_SET,
 };
 #define NONE 99 // no register
@@ -241,6 +243,24 @@ static void decode_wide(Entry* e, uint32_t pc, uint32_t a, uint32_t b) {
     SET(s ? with_flags(o + 1) : o + shape, d, n, m, type, by);
     return;
   }
+  if ((b >> 8 & 15) == 10 && ((a & 0xee00) == 0xee00 || (a & 0xfe00) == 0xec00 || (a & 0xff00) == 0xed00)) { // the FPU, numbers of 32 bits
+    uint32_t sd = t << 1 | (a >> 6 & 1), sn = n << 1 | (b >> 7 & 1), sm = m << 1 | (b >> 5 & 1), k = a >> 4 & 11; bool two = b & 0x40;
+    if ((a & 0xff00) == 0xee00 && !(b & 16)) {
+      if (k == 3) SET(FP_MATH, sd, sn, sm, 0, two); else if (k == 2 && !two) SET(FP_MATH, sd, sn, sm, 0, 2); else if (k == 8 && !two) SET(FP_MATH, sd, sn, sm, 0, 3);
+      else if ((a & 0xffbf) == 0xeeb0 && two) SET(FP_MOVE, sd, 0, sm, 0, b >> 7 & 1); // VMOV, VABS
+      else if ((a & 0xffbf) == 0xeeb1 && (b & 0xc0) == 0x40) SET(FP_MOVE, sd, 0, sm, 0, 2); // VNEG
+      else if ((a & 0xffbf) == 0xeeb4 && two) SET(FP_CMP, sd, 0, sm, a << 16 | b, 0);
+      else SET(FP_ANY, 0, 0, 0, a << 16 | b, 0);
+    } else if ((a & 0xffe0) == 0xee00 && t < 15) SET(a & 16 ? FP_OUT : FP_IN, t, sn, 0, 0, 0);
+    else if (a == 0xeef1 && t == 15) SET(FP_FLAGS, 0, 0, 0, 0, 0);
+    else if ((a & 0xff20) == 0xed00) {
+      uint32_t off = a & 0x80 ? (b & 255) * 4 : -(b & 255) * 4;
+      if (n < 15) SET(a & 16 ? FP_LOAD : FP_STORE, sd, n, 0, off, 0); else if (a & 16) SET(FP_LOAD_A, sd, 0, 0, ((pc + 4) & ~3u) + off, 0);
+    } else if (a >> 8 == 0xfe || a == 0xed2d || a == 0xecbd) SET(FP_ANY, 0, 0, 0, a << 16 | b, 0);
+    return;
+  }
+  if (a == 0xf85d && b == 0xfb04) { SET(LDM, 1, 13, 0, 0x8000, 3); return; } // POP {PC}, the long form
+  if ((a & 0xff7f) == 0xf85f && t == 15) { SET(JUMP_AT, 0, 0, 0, ((pc + 4) & ~3u) + (a & 0x80 ? (b & 0xfff) : -(b & 0xfff)), 0); return; }
   if ((a & 0xfe00) == 0xf800) {
     bool load = a & 0x10, sign = a & 0x100; uint32_t size = a >> 5 & 3;
     if (load && size < 2 && t == 15) { SET(WAIT_1, 0, 0, 0, 0, 0); return; } // PLD: only a hint

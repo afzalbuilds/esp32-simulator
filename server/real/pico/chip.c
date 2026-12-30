@@ -169,6 +169,13 @@ static void saw(int core, uint32_t pc, const uint32_t* r);
 #undef CORE
 #undef REGS
 #undef RUN
+/** How long an instruction of the FPU waits for the results that it needs: `now` is the cycle in which it starts. */
+static inline int64_t fp_wait(CortexM33Core* core, int64_t now, bool arithmetic, int x, int y) {
+  int64_t ready = arithmetic ? core->fpBusyUntil : 0, p = core->fpReady[x], q = core->fpReady[y];
+  if (p > ready) ready = p;
+  if (q > ready) ready = q;
+  return ready > now ? ready - now : 0;
+}
 #define M33 1
 #define CORE CortexM33Core
 #define REGS(core) (core)->regs->r

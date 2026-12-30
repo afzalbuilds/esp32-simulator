@@ -103,6 +103,12 @@ export function prepare(text) {
   // 6. The memory for decoded RISC-V instructions (80 MB): we use only the Arm cores.
   change(/self->(flash|sram|psram)Decode = calloc\([^;]*sizeof\(uint64_t\)\)/g, (_, which) => `self->${which}Decode = calloc(1, sizeof(uint64_t))`, 3, 'RP2350_new');
 
+  // 11. The FPU of the RP2350. Its times were numbers of 32 bits: after 14 seconds it did not wait any more. Nobody noted that the program uses it: so an interrupt
+  //    with a calculation destroyed the numbers of the program below. And an interrupt inside such an interrupt was called a mistake of the program.
+  change('  int32_t ready =', '  int64_t ready =', 1, 'fpWait');
+  change('  int32_t issue = (core->cycles + wait);', '  int64_t issue = (core->cycles + wait);', 1, 'fpuTiming');
+  change('  M33Registers* regs = core->regs;', '  M33Registers* regs = core->regs;\n  if (!(regs->control & CONTROL_FPCA)) { CortexM33Core_flushLazyFp(core); regs->control |= CONTROL_FPCA; }', 1, 'fpuExecuteInner');
+  change('if ((hadFpFrame ? ((!lspact) ? (st->fpcar == 0) : (!lspact)) : lspact)) {', 'if (hadFpFrame && !lspact && st->fpcar == 0) {', 1, 'CortexM33Core_exceptionReturn');
   // 7. The table of peripherals has 5 MB of entries, and an address behind its end read foreign memory. In JavaScript it finds nothing.
   for (const [chip, size] of [['RP2040', 328449], ['RP2350', 329217]]) {
     change(`calloc(${size}, sizeof(Peripheral))`, (all) => all); // has to be there
