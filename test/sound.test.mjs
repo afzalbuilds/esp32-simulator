@@ -141,9 +141,9 @@ esp_err_t beginPdm(i2s_chan_handle_t ch) {
 int speed(i2s_chan_handle_t ch, bool sends, int size) {   // thousands of steps in a second
   static uint8_t data[960];
   size_t n, all = 0;
-  for (int i = 0; i < 12; i++) sends ? i2s_channel_write(ch, data, 960, &n, 100) : i2s_channel_read(ch, data, 960, &n, 100);
   int best = 0;
   for (int i = 0; i < 3; i++, all = 0) {   // a busy computer makes the clock slower, never faster
+    for (int k = 0; k < 12 && (sends ? i2s_channel_write(ch, data, 960, &n, 100) : i2s_channel_read(ch, data, 960, &n, 100)) == ESP_OK; k++) {}   // after a pause of the computer, up to 33 ms of sound wait in the memory. They do not count
     const uint32_t t = micros();
     while (micros() - t < 100000 && (sends ? i2s_channel_write(ch, data, 960, &n, 200) : i2s_channel_read(ch, data, 960, &n, 200)) == ESP_OK) all += n;
     best = max<int>(best, round(all / size * 1000.0 / (micros() - t)));
