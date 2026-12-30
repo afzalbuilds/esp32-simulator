@@ -43,7 +43,9 @@ export class Board {
   async until(ready, ms = 8000) {
     for (const from = Date.now(); ; await pause(5)) {
       if (this.error) throw this.error;
-      const r = ready instanceof RegExp ? ready.exec(this.text) : ready();
+      const fit = () => ready instanceof RegExp ? ready.exec(this.text) : ready();
+      let r = fit();
+      if (r?.index + r?.[0]?.length === this.text.length) { await new Promise(ok => setTimeout(ok, 60)); r = fit(); }   // the text comes in pieces: the last number may have more digits
       if (r) return r;
       if (Date.now() - from > ms) throw new Error(`Nothing after ${ms / 1000} s: ${ready}. The text: ${JSON.stringify(this.text.slice(-300))}. The lines: ${this.lines.slice(-12).join(' | ').slice(0, 900)}`);
     }

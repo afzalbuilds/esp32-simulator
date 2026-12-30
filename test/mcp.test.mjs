@@ -173,6 +173,17 @@ test('without the parts of real hardware mode, an agent hears how the user gets 
   await c.end();
 });
 
+test('an Uno says nothing by itself, so an agent does not wait for its first text', async t => {
+  const { state } = await import('../server/real/install.mjs'); if (!(await state('atmega328p')).ready) return t.skip('the package arduino:avr is not on this computer');
+  const agent = new Agent(), use = async (name, args) => look(await agent.call(name, args));
+  try {
+    await use('write_project', { project: 'silent', files: [{ name: 'sketch.ino', text: 'void setup() { pinMode(13, OUTPUT); }\nvoid loop() { digitalWrite(13, HIGH); delay(5); }\n' }], circuit: { parts: [{ id: 'board', type: 'board', props: { model: 'Arduino Uno R3' } }], wires: [] } });
+    assert.ok(!(await use('start_board', { project: 'silent', real_hardware: true })).isError);   // this one compiles
+    const from = Date.now(), r = await use('start_board', { project: 'silent', real_hardware: true });
+    assert.equal(r.isError, false, r.text); assert.ok(Date.now() - from < 7000, `${Date.now() - from} ms`);
+  } finally { await agent.close(); }
+});
+
 test('the keys of the user never reach the agent', async () => {
   const key = 'invented-key-48213', odd = 'odd"key\\48213', other = 'other-project-key-77', dir = join(folder, 'secrets'), c = await client();
   mkdirSync(dir, { recursive: true });

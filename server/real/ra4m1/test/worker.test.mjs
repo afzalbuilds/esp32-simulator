@@ -30,7 +30,8 @@ on(ALL, 'pins', 'pins, interrupts, PWM, a servo, tone(), analog values and the D
   assert.equal(b.modes[3], 1 | 4); assert.equal(b.modes[4], 1); assert.equal(b.modes[light] & 3, 3);
   b.send('D 5 0', 'D 4 1');
   assert.equal((await b.ask('d', /pins (.*)\r/))[1], '1 1 0');
-  for (let i = 0; i < 3; i++) { b.send('D 3 0'); await pause(30); b.send('D 3 1'); await pause(30); }
+  // The answer to "d" says that the board has seen the new level. A pause of some time is not enough on a busy computer.
+  for (let i = 0; i < 3; i++) for (const level of [0, 1]) { b.send(`D 3 ${level}`); await b.ask('d', /pins (.*)/); }
   assert.equal((await b.ask('e', /edges (\d+)/))[1], '3');
   const [, half, full, none] = await b.ask('a', /analog (\d+) (\d+) (\d+)/);
   near(+half, 512, 3, 'half of the voltage'); near(+full, 1023, 2, '5 V'); near(+none, 0, 2, '0 V');
@@ -79,8 +80,8 @@ on(ALL, 'port', 'SoftwareSerial sends and receives', {}, async board => {
 });
 
 on(ALL, 'tasks', 'FreeRTOS: tasks, a queue and their times', {}, async board => {
-  const b = await board(); await b.until(/got 12 at \d+/);
-  const times = [...b.text.matchAll(/got (\d+) at (\d+)/g)].map(m => +m[2]); times.slice(1).forEach((t, i) => near(t - times[i], 200, 3, 'the time between two numbers'));
+  const b = await board(); await b.until(/got 12 at \d+\r/);   // the text comes in pieces, so wait for the end of the line
+  const times = [...b.text.matchAll(/got (\d+) at (\d+)\r/g)].map(m => +m[2]); times.slice(1).forEach((t, i) => near(t - times[i], 200, 3, 'the time between two numbers'));
   await b.until(() => b.levels[4] === 1); await b.until(() => b.levels[4] === 0);
   assert.deepEqual(b.hints(), []);
 });

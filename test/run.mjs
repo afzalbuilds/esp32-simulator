@@ -4,10 +4,11 @@
 //   npm test -- --offline       skip the tests that need the internet
 //   npm test -- --real          the examples run in real hardware mode, see docs/REAL-HARDWARE.md. It needs the ESP32 package of the Arduino IDE
 //   npm test -- --real --slower=5     the same, as if this computer were five times slower
+//   npm test -- --real --part=1/3     only every third example, from the first one. So several computers can share the work
 //   npm test -- --memory        the examples look for wrong memory access (or --threads: for two threads that disturb each other)
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { availableParallelism } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync } from 'node:fs';
+import { availableParallelism, freemem, totalmem } from 'node:os';
 import { basename, join } from 'node:path';
 import { changeBoard } from '../parts/boards/change.mjs';
 import { boardIn, onlyReal } from '../parts/boards/index.mjs';
@@ -20,6 +21,8 @@ import { casesOf, kinds, runTest, speedOf } from '../server/steps.mjs';
 import { Cloud } from './cloud.mjs';
 
 const args = process.argv.slice(2), offline = args.includes('--offline'), real = args.includes('--real'), names = args.filter(a => !a.startsWith('--')), slower = +(args.find(a => a.startsWith('--slower=')) || '').slice(9) || 1;
+const asked = args.find(a => a.startsWith('--part')), [part, parts] = asked ? (/^--part=(\d+)\/(\d+)$/.exec(asked) || []).slice(1).map(Number) : [1, 1];
+if (!(part >= 1 && part <= parts)) { console.error('Write the part like this: --part=1/3. That is the first of three parts.'); process.exit(1); }
 const watch = args.includes('--memory') ? 'memory' : args.includes('--threads') ? 'threads' : '', found = join(home, '.cache', 'checks');
 if (watch) { process.env.SIMULATOR_CHECK = watch; rmSync(found, { recursive: true, force: true }); mkdirSync(found, { recursive: true }); }
 const places = [join(root, 'examples'), join(root, 'test', 'sketches')], dirOf = name => join(places.find(p => existsSync(join(p, name, 'test.json'))), name), testOf = name => JSON.parse(readFileSync(join(dirOf(name), 'test.json')));
@@ -106,12 +109,16 @@ async function check(name) {
 }
 
 const only = dir => { const t = JSON.parse(readFileSync(join(dir, 'test.json'))); return t.onlyReal ? 'real' : t.onlyUsual ? 'usual' : ''; };   // for example the texts of a crash, which come from the real firmware, or a long test with the stand-in for Arduino Cloud
-const all = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && only(join(p, n)) !== (real ? 'usual' : 'real') && (!names.length || names.includes(n))).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })));
-for (const n of names.filter(n => !all.includes(n))) { console.error(places.some(p => existsSync(join(p, n, 'test.json'))) ? `${n} is only for ${real ? 'the usual way. Leave --real out.' : 'real hardware mode. Add --real.'}` : `There is no example ${n}.`); process.exitCode = 1; }
+const every = places.flatMap(p => readdirSync(p).filter(n => existsSync(join(p, n, 'test.json')) && only(join(p, n)) !== (real ? 'usual' : 'real') && (!names.length || names.includes(n))).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })));
+for (const n of names.filter(n => !every.includes(n))) { console.error(places.some(p => existsSync(join(p, n, 'test.json'))) ? `${n} is only for ${real ? 'the usual way. Leave --real out.' : 'real hardware mode. Add --real.'}` : `There is no example ${n}.`); process.exitCode = 1; }
 if (process.exitCode) process.exit();
+const all = every.filter((_, i) => i % parts === part - 1);
 
 // First only the compiler works, and then the tests. What it made stays in .cache, so the tests do not wait for it.
 const live = !!process.env.CI;   // on GitHub, each step shows at once. When something hangs there, nobody can look what it was
+/** How full this computer is. GitHub's Windows computers disappeared two times in the middle of the tests, and then there is no log. */
+const room = when => { if (!live) return; const d = statfsSync(root), GB = n => (n / 2 ** 30).toFixed(1); console.log(`${when}: ${GB(d.bavail * d.bsize)} of ${GB(d.blocks * d.bsize)} GB free on this disk, ${GB(freemem())} of ${GB(totalmem())} GB of memory`); };
+room('Before the compiler');
 const building = all.values(), make = async () => {
   for (const name of building) {
     const project = await load(name), s = new Session(`test-${name}`, `test-${name}`), models = new Set(casesOf(JSON.parse(readFileSync(join(dirOf(name), 'test.json')))).flatMap(t => t.model ?? ''));
@@ -123,9 +130,10 @@ const building = all.values(), make = async () => {
   }
 };
 await Promise.all(Array.from({ length: real ? 3 : all.length }, make));
+room('After the compiler');
 
 let bad = 0;
-if (!names.length) {
+if (!names.length && part === 1) {
   const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : [...readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs')), '../server/real/pico/test/worker.test.mjs', '../server/real/ra4m1/test/worker.test.mjs']).map(f => join(root, 'test', f));
   // A file that never ends is stopped after this time, and then it has a name.
   const minutes = real ? 40 : 20, child = spawn(process.execPath, ['--test', '--test-reporter=spec', `--test-timeout=${minutes * 60000}`, ...(small ? ['--test-concurrency=1'] : real ? [] : [`--test-concurrency=${atOnce}`]), ...files], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } }), r = { stdout: '', stderr: '' };
@@ -157,6 +165,7 @@ for (const file of watch ? readdirSync(found) : []) {
   bad++;
   console.log(`FAILED  ${watch}: ${file}\n${reports.join('\n').split('\n').filter(l => /ERROR|WARNING|runtime error|^\s+#\d|SUMMARY/.test(l)).slice(0, 14).join('\n')}`);
 }
+room('After the tests');
 const skipped = results.filter(r => r.skipped).length;
 console.log(`\n${bad ? `${bad} failed.` : 'Everything that ran passed.'}${second ? ` ${second} needed a second try.` : ''}${skipped ? ` ${skipped} not tested.` : ''}`);
 process.exit(bad ? 1 : 0);

@@ -29,12 +29,14 @@ on('pins', 'pins, interrupts, PWM, a servo, analog values and the second core', 
   assert.equal(b.modes[3], 1 | 4); assert.equal(b.modes[4], 1 | 8); assert.equal(b.modes[5], 1); assert.equal(b.modes[2] & 3, 3);
   b.send('D 5 0', 'D 4 1');
   assert.equal((await b.ask('d', /pins (.*)/))[1].trim(), '1 1 0');
-  for (let i = 0; i < 3; i++) { b.send('D 3 0'); await new Promise(r => setTimeout(r, 30)); b.send('D 3 1'); await new Promise(r => setTimeout(r, 30)); }
+  // The answer to "d" says that the board has seen the new level. A pause of some time is not enough on a busy computer.
+  for (let i = 0; i < 3; i++) for (const level of [0, 1]) { b.send(`D 3 ${level}`); await b.ask('d', /pins (.*)/); }
   assert.equal((await b.ask('e', /edges (\d+)/))[1], '3');
   const [, half, full, none] = await b.ask('a', /analog (\d+) (\d+) (\d+)/);
   near(+half, 2048, 12, 'half of the voltage'); near(+full, 4095, 4, '3.3 V'); near(+none, 0, 4, '0 V');
   near(+(await b.ask('t', /degrees ([\d.]+)/))[1], 27, 1, 'the temperature');
-  assert.equal((await b.ask('c', /core (\d)/))[1], '1');
+  let core = ''; for (let i = 0; i < 50 && core !== '1'; i++) { core = (await b.ask('c', /core (\d+)/))[1]; await new Promise(r => setTimeout(r, 20)); }   // the second core needs a moment for its turns
+  assert.equal(core, '1');
   await b.until(() => b.pwm[6] && b.pwm[7]);
   near(b.pwm[6].hz, 1000, 2, 'the frequency of analogWrite()'); near(b.pwm[6].share, 0.25, 0.01, 'the share of analogWrite()');
   near(b.pwm[7].hz, 50, 1, 'the servo'); near(b.pwm[7].share * 20000, 1500, 40, 'the servo at 90 degrees');

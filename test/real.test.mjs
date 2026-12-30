@@ -14,7 +14,7 @@ import { gzipSync } from 'node:zlib';
 import { boardOf } from '../parts/boards/index.mjs';
 import { schemesOf } from '../parts/boards/schemes.mjs';
 import { Card } from '../server/real/card.mjs';
-import { CrashReader, places } from '../server/real/crash.mjs';
+import { CrashReader, places, reasonOf } from '../server/real/crash.mjs';
 import { callers } from '../server/real/elf.mjs';
 import { Disk } from '../server/real/fat.mjs';
 import { FlashFiles, partitions } from '../server/real/flashfs.mjs';
@@ -217,6 +217,12 @@ function smallElf(name, functions) {
   writeFileSync(join(folder, `${name}.elf`), Buffer.concat([head, ...parts.map(p => p[1])]));
   return join(folder, name);
 }
+test('a full stack of a task of the package is not a mistake in the sketch', () => {
+  assert.match(reasonOf('Debug exception reason: Stack canary watchpoint triggered (ipc1) '), /^The small task "ipc1" of the ESP32 package .* not a mistake in your sketch/);
+  assert.match(reasonOf('Debug exception reason: Stack canary watchpoint triggered (loopTask) '), /^The stack of loop\(\) is full/);
+  assert.match(reasonOf('Debug exception reason: Stack canary watchpoint triggered (ipc1x) '), /^The stack of the task "ipc1x" is full/);
+});
+
 test('who called whom on a chip with a RISC-V core: from the first lines of each function', async () => {
   // addi sp,sp,-16 | sw ra,12(sp) | addi sp,sp,-560 | sw ra,556(sp) | addi sp,sp,16 | ret | something else
   const small = 0x1141, keep = 0xc606, big = [0x0113, 0xdd01], keepBig = [0x2623, 0x2211], back = 0x0141, ret = 0x8082, x = 0x0001;
