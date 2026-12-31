@@ -232,7 +232,7 @@ node simulator.mjs --install real
 | Your computer | Download | On the disk |
 |---|---|---|
 | With the Arduino IDE 2 and its ESP32 package, version 3 | 6 MB | 7 MB |
-| Mac or Linux without them | 475 to 500 MB | 1.3 GB |
+| Mac or Linux without them | 475 to 500 MB | 1.4 GB |
 | Windows without them | 555 MB | not measured yet |
 
 These numbers are for the ESP32 DevKit V1. Another board [needs more](REAL-HARDWARE.md#how-big-is-the-download), and its name in the command:

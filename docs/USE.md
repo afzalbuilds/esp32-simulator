@@ -240,7 +240,7 @@ With the ESP32 DevKit V1, the board can also have a port, like a board on a USB 
 
 | To do this | Do that |
 |---|---|
-| Start and stop | Ctrl+Enter |
+| Start and stop | **Start** and **Stop** at the top. Ctrl+Enter only starts, it does not stop |
 | Restart the board | Press **EN** on the board (**RST**, **R** or **RESET** on others), or **Restart** |
 | Use the button on the board | Hold **BOOT** (**B** on a XIAO). It pulls its pin to LOW. In the sketch, this pin is `BOOT_PIN`. The boards of Arduino have no such button. On a Pico it is **BOOTSEL**: a sketch reads it with `BOOTSEL` |
 | Send text to the board | Type it in the Serial Monitor and press **Send** |

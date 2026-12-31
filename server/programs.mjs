@@ -32,12 +32,12 @@ export function pack(binary, { chip, name }) {
 export function take(head, size, chip) {
   const [text, id = ''] = head.subarray(32).toString('latin1').split('\0');
   if (text !== sign) return { why: head[0] === 0xE9 && head.readUInt32LE(32) === 0xABCD5432   // the mark of ESP-IDF
-    ? 'This .bin file is a firmware for a real board. It runs only in real hardware mode. For the usual way, open the new sketch here and choose More, Save the program (.bin).'
-    : 'This file is not a program for this board. Open the new sketch here and choose More, Save the program (.bin).' };
+    ? 'This .bin file is a firmware for a real board. It runs only in real hardware mode. For the usual way, open the new sketch here and press …, then Save the program (.bin).'
+    : 'This file is not a program for this board. Open the new sketch here and press …, then Save the program (.bin).' };
   const number = head.readUInt16LE(12), made = Object.values(chips).find(c => c[1] === number);
   if (number !== chips[chip][1]) return { why: `This program was made for a board with the chip ${made?.[0] || '?'}, and this board has the ${chips[chip][0]}. A real board refuses it, too.` };
   if (size !== length) return { why: `The new program is not complete: ${size} of ${length} bytes came. A real board refuses it, too.` };
   const folder = /^[0-9a-f]{40}$/.test(id) && join(places, id);
   try { const info = JSON.parse(readFileSync(join(folder, 'program.json'), 'utf8')), binary = join(folder, basename(info.file)); if (existsSync(binary)) return { binary, name: String(info.name) }; } catch { /* it is not here */ }
-  return { why: 'This .bin file was made by a simulator on another computer, or long ago. Make it again here: open the new sketch and choose More, Save the program (.bin).' };
+  return { why: 'This .bin file was made by a simulator on another computer, or long ago. Make it again here: open the new sketch and press …, then Save the program (.bin).' };
 }
