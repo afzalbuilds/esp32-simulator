@@ -118,14 +118,17 @@ test('the parts for more chips come to a package that is there already', async t
   small(list.package, writeZip({ 'esp32/platform.txt': 'name=ESP32 Arduino\nversion=3.3.7\n', 'esp32/boards.txt': 'one.name=One\n' }));
   for (const p of list.package.tools) small(p, writeZip({ [`${p.name}/tool.txt`]: p.name }));
   for (const p of [list['chip-4'], ...Object.values(list.chips)]) small(p, gzipSync('a chip'));
+  const roms = [list.rom.inside, ...Object.values(list.chips).map(c => c.rom)].sort();
+  list.rom.files.all.name = 'roms.zip'; small(list.rom, writeZip(Object.fromEntries(roms.map(r => [r, 'a ROM']))));
   writeFileSync(join(at, 'server/real/downloads.json'), JSON.stringify(list));
-  mkdirSync(engine); for (const rom of [list.rom.inside, ...Object.values(list.chips).map(c => c.rom)]) writeFileSync(join(engine, rom), 'a ROM');
+  mkdirSync(engine);
   let loaded = [];
   for (const [name, data] of files) ways[`parts/${name}`] = (req, res) => { loaded.push(name); res.end(data); };
   const env = { ...process.env, SIMULATOR_ENGINE: engine, SIMULATOR_DOWNLOADS: `http://127.0.0.1:${server.address().port}/parts/`, ARDUINO_DIRECTORIES_DATA: join(at, 'no-ide'), ARDUINO_CLI: cli };
   const put = chip => new Promise((done, failed) => execFile(process.execPath, ['--input-type=module', '-e', `const { install, state } = await import(${JSON.stringify(pathToFileURL(join(at, 'server/real/install.mjs')).href)}); await install('${chip}'); console.log((await state('${chip}')).ready);`], { env }, (e, out) => e ? failed(e) : done(out.trim())));
   const tools = join(engine, 'arduino/packages/esp32/tools');
   assert.equal(await put('esp32c3'), 'true');
+  assert.deepEqual(readdirSync(engine).filter(f => f.endsWith('.elf')).sort(), roms);   // from one download, and nothing for the chips that come with the simulator
   assert.deepEqual(readdirSync(tools).sort(), ['esp-rv32', 'esp32c3-libs', 'esptool_py', 'mklittlefs', 'mkspiffs']);
   loaded = [];
   assert.equal(await put('esp32'), 'true');

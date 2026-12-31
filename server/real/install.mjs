@@ -248,7 +248,7 @@ async function complete(job) {
   for (const step of steps) {
     const name = about[step].name(id);
     if (step === 'chip') { await put(program(id), gunzipSync(await readFile(await get(ofChip(id), name)))); const kind = f => f.replace(/\d+/, ''); for (const old of await readdir(engine)) if (/^chip-\d+(-\w+)?\.wasm$/.test(old) && kind(old) === kind(basename(program(id))) && old !== basename(program(id))) await rm(join(engine, old)); }
-    if (step === 'rom') { const f = await get(list.rom, name), packed = await readFile(f); for (const chip of known) if (rom(chip)) await put(rom(chip), pick(basename(rom(chip)), f, packed)); }   // the file has the ROM of all chips
+    if (step === 'rom') { const f = await get(list.rom, name), packed = await readFile(f); for (const chip of known) if (!packOf(chip).builtIn) await put(rom(chip), pick(basename(rom(chip)), f, packed)); }   // the file has the ROM of every ESP32. The simulator has those of the other chips itself
     if (step === 'cli') { const f = await get(list.cli, name); await put(ownCli, pick(`arduino-cli${exe}`, f, await readFile(f)), true); asked.delete(ownCli); }
     if (step === 'package') {
       const staging = join(data, 'staging', 'packages'), pieces = await missing(id), new_ = pack.builtIn || pieces.includes(pack);   // these packages have all of their tools for every board, so they always come as a whole
