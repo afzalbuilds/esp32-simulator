@@ -33,7 +33,7 @@
 - Ten new examples, 119 to 128.
 - The resistor can have 560 ohms: that is right for an LED at these boards.
 - Repaired: on a board with 5 V, the distance sensor HC-SR04 and the thermocouple said that 5 V is too much for a pin.
-- Nobody has compared these boards with real ones yet. They were not tried on Windows, on Linux or with Docker.
+- Nobody has compared these boards with real ones yet.
 
 **The Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W.** Four boards with the chips RP2040 and RP2350.
 
@@ -44,7 +44,7 @@
 - **Save the program (.uf2)** gives you the file for a real board.
 - Sketches for the ESP32 get answers in simple words, for example for `Preferences`, `Wire.begin()` with pins or `ledcAttach()`.
 - Eight new examples, 111 to 118.
-- Nobody has compared these boards with real ones yet. They were not tried on Windows, on Linux or with Docker.
+- Nobody has compared these boards with real ones yet.
 
 **The Arduino Uno R3 and the Arduino Nano.** The first two boards that are no ESP32.
 

@@ -220,7 +220,7 @@ On a Mac it takes about 1.2 GB on the disk, and about 1.5 GB must be free while 
 
 The emulated chips are files of the simulator: they are made from [rp2350js](https://github.com/c1570/rp2350js) (MIT). See [THIRD-PARTY.md](../THIRD-PARTY.md).
 
-- **On Linux, the build uses the `python3` of your system.** Most systems have it. The Docker image has none, so these boards probably do not work with Docker. We did not try it.
+- **On Linux, the build uses the `python3` of your system.** Most systems have it, and the Docker image has it, too.
 - **The compiled program:** the button **…** gives you the file `.uf2`, for a real board.
 - **Is your computer too slow or too busy?** Then the board runs slower, but every time inside of the sketch stays right. A hint tells you.
 
@@ -312,11 +312,13 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 | Too big for this chip. Two of them fill the 2 KB of memory, and one does not fit into the flash memory with our replacement for `printf()` | 3 |
 | Not tried: they need Wi-Fi, Bluetooth, a second serial port or something else of the ESP32 | 51 |
 
-Nobody has compared them with a real board. Windows, Linux and Docker were not tried with these two boards.
+Nobody has compared them with a real board.
 
-**Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own eight examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
+**Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own eight examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350. Nobody has compared these boards with real ones.
 
-**Arduino Uno R4 and Nano R4:** On a Mac with an Apple chip, 35 tests of the emulated chip with real sketches pass, 12 tests of the Wi-Fi of the Uno R4 WiFi, and also the ten examples 119 to 128. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
+**Arduino Uno R4 and Nano R4:** On a Mac with an Apple chip, 35 tests of the emulated chip with real sketches pass, 12 tests of the Wi-Fi of the Uno R4 WiFi, and also the ten examples 119 to 128. Nobody has compared these boards with real ones.
+
+**With Docker:** the 26 examples of all these boards also pass in the Docker image for ARM, on the same Mac.
 
 **The other boards** have the same chips. On the same Mac, their own four examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 

@@ -156,7 +156,7 @@ At the top of `test.json`: `"sketch": "smart-garden"` uses the sketch and the ci
 | `node test/run.mjs --real` | The same in real hardware mode, and the tests with the chip (`test/chip.mjs`, `test/chip-port.mjs`, `test/chip-tools.mjs`, `test/faults.test.mjs`). It needs that mode to be installed, and about ten minutes |
 | `node test/board/compare.mjs --board --port <port>` | Asks a real board. It replaces the program on it. See `test/board/README.md` |
 | `… --memory`, `… --threads` | Looks for wrong use of memory, and for tasks that disturb each other. Run `--threads` in the Linux container: a Mac does not see two locks that wait for each other. Two small tests always fail then, because they make a mistake on purpose: a missing `loop()` and a crash |
-| `docker build -t tuts-esp32-simulator .`, then `docker run --rm tuts-esp32-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
+| `docker build -t tuts-simulator .`, then `docker run --rm tuts-simulator node test/run.mjs` | The same tests with GCC on Linux. Clang on a Mac accepts things that GCC does not |
 | `SIMULATOR_ADDRESS=http://localhost:8032 node --test test/page.test.mjs` | Tests the page of a simulator that is already running, for example in a container |
 
 Rules:

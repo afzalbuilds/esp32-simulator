@@ -16,10 +16,6 @@ on:
         description: Publish the image with the tag "next"
         type: boolean
         default: false
-      copy:
-        description: Copy the versions of the old name, tuts-esp32-simulator, to the new one on Docker Hub
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -101,18 +97,3 @@ jobs:
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           join "$GITHUB_IMAGE"
           if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; join "$HUB_USER/tuts-simulator"; else echo "::notice::Docker Hub was left out, because the secret DOCKERHUB_TOKEN is not set."; fi
-
-  # The image was called tuts-esp32-simulator until version 0.2.0. Docker Hub cannot rename an image, so the finished versions are copied, for both kinds of processors.
-  copy:
-    name: Copy the old versions to the new name
-    if: inputs.copy == true
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
-      HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-    steps:
-      - run: |
-          echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
-          for tag in 0.2.0 latest; do docker buildx imagetools create --tag "$HUB_USER/tuts-simulator:$tag" "$HUB_USER/tuts-esp32-simulator:$tag"; done
-          docker buildx imagetools inspect "$HUB_USER/tuts-simulator:latest"

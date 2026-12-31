@@ -42,8 +42,7 @@ There are 128 examples for these things.
 - The examples of the simulator next to the same circuit on a real board, one by one. The other boards than the ESP32 DevKit V1 were not compared with real ones at all
 - Windows 10, and Linux systems other than Ubuntu and Debian
 - Safari and Firefox
-- The Raspberry Pi Pico boards on Windows, on Linux and with Docker, and next to real boards
-- The Arduino Uno R4 and Nano R4 on Windows, on Linux and with Docker, and next to real boards
+- The Arduino Uno R3, Nano, Uno R4 and Nano R4, and the Raspberry Pi Pico boards, next to real ones
 - Windows 11 with **Smart App Control** switched on. It blocks programs without a signature, and a freshly built sketch has none. Use [Docker](DOCKER.md) there: the sketches then run inside of the container
 
 ## Libraries

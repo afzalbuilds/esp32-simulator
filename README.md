@@ -69,8 +69,7 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 | Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
 | [Real hardware mode](docs/REAL-HARDWARE.md) | The ESP32 DevKit V1 was compared with a real one, and tested on a Mac with an Apple chip, in the Docker image for ARM, and on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions/workflows/real.yml) with Windows, Linux and both kinds of Mac. Nobody has used it on a normal computer with these systems yet. The other ESP32 boards pass their tests on the same Mac and on GitHub's computers, but nobody has compared them with real ones |
-| The Arduino Uno R4 and Nano R4 | Tried only on a Mac with an Apple chip. **Not tested yet** on Windows, Linux or with Docker. Nobody has compared them with real boards |
-| The Raspberry Pi Pico boards | Tried only on a Mac with an Apple chip. **Not tested yet** on Windows, Linux or with Docker. Nobody has compared them with real boards |
+| The Arduino Uno R3, Nano, Uno R4 and Nano R4, and the Raspberry Pi Pico boards | Tested on a Mac with an Apple chip, and their examples in the Docker image for ARM. Nobody has compared them with real boards |
 | [Upload from the Arduino IDE](docs/UPLOAD.md) | Only with the ESP32 DevKit V1. Tested on a Mac with an Apple chip. On Windows, Linux and a Mac with an Intel chip, the automatic tests of the port pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions), but nobody has tried the Arduino IDE there yet. Not possible with Docker |
 
 ## The examples
