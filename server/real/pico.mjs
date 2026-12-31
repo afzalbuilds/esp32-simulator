@@ -362,7 +362,7 @@ for (;;) {
   take();
   for (const m of later.splice(0)) {
     if (m.uart !== undefined) for (let i = 0; i < m.data.length; i += 4096) { const some = m.data.subarray(i, i + 4096); refresh(); u8.set(some, mail); if (m.uart === 'usb') x.usb_in(some.length); else x.serial_in(m.uart, some.length); }
-    else if (m.air) for (const { own, data } of m.air) wifi?.frame(own, data);
+    else if (m.air) { if (wifi) servers(); for (const { own, data } of m.air) wifi?.frame(own, data); }   // servers(): a new web server is known before the answer to this frame
     else if (m.guests) { if (wifi) wifi.guests = m.guests; }
     else if (m.dip) { x.reset(); say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; p.said = 0; } }   // the voltage was too low for a moment. The parts have no memory of the time before, so the server says everything again
   }

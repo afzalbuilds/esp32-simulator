@@ -191,7 +191,7 @@ The EEPROM keeps its values when you stop the board or change the sketch. To del
 
 The Pico, Pico W, Pico 2 and Pico 2 W have no switch between two ways, like the Uno. The package [arduino-pico](https://github.com/earlephilhower/arduino-pico) by Earle F. Philhower makes the program, and an emulated RP2040 or RP2350 runs it. The page shows **Real program**.
 
-**Wi-Fi and Bluetooth of the two W boards do not work yet.** **MicroPython does not work** either.
+**Wi-Fi of the two W boards works,** see [BOARDS.md](BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w). Their Bluetooth does not work yet. **MicroPython does not work** either.
 
 Press **Start**. If something is missing, a window says what it is and how big it is. Nothing is loaded before you press **Download**. In the terminal:
 
@@ -234,7 +234,7 @@ Pins with pull-up and pull-down, interrupts, PWM, `Servo`, `tone()`, analog inpu
 
 ### What is not there
 
-- **Wi-Fi and Bluetooth** of the Pico W and the Pico 2 W
+- **Bluetooth** of the Pico W and the Pico 2 W, and updates over Wi-Fi
 - **A USB keyboard, mouse or drive.** The sketch runs and `Serial` works, but nobody gets the keys
 - The RISC-V cores of the Pico 2
 - The tab **Files** does not show the files in the flash of a Pico, and the folder `data` of a project is not put there. A memory card works

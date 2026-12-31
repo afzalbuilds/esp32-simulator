@@ -14,7 +14,7 @@ A change in the code works only after the next **Start**, as on a real board aft
 
 If the sketch has an error, a red box below the code says what is wrong, and the line is marked. **Go to line** brings you there.
 
-There are 128 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
+There are 130 examples. Press the button with the name of the project at the top to see them, with a picture of each circuit. Choose a topic on the left, or type a word, for example `servo`, or the name of your board. When an example is open, the line above the code says what to do with it.
 
 Most examples are short and have one topic: a sensor, a display, a web page. The **Complete projects** join several of them to something that you can really use. They open with the tab **Guide**. It tells you what to try, which part goes to which pin, how the sketch works, and what to do when something does not work. The sketch is in the tab next to it. At the end, the guide names the short examples about its parts.
 
@@ -87,7 +87,7 @@ The simulated board sees one router:
 
 Use these two values in your sketch. Do not use the name and password of your own router. The internet connection behind it is the real one of your computer, so the sketch can reach real servers.
 
-The Arduino Uno R4 WiFi and the Raspberry Pi Pico W and Pico 2 W do not have Wi-Fi or Bluetooth in the simulator yet.
+The Arduino Uno R4 WiFi, the Raspberry Pi Pico W and the Pico 2 W use the same router. [What is different on these boards](BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w).
 
 Press **Wi-Fi** above the circuit. Switch off **Router** or **Internet**, or move **Signal**, to see what your sketch does in a bad network.
 

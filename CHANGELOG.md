@@ -38,7 +38,8 @@
 **The Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W.** Four boards with the chips RP2040 and RP2350.
 
 - The real program runs: the package arduino-pico by Earle F. Philhower makes it, and an emulated chip runs it. There is no second way for these boards, and no switch.
-- **Wi-Fi and Bluetooth of the two W boards do not work yet.** MicroPython does not work either.
+- **Wi-Fi of the Pico W and the Pico 2 W** with the library `WiFi.h`: the router, a wrong password, web pages in both directions, encrypted connections, UDP, the time from the internet, names in the home network, and a network of its own. [What works, and what does not](docs/BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w).
+- **Bluetooth of the two W boards does not work yet.** MicroPython does not work either.
 - With the Arduino IDE 2 and version 6 of this package, there is nothing to download. Without them it is 272 to 350 MB. See [docs/REAL-HARDWARE.md](docs/REAL-HARDWARE.md#the-raspberry-pi-pico-boards).
 - Pins with 3.3 V, PWM and interrupts at every pin, `Serial` over USB, two more serial ports, I2C, SPI, light strips, sensors with exact times, the second core, FreeRTOS, the watchdog, EEPROM, LittleFS, the button BOOTSEL, and programs for the PIO.
 - **Save the program (.uf2)** gives you the file for a real board.

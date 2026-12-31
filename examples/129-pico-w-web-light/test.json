@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "wait": "The page is ready: http://", "within": 20000 },
+    { "visit": "/", "has": "The light is off" },
+    { "part": "board.led", "below": 0.1 },
+    { "visit": "/on", "has": "The light is on" },
+    { "wait": "The light is on" },
+    { "part": "board.led", "above": 0.5 },
+    { "visit": "/off", "has": "The light is off", "browser": true },
+    { "part": "board.led", "below": 0.1 }
+  ]
+}

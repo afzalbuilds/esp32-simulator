@@ -23,7 +23,7 @@ export const pico = ({ word = '', chip, color, flash, wifi = false }) => {
   const light = wifi ? 64 : 25;
   const wifiUses = 'it belongs to the Wi-Fi chip';
   return {
-    maker: 'Raspberry Pi', left, right, width, height, top: 38, usb: true, flash, psram: 0, schemes: picoSchemes(flash), ...(wifi ? { wireless: true } : {}),
+    maker: 'Raspberry Pi', left, right, width, height, top: 38, usb: true, flash, psram: 0, schemes: picoSchemes(flash), ...(wifi ? { wireless: true, wifi: 'WiFi.h' } : {}),
     prints: { EN_3V3: '3V3_EN', '3V3': '3V3(OUT)', GNDA: 'AGND' },
     names: names(light), better: { RX: 9, TX: 8 },   // Serial2: most sketches for the ESP32 use this name, too
     hidden: { LED: { gpio: light, x: 73, y: 49 } },

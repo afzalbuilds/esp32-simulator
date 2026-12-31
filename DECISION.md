@@ -74,7 +74,9 @@ So we chose esp32sim. What we decided about it:
 - **The built chip is in the repository.** It is about 600 KB, so users download nothing for it.
 - **Two boot ROMs.** For the RP2040 we wrote our own, because a part of the original may only run on a real RP2040, or under the GPL. For the RP2350 it is the official one of Raspberry Pi, release A4, with the license BSD-3-Clause. The copy in rp2350js was read from a real chip and has another number of the source version (4 bytes), so we write the official number and check the SHA-256. Now everybody can compare our file with the official one.
 - **The compiler is the package arduino-pico by Earle F. Philhower,** through arduino-cli. The simulator does not use the package of Arduino (Mbed OS) for these boards.
-- **Wi-Fi and Bluetooth are not done.** The two W boards work without them.
+- **Wi-Fi of the two W boards (31 December 2026).** On the real boards, a second chip does it, a CYW43439. We do not emulate its inside. The emulated Pico stops at the lowest functions of the driver, and `server/real/pico/wifi.mjs` does their work. The rest of the driver and the network code (lwIP) are a part of the sketch and run as they are, so whole Ethernet frames come out. `server/real/pico/router.mjs` is the other end: our own small router in JavaScript. It uses the same connections as the other boards, so the switch for the internet, the faults, the keys, the browser and the phone work without a second way.
+- **Licenses of this part.** The driver may only be used with chips of Raspberry Pi or not commercially. We read it for names, values and the order of the calls, and copied nothing. The program of the CYW43439 is a part of the package that the user downloads. The simulator does not run it and does not contain it.
+- **Bluetooth is not done.** It goes over the same driver, with the functions `cyw43_bluetooth_hci_…`.
 
 ### Boards with another chip: Arduino Uno R4 and Nano R4
 

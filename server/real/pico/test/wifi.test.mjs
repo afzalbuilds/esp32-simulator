@@ -118,7 +118,7 @@ for (const [kind, name] of [['rp2040', 'Pico W'], ['rp2350', 'Pico 2 W']]) {
     test('an address of its own, a name for the router, WiFiMulti, and the wireless chip off and on', () => world(kind, async b => {
       await b.ask('H', /hostname my-board\./); await b.ask('f', /fixed\./); assert.equal(await b.join(), 3); await b.ask('i', /signal/); assert.match(b.text, /address 192\.168\.1\.77 /); await b.saw(/^L 3 192\.168\.1\.77$/);
       await b.ask('p192.168.1.1\n', /ping (\d+)\./); b.said.length = 0;
-      await b.ask('m', /multi 3 Simulator-WiFi\./); await b.saw(/^L 3 192\.168\.1\.77$/); b.said.length = 0;
+      await b.ask('d', /disconnect \d 0\./); await b.ask('m', /multi 3 Simulator-WiFi\./); await b.saw(/^L 3 192\.168\.1\.77$/); b.said.length = 0;
       await b.ask('P', /power 1 \d 1 3\./); await b.saw(/^L 254$/); await b.saw(/^L 3 192\.168\.1\.77$/);
     }));
     test('names in the home network: the board says its name, answers a question, and finds another board', () => world(kind, async b => {

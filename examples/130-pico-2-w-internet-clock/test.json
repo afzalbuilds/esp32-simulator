@@ -1,0 +1,9 @@
+{
+  "libraries": ["Adafruit SSD1306", "Adafruit GFX Library"],
+  "steps": [
+    { "wait": "I ask the time server", "within": 20000 },
+    { "wait": "It is ", "within": 15000 },
+    { "lit": "oled1", "area": [0, 0, 128, 8], "above": 50, "within": 2000 },
+    { "lit": "oled1", "area": [16, 28, 96, 16], "above": 100 }
+  ]
+}

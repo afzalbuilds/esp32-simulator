@@ -1,0 +1,8 @@
+{
+  "title": "A web page switches the light (Pico W)",
+  "about": "Open the web page of the board. Two buttons switch the light on the board.",
+  "parts": [
+    {"id": "board", "type": "board", "x": 320, "y": 40, "props": {"model": "Raspberry Pi Pico W"}}
+  ],
+  "wires": []
+}

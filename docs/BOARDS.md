@@ -29,7 +29,7 @@ You can choose a board for each project. A project that says nothing about its b
 | **Raspberry Pi Pico 2**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | GP25, on at HIGH | Always |
 | **Raspberry Pi Pico 2 W**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | At the Wi-Fi chip, on at HIGH | Always |
 
-The last nine are no ESP32. The Uno R3 and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 are newer ones, with 5 V and a faster chip. The Uno R4 WiFi has Wi-Fi, and it works here. It also has Bluetooth, but **that does not work in the simulator yet.** The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** None of the nine is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano), [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
+The last nine are no ESP32. The Uno R3 and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 are newer ones, with 5 V and a faster chip. The Uno R4 WiFi has Wi-Fi, and it works here. It also has Bluetooth, but **that does not work in the simulator yet.** The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi, and it works here. Their Bluetooth **does not work in the simulator yet.** None of the nine is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano), [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
 
 The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, the Nano by Arduino, and the Pico boards by Raspberry Pi. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
 
@@ -84,7 +84,7 @@ The wires go with it. An analog sensor gets an analog pin again, a display with 
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. Eight are for the Pico boards: 111 to 118. And ten are for the Uno R4 and Nano R4: 119 to 128.
+The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. Ten are for the Pico boards: 111 to 118, 129 and 130. And ten are for the Uno R4 and Nano R4: 119 to 128.
 
 **In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno R3 and the Nano are under **Tools > Board > Arduino AVR Boards**. The Uno R4 and the Nano R4 are under **Tools > Board > Arduino UNO R4 Boards**. The Pico boards need one more package, see [In the Arduino IDE](#the-pico-boards-in-the-arduino-ide).
 
@@ -374,7 +374,7 @@ The page and the compiler tell you what to change. These are the usual surprises
 
 The Pico and the Pico W have the chip **RP2040**. The Pico 2 and the Pico 2 W have the newer chip **RP2350**. The sketch, the parts, the wires and the Serial Monitor work as with the other boards.
 
-**Wi-Fi and Bluetooth of the Pico W and the Pico 2 W do not work in the simulator yet.** `WiFi.begin()` ends without a connection, and a hint tells you. The light and everything else of these two boards work.
+**[Wi-Fi of the Pico W and the Pico 2 W](#wi-fi-of-the-pico-w-and-the-pico-2-w) works,** with the library `WiFi.h`. **Their Bluetooth does not work in the simulator yet:** the page tells you when you press **Start**.
 
 **MicroPython does not work.** Many guides for the Pico use it. The simulator only runs Arduino sketches in C++.
 
@@ -424,6 +424,28 @@ The pins are at the same places on all four boards.
 - **There is no reset button.** A wire from RUN to GND restarts the chip. The button **BOOTSEL** does not restart the board. A sketch can read it with `BOOTSEL`.
 - **Parts for 5 V:** a pin of a Pico takes only 3.3 V. For a part that gives 5 V, use two resistors, as in the example **Parking sensor (Pico)**.
 - **The program for a real board:** **…**, **Save the program (.uf2)**.
+
+### Wi-Fi of the Pico W and the Pico 2 W
+
+On these boards, a second chip does the Wi-Fi: a CYW43439. We play this chip. The library `WiFi.h` and the network code of the package run as they are, so your sketch does the same work as on the real board.
+
+These things work: `WiFi.begin()`, `status()`, `localIP()`, `RSSI()`, `SSID()`, `macAddress()`, `disconnect()`, `config()`, `setHostname()`, `hostByName()`, `scanNetworks()`, `WiFiMulti`, `WiFiClient`, `WiFiServer`, `WebServer`, `HTTPClient`, `WiFiUDP`, `NTP`, `WiFiClientSecure` with `setInsecure()` or `setCACert()`, a network of its own with `WiFi.softAP()` or `WiFi.beginAP()`, `DNSServer`, and names such as `pico.local` with `LEAmDNS.h`. The libraries `ArduinoHttpClient` and `ArduinoMqttClient` work, too. The router, the switch for the internet and the faults on purpose are the same as for an ESP32. The examples 129 and 130 show a web page and a clock.
+
+What you should know:
+
+- **`WiFi.begin()` waits** until the board is connected. After about 30 seconds it gives up and returns 4, also with a wrong password. The hint says if the name or the password is wrong. After `WiFi.mode()`, it does not wait.
+- **The board does not connect again by itself.** After the router was away, call `WiFi.begin()` again. `WiFi.status()` is 0 then. The example 129 shows how.
+- **In its own network, `WiFi.localIP()` gives no address.** Write `WiFi.softAPIP()`.
+- **With `WiFi.config()`, `WiFi.begin()` returns 3 at once,** before the board is really in the network. Wait a moment before you use it.
+- **The time from the internet:** `NTP.begin("pool.ntp.org");` and `NTP.waitSet();`. `getLocalTime()` and `configTzTime()` do not exist here.
+- **Names in the home network:** `#include <LEAmDNS.h>`, and `MDNS.update();` in `loop()`.
+- `scanNetworks()` finds only the router of the simulator.
+- `WiFi.ping()` gets an answer from the router and from other simulated boards, but not from the internet. A hint says so.
+- The simulator answers for the usual time servers itself, so the time also comes where a network blocks them.
+
+These things do not work: Bluetooth, updates over Wi-Fi (`ArduinoOTA`, `HTTPUpdate`) and Arduino Cloud. A warning or a hint says so. `ESPAsyncWebServer` needs one more library, `RPAsyncTCP`, and nobody tried it here.
+
+**Nobody compared this with a real board.** The names and the order of the calls are from the package 6.5.0. The time for joining the network, the time until the board sees that the router is gone, and that it does not come back by itself are not measured. A real board needs a few seconds more to join. IPv6 was only tried a little, and low power is not simulated.
 
 ### The Pico boards in the Arduino IDE
 

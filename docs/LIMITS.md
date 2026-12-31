@@ -9,7 +9,7 @@ This page is about the usual way, and about the boards with an ESP32. **The Ardu
 | Topic | What you can use |
 |---|---|
 | The language | Everything of Arduino C++: `String`, `Serial.printf`, your own files, `Ticker`, timers, interrupts |
-| Boards | The Arduino Uno R3 and the Arduino Nano. And thirteen boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display, the SuperMini and the small XIAO boards. The Arduino Uno R4 WiFi, the Uno R4 Minima and the Nano R4. And the Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W. The Uno R4 WiFi has Wi-Fi but no Bluetooth so far, and the two W boards have none of them. See [BOARDS.md](BOARDS.md), also for what is not exact there |
+| Boards | The Arduino Uno R3 and the Arduino Nano. And thirteen boards with the chips ESP32, ESP32-C3, ESP32-S3 and ESP32-C6: the usual ESP32 DevKit V1, official boards of Espressif, the Arduino Nano ESP32, the Cheap Yellow Display, the SuperMini and the small XIAO boards. The Arduino Uno R4 WiFi, the Uno R4 Minima and the Nano R4. And the Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W. The Uno R4 WiFi, the Pico W and the Pico 2 W have Wi-Fi but no Bluetooth so far. See [BOARDS.md](BOARDS.md), also for what is not exact there |
 | Pins | Digital and analog pins, PWM (`analogWrite` and `ledc…`), `tone`, `pulseIn`, touch pins, the two real analog outputs of the first ESP32 (`dacWrite`), the pulse counter (`driver/pulse_cnt.h`), pulses with RMT (sending) |
 | Wires to parts | I2C (`Wire`, `Wire1`), SPI, 1-Wire, three serial ports, the data line of WS2812 lights |
 | Sound | I2S with `ESP_I2S.h`, `driver/i2s_std.h` and the older `driver/i2s.h`: an amplifier with a speaker, a microphone, sound files with `playWAV()` and `recordWAV()`. And the microphone of the XIAO ESP32S3 Sense (PDM) |
@@ -27,7 +27,7 @@ This page is about the usual way, and about the boards with an ESP32. **The Ardu
 | Arduino Cloud | The complete library `ArduinoIoTCloud`, with the real Arduino Cloud |
 | AI agents | Clients with MCP use the simulator by themselves. See [MCP.md](MCP.md), also for its limits |
 
-There are 128 examples for these things.
+There are 130 examples for these things.
 
 ## How it was tested
 
@@ -86,7 +86,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 ## Does not work
 
 - **MicroPython,** also not on a Raspberry Pi Pico. The simulator only runs Arduino sketches in C++
-- **Wi-Fi and Bluetooth of the Pico W and the Pico 2 W.** Not yet
+- **Bluetooth of the Pico W and the Pico 2 W.** Not yet. Their Wi-Fi works, see [BOARDS.md](BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w). Updates over Wi-Fi and Arduino Cloud do not work with these boards. A warning or a hint tells you
 - **Bluetooth of the Arduino Uno R4 WiFi** (`ArduinoBLE`). Not yet. Its Wi-Fi works, see [BOARDS.md](BOARDS.md#wi-fi-of-the-uno-r4-wifi). `WiFi.ping()`, a client certificate with `setEccSlot()`, `Preferences`, `WiFiFileSystem`, `OTAUpdate`, `SoftwareATSE` and Arduino Cloud do not work with this board. A hint tells you, and never says that it worked
 - **Boards that are not in [the list](BOARDS.md)**, for example the Arduino Mega or an ESP32-S2
 - Camera, Ethernet, Matter, Zigbee
