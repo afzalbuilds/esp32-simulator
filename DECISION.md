@@ -84,7 +84,8 @@ So we chose esp32sim. What we decided about it:
 - **It shares `server/real/wires.mjs`** with the Uno R3: light strips, sensors with exact times, the clock.
 - **The package has a folder of its own,** `engine/arduino-r4`. It has the same owner as the package for the Uno R3, and arduino-cli replaces everything of an owner. In one folder, one of them would delete the other.
 - **HIGH only from 4 V on.** The datasheet promises HIGH from 0.8 x 5 V. A real board may read 3.3 V as HIGH, too, but nobody promises it. So here it does not count, and a hint says why.
-- **Wi-Fi and Bluetooth are not done.** On the real board, a second chip does them, an ESP32-S3.
+- **Wi-Fi of the Uno R4 WiFi (31 December 2026).** On the real board, a second chip does it, an ESP32-S3. We do not emulate that chip. `server/real/ra4m1/modem.mjs` answers its commands and uses the network that the emulated ESP32 has. The program of the real chip is public without a license, so we did not read it: the commands come from the library `WiFiS3`.
+- **Bluetooth is not done.** The same serial port carries it, with the commands `AT+HCI…` of the library `ArduinoBLE`.
 
 ### The port of the board
 

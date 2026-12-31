@@ -29,7 +29,7 @@ You can choose a board for each project. A project that says nothing about its b
 | **Raspberry Pi Pico 2**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | GP25, on at HIGH | Always |
 | **Raspberry Pi Pico 2 W**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | At the Wi-Fi chip, on at HIGH | Always |
 
-The last nine are no ESP32. The Uno R3 and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 are newer ones, with 5 V and a faster chip. The Uno R4 WiFi has Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** None of the nine is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano), [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
+The last nine are no ESP32. The Uno R3 and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 are newer ones, with 5 V and a faster chip. The Uno R4 WiFi has Wi-Fi, and it works here. It also has Bluetooth, but **that does not work in the simulator yet.** The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi and Bluetooth, but **these do not work in the simulator yet.** None of the nine is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano), [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
 
 The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, the Nano by Arduino, and the Pico boards by Raspberry Pi. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
 
@@ -84,7 +84,7 @@ The wires go with it. An analog sensor gets an analog pin again, a display with 
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. Eight are for the Pico boards: 111 to 118. And eight are for the Uno R4 and Nano R4: 119 to 126.
+The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. Eight are for the Pico boards: 111 to 118. And ten are for the Uno R4 and Nano R4: 119 to 128.
 
 **In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno R3 and the Nano are under **Tools > Board > Arduino AVR Boards**. The Uno R4 and the Nano R4 are under **Tools > Board > Arduino UNO R4 Boards**. The Pico boards need one more package, see [In the Arduino IDE](#the-pico-boards-in-the-arduino-ide).
 
@@ -298,9 +298,29 @@ These two boards have the chip **ATmega328P**. It is much smaller than an ESP32,
 
 The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 have the chip **RA4M1**. The sketch, the parts, the wires and the Serial Monitor work as with the other boards.
 
-**Wi-Fi and Bluetooth of the Uno R4 WiFi do not work in the simulator yet.** On a real board, the library for Wi-Fi is `WiFiS3.h`. A hint tells you when a sketch talks to the Wi-Fi chip.
+**[Wi-Fi of the Uno R4 WiFi](#wi-fi-of-the-uno-r4-wifi) works,** with the library `WiFiS3.h`. **Its Bluetooth does not work in the simulator yet:** `BLE.begin()` says 0, and a hint tells you.
 
 **There is only one way to run a sketch.** The page shows **Real program**. The first time, it needs a download. If you have the Arduino IDE 2 with version 1.6 or newer (1.x) of **Arduino UNO R4 Boards**, there is nothing to download. See [REAL-HARDWARE.md](REAL-HARDWARE.md#the-arduino-uno-r4-and-the-arduino-nano-r4).
+
+### Wi-Fi of the Uno R4 WiFi
+
+On this board, a second chip does the Wi-Fi: an ESP32-S3. The RA4M1 sends it short commands over a serial port. The library `WiFiS3.h` of Arduino does that, and in the simulator it runs as it is. We play the second chip.
+
+These things work: `WiFi.begin()`, `WiFi.status()`, `localIP()`, `RSSI()`, `scanNetworks()`, `disconnect()`, `hostByName()`, `config()`, `getTime()`, `WiFiClient`, `WiFiSSLClient`, `WiFiServer`, `WiFiUDP`, and a network of its own with `WiFi.beginAP()`. The libraries `ArduinoHttpClient` and `ArduinoMqttClient` work, too. The router, the switch for the internet and the faults on purpose are the same as for an ESP32. The examples 127 and 128 show a web page and a clock.
+
+What you should know:
+
+- `WiFi.begin()` waits until the board is connected. After 10 seconds it gives up and returns 4. The hint says if the name or the password is wrong.
+- `WiFiSSLClient` checks the certificate of the server. Without `setCACert()`, the list of Node.js takes the place of the list in the real chip. The two lists can be different.
+- The two chips talk with 115200 baud, so not more than about 11 KB per second go through.
+- `server.available()` gives a visitor only when the visitor has sent something.
+- `scanNetworks()` finds only the router of the simulator.
+- `WiFi.setHostname()` waits for 10 seconds: version 1.6.0 of the library looks for an answer that cannot come. The simulator does not use the name.
+- The simulator answers for the usual time servers itself, so the time also comes where a network blocks them.
+
+These things do not work, and a hint says so: Bluetooth (`ArduinoBLE`), `WiFi.ping()`, `setEccSlot()`, and what the second chip keeps in its memory (`Preferences`, `WiFiFileSystem`, `SoftwareATSE`). Updates over Wi-Fi (`OTAUpdate`) and Arduino Cloud do not work with this board either.
+
+**Nobody compared this with a real board.** The program of the real second chip is public, but it has no license, so we did not read it. We know the commands from the library. The numbers of `WiFi.status()` while the board is not connected, the times for joining a network, and that the board joins again by itself are those of an ESP32 board. Not tried: a name or a password with a comma, multicast, `setConnectionTimeout()`, and the faults "drops" and "slow".
 
 ### What is different from the Uno R3
 

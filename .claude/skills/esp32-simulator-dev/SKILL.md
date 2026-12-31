@@ -124,7 +124,8 @@ The Uno R3 and the Nano, the Uno R4 and the Nano R4, and the Pico boards have a 
 1. `server/real/chip.mjs` starts one worker for each family: `avr.mjs`, `ra4m1.mjs`, `pico.mjs`. They speak the lines of `runtime/src/sim.h`. `server/real/wires.mjs` has what the first two share.
 2. The chips of the Pico and of the R4 boards are C programs, compiled to WebAssembly and committed. After a change in `server/real/pico` or `server/real/ra4m1`, run its `build.mjs` (it needs `clang` and `wasm-ld`) and its tests in the folder `test` there. They need built sketches: `test/build.mjs`. Without them they are skipped, and `npm test` says so.
 3. The packages are in `server/real/downloads.json` and `install.mjs`. Two packages of one owner need folders of their own, see `apart`: arduino-cli replaces everything of an owner.
-4. What a sketch for the ESP32 must change is in `server/explain-others.mjs`. Check every sentence with the compiler and the package, not from memory.
+4. The Wi-Fi of the Uno R4 WiFi is `server/real/ra4m1/modem.mjs`: it plays the second chip of that board and answers the commands of the library `WiFiS3`. The program of the real second chip has no license: do not read or copy it. The tests are `test/wifi.test.mjs` in the folder of the chip.
+5. What a sketch for the ESP32 must change is in `server/explain-others.mjs`. Check every sentence with the compiler and the package, not from memory.
 
 ### Work on the page
 

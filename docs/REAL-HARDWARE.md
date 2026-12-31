@@ -245,7 +245,7 @@ Pins with pull-up and pull-down, interrupts, PWM, `Servo`, `tone()`, analog inpu
 
 The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 have no switch between two ways. The official package of Arduino makes the program, and an emulated RA4M1 (Arm Cortex-M4) runs it. The page shows **Real program**.
 
-**Wi-Fi and Bluetooth of the Uno R4 WiFi do not work yet.** A hint tells you when a sketch talks to the Wi-Fi chip.
+**Wi-Fi of the Uno R4 WiFi works, its Bluetooth does not work yet.** We play the second chip of this board, see [BOARDS.md](BOARDS.md#wi-fi-of-the-uno-r4-wifi).
 
 Press **Start**. If something is missing, a window says what it is and how big it is. Nothing is loaded before you press **Download**. In the terminal:
 
@@ -274,11 +274,11 @@ On a busy Mac with an Apple M-series chip, a usual sketch could run about 4.5 ti
 
 ### What the R4 boards can do
 
-Pins, PWM, `tone()`, `Servo`, analog inputs and the analog output at A0, interrupts, `Serial`, `Serial1`, `SoftwareSerial`, `Wire` (OLED display), SPI (memory card, TFT display), NeoPixel strips, DHT22, HC-SR04, DS18B20, `EEPROM` (it keeps its values over restarts), the watchdog, the calendar, FreeRTOS, the matrix of lights, restarts, and a text after a crash.
+Pins, PWM, `tone()`, `Servo`, analog inputs and the analog output at A0, interrupts, `Serial`, `Serial1`, `SoftwareSerial`, `Wire` (OLED display), SPI (memory card, TFT display), NeoPixel strips, DHT22, HC-SR04, DS18B20, `EEPROM` (it keeps its values over restarts), the watchdog, the calendar, FreeRTOS, the matrix of lights, restarts, and a text after a crash. On the Uno R4 WiFi also Wi-Fi: web pages in both directions, encrypted connections, UDP and a network of its own.
 
 ### What the R4 boards cannot do
 
-- **Wi-Fi and Bluetooth** of the Uno R4 WiFi
+- **Bluetooth** of the Uno R4 WiFi, and [some functions of its Wi-Fi chip](BOARDS.md#wi-fi-of-the-uno-r4-wifi)
 - CAN, a USB keyboard or mouse, the OPAMP, I2S and sleep modes
 - Another voltage at the pin AREF
 - [The upload from the Arduino IDE](UPLOAD.md)
@@ -316,7 +316,7 @@ Nobody has compared them with a real board. Windows, Linux and Docker were not t
 
 **Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own eight examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
 
-**Arduino Uno R4 and Nano R4:** On a Mac with an Apple chip, 35 tests of the emulated chip with real sketches pass, and also the eight examples 119 to 126. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
+**Arduino Uno R4 and Nano R4:** On a Mac with an Apple chip, 35 tests of the emulated chip with real sketches pass, 12 tests of the Wi-Fi of the Uno R4 WiFi, and also the ten examples 119 to 128. Nobody has compared these boards with real ones. Windows, Linux and Docker were not tried with them.
 
 **The other boards** have the same chips. On the same Mac, their own four examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
@@ -407,7 +407,7 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 | `firmware.mjs`, `functions.mjs`, `parttable.mjs`, `elf.mjs` | Makes the firmware, or takes the old one when nothing changed. The last three replace small helper programs |
 | `chip.mjs`, `core.mjs` | Run the chip and connect its pins |
 | `pico.mjs`, folder `pico` | The same for the chips of the Raspberry Pi Pico boards |
-| `ra4m1.mjs`, folder `ra4m1` | The same for the chip of the Arduino Uno R4 and Nano R4 |
+| `ra4m1.mjs`, folder `ra4m1` | The same for the chip of the Arduino Uno R4 and Nano R4. `ra4m1/modem.mjs` plays the second chip of the Uno R4 WiFi |
 | `sensors.mjs`, `card.mjs`, `fat.mjs`, `flashfs.mjs`, `nvs.mjs` | Sensors with exact timing, the memory card, files and settings |
 | `radio.mjs`, `sockets.mjs` | Wi-Fi, internet, web pages of the board, ESP-NOW |
 | `bluetooth.mjs`, `btwords.mjs`, `gatt.mjs`, `pairing.mjs`, `serialbt.mjs` | The phone, as the radio of the chip sees it |
