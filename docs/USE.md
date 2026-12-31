@@ -112,6 +112,13 @@ A board on the roof or in a wall has no cable to your computer. It can get its n
 | **The computer sends it.** The sketch uses `ArduinoOTA`. Example: **A sketch over Wi-Fi** | Change your sketch while the old one runs. Then **…**, **Send the sketch over Wi-Fi…**. Choose the board, and write the password if the sketch on the board has one | The Arduino IDE shows the board in its list of ports, with its name |
 | **The board has a page for it.** The sketch uses `Update`. Example: **A new program over Wi-Fi** | **…**, **Save the program (.bin)**. Then open the web page of the board, choose the file and send it | In the Arduino IDE: **Sketch**, **Export Compiled Binary** |
 
+**Boards without an ESP32:**
+
+- **Raspberry Pi Pico W and Pico 2 W:** the first way works, with `ArduinoOTA`. Choose a **Flash Size** with room for files first, for example **FS: 1MB**.
+- **Arduino Uno R4 WiFi:** the board loads the new sketch itself, with `#include <OTAUpdate.h>`. Press **…**, **Save the program for an update (.ota)**, and put this file on a web server that the board can reach. The Arduino package has an example under **File > Examples > OTAUpdate**.
+
+Good to know:
+
 - The new sketch must also have the lines for `ArduinoOTA` or `Update`. Without them it was the last one over Wi-Fi.
 - **Start** brings back the sketch in the window. As after an upload with a cable, the sketch from the Wi-Fi is gone then.
 - The Partition Scheme must have room for two programs. **Huge APP** has not. See [Too big?](REAL-HARDWARE.md#too-big)
@@ -234,7 +241,7 @@ The first time, it needs a big download. The page shows how big it is, and asks 
 
 **With a Raspberry Pi Pico board,** it is the same. The download is bigger: 272 to 350 MB, or nothing when you have the Arduino IDE with version 6 of its package.
 
-With the ESP32 DevKit V1, the board can also have a port, like a board on a USB cable. Then you can write your sketch in the Arduino IDE and press Upload there: **[Upload from the Arduino IDE](UPLOAD.md)**.
+With these boards and with the ESP32 DevKit V1, the board can also have a port, like a board on a USB cable. Then you can write your sketch in the Arduino IDE and press Upload there: **[Upload from the Arduino IDE](UPLOAD.md)**.
 
 ## Other useful things
 

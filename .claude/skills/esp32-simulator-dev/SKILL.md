@@ -29,7 +29,7 @@ This usual way is **not** an emulator: the machine code is not ESP32 code. Say s
 | `server/mcp.mjs`, `agent.mjs`, `projects.mjs`, `steps.mjs` | For AI agents: the protocol, the tools, the safe way to the files, and the steps of a test, which `test/run.mjs` uses as well. See `docs/MCP.md` |
 | `runtime/` | C++ headers and sources that replace the ESP32 core. `runtime/compat/<library>.h` is read before the files of that library, for the few that need help |
 | `server/real/` | Real hardware mode: installation, firmware, the emulated chip, and its own models of sensors, memory card and phone. `docs/REAL-HARDWARE.md` lists the files |
-| `server/ide/` | Small programs for the board package with which the Arduino IDE finds the simulated board: port search, monitor, upload. The port itself is `server/real/port.mjs`, the package `server/real/platform.mjs`. See `docs/UPLOAD.md` |
+| `server/ide/` | Small programs for the board package with which the Arduino IDE finds the simulated board: port search, monitor, upload (`loader.mjs` for the ESP32, `program.mjs` for the boards of other families). The port itself is `server/real/port.mjs`, the package `server/real/platform.mjs`. See `docs/UPLOAD.md` |
 | `parts/` | One file per part: electrical model and drawing together. `wires.mjs` looks for the ways of wires around the parts |
 | `parts/boards/` | One file of data per board. `chips.mjs` has what the chips can do, `index.mjs` explains each field, `change.mjs` moves the wires to another board |
 | `web/` | The page. Plain HTML, CSS and JavaScript, no build step |

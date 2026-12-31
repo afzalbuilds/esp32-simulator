@@ -14,7 +14,7 @@ The circuit, the parts, the Serial Monitor, the router, the phone and the files 
 - Before you put your project on a real board. The memory is as small as on the board, and the compiler is the one of the board.
 - When a library does not work in the usual way, because it needs the real ESP32 code.
 - To learn what a crash, a watchdog or a full memory looks like on a real board.
-- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md), only with the ESP32 DevKit V1. Or from Arduino Cloud, [over the air](UPLOAD.md#with-arduino-cloud).
+- To upload a sketch from the Arduino IDE, as to a real board: [the port of the board](UPLOAD.md), with the ESP32 DevKit V1 and with the Arduino and Raspberry Pi Pico boards. Or from Arduino Cloud, [over the air](UPLOAD.md#with-arduino-cloud).
 - As the last check of a [test](TESTING.md#with-the-real-firmware), or of a project that an [AI agent](MCP.md#what-the-agent-can-do) wrote.
 
 ## Switch it on
@@ -181,7 +181,7 @@ The EEPROM keeps its values when you stop the board or change the sketch. To del
 - I2C and SPI as a slave, so two Arduinos cannot talk to each other this way
 - The analog comparator, a program that writes into its own flash memory, and timer 2 with a clock crystal of its own
 - Another speed than 16 MHz: `clock_prescale_set()` changes nothing. A hint tells you
-- The start program (bootloader), and [the upload from the Arduino IDE](UPLOAD.md)
+- The start program (bootloader). [The upload from the Arduino IDE](UPLOAD.md) works without it, but `avrdude` does not
 - Another voltage at the pin AREF: `analogReference(EXTERNAL)` counts as 5 V. A hint tells you
 - SoftwareSerial was not tested with a part. The GPS and the soil probe are the parts that would need it
 - `MCUSR` is always 0, so a sketch cannot ask why the board started
@@ -234,11 +234,11 @@ Pins with pull-up and pull-down, interrupts, PWM, `Servo`, `tone()`, analog inpu
 
 ### What is not there
 
-- **Bluetooth** of the Pico W and the Pico 2 W, and updates over Wi-Fi
+- **Bluetooth** of the Pico W and the Pico 2 W
 - **A USB keyboard, mouse or drive.** The sketch runs and `Serial` works, but nobody gets the keys
 - The RISC-V cores of the Pico 2
 - The tab **Files** does not show the files in the flash of a Pico, and the folder `data` of a project is not put there. A memory card works
-- [The upload from the Arduino IDE](UPLOAD.md)
+- An upload with `picotool` or by copying a `.uf2` file. [The upload from the Arduino IDE](UPLOAD.md) works
 - Not tried: I2S, I2C or SPI as a slave, receiving with `SoftwareSerial`, sleep modes, overclocking and extra memory (PSRAM)
 
 ## The Arduino Uno R4 and the Arduino Nano R4
@@ -281,7 +281,7 @@ Pins, PWM, `tone()`, `Servo`, analog inputs and the analog output at A0, interru
 - **Bluetooth** of the Uno R4 WiFi, and [some functions of its Wi-Fi chip](BOARDS.md#wi-fi-of-the-uno-r4-wifi)
 - CAN, a USB keyboard or mouse, the OPAMP, I2S and sleep modes
 - Another voltage at the pin AREF
-- [The upload from the Arduino IDE](UPLOAD.md)
+- An upload with `bossac` or `dfu-util`. [The upload from the Arduino IDE](UPLOAD.md) works
 - Not tried: the libraries FastLED and AnalogWave
 - Not tried: a part at `Wire1` or at the Qwiic socket, which work with 3.3 V
 - `SoftwareSerial` works in the chip. But the parts with a serial port, the GPS and the soil probe, only listen to `Serial1` at the pins 0 and 1
@@ -409,7 +409,7 @@ The chip starts like a real one: first the program in its ROM, then the bootload
 | `firmware.mjs`, `functions.mjs`, `parttable.mjs`, `elf.mjs` | Makes the firmware, or takes the old one when nothing changed. The last three replace small helper programs |
 | `chip.mjs`, `core.mjs` | Run the chip and connect its pins |
 | `pico.mjs`, folder `pico` | The same for the chips of the Raspberry Pi Pico boards |
-| `ra4m1.mjs`, folder `ra4m1` | The same for the chip of the Arduino Uno R4 and Nano R4. `ra4m1/modem.mjs` plays the second chip of the Uno R4 WiFi |
+| `ra4m1.mjs`, folder `ra4m1` | The same for the chip of the Arduino Uno R4 and Nano R4. `ra4m1/modem.mjs` plays the second chip of the Uno R4 WiFi, and `ra4m1/update.mjs` makes and reads its `.ota` files |
 | `sensors.mjs`, `card.mjs`, `fat.mjs`, `flashfs.mjs`, `nvs.mjs` | Sensors with exact timing, the memory card, files and settings |
 | `radio.mjs`, `sockets.mjs` | Wi-Fi, internet, web pages of the board, ESP-NOW |
 | `bluetooth.mjs`, `btwords.mjs`, `gatt.mjs`, `pairing.mjs`, `serialbt.mjs` | The phone, as the radio of the chip sees it |

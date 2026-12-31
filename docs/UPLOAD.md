@@ -1,10 +1,10 @@
 # Upload from the Arduino IDE: the port of the board
 
-In [real hardware mode](REAL-HARDWARE.md), the simulated board can have a **port**, like a real board on a USB cable. The Arduino IDE finds it in its list of boards. It uploads your sketch, and its Serial Monitor shows what the board prints. You need no driver.
+When the simulator runs the [real program](REAL-HARDWARE.md) of a board, the simulated board can have a **port**, like a real board on a USB cable. The Arduino IDE finds it in its list of boards. It uploads your sketch, and its Serial Monitor shows what the board prints. You need no driver.
 
 ![The window "Port of the board" in the simulator](port.png)
 
-**It works only with the ESP32 DevKit V1.** When your project has another board, the button **Port** is not there.
+**These boards have a port:** the ESP32 DevKit V1, the Arduino Uno R3, the Nano, the Uno R4 WiFi, the Uno R4 Minima, the Nano R4, and the Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W. With another board, for example an ESP32-S3, the button **Port** is not there.
 
 Do you write your sketches in Arduino Cloud? Then you do not need the port: go to [With Arduino Cloud](#with-arduino-cloud).
 
@@ -16,7 +16,7 @@ The port is off until you switch it on. It is good for you when
 
 ## Switch it on
 
-1. Press **Real hardware** at the top of the page. The first time, it needs [a download](REAL-HARDWARE.md#switch-it-on).
+1. With the ESP32 DevKit V1, press **Real hardware** at the top of the page. The first time, it needs [a download](REAL-HARDWARE.md#switch-it-on). The other boards always run the real program, so there is nothing to press.
 2. Press the button **Port** next to it.
 3. Switch on **The port is on**. Now the board has an address, for example `rfc2217://127.0.0.1:8090`.
 
@@ -24,26 +24,37 @@ You do not need to press **Start**. An upload starts the board.
 
 ## With the Arduino IDE
 
-You need the Arduino IDE 2 and in it the package **esp32 by Espressif Systems**, version 3.
+You need the Arduino IDE 2, and in it the official package for your board. It is the same one as for a real board. You find it under **Tools > Board > Boards Manager**:
+
+| Board | Package | Its name in the simulator's board package |
+|---|---|---|
+| ESP32 DevKit V1 | **esp32** by Espressif Systems, version 3 | `esp32:devkit-v1` |
+| Arduino Uno R3, Nano | **Arduino AVR Boards** by Arduino, version 1.8 | `avr:uno-r3`, `avr:nano` |
+| Arduino Uno R4 WiFi, Uno R4 Minima, Nano R4 | **Arduino UNO R4 Boards** by Arduino, version 1.6 or newer | `renesas_uno:uno-r4-wifi`, `renesas_uno:uno-r4-minima`, `renesas_uno:nano-r4` |
+| Raspberry Pi Pico, Pico W, Pico 2, Pico 2 W | **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, version 6. [It needs one more address](BOARDS.md#the-pico-boards-in-the-arduino-ide) | `rp2040:pico`, `rp2040:pico-w`, `rp2040:pico-2`, `rp2040:pico-2-w` |
 
 **Only once:**
 
-1. In the window **Port of the board**, press **Add it to the Arduino IDE**. The simulator writes a small board package into your Arduino folder. It is not a driver, and it changes nothing in the package of Espressif.
+1. In the window **Port of the board**, press **Add it to the Arduino IDE**. The simulator writes a small board package into your Arduino folder. It is not a driver, and it changes nothing in the official packages.
 2. Close the Arduino IDE, and open it again.
+
+Did you install one more package later? Then press **Remove it from the Arduino IDE** and **Add it to the Arduino IDE** again, so that its boards appear, too.
 
 **For every sketch:**
 
 1. Open a project in the simulator that has the right parts and wires. An upload only brings the sketch, not the circuit.
-2. Open the list of boards at the top of the Arduino IDE. Choose **ESP32 DevKit V1 (simulated)**.
+2. Open the list of boards at the top of the Arduino IDE. Choose the board of your project with the word **(simulated)**, for example **ESP32 DevKit V1 (simulated)** or **Arduino Uno R3 (simulated)**.
 3. Press **Upload**.
 
-The page shows **Upload…**, and then the board runs your sketch. On a Mac with an M1 Pro chip, a small sketch needs about 3 seconds, and a big one with Wi-Fi and Arduino Cloud about 11 seconds. The compiler needs its time before that, as always.
+The page shows **Upload…**, and then the board runs your sketch. On a Mac with an M1 Pro chip, a small sketch needs about 3 seconds, and a big one with Wi-Fi and Arduino Cloud about 11 seconds. The other boards need less than a second. The compiler needs its time before that, as always.
 
 Good to know:
 
 - **Wi-Fi:** the board only sees the simulated router. Write its name `Simulator-WiFi` and its password `12345678` into your sketch.
 - **Serial Monitor:** the one in the Arduino IDE and the one in the page show the same text. In the Arduino IDE, choose the speed of your sketch. With a wrong speed you see strange signs, as with a real board.
 - **Your sketch in the page** does not change. Press **Start** there, and the board gets it back. **EN** and **Restart** start the uploaded sketch again.
+- **A sketch for another board** does not get in: the upload says for which board it was built, and which board the simulator shows.
+- **The menus under Tools** are those of the official package, for example the **Flash Size** of a Pico.
 - **Several windows:** each window of the simulator is its own board and has its own port. The Arduino IDE shows the address below the name of the board. The window **Port of the board** shows the same address.
 - To get rid of the board package, press **Remove it from the Arduino IDE** in the same window.
 
@@ -63,6 +74,8 @@ arduino-cli compile --upload --fqbn tuts-esp32-simulator:esp32:devkit-v1 --port 
 arduino-cli monitor --port rfc2217://127.0.0.1:8090 --config baudrate=115200
 ```
 
+For another board, take its name from [the table above](#with-the-arduino-ide), for example `tuts-esp32-simulator:avr:uno-r3`.
+
 Does arduino-cli not know the board? Then it uses another Arduino folder than the Arduino IDE. This command shows which one:
 
 ```bash
@@ -72,6 +85,8 @@ arduino-cli config get directories.user
 The board package is in the folder `hardware/tuts-esp32-simulator` in the Arduino folder of the Arduino IDE.
 
 ## With esptool, and with a compiled file
+
+This works only with the ESP32 DevKit V1. The other boards do not have their start program here, so `avrdude`, `picotool`, `bossac` and `dfu-util` cannot talk to them.
 
 [esptool](https://docs.espressif.com/projects/esptool/en/latest/esp32/) is the upload program of Espressif. The version for Python knows the address of the port. You do not need the board package for it.
 
@@ -134,6 +149,8 @@ Good to know:
 | Our automatic tests: the port, an upload, the Serial Monitor, and the small programs that the Arduino IDE starts for them | Pass | Pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions) |
 | Arduino IDE 2.3.8: find the board, upload, Serial Monitor | Works | **Not tested yet** |
 | arduino-cli 1.4.1: the same | Works | **Not tested yet** |
+| arduino-cli 1.4.1 with the nine Arduino and Raspberry Pi Pico boards: find the board, upload | Works | **Not tested yet** |
+| The window of the Arduino IDE with these nine boards | **Not tested yet** | **Not tested yet** |
 | esptool 3.0 for Python | Works | **Not tested yet** |
 | Arduino Cloud, over the air | Works | **Not tested yet** |
 
@@ -144,7 +161,8 @@ With **Docker**, there is no port. The board is inside of the container, and pro
 | You see | Do this |
 |---|---|
 | The Arduino IDE does not show the board | Is the port on? Have you closed and opened the Arduino IDE after **Add it to the Arduino IDE**? |
-| "Your Arduino IDE does not have the ESP32 package" | Install it in the Arduino IDE: **Tools > Board > Boards Manager**, `esp32` by Espressif Systems |
+| "Your Arduino IDE does not have the …" | Install this package in the Arduino IDE: **Tools > Board > Boards Manager**. [The table above](#with-the-arduino-ide) has the names |
+| "This sketch was built for the board …" | The page shows another board than the one that you chose in the Arduino IDE |
 | "The port of the simulated board is closed" | Start the simulator, and switch on the port |
 | "Another program uses the port of the board" | Close the Serial Monitor of the other program |
 | "… is not a simulated board" | You chose the port of a real board together with the simulated one. Choose the simulated board in the list again |
@@ -161,10 +179,13 @@ With **Docker**, there is no port. The board is inside of the container, and pro
 
 The port speaks [RFC 2217](https://www.rfc-editor.org/rfc/rfc2217.txt), a language for serial ports over a network. The lines DTR and RTS work as on a DevKit: they press **EN** and **BOOT**, so an upload program starts the chip by itself. The program in the ROM of the chip takes the upload. BREAK does nothing.
 
+The Arduino and Raspberry Pi Pico boards get their sketch in another way than a real one: `upload.mjs` sends the finished program and its `.elf` file through the port, with two orders of our own, and the board starts with it. The real ways need a start program, or a USB drive, and the simulator has neither. DTR and RTS do nothing with these boards.
+
 | File | What it does |
 |---|---|
 | `server/real/port.mjs` | The port |
-| `server/real/platform.mjs` | Writes the board package. It takes the description of the board from the ESP32 package on your computer |
+| `server/real/platform.mjs` | Writes the board package. It has a folder for each official package on your computer, and takes the description of the boards from there |
 | `server/ide/discovery.mjs`, `monitor.mjs`, `upload.mjs` | Three small programs for the Arduino IDE: find the board, show its text, upload |
+| `server/ide/loader.mjs`, `program.mjs` | The upload for the ESP32, and the one for the other boards |
 
 The first free number from 8090 to 8099 is the port. `SIMULATOR_PORTS=8200-8209` chooses other numbers.

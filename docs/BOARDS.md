@@ -318,7 +318,9 @@ What you should know:
 - `WiFi.setHostname()` waits for 10 seconds: version 1.6.0 of the library looks for an answer that cannot come. The simulator does not use the name.
 - The simulator answers for the usual time servers itself, so the time also comes where a network blocks them.
 
-These things do not work, and a hint says so: Bluetooth (`ArduinoBLE`), `WiFi.ping()`, `setEccSlot()`, and what the second chip keeps in its memory (`Preferences`, `WiFiFileSystem`, `SoftwareATSE`). Updates over Wi-Fi (`OTAUpdate`) and Arduino Cloud do not work with this board either.
+These things do not work, and a hint says so: Bluetooth (`ArduinoBLE`), `WiFi.ping()`, `setEccSlot()`, and what the second chip keeps in its memory (`Preferences`, `WiFiFileSystem`, `SoftwareATSE`). Arduino Cloud does not work with this board either.
+
+**A new sketch over Wi-Fi** works with the library `OTAUpdate.h` of the official package: the board downloads a file from a web server, and starts it. See [A new sketch over Wi-Fi](USE.md#a-new-sketch-over-wi-fi). `OTAUpdate` without the name of a file updates the second chip itself. That does not work here, and a hint says so. The library `ArduinoOTA` does not work with this board.
 
 **Nobody compared this with a real board.** The program of the real second chip is public, but it has no license, so we did not read it. We know the commands from the library. The numbers of `WiFi.status()` while the board is not connected, the times for joining a network, and that the board joins again by itself are those of an ESP32 board. Not tried: a name or a password with a comma, multicast, `setConnectionTimeout()`, and the faults "drops" and "slow".
 
@@ -443,7 +445,9 @@ What you should know:
 - `WiFi.ping()` gets an answer from the router and from other simulated boards, but not from the internet. A hint says so.
 - The simulator answers for the usual time servers itself, so the time also comes where a network blocks them.
 
-These things do not work: Bluetooth, updates over Wi-Fi (`ArduinoOTA`, `HTTPUpdate`) and Arduino Cloud. A warning or a hint says so. `ESPAsyncWebServer` needs one more library, `RPAsyncTCP`, and nobody tried it here.
+**A new sketch over Wi-Fi** works with `ArduinoOTA`. The board keeps the new sketch in its area for files first. So click the board, then **Tools**, and choose a **Flash Size** with an FS that is bigger than your sketch: **FS: 1MB** is right for most. Without it, a warning tells you. See [A new sketch over Wi-Fi](USE.md#a-new-sketch-over-wi-fi). `HTTPUpdate` and `HTTPUpdateServer` use the same way, but nobody tried them here.
+
+These things do not work: Bluetooth and Arduino Cloud. A warning or a hint says so. `ESPAsyncWebServer` needs one more library, `RPAsyncTCP`, and nobody tried it here.
 
 **Nobody compared this with a real board.** The names and the order of the calls are from the package 6.5.0. Other versions of it were not tried. The time for joining the network, the time until the board sees that the router is gone, and that it does not come back by itself are not measured. A real board needs a few seconds more to join. IPv6 was only tried a little, and low power is not simulated.
 
@@ -610,7 +614,7 @@ These things are not as on a real board. [LIMITS.md](LIMITS.md) has the ones for
 | The USB socket of the Arduino Nano ESP32 | Real hardware mode uses the setting **USB Mode > Debug mode (Hardware CDC)**, so you see every text. A sketch for a USB keyboard or mouse gets **Normal mode (TinyUSB)**, and also the board when you choose it under **Tools** | The usual setting is **Normal mode (TinyUSB)**. The first texts of a sketch can be lost there, before the computer has found the board |
 | The computer at the USB socket | It needs about half a second to find a new keyboard. It has the American layout, and it does not start programs or paint. The tab **USB** shows what it gets | It depends on the computer. We did not measure it |
 | Free memory (`ESP.getFreeHeap()`) | It begins with the number of a small sketch in real hardware mode, and counts what your sketch takes. In real hardware mode, it is the one of the real firmware | |
-| [Upload from the Arduino IDE](UPLOAD.md) | Only with the ESP32 DevKit V1. With another board, the button **Port** is not there | |
+| [Upload from the Arduino IDE](UPLOAD.md) | With the ESP32 DevKit V1, the Arduino Uno and Nano boards, and the Raspberry Pi Pico boards. With another board, the button **Port** is not there | |
 | The extra memory of the S3 (PSRAM) | Off, as in the usual settings of the Arduino IDE. You cannot switch it on. On the Arduino Nano ESP32 it is always on, as on the real board | **Tools > PSRAM** |
 | The light sensor of the Cheap Yellow Display | 300 kΩ in the dark and 5 to 10 kΩ in light, as in its catalog. The catalog does not say how much light, so our numbers with lux are a guess | People who know this board well write that the sensor is not reliable |
 | The speaker of the Cheap Yellow Display | The sound is as strong as it can be, and the first wire makes it alone | The amplifier drives both wires. People write that it sounds bad |

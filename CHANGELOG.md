@@ -19,6 +19,17 @@
 - **Errors:** the wrong line is marked in the code, and a button puts the cursor there.
 - **Quick** and **Real hardware** are next to each other at the top. **Save as…** is now **Save**.
 
+**Upload from the Arduino IDE for the Arduino and Raspberry Pi Pico boards.** The button **Port** is there for the Uno R3, the Nano, the three R4 boards and the four Pico boards, too. The simulator adds them to the Arduino IDE when it has their official package. [How to do it](docs/UPLOAD.md).
+
+- If you added the ESP32 to the Arduino IDE before, press **Remove it from the Arduino IDE** and **Add it to the Arduino IDE** once, and open the Arduino IDE again.
+- A sketch for another board than the one in the page does not get in, and the upload says why.
+
+**A new sketch over Wi-Fi for the Pico W, the Pico 2 W and the Uno R4 WiFi.** [How to do it](docs/USE.md#a-new-sketch-over-wi-fi).
+
+- **Pico W and Pico 2 W:** with `ArduinoOTA`, also with a password. The page sends the sketch.
+- **Uno R4 WiFi:** with `OTAUpdate`. The page makes the `.ota` file for it.
+- **Save the program for an update** is a new line in the menu **…** for these three boards.
+
 **The Arduino Uno R4 WiFi, the Uno R4 Minima and the Nano R4.** Three boards with the chip RA4M1.
 
 - The real program runs: the official package **Arduino UNO R4 Boards** makes it, and an emulated chip runs it. There is no second way for these boards, and no switch.

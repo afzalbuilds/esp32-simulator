@@ -86,8 +86,8 @@ You then see an error of the compiler, not a sketch that does strange things.
 ## Does not work
 
 - **MicroPython,** also not on a Raspberry Pi Pico. The simulator only runs Arduino sketches in C++
-- **Bluetooth of the Pico W and the Pico 2 W.** Not yet. Their Wi-Fi works, see [BOARDS.md](BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w). Updates over Wi-Fi and Arduino Cloud do not work with these boards. A warning or a hint tells you
-- **Bluetooth of the Arduino Uno R4 WiFi** (`ArduinoBLE`). Not yet. Its Wi-Fi works, see [BOARDS.md](BOARDS.md#wi-fi-of-the-uno-r4-wifi). `WiFi.ping()`, a client certificate with `setEccSlot()`, `Preferences`, `WiFiFileSystem`, `OTAUpdate`, `SoftwareATSE` and Arduino Cloud do not work with this board. A hint tells you, and never says that it worked
+- **Bluetooth of the Pico W and the Pico 2 W.** Not yet. Their Wi-Fi works, see [BOARDS.md](BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w). Arduino Cloud does not work with these boards. A warning tells you
+- **Bluetooth of the Arduino Uno R4 WiFi** (`ArduinoBLE`). Not yet. Its Wi-Fi works, see [BOARDS.md](BOARDS.md#wi-fi-of-the-uno-r4-wifi). `WiFi.ping()`, a client certificate with `setEccSlot()`, `Preferences`, `WiFiFileSystem`, `SoftwareATSE` and Arduino Cloud do not work with this board. A hint tells you, and never says that it worked
 - **Boards that are not in [the list](BOARDS.md)**, for example the Arduino Mega or an ESP32-S2
 - Camera, Ethernet, Matter, Zigbee
 - USB, except [a keyboard, a mouse, media keys and a game controller](BOARDS.md#a-usb-keyboard-or-mouse) with the ESP32-S3: no MIDI, no USB stick (`USBMSC`), no HID device of your own, no second serial port (`USBCDC`), no other keyboard layout than the American one, and no device that you plug into the board. On a Pico, `Serial` works, but a USB keyboard, mouse or drive does not: nobody gets the keys
@@ -95,7 +95,7 @@ You then see an error of the compiler, not a sketch that does strange things.
 - `ArduinoOTA` with the Arduino IDE: the Arduino IDE does not find the simulated board in the Wi-Fi. Use **…**, **Send the sketch over Wi-Fi**
 - New files for LittleFS or SPIFFS over Wi-Fi (`U_SPIFFS`), signed updates, and `httpUpdate` with `https`: not tested
 - Updates from Arduino Cloud over Wi-Fi in the usual way. In [real hardware mode](REAL-HARDWARE.md) they [work](UPLOAD.md#with-arduino-cloud)
-- Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It is only there for the ESP32 DevKit V1. So far, these programs were tried with it only on a Mac with an Apple chip. With Docker it is not possible
+- Upload from the Arduino IDE, arduino-cli or esptool. In real hardware mode it works, when you switch on [the port of the board](UPLOAD.md). It is there for the ESP32 DevKit V1 and for the Arduino and Raspberry Pi Pico boards, and esptool works only with the ESP32. So far, these programs were tried with it only on a Mac with an Apple chip. With Docker it is not possible
 - Upload from Arduino Cloud with the Arduino Cloud Agent. The agent only shows devices that are really on USB. Use updates over the air for that
 - Receiving with RMT. Infrared works without it: with an interrupt as in the example **Remote control**, or with the libraries IRremote and IRremoteESP8266
 - CAN with the header `esp_twai.h`, which came with ESP-IDF 5.5. Use `driver/twai.h`: most tutorials have it. CAN FD: these chips cannot do it. Other CAN chips, for example the MCP2515
