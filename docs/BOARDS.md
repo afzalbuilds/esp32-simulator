@@ -445,7 +445,7 @@ What you should know:
 
 These things do not work: Bluetooth, updates over Wi-Fi (`ArduinoOTA`, `HTTPUpdate`) and Arduino Cloud. A warning or a hint says so. `ESPAsyncWebServer` needs one more library, `RPAsyncTCP`, and nobody tried it here.
 
-**Nobody compared this with a real board.** The names and the order of the calls are from the package 6.5.0. The time for joining the network, the time until the board sees that the router is gone, and that it does not come back by itself are not measured. A real board needs a few seconds more to join. IPv6 was only tried a little, and low power is not simulated.
+**Nobody compared this with a real board.** The names and the order of the calls are from the package 6.5.0. Other versions of it were not tried. The time for joining the network, the time until the board sees that the router is gone, and that it does not come back by itself are not measured. A real board needs a few seconds more to join. IPv6 was only tried a little, and low power is not simulated.
 
 ### The Pico boards in the Arduino IDE
 

@@ -44,7 +44,7 @@
 - Pins with 3.3 V, PWM and interrupts at every pin, `Serial` over USB, two more serial ports, I2C, SPI, light strips, sensors with exact times, the second core, FreeRTOS, the watchdog, EEPROM, LittleFS, the button BOOTSEL, and programs for the PIO.
 - **Save the program (.uf2)** gives you the file for a real board.
 - Sketches for the ESP32 get answers in simple words, for example for `Preferences`, `Wire.begin()` with pins or `ledcAttach()`.
-- Eight new examples, 111 to 118.
+- Ten new examples: 111 to 118, 129 and 130.
 - Nobody has compared these boards with real ones yet.
 
 **The Arduino Uno R3 and the Arduino Nano.** The first two boards that are no ESP32.

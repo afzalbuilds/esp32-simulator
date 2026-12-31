@@ -230,7 +230,7 @@ On a Mac with an Apple M-series chip, a usual sketch that waits with `delay()` c
 
 ### What works
 
-Pins with pull-up and pull-down, interrupts, PWM, `Servo`, `tone()`, analog inputs, the temperature sensor of the chip, `Serial`, `Serial1`, `Serial2`, sending with `SoftwareSerial`, `Wire` and `Wire1`, SPI, light strips (NeoPixel and FastLED), displays (SSD1306, ILI9341, LCD with I2C), a memory card, DHT22, HC-SR04, DS18B20, the second core, FreeRTOS, `EEPROM`, `LittleFS`, the watchdog, restarts, the button BOOTSEL, programs for the PIO, and a hint with the name of the function after a crash. The caller that the hint names can be wrong.
+Pins with pull-up and pull-down, interrupts, PWM, `Servo`, `tone()`, analog inputs, the temperature sensor of the chip, `Serial`, `Serial1`, `Serial2`, sending with `SoftwareSerial`, `Wire` and `Wire1`, SPI, light strips (NeoPixel and FastLED), displays (SSD1306, ILI9341, LCD with I2C), a memory card, DHT22, HC-SR04, DS18B20, the second core, FreeRTOS, `EEPROM`, `LittleFS`, the watchdog, restarts, the button BOOTSEL, programs for the PIO, the Wi-Fi of the two W boards, and a hint with the name of the function after a crash. The caller that the hint names can be wrong.
 
 ### What is not there
 
@@ -314,11 +314,11 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 
 Nobody has compared them with a real board.
 
-**Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own eight examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350. Nobody has compared these boards with real ones.
+**Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own ten examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350, and 24 tests of the Wi-Fi, twelve for the Pico W and twelve for the Pico 2 W. Nobody has compared these boards with real ones.
 
 **Arduino Uno R4 and Nano R4:** On a Mac with an Apple chip, 35 tests of the emulated chip with real sketches pass, 12 tests of the Wi-Fi of the Uno R4 WiFi, and also the ten examples 119 to 128. Nobody has compared these boards with real ones.
 
-**With Docker:** the 26 examples of all these boards also pass in the Docker image for ARM, on the same Mac.
+**With Docker:** 26 of the examples of all these boards also pass in the Docker image for ARM, on the same Mac. The examples 129 and 130 were not tried there.
 
 **The other boards** have the same chips. On the same Mac, their own four examples pass, and our test sketches for all of their pins, the lights with every color, deep sleep and the bigger flash memory.
 
