@@ -8,9 +8,10 @@ import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// Projects and keys of the tests go into a folder of their own. What was compiled before is used again.
+// Projects and keys of the tests go into a folder of their own. What was compiled or downloaded before is used again.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), folder = mkdtempSync(join(tmpdir(), 'simulator-mcp-'));
 process.env.SIMULATOR_CACHE ||= join(process.env.SIMULATOR_DATA || root, '.cache');
+process.env.SIMULATOR_ENGINE ||= join(process.env.SIMULATOR_DATA || root, 'engine');
 process.env.SIMULATOR_DATA = folder;
 const { closeBoards, serve } = await import('../server/http.mjs'), { Agent, tools, wrong } = await import('../server/agent.mjs'), { describe, inspect, notes } = await import('../server/projects.mjs'), { parts, types } = await import('../parts/index.mjs');
 const now = '2026-07-28', P = 'io.modelcontextprotocol/', about = { [`${P}protocolVersion`]: now, [`${P}clientCapabilities`]: {}, [`${P}clientInfo`]: { name: 'test', version: '1' } };
