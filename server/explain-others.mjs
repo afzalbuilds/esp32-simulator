@@ -5,8 +5,8 @@ import { behind, hasRadio, pinOf, pinsInWords } from '../parts/boards/index.mjs'
 import { blank } from './sketch.mjs';
 
 const other = 'Choose a board with an ESP32 for this sketch.', isPico = b => b.chip.arch === 'rp2', isR4 = b => b.chip.arch === 'ra4m1', noAir = b => !hasRadio(b) && !b.wireless;   // the Pico W has Wi-Fi and Bluetooth and the Uno R4 WiFi has Bluetooth, but the simulator does not
-/** Header files of the ESP32: [which ones, what to say]. The first one that fits counts. */
-const headers = [
+/** Header files of the ESP32: [which ones, what to say]. The first one that fits counts. The first AIR lines are for Wi-Fi and Bluetooth, see careful(). */
+const AIR = 3, headers = [
   [/^(BluetoothSerial|BLE\w*|NimBLE\w*|esp_bt\w*|esp_gap\w*|esp_spp\w*)\.h$/, b => noAir(b) && `The ${b.name} has no Bluetooth. ${other}`],
   [/^WiFiS3\.h$/, b => !b.wifi && 'This library is for the Arduino Uno R4 WiFi. Choose this board for the sketch.'],
   [/^(WiFi\w*|WebServer|HTTP\w*|ESPmDNS|ESP8266\w*|ESPAsync\w*|AsyncTCP|AsyncUDP|DNSServer|ArduinoOTA|Update|Network\w*|esp_now|esp_wifi|esp_http\w*|esp_sntp|ArduinoIoTCloud|Arduino_ConnectionHandler|ETH|lwip\/\w+)\.h$/, b => noAir(b) && `The ${b.name} has no Wi-Fi. ${other}`],
@@ -117,7 +117,7 @@ export function careful(files, board, room = 0) {
   if (chip.interrupts) each(/\battachInterrupt\s*\(\s*(?:digitalPinToInterrupt\s*\(\s*)(\w+)\s*\)/g, n => !wake.includes(n), n => `attachInterrupt() does nothing at ${name(n).replace('Pin', 'pin')} of the ${board.name}. Use ${pinsInWords(chip.interrupts, board)}.`);
   const find = (sign, text) => { for (const [file, t] of all) { const at = t.search(sign); if (at >= 0) return out.push({ file, line: t.slice(0, at).split('\n').length, kind: 'warning', text }); } };
   // On a Pico without a W, the package builds a sketch with Wi-Fi too, and it never gets a connection.
-  const air = isPico(board) && noAir(board) && all.flatMap(([file]) => files[file].split('\n').map((l, i) => ({ file, line: i + 1, name: /^\s*#\s*include\s*[<"]([^>"]+)[>"]/.exec(l)?.[1] }))).find(({ name }) => name && !(name in files) && headers.slice(0, 2).some(([sign]) => sign.test(name)));
+  const air = isPico(board) && noAir(board) && all.flatMap(([file]) => files[file].split('\n').map((l, i) => ({ file, line: i + 1, name: /^\s*#\s*include\s*[<"]([^>"]+)[>"]/.exec(l)?.[1] }))).find(({ name }) => name && !(name in files) && headers.slice(0, AIR).some(([sign]) => sign.test(name)));
   if (air) out.push({ file: air.file, line: air.line, kind: 'warning', text: headerForOthers(air.name, board) });
   if (isPico(board) && !room) find(/\bLittleFS\s*\.\s*begin\s*\(/, 'LittleFS.begin() fails now, because the board has no room for files. Click the board in the circuit, open "Tools", and choose a Flash Size with FS, for example 64KB. For a real board, the Arduino IDE has the same menu under Tools.');
   if ((isPico(board) || isR4(board)) && /\banalogRead\s*\(/.test(code) && !/\banalogReadResolution\s*\(/.test(code)) find(/\b409[56](\.0*f?)?\b/, `analogRead() gives 0 to 1023 on the ${board.name}, and not 0 to 4095 as on the ESP32. Write 1023 here, or analogReadResolution(12); in setup().`);

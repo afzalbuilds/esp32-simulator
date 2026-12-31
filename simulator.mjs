@@ -29,9 +29,13 @@ if (!compiler && args[0] !== '--test') { console.error(noCompiler); process.exit
 if (args[0] === '--test') process.exit(await (await import('./server/testing.mjs')).testCommand(args.slice(1), { version }).catch(e => { console.error(e.message); return 2; }));
 if (args[0] === '--prepare') {
   const { open } = await import('./server/http.mjs'), { Session } = await import('./server/session.mjs'), { prepareSecrets } = await import('./server/secrets.mjs');
+  const { boardIn, onlyReal } = await import('./parts/boards/index.mjs'), { state } = await import('./server/real/install.mjs');
   await prepareSecrets();
   for (const name of readdirSync(new URL('./examples', import.meta.url)).filter(n => /^\d/.test(n)).sort()) {
-    const { files, circuit } = await open('examples', name), s = new Session('prepare', name);
+    const { files, circuit } = await open('examples', name), board = boardIn(circuit);
+    // The boards without an ESP32 need the package of their maker. The Docker image and a new computer do not have it, and that is no mistake.
+    if (onlyReal(board) && !(await state(board.chipId)).ready) { console.log(`${name}: left out, the package for the ${board.name} is not here`); continue; }
+    const s = new Session('prepare', name);
     s.setCircuit(circuit);
     const r = await s.run(files, { start: false });
     s.close();
