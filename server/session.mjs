@@ -467,7 +467,7 @@ export class Session extends EventEmitter {
     const { model } = this.circuit, r4 = model.chip.arch === 'ra4m1', file = `${this.flashFile()}${r4 ? '.program' : ''}`, program = await readFile(file), found = keptIn(program, model.chipId), own = r4 && !found ? join(this.dir, 'air', 'sketch.ino') : '';
     if (own) { await mkdir(dirname(own), { recursive: true }); await writeFile(`${own}.bin`, program); }   // the memory of this board is not in a file, so the program needs one
     if (r4) await rm(file, { force: true });
-    this.job = found || { ...this.job, firmware: own, symbols: {}, addr2line: '' }; this.newProgram = false;
+    this.job = found ? { ...found, chip: this.job.chip, rom: this.job.rom } : { ...this.job, firmware: own, symbols: {}, addr2line: '' }; this.newProgram = false;
     this.hint(found ? 'The board runs another program now. It came over Wi-Fi. Start brings back the sketch of this window.' : `The board runs a program now that did not come from this simulator. ${r4 ? 'I2C parts may not work with it, because' : 'Its Wi-Fi does not work here, because'} the simulator does not know where its functions are. Better make the file here: open the new sketch, and choose More, Save the program for an update.`);
   }
 

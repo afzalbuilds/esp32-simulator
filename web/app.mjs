@@ -35,7 +35,7 @@ const shelf = makeShelf({
   changed: view => { if (view !== 'code' && isOpen && narrow.matches) closeSettings(); }
 });
 const gallery = makeGallery({ open: (folder, name) => choose(folder, name), file: async () => openFile((await panels.pick())[0]), now: () => $('#project').dataset.open });
-const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.chosen() && !watching && !noPort(b)); panels.board(b); $('#air').hidden = !hasWifi(b); $('#send-sketch').hidden = !hasRadio(b) && !(b.chip.arch === 'rp2' && hasWifi(b)); $('#program-air').hidden = hasRadio(b) || !hasWifi(b); $('#program-air-end').textContent = b.chip.arch === 'ra4m1' ? '.ota' : '.bin'; $('#program-end').textContent = b.chip.file || '.bin'; };
+const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.on() && !watching && !noPort(b)); panels.board(b); $('#air').hidden = !hasWifi(b); $('#send-sketch').hidden = !hasRadio(b) && !(b.chip.arch === 'rp2' && hasWifi(b)); $('#program-air').hidden = hasRadio(b) || !hasWifi(b); $('#program-air-end').textContent = b.chip.arch === 'ra4m1' ? '.ota' : '.bin'; $('#program-end').textContent = b.chip.file || '.bin'; };
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.chosen() ? '&real=1' : ''}`); }
 
