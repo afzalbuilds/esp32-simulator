@@ -112,7 +112,7 @@ describe('the Wi-Fi of the Uno R4 WiFi', { concurrency: 3, skip }, () => {
   }));
   test('TLS: a server that nobody knows is refused, and the same one works with the right certificate, also with setCACert() in the sketch', { skip: (() => { try { execFileSync('openssl', ['version']); return false; } catch { return 'openssl is not on this computer'; } })() }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'r4-tls-'));
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '2', '-subj', '/CN=safe.example', '-addext', 'subjectAltName=DNS:safe.example'], { stdio: 'ignore' });
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '2', '-subj', '/CN=safe.example', '-addext', 'subjectAltName=DNS:safe.example', '-addext', `nsComment=${'long '.repeat(80)}`], { stdio: 'ignore' });
     const cert = readFileSync(join(dir, 'c')), server = https.createServer({ key: readFileSync(join(dir, 'k')), cert }, (q, a) => a.end('secret page')), port = await listen(server);
     try { await world(async b => {
       assert.equal(await b.join(), 3);

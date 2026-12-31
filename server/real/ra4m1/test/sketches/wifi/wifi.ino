@@ -72,7 +72,8 @@ void loop() {
     int got = udp.read(b, 63); b[got > 0 ? got : 0] = 0; Serial.print("answer "); Serial.print(n); Serial.print(' '); Serial.print(b); Serial.print(" from "); Serial.print(udp.remoteIP()); Serial.println('.'); udp.stop();
   }
   if (what == 'k') {                       // host, port, then a certificate: only this one counts
-    String host = line(); int port = line().toInt(); String cert = ""; while (cert.indexOf("END CERTIFICATE-----") < 0) if (Serial.available()) cert += (char)Serial.read();
+    String host = line(); int port = line().toInt(); String cert = ""; cert.reserve(3000);
+    while (!cert.endsWith("END CERTIFICATE-----")) if (Serial.available()) cert += (char)Serial.read();   // indexOf() would be too slow for the 512 bytes that wait in Serial
     Serial.print("certificate "); Serial.println(cert.length()); WiFiSSLClient c; c.setCACert(cert.c_str()); page(c, host, port, "/");
   }
   if (what == 'x') {                       // two visitors that say nothing get the same text, then the first one says something
