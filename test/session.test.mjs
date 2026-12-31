@@ -391,7 +391,7 @@ void loop() {}`);
   await b.until(() => b.all.log.includes(' ms.'));
   const [, ok, ms] = b.all.log.match(/open (\d) after (\d+) ms/);
   assert.equal(ok, '0'); assert.ok(+ms >= 950 && +ms < 5000, `after ${ms} ms`);
-  assert.ok(b.s.hints.some(h => h.includes('no answer from the server')), JSON.stringify(b.s.hints));
+  await b.until(() => b.s.hints.some(h => h.includes('no answer from the server')));   // hints come over TCP: the text can be read before them
 });
 
 test("Arduino's own Wi-Fi library connects, and connects again after a break", async t => {

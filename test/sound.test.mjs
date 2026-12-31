@@ -119,7 +119,9 @@ test('the microphone: 5 V, an open pin L/R, and two microphones on one side', as
   }
 });
 
-const says = (b, text) => b.s.hints.some(h => h.includes(text));
+// A sketch sends its hints over TCP and the text of the Serial Monitor over stdout, so the server can read a text before a hint
+// that was sent first. After a text, a test must still wait for the hint.
+const hintComes = (b, text, what = `the hint "${text}"`) => b.until(() => b.s.hints.some(h => h.includes(text)), what);
 // Which port a channel gets, and whose clock counts: two directions of sound, made in different ways. These are the answers of the real driver.
 const both = `#include "driver/i2s_std.h"
 #include "driver/i2s_pdm.h"
@@ -189,7 +191,7 @@ test('sound out and sound in at the same time: the port, the pair, and the clock
       assert.deepEqual(said[i].slice(0, 3), [ports, String(pair), ok], `${model} ${i}`);
       for (const [is, want] of [[+said[i][3], out], [+said[i][4], into]]) assert.ok(Math.abs(is - want) <= Math.ceil(want * 0.08), `${model} ${i}: ${said[i]}`);   // a busy computer makes the clock a little slower
     });
-    for (const text of [stands, ...(real ? [] : hints[model])]) assert.ok(says(b, text), `${model}: ${text}\n${b.s.hints.join('\n')}`);
+    for (const text of [stands, ...(real ? [] : hints[model])]) await hintComes(b, text, `${model}: ${text}`);
     b.s.stop();
   }
 });
@@ -223,7 +225,7 @@ void loop() { delay(10); }
   assert.ok(r.ok, JSON.stringify(r.errors));
   await b.until(() => b.all.log.includes('write after pinMode:'), 'the end of setup()');
   assert.match(b.all.log, /24 bits: 0, end: 0\r?\n32 bits: 1\r?\na minute: 0, 0\r?\na second: 1, 64044\r?\nwrite: 256\r?\nwrite after pinMode: 0/);
-  assert.ok(says(b, 'I2S does not start with 24 bits')); assert.ok(says(b, 'recordWAV(60) needs 3750 KB of memory in one piece'), b.s.hints.join(' | ')); assert.ok(says(b, 'GPIO 26'));
+  for (const text of ['I2S does not start with 24 bits', 'recordWAV(60) needs 3750 KB of memory in one piece', 'GPIO 26']) await hintComes(b, text);
 });
 
 if (!real) test('the older driver and the newer one do not go together, and nothing works before the install', async () => {   // as real firmware, it crashes
@@ -252,5 +254,5 @@ void loop() { delay(10); }
   assert.ok(r.warnings.some(w => /belongs to the older driver for sound/.test(w.text)), JSON.stringify(r.warnings));
   await b.until(() => b.all.log.includes('the newer one:'), 'the end of setup()');
   assert.match(b.all.log, /early: 0\r?\ninstall: ESP_OK\r?\nwithout pins: 1\r?\nthe newer one: 0/);
-  assert.ok(says(b, 'i2s_write() is called before i2s_driver_install(). On the board this is a crash.')); assert.ok(says(b, 'Call i2s_set_pin()')); assert.ok(says(b, 'but not both'));
+  for (const text of ['i2s_write() is called before i2s_driver_install(). On the board this is a crash.', 'Call i2s_set_pin()', 'but not both']) await hintComes(b, text);
 });
