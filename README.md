@@ -1,6 +1,6 @@
-# Tuts ESP32 Simulator
+# Tuts Simulator
 
-Runs Arduino sketches for the ESP32, the Arduino Uno, the Arduino Nano and the Raspberry Pi Pico on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
+**Free simulator for ESP32, Raspberry Pi Pico and Arduino.** Your sketches run on your own computer. You see the board, the wires and the parts in your browser. No hardware and no account needed.
 
 ![A door lock with a code: the sketch, a keypad, the board, a servo motor and the Serial Monitor](docs/screenshot.png)
 

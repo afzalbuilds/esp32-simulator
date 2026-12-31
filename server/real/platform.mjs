@@ -12,7 +12,7 @@ import { schemesOf } from '../../parts/boards/schemes.mjs';
 import { arduinoFolder, root } from '../build.mjs';
 import { ide } from './install.mjs';
 
-const name = 'Tuts ESP32 Simulator', { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')), programs = ['discovery.mjs', 'monitor.mjs', 'upload.mjs', 'loader.mjs', 'line.mjs'];
+const name = 'Tuts Simulator', { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')), programs = ['discovery.mjs', 'monitor.mjs', 'upload.mjs', 'loader.mjs', 'line.mjs'];
 /** The boards: our name, and the board in the official package that is the same one. */
 const boards = { 'devkit-v1': { official: 'esp32doit-devkit-v1', name: 'ESP32 DevKit V1 (simulated)' } };
 

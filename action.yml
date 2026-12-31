@@ -1,6 +1,6 @@
-# Tests Arduino sketches for the ESP32 on a simulated board, on GitHub's computers. How to use it: docs/TESTING.md
-name: Tuts ESP32 Simulator
-description: Builds your ESP32 sketches, runs them on a simulated board, and does the steps of their test.json.
+# Tests Arduino sketches on a simulated board, on GitHub's computers. How to use it: docs/TESTING.md
+name: Tuts Simulator
+description: Builds your sketches for ESP32, Raspberry Pi Pico and Arduino boards, runs them on a simulated board, and does the steps of their test.json.
 branding:
   icon: cpu
   color: green

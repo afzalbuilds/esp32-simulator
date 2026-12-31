@@ -1,7 +1,7 @@
 {
   "name": "tuts-esp32-simulator",
   "version": "0.2.0",
-  "description": "Runs Arduino sketches for the ESP32 on your computer, with a board and parts in the browser. No hardware needed.",
+  "description": "Free simulator for ESP32, Raspberry Pi Pico and Arduino on your computer, with boards and parts in the browser. No hardware needed.",
   "license": "MIT",
   "type": "module",
   "private": true,

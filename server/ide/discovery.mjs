@@ -15,7 +15,7 @@ function ports() {
   return files.flatMap(f => {
     try {
       const { address, name, board, process: number } = JSON.parse(readFileSync(new URL(f, folder), 'utf8'));
-      return runs(number) ? [{ address, label: name, protocol: 'simulator', protocolLabel: 'Tuts ESP32 Simulator', properties: { board, name } }] : [];
+      return runs(number) ? [{ address, label: name, protocol: 'simulator', protocolLabel: 'Tuts Simulator', properties: { board, name } }] : [];
     } catch { return []; }   // half written: the next look is a moment later
   });
 }

@@ -6,7 +6,7 @@ import { Agent, instructions, tools } from './agent.mjs';
 import { host, serve, version } from './http.mjs';
 
 const modern = ['2026-07-28'], legacy = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'], P = 'io.modelcontextprotocol/', most = 8e6;
-const serverInfo = { name: 'tuts-esp32-simulator', title: 'Tuts ESP32 Simulator', version };
+const serverInfo = { name: 'tuts-esp32-simulator', title: 'Tuts Simulator', version };
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const oops = (code, message, { status = 200, data } = {}) => Object.assign(new Error(message), { code, status, data });
 const failure = (id, e) => ({ jsonrpc: '2.0', ...(id === undefined ? {} : { id }), error: { code: e.code || -32603, message: e.code ? e.message : 'The simulator had a problem.', ...(e.data ? { data: e.data } : {}) } });

@@ -74,7 +74,7 @@ export class Port {
   /** An order for the port. The answer says what counts now. A number that the port cannot do gets the old number as its answer. */
   async order(number, text) {
     const { socket } = this, answer = (...bytes) => { if (this.socket === socket) this.send(order(number + ANSWER, ...bytes)); };
-    if (number === SIGNATURE) { if (!text.length) answer(...Buffer.from(`Tuts ESP32 Simulator: ${this.board.name()}`)); }
+    if (number === SIGNATURE) { if (!text.length) answer(...Buffer.from(`Tuts Simulator: ${this.board.name()}`)); }
     else if (number === BAUD) { if (text.length === 4 && text.readUInt32BE()) this.baud = text.readUInt32BE(); answer(...speed(this.baud)); }
     else if (number === BITS) answer(8);
     else if (number === PARITY || number === STOP_BITS) answer(1);   // no parity, one stop bit

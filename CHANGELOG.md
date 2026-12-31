@@ -2,6 +2,12 @@
 
 ## Next version (not released yet)
 
+**New name: Tuts Simulator.** The project was called "Tuts ESP32 Simulator" before. It has boards of Arduino and Raspberry Pi now, too.
+
+- Your projects, your keys and your saved programs stay where they are. The folders on your computer keep their old names.
+- The addresses on GitHub and Docker Hub, and the name `tuts-esp32-simulator` in commands, are still the old ones.
+- The Arduino IDE shows the new name when you have switched on the port of the board again and opened the Arduino IDE again.
+
 **A new look.** The page looks like the website now, and it is easier to find things.
 
 - **Projects with pictures:** the button with the name of the project opens all examples, sorted by topic, with a picture of each circuit and a search.

@@ -95,7 +95,7 @@ export function junit(results) {
   const sum = (list, f) => list.reduce((n, r) => n + f(r), 0), counts = list => `tests="${list.length}" failures="${list.filter(r => !r.ok).length}" errors="0" skipped="0" time="${sum(list, r => r.seconds).toFixed(1)}"`;
   const one = r => `    <testcase classname="${inOneLine(r.project)}" name="${inOneLine(r.test || r.project)}" time="${r.seconds.toFixed(1)}"${r.ok ? '/>' : `>\n      <failure message="${inOneLine(r.error)}">${xml(details(r).join('\n'))}</failure>${r.serial ? `\n      <system-out>${xml(r.serial)}</system-out>` : ''}\n    </testcase>`}`;
   const groups = [...Map.groupBy(results, r => r.dir).values()];
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="Tuts ESP32 Simulator" ${counts(results)}>\n${groups.map(g => `  <testsuite name="${inOneLine(g[0].project)}" ${counts(g)}>\n${g.map(one).join('\n')}\n  </testsuite>`).join('\n')}\n</testsuites>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites name="Tuts Simulator" ${counts(results)}>\n${groups.map(g => `  <testsuite name="${inOneLine(g[0].project)}" ${counts(g)}>\n${g.map(one).join('\n')}\n  </testsuite>`).join('\n')}\n</testsuites>\n`;
 }
 /** What helps to find the mistake: the step, or the lines that the compiler does not like. */
 const details = r => [...(r.what ? [`Step ${r.step}: ${quote(r.what)}`] : []), ...(r.errors || []).slice(0, 20).map(e => `${e.file ? `${e.file}${e.line ? `:${e.line}` : ''}: ` : ''}${e.text}`), ...(r.missing_libraries ? [`Install it with: node simulator.mjs --install ${r.missing_libraries.map(quote).join(' ')}`] : [])];
@@ -109,7 +109,7 @@ export function marks(r, top) {
   return found.length ? found.slice(0, 10).map(e => `::error file=${at(e.file)},line=${+e.line},title=${command(title(r), true)}::${command(e.text)}`) : [`::error file=${at('test.json')},title=${command(title(r), true)}::${command([r.error, ...details(r)].join('\n'))}`];
 }
 const cell = t => String(t ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/([\\|`*_[\]])/g, '\\$1').replace(/\s*\n\s*/g, ' ').slice(0, 400);
-export const summary = results => `### Tuts ESP32 Simulator: ${results.filter(r => r.ok).length} of ${results.length} tests passed\n\n| | Test | Seconds | What happened |\n|---|---|---|---|\n${results.map(r => `| ${r.ok ? '✅' : '❌'} | ${cell(title(r))} | ${r.seconds} | ${r.ok ? steps(r) : cell(r.error)} |`).join('\n')}\n`;
+export const summary = results => `### Tuts Simulator: ${results.filter(r => r.ok).length} of ${results.length} tests passed\n\n| | Test | Seconds | What happened |\n|---|---|---|---|\n${results.map(r => `| ${r.ok ? '✅' : '❌'} | ${cell(title(r))} | ${r.seconds} | ${r.ok ? steps(r) : cell(r.error)} |`).join('\n')}\n`;
 
 // ---------- the command ----------
 export async function testCommand(args, { version = '' } = {}) {

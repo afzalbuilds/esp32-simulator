@@ -7,6 +7,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { basename, join } from 'node:path';
 import { cache } from './build.mjs';
 
+// sign: the name of the simulator until version 0.2. It stays, because a file that somebody saved before must still work.
 const places = join(cache, 'programs'), sign = 'Tuts ESP32 Simulator', length = 512 * 1024, most = 30;   // most: so many programs stay
 const chips = { esp32: ['ESP32', 0], esp32s3: ['ESP32-S3', 9], esp32c3: ['ESP32-C3', 5], esp32c6: ['ESP32-C6', 13] };   // the numbers that esptool writes at place 12
 
