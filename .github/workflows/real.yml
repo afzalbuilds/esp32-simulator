@@ -52,5 +52,5 @@ jobs:
 
       - name: Run all examples as real firmware
         run: node test/run.mjs --real ${{ matrix.part }} | tee result.txt
-      - name: Nothing was skipped
-        run: if grep '^skip' result.txt; then exit 1; fi
+      - name: Nothing was skipped, only the boards without an ESP32. They run in test.yml
+        run: if grep '^skip' result.txt | grep -v -E 'missing:.* (Arduino AVR|Raspberry Pi Pico|Arduino UNO R4) package'; then exit 1; fi

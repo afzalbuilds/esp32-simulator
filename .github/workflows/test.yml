@@ -61,6 +61,10 @@ jobs:
       - name: Get the Arduino libraries
         run: node simulator.mjs --install examples tests
 
+      # These boards always run the real program, so they need the package of their maker. Their relatives, such as the Nano, use the same ones.
+      - name: Get the packages for the boards without an ESP32
+        run: node simulator.mjs --install real "Arduino Uno R3" "Raspberry Pi Pico" "Raspberry Pi Pico 2" "Arduino Uno R4 WiFi"
+
       - name: Show the versions
         run: |
           node --version
@@ -77,8 +81,35 @@ jobs:
 
       - name: Run all tests
         run: node test/run.mjs | tee result.txt
-      - name: Nothing was skipped, only the test that needs arduino-cli. It runs in real.yml
-        run: if grep '^skip' result.txt | grep -v 'there is no arduino-cli'; then exit 1; fi
+      - name: Nothing was skipped, only the test that needs arduino-cli (it runs in real.yml), and those of the job "chips"
+        run: if grep '^skip' result.txt | grep -v -e 'there is no arduino-cli' -e 'the sketch is not built'; then exit 1; fi
+
+  chips:
+    name: The emulated chips of the Pico and the Uno R4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Get the Arduino libraries and the packages
+        run: |
+          node simulator.mjs --install examples tests
+          node simulator.mjs --install real "Raspberry Pi Pico" "Raspberry Pi Pico 2" "Arduino Uno R4 WiFi"
+      - name: Build the test programs
+        env:
+          ARDUINO_CLI: ${{ github.workspace }}/engine/arduino-cli
+        run: |
+          node server/real/pico/test/build.mjs .cache/pico/sketches
+          node server/real/ra4m1/test/build.mjs .cache/ra4m1/sketches
+      - name: Run them on the emulated chips
+        run: node --test --test-concurrency=1 --test-reporter=spec server/real/pico/test/worker.test.mjs server/real/ra4m1/test/worker.test.mjs server/real/ra4m1/test/wifi.test.mjs | tee result.txt
+      - name: Nothing was skipped
+        run: grep 'skipped 0$' result.txt
 
   guide:
     name: Windows, with the steps of the install guide

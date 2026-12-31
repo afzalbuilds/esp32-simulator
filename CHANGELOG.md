@@ -5,7 +5,8 @@
 **New name: Tuts Simulator.** The project was called "Tuts ESP32 Simulator" before. It has boards of Arduino and Raspberry Pi now, too.
 
 - Your projects, your keys and your saved programs stay where they are. The folders on your computer keep their old names.
-- The addresses on GitHub and Docker Hub, and the name `tuts-esp32-simulator` in commands, are still the old ones.
+- **GitHub:** the address is `github.com/afzalbuilds/tuts-simulator` now. The old one leads there. Only a workflow that tests your projects needs a change: write `uses: afzalbuilds/tuts-simulator@main`.
+- **Docker:** the image is `mafzal9/tuts-simulator` now. The old one gets no new versions. [Take your projects with you](docs/DOCKER.md#update).
 - The Arduino IDE shows the new name when you have switched on the port of the board again and opened the Arduino IDE again.
 
 **A new look.** The page looks like the website now, and it is easier to find things.

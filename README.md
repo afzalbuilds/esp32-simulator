@@ -26,10 +26,10 @@ This is an early version. Please read [what it cannot do](docs/LIMITS.md).
 Everything is already in the box: the compiler, the libraries and all examples. You only need [Docker](https://www.docker.com/products/docker-desktop/). This is one line:
 
 ```bash
-docker run -d --name tuts-esp32-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v tuts-esp32-simulator:/data mafzal9/tuts-esp32-simulator
+docker run -d --name tuts-simulator -p 127.0.0.1:8032:8032 -p 127.0.0.1:8080-8089:8080-8089 -v tuts-simulator:/data mafzal9/tuts-simulator
 ```
 
-Then open <http://localhost:8032>. Stop it with `docker stop tuts-esp32-simulator`, start it again with `docker start tuts-esp32-simulator`.
+Then open <http://localhost:8032>. Stop it with `docker stop tuts-simulator`, start it again with `docker start tuts-simulator`.
 
 **[Use the simulator with Docker](docs/DOCKER.md)** explains the command, updates, your keys, and usual errors.
 
@@ -66,12 +66,12 @@ Your browser opens the simulator. Stop it with `Ctrl+C` in the terminal. **[Inst
 |---|---|
 | Mac with an Apple chip | Tested, with and without Docker. The simulator is made and used on such a Mac |
 | Docker image, for Intel or AMD and for ARM | All tests pass in both kinds of the image |
-| Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
+| Windows 11, Ubuntu 24.04 and 26.04, Mac with an Intel chip | All tests pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions/workflows/test.yml). Nobody has used it on a normal computer with these systems yet |
 | Windows 10, other Linux systems | **Not tested yet** |
-| [Real hardware mode](docs/REAL-HARDWARE.md) | The ESP32 DevKit V1 was compared with a real one, and tested on a Mac with an Apple chip, in the Docker image for ARM, and on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, Linux and both kinds of Mac. Nobody has used it on a normal computer with these systems yet. The other ESP32 boards pass their tests on the same Mac and on GitHub's computers, but nobody has compared them with real ones |
+| [Real hardware mode](docs/REAL-HARDWARE.md) | The ESP32 DevKit V1 was compared with a real one, and tested on a Mac with an Apple chip, in the Docker image for ARM, and on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions/workflows/real.yml) with Windows, Linux and both kinds of Mac. Nobody has used it on a normal computer with these systems yet. The other ESP32 boards pass their tests on the same Mac and on GitHub's computers, but nobody has compared them with real ones |
 | The Arduino Uno R4 and Nano R4 | Tried only on a Mac with an Apple chip. **Not tested yet** on Windows, Linux or with Docker. Nobody has compared them with real boards |
 | The Raspberry Pi Pico boards | Tried only on a Mac with an Apple chip. **Not tested yet** on Windows, Linux or with Docker. Nobody has compared them with real boards |
-| [Upload from the Arduino IDE](docs/UPLOAD.md) | Only with the ESP32 DevKit V1. Tested on a Mac with an Apple chip. On Windows, Linux and a Mac with an Intel chip, the automatic tests of the port pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions), but nobody has tried the Arduino IDE there yet. Not possible with Docker |
+| [Upload from the Arduino IDE](docs/UPLOAD.md) | Only with the ESP32 DevKit V1. Tested on a Mac with an Apple chip. On Windows, Linux and a Mac with an Intel chip, the automatic tests of the port pass on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions), but nobody has tried the Arduino IDE there yet. Not possible with Docker |
 
 ## The examples
 

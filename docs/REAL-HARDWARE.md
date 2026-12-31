@@ -43,7 +43,7 @@ node simulator.mjs --install real
 node simulator.mjs --install real "XIAO ESP32C3"
 ```
 
-With Docker it works too, but without [the port of the board](UPLOAD.md). The download goes into your storage `tuts-esp32-simulator`, so it stays there when you update.
+With Docker it works too, but without [the port of the board](UPLOAD.md). The download goes into your storage `tuts-simulator`, so it stays there when you update.
 
 ### How big is the download?
 
@@ -289,7 +289,7 @@ Pins, PWM, `tone()`, `Servo`, analog inputs and the analog output at A0, interru
 
 ## What was tested
 
-**ESP32 DevKit V1:** All its 85 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the 31 newest (60 to 66, 68, 69, 71 to 76, 82, 83 and 85 to 98) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-esp32-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and with both kinds of Mac run all 102 examples and all our test sketches, also those for the other boards, and repeat that after every change. All of them passed there on 30 December 2026. So these things work:
+**ESP32 DevKit V1:** All its 85 examples pass their automatic tests as real firmware, on a Mac with an Apple chip. They also pass when the chip runs as on a computer that is four times slower. On Linux (ARM, in a container) 50 of them pass. The one with files and the 31 newest (60 to 66, 68, 69, 71 to 76, 82, 83 and 85 to 98) were not tested there. [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions/workflows/real.yml) with Windows, with Ubuntu (Intel) and with both kinds of Mac run all 102 examples and all our test sketches, also those for the other boards, and repeat that after every change. All of them passed there on 30 December 2026. So these things work:
 
 Pins, PWM and fading, analog inputs, voltage outputs, touch · timers, interrupts, the pulse counter · three serial ports, I2C, SPI, 1-Wire, light strips · sound with I2S, out and in · all 86 parts of this simulator · Wi-Fi with search, wrong password and lost router · encrypted connections, web server, WebSockets, an own network, a page that opens by itself on the phone (captive portal), names such as `esp32.local` · ESP-NOW · Bluetooth Serial and Bluetooth LE, with the phone in the page · files, settings, memory card · tasks on both cores · deep sleep, light sleep, watchdogs, crash reports · a new firmware over Wi-Fi, from a web page of the board, from a server, or from the window **Send the sketch over Wi-Fi…**.
 

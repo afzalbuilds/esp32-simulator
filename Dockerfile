@@ -1,11 +1,11 @@
 # The Tuts Simulator with everything that it needs: Node.js, the C++ compiler, and the Arduino libraries of the examples.
-#   docker build -t tuts-esp32-simulator .
+#   docker build -t tuts-simulator .
 # How to start it: docs/DOCKER.md
 FROM node:24-trixie-slim AS node
 
 FROM debian:trixie-slim AS tools
-# libstdc++ comes with g++. tini passes on the signal of "docker stop", and cleans up behind finished programs.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates g++ tini && rm -rf /var/lib/apt/lists/*
+# libstdc++ comes with g++. The package for the Raspberry Pi Pico boards needs python3 while it builds. tini passes on the signal of "docker stop", and cleans up behind finished programs.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates g++ python3 tini && rm -rf /var/lib/apt/lists/*
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/LICENSE /usr/share/doc/nodejs/LICENSE
 WORKDIR /app
@@ -32,4 +32,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=5s CMD ["node", "-e", "fe
 ENTRYPOINT ["/app/server/container.sh"]
 CMD ["node", "simulator.mjs", "--no-open"]
 
-LABEL org.opencontainers.image.title="Tuts Simulator" org.opencontainers.image.description="Free simulator for ESP32, Raspberry Pi Pico and Arduino in your browser, with 22 boards and more than 80 parts. No hardware needed." org.opencontainers.image.licenses="MIT" org.opencontainers.image.source="https://github.com/afzalbuilds/tuts-esp32-simulator"
+LABEL org.opencontainers.image.title="Tuts Simulator" org.opencontainers.image.description="Free simulator for ESP32, Raspberry Pi Pico and Arduino in your browser, with 22 boards and more than 80 parts. No hardware needed." org.opencontainers.image.licenses="MIT" org.opencontainers.image.source="https://github.com/afzalbuilds/tuts-simulator"

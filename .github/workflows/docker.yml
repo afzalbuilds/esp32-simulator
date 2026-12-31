@@ -16,6 +16,10 @@ on:
         description: Publish the image with the tag "next"
         type: boolean
         default: false
+      copy:
+        description: Copy the versions of the old name, tuts-esp32-simulator, to the new one on Docker Hub
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -58,9 +62,9 @@ jobs:
           docker rm -f simulator
 
       - name: Run all tests in the container, also the ones with libraries that are not in the image
-        run: docker run --rm -v "$PWD/docs:/app/docs:ro" simulator sh -c 'node simulator.mjs --install tests && node test/run.mjs' | tee result.txt && grep 'Everything that ran passed.' result.txt
-      - name: Only two tests were skipped, because there is no Chrome and no arduino-cli in the image
-        run: if grep '^skip' result.txt | grep -v -e 'the page' -e 'there is no arduino-cli'; then exit 1; fi
+        run: docker run --rm -v "$PWD/docs:/app/docs:ro" simulator sh -c 'node simulator.mjs --install tests && node simulator.mjs --install real "Arduino Uno R3" "Raspberry Pi Pico" "Raspberry Pi Pico 2" "Arduino Uno R4 WiFi" && node test/run.mjs' | tee result.txt && grep 'Everything that ran passed.' result.txt
+      - name: Only a few tests were skipped, because there is no Chrome and no arduino-cli in the image, and the job "chips" in test.yml has the rest
+        run: if grep '^skip' result.txt | grep -v -e 'the page' -e 'there is no arduino-cli' -e 'the sketch is not built'; then exit 1; fi
 
       - name: Publish this half
         if: env.PUBLISH == 'true'
@@ -72,7 +76,7 @@ jobs:
           send() { docker tag simulator "$1:half-${{ github.run_id }}-${{ matrix.arch }}"; docker push "$1:half-${{ github.run_id }}-${{ matrix.arch }}"; }
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           send "$GITHUB_IMAGE"
-          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; send "$HUB_USER/tuts-esp32-simulator"; fi
+          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; send "$HUB_USER/tuts-simulator"; fi
 
   publish:
     name: Put both halves together
@@ -96,4 +100,19 @@ jobs:
           join() { docker buildx imagetools create $(for t in $tags; do echo "--tag $1:$t"; done) "$1:half-${{ github.run_id }}-amd64" "$1:half-${{ github.run_id }}-arm64"; }
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
           join "$GITHUB_IMAGE"
-          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; join "$HUB_USER/tuts-esp32-simulator"; else echo "::notice::Docker Hub was left out, because the secret DOCKERHUB_TOKEN is not set."; fi
+          if [ -n "$HUB_TOKEN" ]; then echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin; join "$HUB_USER/tuts-simulator"; else echo "::notice::Docker Hub was left out, because the secret DOCKERHUB_TOKEN is not set."; fi
+
+  # The image was called tuts-esp32-simulator until version 0.2.0. Docker Hub cannot rename an image, so the finished versions are copied, for both kinds of processors.
+  copy:
+    name: Copy the old versions to the new name
+    if: inputs.copy == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+      HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - run: |
+          echo "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
+          for tag in 0.2.0 latest; do docker buildx imagetools create --tag "$HUB_USER/tuts-simulator:$tag" "$HUB_USER/tuts-esp32-simulator:$tag"; done
+          docker buildx imagetools inspect "$HUB_USER/tuts-simulator:latest"
