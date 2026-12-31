@@ -322,7 +322,7 @@ export class Router {
   /** Somebody comes to a server of the sketch: a browser, the phone of the page or another board. from: its address, not from a browser */
   visitor(port, number, from) {
     const side = this.own.ip && (!this.home.ip || from === '192.168.4.2') ? this.own : this.home;
-    if (!side.ip) return this.sockets.bridge(++this.flow, `accept ${number} 0.0.0.0`, () => this.sockets.flows.get(this.flow)?.destroy(), () => {});
+    if (!side.ip) { const id = ++this.flow; return this.sockets.bridge(id, `accept ${number} 0.0.0.0`, () => this.sockets.flows.get(id)?.destroy(), () => {}); }
     const c = this.connection(side, side.own ? this.guestIp(side) : from || COMPUTER, 50000 + +number % 10000, port, { visitor: number, piece: PIECE });
     c.hello = () => this.piece(c, SYN);
     c.hello(); this.later(c);
