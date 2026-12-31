@@ -107,7 +107,7 @@ jobs:
           node server/real/pico/test/build.mjs .cache/pico/sketches
           node server/real/ra4m1/test/build.mjs .cache/ra4m1/sketches
       - name: Run them on the emulated chips
-        run: node --test --test-concurrency=1 --test-reporter=spec server/real/pico/test/worker.test.mjs server/real/ra4m1/test/worker.test.mjs server/real/ra4m1/test/wifi.test.mjs | tee result.txt
+        run: node --test --test-concurrency=1 --test-reporter=spec server/real/pico/test/worker.test.mjs server/real/pico/test/wifi.test.mjs server/real/ra4m1/test/worker.test.mjs server/real/ra4m1/test/wifi.test.mjs | tee result.txt
       - name: Nothing was skipped
         run: grep 'skipped 0$' result.txt
 

@@ -134,7 +134,7 @@ room('After the compiler');
 
 let bad = 0;
 if (!names.length && part === 1) {
-  const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : [...readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs')), '../server/real/pico/test/worker.test.mjs', '../server/real/ra4m1/test/worker.test.mjs', '../server/real/ra4m1/test/wifi.test.mjs']).map(f => join(root, 'test', f));
+  const files = (real ? ['chip.mjs', 'chip-port.mjs', 'chip-tools.mjs', 'faults.test.mjs', 'sound.test.mjs'] : [...readdirSync(join(root, 'test')).filter(f => f.endsWith('.test.mjs')), '../server/real/pico/test/worker.test.mjs', '../server/real/pico/test/wifi.test.mjs', '../server/real/ra4m1/test/worker.test.mjs', '../server/real/ra4m1/test/wifi.test.mjs']).map(f => join(root, 'test', f));
   // A file that never ends is stopped after this time, and then it has a name.
   const minutes = real ? 40 : 20, child = spawn(process.execPath, ['--test', '--test-reporter=spec', `--test-timeout=${minutes * 60000}`, ...(small ? ['--test-concurrency=1'] : real ? [] : [`--test-concurrency=${atOnce}`]), ...files], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(real ? { TEST_REAL: '1' } : {}) } }), r = { stdout: '', stderr: '' };
   for (const from of ['stdout', 'stderr']) child[from].setEncoding('utf8').on('data', text => { r[from] += text; if (live) process.stdout.write(text); });
