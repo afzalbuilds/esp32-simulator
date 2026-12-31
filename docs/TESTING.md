@@ -189,7 +189,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: afzalbuilds/tuts-esp32-simulator@main
+      - uses: afzalbuilds/tuts-simulator@main
         with:
           path: sketches
           libraries: |
