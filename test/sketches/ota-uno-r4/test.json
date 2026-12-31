@@ -1,0 +1,142 @@
+{
+  "answers": {
+    "updates.example:80": {
+      "pages": {
+        "/new.ota": {
+          "firmware": "ota-uno-r4-new"
+        },
+        "/text": {
+          "text": "This is no program, but it is long enough."
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "wait": "I am the old sketch.",
+      "within": 20000
+    },
+    {
+      "wait": "nothing loaded: -2 -2",
+      "within": 20000
+    },
+    {
+      "hint": "ota.update() has no new sketch yet"
+    },
+    {
+      "wait": "ready",
+      "within": 20000
+    },
+    {
+      "type": "m"
+    },
+    {
+      "wait": "/missing begin 0 size -14 verify -14",
+      "within": 20000
+    },
+    {
+      "hint": "answers with the number 404"
+    },
+    {
+      "type": "t"
+    },
+    {
+      "wait": "/text begin 0 size -11 verify -11",
+      "within": 20000
+    },
+    {
+      "hint": "ends with .ota"
+    },
+    {
+      "type": "x"
+    },
+    {
+      "wait": "verify -11",
+      "within": 20000
+    },
+    {
+      "type": "f"
+    },
+    {
+      "wait": "firmware -26",
+      "within": 20000
+    },
+    {
+      "hint": "updates the Wi-Fi chip itself"
+    },
+    {
+      "type": "d"
+    },
+    {
+      "wait": "/new.ota begin 0 size good verify 0",
+      "within": 20000
+    },
+    {
+      "hint": "but the download is in"
+    },
+    {
+      "wait": "wrong name -2",
+      "within": 20000
+    },
+    {
+      "wait": "update",
+      "within": 20000
+    },
+    {
+      "wait": "I am the new sketch.",
+      "within": 20000
+    },
+    {
+      "wait": "EEPROM 42",
+      "within": 20000
+    },
+    {
+      "hint": "The board runs another program now. It came over Wi-Fi."
+    },
+    {
+      "wait": "ready",
+      "within": 20000
+    },
+    {
+      "restart": true
+    },
+    {
+      "wait": "I am the new sketch.",
+      "within": 20000
+    },
+    {
+      "wait": "ready",
+      "within": 20000
+    },
+    {
+      "run": true
+    },
+    {
+      "wait": "I am the old sketch.",
+      "within": 20000
+    },
+    {
+      "wait": "ready",
+      "within": 20000
+    },
+    {
+      "type": "n"
+    },
+    {
+      "wait": "/new.ota begin 0 size good all came verify 0",
+      "within": 20000
+    },
+    {
+      "wait": "update",
+      "within": 20000
+    },
+    {
+      "wait": "I am the new sketch.",
+      "within": 20000
+    },
+    {
+      "wait": "ready",
+      "within": 20000
+    }
+  ]
+}

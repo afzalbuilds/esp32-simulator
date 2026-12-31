@@ -66,13 +66,13 @@ async function pack({ name, files, circuit, folder }) {
   return writeZip(out);
 }
 /** Builds a sketch and returns it as a .bin file, for an upload over Wi-Fi. The boards of the windows do not notice it. { image } or { errors }
- *  One after the other: each one has its folder for itself, and the folder goes away at the end. */
+ *  air: for an update over Wi-Fi, see image() in session.mjs. One after the other: each one has its folder for itself, and the folder goes away at the end. */
 let lastProgram = Promise.resolve();
 export const programOf = what => lastProgram = lastProgram.catch(() => {}).then(() => makeProgram(what));
-async function makeProgram({ name, files, circuit, real: chip }) {
+async function makeProgram({ name, files, circuit, real: chip, air }) {
   const s = new Session(`program-${name}`, `program-${name}`);
   s.keys = name; s.real = !!chip; s.setCircuit(circuit);
-  try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image() } : { errors: r.errors }; } finally { await s.close(); }
+  try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image(air) } : { errors: r.errors }; } finally { await s.close(); }
 }
 /** Opens a ZIP file of this program, a ZIP file of an Arduino sketch, or a single .ino file. */
 async function unpack(file, data) {
@@ -130,7 +130,7 @@ const actions = {
     if (!to) throw new Error('This board does not wait for a sketch any more.');
     const wanted = boardIn(m.circuit), has = to.board.circuit.model;
     if (!sameBoard(wanted, has)) throw new Error(`This sketch is for the ${wanted.name}, but ${to.host}.local is the ${has.name}. Choose the same board here, then the sketch fits.`);
-    const r = await programOf({ name: m.name, files: m.files, circuit: m.circuit, real: !!to.board.job });
+    const r = await programOf({ name: m.name, files: m.files, circuit: m.circuit, real: !!to.board.job, air: true });
     if (!r.image) return { errors: r.errors };
     await ota.send(to, r.image, m.password);
     return { ok: true };
@@ -146,7 +146,7 @@ const actions = {
     return (await s.openPort()).state;
   },
   /** The small board package for the Arduino IDE. It gets into the folder of the user only here, after a click. */
-  ide: (s, m) => m.do === 'add' ? platform.add() : m.do === 'remove' ? platform.remove() : platform.state(),
+  ide: (s, m) => (m.do === 'add' ? platform.add : m.do === 'remove' ? platform.remove : platform.state)(s.circuit.model),
   /** Real hardware mode: what is there for this chip, and what is missing. The download starts only here, after a click. */
   real: async (s, m) => { const chip = real.known.includes(m.chip) ? m.chip : undefined; if (m.do === 'install') real.install(chip).catch(() => {}); if (m.do === 'stop') real.stop(); return real.state(chip); }
 };

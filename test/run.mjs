@@ -36,7 +36,7 @@ await prepareSecrets();
 const sayWarning = w => `${w.file}:${w.line} ${w.text}`;
 /** The finished firmware of another example or test sketch. */
 async function firmwareOf(name) {
-  const { image, errors } = await programOf({ name, real, ...await load(name) });
+  const { image, errors } = await programOf({ name, real, air: true, ...await load(name) });
   if (!image) throw new Error(`${name} does not compile: ${JSON.stringify(errors)}`);
   return image;
 }

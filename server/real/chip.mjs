@@ -2,6 +2,7 @@
 // runtime/src/sim.h), and Serial on stdin and stdout. Inside is an emulated chip, and it runs the real firmware: see core.mjs for the
 // ESP32 family, avr.mjs for the Arduino Uno R3 and the Nano, and pico.mjs for the Raspberry Pi Pico boards.
 // Here is only what has to do with the outside: the channel, Serial, and the connections to the internet.
+import { writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { MessageChannel, Worker } from 'node:worker_threads';
 import { boardOf } from '../../parts/boards/index.mjs';
@@ -29,8 +30,10 @@ const monitor = usb ? 'usb' : 0;   // where the Serial Monitor is
 process.stdin.on('data', d => tell({ uart: monitor, data: d }));
 process.stdin.on('error', () => {});
 process.stdout.on('error', () => {});
+/** The second chip has loaded a new sketch over Wi-Fi. This program ends, and the server starts the board again with it: see updated() in session.mjs. */
+const renew = program => { writeFileSync(`${job.flash}.program`, program); channel.end('X update\n', () => process.exit(1)); };
 const sockets = new Sockets({ port: server, token, tell: event => tell({ net: event }), say: line => channel.write(`${line}\n`), names: job.names });
-const modem = job.kind === 'unor4wifi' ? new Modem({ sockets, send: data => tell({ uart: 'modem', data }), say: line => channel.write(`${line}\n`), number: job.number }) : null;   // the second chip of the Uno R4 WiFi
+const modem = job.kind === 'unor4wifi' ? new Modem({ sockets, send: data => tell({ uart: 'modem', data }), say: line => channel.write(`${line}\n`), number: job.number, renew }) : null;   // the second chip of the Uno R4 WiFi
 const router = job.wireless ? new Router({ sockets, send: tell, say: line => channel.write(`${line}\n`), number: job.number }) : null;   // a Pico W sends whole Ethernet frames
 
 const hint = text => { const say = () => channel.write(`H ${text}\n`); if (channel.connecting) channel.once('connect', say); else say(); };

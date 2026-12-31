@@ -1,0 +1,1 @@
+{"title": "A sketch over Wi-Fi (Raspberry Pi Pico W)", "parts": [{"id": "board", "type": "board", "x": 0, "y": 0, "props": {"model": "Raspberry Pi Pico W", "scheme": "2MB (Sketch: 1MB, FS: 1MB)"}}], "wires": []}

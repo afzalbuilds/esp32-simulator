@@ -7,6 +7,8 @@ const IAC = 255, DONT = 254, DO = 253, WONT = 252, WILL = 251, SB = 250, SE = 24
 export const BINARY = 0, ECHO = 1, NO_GO_AHEAD = 3, COM_PORT = 44;                    // the options. 44 is the serial port
 /** The orders for the serial port. The answer has the same number plus 100. */
 export const SIGNATURE = 0, BAUD = 1, BITS = 2, PARITY = 3, STOP_BITS = 4, CONTROL = 5, PURGE = 12, ANSWER = 100;
+/** Two orders of our own. RFC 2217 does not use their numbers. BOARD: which board is it? PROGRAM: a whole program for a board without an emulated boot loader, see program.mjs. */
+export const BOARD = 64, PROGRAM = 65;
 export const DTR_ON = 8, DTR_OFF = 9, RTS_ON = 11, RTS_OFF = 12;                      // for CONTROL
 
 /** 255 has a meaning on the line. As data, it comes two times. */
@@ -70,10 +72,12 @@ export class Client {
     return c;
   }
   /** Sends an order, and waits until the other end has done it. */
-  ask(number, ...text) {
+  ask(number, ...text) { return this.wait(number, 10000, ...text); }
+  /** The same with another patience, in milliseconds. */
+  wait(number, patience, ...text) {
     if (this.gone) return Promise.reject(new Error('The port was closed.'));
     return new Promise((done, failed) => {
-      const timer = setTimeout(() => failed(new Error('The port gives no answer. Another program uses it, or the simulator is not running.')), 10000), end = f => v => { clearTimeout(timer); f(v); };
+      const timer = setTimeout(() => failed(new Error('The port gives no answer. Another program uses it, or the simulator is not running.')), patience), end = f => v => { clearTimeout(timer); f(v); };
       this.waiting.push({ number, done: end(done), failed: end(failed) });
       this.socket.write(order(number, ...text));
     });

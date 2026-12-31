@@ -35,7 +35,7 @@ const shelf = makeShelf({
   changed: view => { if (view !== 'code' && isOpen && narrow.matches) closeSettings(); }
 });
 const gallery = makeGallery({ open: (folder, name) => choose(folder, name), file: async () => openFile((await panels.pick())[0]), now: () => $('#project').dataset.open });
-const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.chosen() && !watching && !noPort(b)); panels.board(b); $('#air').hidden = !hasWifi(b); $('#send-sketch').hidden = !hasRadio(b); $('#program-end').textContent = b.chip.file || '.bin'; };
+const hasPort = () => { const b = boardOf(boardPart()); port.mode(real.chosen() && !watching && !noPort(b)); panels.board(b); $('#air').hidden = !hasWifi(b); $('#send-sketch').hidden = !hasRadio(b) && !(b.chip.arch === 'rp2' && hasWifi(b)); $('#program-air').hidden = hasRadio(b) || !hasWifi(b); $('#program-air-end').textContent = b.chip.arch === 'ra4m1' ? '.ota' : '.bin'; $('#program-end').textContent = b.chip.file || '.bin'; };
 /** The address of the page says what you see: the project, and the mode. So a bookmark or "reload" brings the same again. */
 function address() { history.replaceState(null, '', `?${project.folder === 'projects' ? 'project' : 'example'}=${project.name}${watching ? `&board=${watching}` : real.chosen() ? '&real=1' : ''}`); }
 
@@ -595,15 +595,18 @@ $('#download').addEventListener('click', async () => {
 });
 function give(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
 /** The program as a file, for an upload over Wi-Fi. The board goes on with its own program. */
-$('#program').addEventListener('click', async () => {
+$('#program').addEventListener('click', () => saveProgram(false));
+/** A board with a chip of another family wants another file for an update over Wi-Fi than for a cable. */
+$('#program-air').addEventListener('click', () => saveProgram(true));
+async function saveProgram(air) {
   more(false);
   print('--- Building the program for the file… ---\n');
-  const real_ = real.on(), r = await fetch('/api/program', { method: 'POST', body: JSON.stringify({ name: project.name, files: project.files, circuit: circuit(), real: real_ }) }).catch(() => null);
+  const real_ = real.on(), r = await fetch('/api/program', { method: 'POST', body: JSON.stringify({ name: project.name, files: project.files, circuit: circuit(), real: real_, air }) }).catch(() => null);
   if (!r?.ok) { const e = await r?.json().catch(() => null); if (e?.errors) problems(e.errors, 'bad'); print('--- There is no file. ---\n'); return hint(e?.error || 'The simulator does not answer.'); }
-  const file = `${project.name}${$('#program-end').textContent}`;
+  const file = `${project.name}${$(air ? '#program-air-end' : '#program-end').textContent}`;
   give(await r.blob(), file);
   print(`--- ${file} is in your downloads. ${real_ ? 'It is the real firmware. Your keys and passwords are in it, so do not give it to anybody.' : 'It works in this simulator on this computer, not on a real board.'} ---\n`);
-});
+}
 $('#send-sketch').addEventListener('click', () => { more(false); openSend(); });
 async function openFile(file) {
   if (!file || !leave()) return;

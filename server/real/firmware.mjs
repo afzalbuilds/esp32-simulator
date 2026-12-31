@@ -13,7 +13,7 @@ import { careful, foreign } from '../explain-others.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
 import { symbols } from './elf.mjs';
-import { find, installReal, settings } from './install.mjs';
+import { find, ide, installReal, settings } from './install.mjs';
 import { WATCHED } from './pico/watched.mjs';
 import { WATCHED as WATCHED_R4 } from './ra4m1/watched.mjs';
 import { names } from './radio.mjs';
@@ -35,6 +35,21 @@ const rp2 = { ends: ['.bin', '.elf', '.uf2'], wanted: Object.keys(WATCHED) }, is
 const ra4m1 = { ends: ['.bin', '.elf'], wanted: Object.keys(WATCHED_R4) }, isR4 = board => board.chip.arch === 'ra4m1';
 /** The board with the choices of the menus that a sketch needs: how much room its files have, and FreeRTOS. */
 const picoFor = (board, table, code) => ({ ...board, options: [board.options, `flash=${table}`, /^[ \t]*#[ \t]*include[ \t]*[<"](FreeRTOS|task|queue|semphr)\.h[>"]/m.test(code) && 'os=freertos'].filter(Boolean).join(',') });
+
+/** What the emulated chip needs to know about a finished program: everything of the job that comes from its .elf file. */
+const familyOf = board => isAvr(board) ? avr : isPico(board) ? rp2 : isR4(board) ? ra4m1 : null;
+const aboutProgram = (board, tools, symbols, addr2line, source) => isAvr(board) ? { source, symbols: Object.fromEntries(Object.entries(symbols).map(([n, p]) => [n, p.at])) }
+  : { chip: tools.chip, ...(isPico(board) ? { rom: tools.rom, kind: board.chipId, megabytes: board.flash, wireless: !!board.wireless } : { kind: board.arduino }), source, addr2line, symbols };
+/** The compiler has a program that finds the line of a crash. For a sketch that somebody else has built, we look for it in the packages on this computer. */
+async function lineFinder(board, tools) {
+  const [owner, tool] = isPico(board) ? ['rp2040', 'pqt-gcc'] : ['arduino', 'arm-none-eabi-gcc'], place = join(tools.data || ide.folder, 'packages', owner, 'tools', tool);
+  return (await readdir(place).catch(() => [])).map(v => join(place, v, 'bin', `arm-none-eabi-addr2line${exe}`)).find(existsSync) || '';
+}
+/** The job for a program that came through the port of a board with a chip of another family. binary: the start of the names of its files. */
+export async function jobFor(board, binary) {
+  const tools = await find(board.chipId), places = await symbols(`${binary}.elf`, familyOf(board).wanted);
+  return { ...aboutProgram(board, tools, places, isAvr(board) ? '' : await lineFinder(board, tools), dirname(binary)), firmware: binary, model: board.name, cable: false };
+}
 
 /**
  * As in Arduino Cloud: a sketch can use the names SECRET_... without an include line for them. In the usual way the compiler gets this wish.
@@ -165,7 +180,7 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   await keep(place, [folder, '.written', '.last.json']);
   await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
-  const small = isAvr(board), pico = isPico(board), r4 = isR4(board), family = small ? avr : pico ? rp2 : r4 ? ra4m1 : null, ends = family ? family.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0] || [], own = libraries(), fqbn = fqbnOf(pico ? picoFor(board, table, Object.values(files).join('\n')) : board), wishes = family ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
+  const small = isAvr(board), pico = isPico(board), family = familyOf(board), ends = family ? family.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0] || [], own = libraries(), fqbn = fqbnOf(pico ? picoFor(board, table, Object.values(files).join('\n')) : board), wishes = family ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
   const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbn).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name, cable: !!board.chip.otg && (/USBMode=default/.test(board.options) || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(Object.values(files).join('\n'))) } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary, ends).then(() => true, () => false)) return { ...good(before.answer), same: true };
@@ -201,7 +216,7 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   const times = await objects(), again = Object.keys(times).filter(f => times[f] !== before.times?.[f]);
   const object = file => `${file.endsWith('.ino') ? `${main}.cpp` : file}.o`, old = (before.answer?.warnings || []).filter(w => w.file).filter(w => object(w.file) in times ? !again.includes(object(w.file)) : !again.length);
   if (small && sizes.data && sizes.data[0] > 0.8 * sizes.data[1]) troubles.push({ file: '', line: 0, text: `The variables of the sketch need ${sizes.data[0]} of the ${sizes.data[1]} bytes of memory. The rest is for the functions while they run, and that can be too little. Then a sketch does strange things or starts again. Write texts as F("text"), and make arrays smaller.` });
-  const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: pico ? { chip: tools.chip, rom: tools.rom, kind: board.chipId, megabytes: board.flash, wireless: !!board.wireless, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: places } : r4 ? { chip: tools.chip, kind: board.arduino, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: places } : small ? { source: place, symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])) } : { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
+  const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: family ? aboutProgram(board, tools, places, existsSync(addr2line) ? addr2line : '', place) : { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
     bluetooth: places[bluetooth[0]] ? bluetooth.filter(n => places[n]).map(n => `${n} ${places[n].at.toString(16)} ${places[n].size.toString(16)}`).join('\n') : '', use: kind ? { kind, tool } : null } }, folders = used.map(l => l.install_dir);
   await bring(firmware, binary, ends);
   await writeFile(note, JSON.stringify({ state: await state(folders), used: folders, firmware, times, answer }));

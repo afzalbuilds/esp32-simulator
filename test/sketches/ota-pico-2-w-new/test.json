@@ -1,0 +1,12 @@
+{
+  "steps": [
+    {
+      "wait": "I am the new sketch.",
+      "within": 20000
+    },
+    {
+      "wait": "I am shelf, with Wi-Fi",
+      "within": 25000
+    }
+  ]
+}

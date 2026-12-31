@@ -1,0 +1,72 @@
+{
+  "steps": [
+    {
+      "wait": "I am the old sketch.",
+      "within": 20000
+    },
+    {
+      "wait": "I am shelf, with Wi-Fi",
+      "within": 25000
+    },
+    {
+      "ota": true,
+      "has": "wants a password",
+      "within": 15000
+    },
+    {
+      "ota": true,
+      "password": "wrong",
+      "has": "The password is wrong",
+      "within": 15000
+    },
+    {
+      "ota": "ota-pico-w-new",
+      "password": "open sesame",
+      "within": 40000
+    },
+    {
+      "wait": "start"
+    },
+    {
+      "wait": "end"
+    },
+    {
+      "wait": "I am the new sketch.",
+      "within": 30000
+    },
+    {
+      "wait": "note: hello from before"
+    },
+    {
+      "hint": "The board runs another program now. It came over Wi-Fi."
+    },
+    {
+      "wait": "I am shelf, with Wi-Fi",
+      "within": 25000
+    },
+    {
+      "restart": true
+    },
+    {
+      "wait": "I am the new sketch.",
+      "within": 30000
+    },
+    {
+      "wait": "I am shelf, with Wi-Fi",
+      "within": 25000
+    },
+    {
+      "ota": true,
+      "password": "open sesame",
+      "within": 40000
+    },
+    {
+      "wait": "I am the old sketch.",
+      "within": 30000
+    },
+    {
+      "wait": "I am shelf, with Wi-Fi",
+      "within": 25000
+    }
+  ]
+}

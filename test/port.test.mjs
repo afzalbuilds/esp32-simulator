@@ -17,8 +17,8 @@ const folder = mkdtempSync(join(tmpdir(), 'simulator-')), book = join(folder, 'm
 Object.assign(process.env, { SIMULATOR_DATA: join(folder, 'data'), SIMULATOR_ENGINE: join(folder, 'engine'), SIMULATOR_PORTS: '0', SIMULATOR_HOST: '', ARDUINO_DIRECTORIES_USER: book, ARDUINO_DIRECTORIES_DATA: arduino, ARDUINO_CLI: join(folder, 'nothing') });
 mkdirSync(join(folder, 'data', 'secrets'), { recursive: true });
 writeFileSync(join(folder, 'data', 'secrets', 'arduino_secrets.h'), `#define SECRET_OPTIONAL_PASS "${key}"\n`);
-const { BAUD, Client, DTR_OFF, DTR_ON, Line, order, RTS_OFF, RTS_ON } = await import('../server/ide/line.mjs');
-const { upload } = await import('../server/ide/loader.mjs'), { Port } = await import('../server/real/port.mjs'), platform = await import('../server/real/platform.mjs');
+const { BAUD, Client, DTR_OFF, DTR_ON, Line, order, PROGRAM, RTS_OFF, RTS_ON } = await import('../server/ide/line.mjs');
+const { upload } = await import('../server/ide/loader.mjs'), { boardAt, sendProgram } = await import('../server/ide/program.mjs'), { boards } = await import('../parts/boards/index.mjs'), { Port } = await import('../server/real/port.mjs'), platform = await import('../server/real/platform.mjs');
 const { loadSecrets } = await import('../server/secrets.mjs'), { closeBoards, serve } = await import('../server/http.mjs');
 
 const sleep = ms => new Promise(ok => setTimeout(ok, ms)), ports = [], programs = [];
@@ -56,9 +56,10 @@ class Rom {
   }
 }
 /** A port with a pretended board. did: what the board had to do. seen: what the page showed. got: the bytes that came to its serial port. */
-async function made() {
+async function made(kind = 'devkit-v1') {
   const secrets = await loadSecrets('my-lamp'), b = { did: [], seen: [], got: [], speed: 115200 };
   b.port = new Port({
+    kind: () => kind, load: kind === 'devkit-v1' ? null : async files => { b.did.push('load'); if (b.refuses) throw new Error(b.refuses); b.files = files; },
     name: () => 'my-lamp', off: () => b.did.push('off'), speed: () => b.speed, cover: () => secrets.coverStream(), changed: () => { if (b.port.state.upload !== b.seen.at(-1)) b.seen.push(b.port.state.upload); },
     start: async forUpload => { b.did.push(forUpload ? 'upload' : 'start'); b.port.started(); if (forUpload) setTimeout(() => b.port.hear(Buffer.from('rst:0x1 (POWERON_RESET)\r\nwaiting for download\r\n')), 10); },
     write: d => { b.got.push(d); b.rom.hear(d); }
@@ -157,6 +158,28 @@ test('the port is only for this computer, for one program at a time, and never f
   b.port.close(); await until('closing the port sends everybody away', () => first.gone);
 });
 
+// ---------- boards without a boot loader ----------
+test('a board without a boot loader gets the whole program, and DTR and RTS do nothing', async () => {
+  const b = await made('pico-w'), program = Buffer.concat([randomBytes(300000), Buffer.alloc(5000, 0xff)]), elf = randomBytes(900000), said = [];
+  assert.equal(await boardAt(b.port.address), 'pico-w');
+  await sendProgram(b.port.address, 'pico-w', [program, elf], t => said.push(t));
+  assert.ok(b.files[0].equals(program) && b.files[1].equals(elf)); assert.deepEqual(b.did, ['load']); assert.deepEqual(b.got, [], 'the sketch hears nothing of it');
+  assert.deepEqual([b.seen.includes('runs'), b.port.state.upload], [true, '']); assert.match(said.at(-1), /starts the new sketch/);
+  await assert.rejects(sendProgram(b.port.address, 'uno-r3', [program, elf]), /built for the board "uno-r3".*shows the board "pico-w"/);
+  b.refuses = 'The disk is full.'; await assert.rejects(sendProgram(b.port.address, 'pico-w', [program, elf]), /The disk is full\./); assert.equal(b.port.state.upload, '');
+  b.did.length = 0; const c = await listen(b); for (const v of [DTR_ON, RTS_ON, DTR_OFF, RTS_OFF]) await c.control(v);
+  c.write(Buffer.from('hello')); await until('the sketch hears it', () => b.text() === 'hello'); assert.deepEqual(b.did, []);
+});
+
+test('half of a program changes nothing, and the next upload works', async () => {
+  const b = await made('uno-r3'), program = randomBytes(5000), c = await listen(b), order_ = text => c.ask(PROGRAM, ...Buffer.from(text)).then(String);
+  assert.equal(await order_(JSON.stringify({ board: 'uno-r3', sizes: [5000, 10], sha256: 'x' })), ''); c.write(program); assert.match(await order_(''), /did not come completely/);
+  assert.match(await order_(JSON.stringify({ board: 'uno-r3', sizes: [500000000, 10], sha256: 'x' })), /too big/); assert.match(await order_('nonsense'), /JSON/);
+  await order_(JSON.stringify({ board: 'uno-r3', sizes: [5000, 10], sha256: 'x' })); c.write(program.subarray(0, 100)); await until('it comes', () => b.port.state.upload === 'runs'); await c.close(); await until('the port is free', () => !b.port.state.used && b.port.state.upload === '');
+  await sendProgram(b.port.address, 'uno-r3', [program, Buffer.from('elf')]); assert.ok(b.files[0].equals(program)); assert.deepEqual(b.did, ['load']);
+  const esp = await made(), d = await listen(esp); assert.match(String(await d.ask(PROGRAM, ...Buffer.from('{}'))), /in another way/);
+});
+
 // ---------- the Arduino IDE ----------
 const official = join(arduino, 'packages', 'esp32', 'hardware', 'esp32', '3.3.7'), mine = join(book, 'hardware', 'tuts-esp32-simulator', 'esp32'), open = file => readFileSync(join(mine, file), 'utf8');
 /** One of the programs in the board package, as the Arduino IDE starts it. */
@@ -181,9 +204,9 @@ test('the board package: the settings of the real board, our upload, and nothing
   writeFileSync(join(official, 'platform.txt'), 'name=ESP32 Arduino\nversion=3.3.7\n# {runtime.platform.path} in a comment\ntools.table.cmd="{runtime.platform.path}/tools/table"\ncompiler.flags=-Os\n');
   mkdirSync(join(book, 'hardware', 'another-package'), { recursive: true });
   const added = await platform.add();   // "~" is the home folder. In a container, and on most Windows computers, the folder of this test is in there
-  assert.deepEqual({ ...added, folder: added.folder.replace(/^~/, () => homedir()) }, { there: true, folder: join(book, 'hardware', 'tuts-esp32-simulator'), trouble: '' });
+  assert.deepEqual({ ...added, folder: added.folder.replace(/^~/, () => homedir()) }, { there: true, name: 'ESP32 DevKit V1 (simulated)', folder: join(book, 'hardware', 'tuts-esp32-simulator'), trouble: '' });
   const boards = open('boards.txt').split('\n'), rules = open('platform.txt').split('\n'), value = (list, name) => list.find(l => l.startsWith(`${name}=`))?.slice(name.length + 1);
-  for (const [name, is] of Object.entries({ name: 'ESP32 DevKit V1 (simulated)', 'build.core': 'esp32:esp32', 'build.variant': 'esp32:someVariant', 'build.board': 'SOME_BOARD', 'bootloader.tool': 'esp32:esptool_py', 'upload.tool.default': 'simulator', 'upload.maximum_data_size': '327680', 'upload_port.board': 'devkit-v1', 'menu.FlashFreq.80': '80MHz', 'menu.PartitionScheme.huge_app.upload.maximum_size': '3145728' })) assert.equal(value(boards, `devkit-v1.${name}`), is, name);
+  for (const [name, is] of Object.entries({ name: 'ESP32 DevKit V1 (simulated)', 'build.core': 'esp32:esp32', 'build.variant': 'esp32:someVariant', 'build.board': 'SOME_BOARD', 'bootloader.tool': 'esp32:esptool_py', 'upload.tool.default': 'simulator', 'upload.maximum_data_size': '327680', 'upload_port.simulated': 'devkit-v1', 'menu.FlashFreq.80': '80MHz', 'menu.PartitionScheme.huge_app.upload.maximum_size': '3145728' })) assert.equal(value(boards, `devkit-v1.${name}`), is, name);
   assert.ok(!boards.some(l => /UploadSpeed|other|PSRAM|esp32doit|\r/.test(l)), 'nothing that does not work here');
   assert.equal(value(rules, 'tools.table.cmd'), '"{build.core.platform.path}/tools/table"'); assert.ok(!rules.some(l => l.includes('{runtime.platform.path}') || l.startsWith('compiler.flags')));
   for (const [name, file] of [['pluggable_discovery.simulator.pattern', 'discovery.mjs'], ['pluggable_monitor.pattern.simulator', 'monitor.mjs'], ['tools.simulator.upload.pattern', 'upload.mjs']]) assert.ok(value(rules, name).includes(`"${join(mine, file)}"`) && existsSync(join(mine, file)), name);
@@ -193,13 +216,31 @@ test('the board package: the settings of the real board, our upload, and nothing
   writeFileSync(join(official, 'boards.txt'), readFileSync(join(official, 'boards.txt'), 'utf8').replace('SOME_BOARD', 'NEW_BOARD')); await platform.refresh(); assert.ok(open('boards.txt').includes('build.board=NEW_BOARD'));
 });
 
+test('the board package for a board of another family: its own folder, without the USB numbers and the upload of the real board', async () => {
+  const wifi = boards.get('Raspberry Pi Pico W'), there = join(book, 'hardware', 'tuts-esp32-simulator', 'rp2040'), { there: before, trouble } = await platform.add(wifi);
+  assert.equal(before, false); assert.match(trouble, /does not have the package for the Raspberry Pi Pico boards.*package_rp2040_index\.json/); assert.ok(!existsSync(there));
+  const pico = join(arduino, 'packages', 'rp2040', 'hardware', 'rp2040', '6.5.0'), id = 'rpipicow'; mkdirSync(pico, { recursive: true });
+  writeFileSync(join(pico, 'boards.txt'), ['menu.flash=Flash Size', 'menu.uploadmethod=Upload Method', `${id}.name=Raspberry Pi Pico W`, `${id}.vid.0=0x2e8a`, `${id}.upload_port.0.vid=0x2e8a`, `${id}.upload.maximum_size=2097152`, `${id}.upload.wait_for_upload_port=true`, `${id}.build.core=rp2040`, `${id}.build.variant=rpipicow`,
+    `${id}.menu.flash.2097152_0=2MB (no FS)`, `${id}.menu.uploadmethod.default=Default (UF2)`, `${id}.menu.uploadmethod.default.build.ram_length=256k`, `${id}.menu.uploadmethod.default.upload.tool=uf2conv`, `${id}.menu.uploadmethod.picotool=Picotool`, `${id}.menu.uploadmethod.picotool.build.ram_length=1k`].join('\n'));
+  writeFileSync(join(pico, 'platform.txt'), 'pluggable_discovery.rp2040.pattern="{runtime.platform.path}/tools/discovery.py"\ntools.uf2conv.upload.pattern="{runtime.platform.path}/tools/uf2conv.py"\nrecipe.hooks.sketch.prebuild.pattern="{runtime.platform.path}/tools/signing.py"\n');
+  assert.deepEqual([(await platform.add(wifi)).trouble, (await platform.state(wifi)).name], ['', 'Raspberry Pi Pico W (simulated)']);
+  const list = readFileSync(join(there, 'boards.txt'), 'utf8').split('\n').filter(l => /^(menu|pico-w)\./.test(l)), rules = readFileSync(join(there, 'platform.txt'), 'utf8');
+  assert.deepEqual(list, ['menu.flash=Flash Size', 'pico-w.name=Raspberry Pi Pico W (simulated)', 'pico-w.upload_port.simulated=pico-w', 'pico-w.upload.tool.default=simulator', 'pico-w.upload.tool.simulator=simulator', 'pico-w.build.simulator=pico-w', 'pico-w.upload.maximum_size=2097152', 'pico-w.build.core=rp2040:rp2040', 'pico-w.build.variant=rp2040:rpipicow', 'pico-w.menu.flash.2097152_0=2MB (no FS)', 'pico-w.build.ram_length=256k']);
+  assert.ok(rules.includes('recipe.hooks.sketch.prebuild.pattern="{build.core.platform.path}/tools/signing.py"') && !/discovery\.py|uf2conv/.test(rules));
+  // One discovery program finds the ports of all families, because the Arduino IDE starts only one of them
+  const b = await made('pico-w'), d = start('discovery.mjs'); d.tell('HELLO 1 "test"'); await d.next('hello'); d.tell('LIST'); assert.deepEqual((await d.next('list')).ports.map(p => p.properties.simulated), ['pico-w']); assert.deepEqual(readdirSync(join(there, 'ports')), [`${b.port.number}.json`]);
+  const build = join(folder, 'build for a pico'); mkdirSync(build); writeFileSync(join(build, 'lamp.ino.bin'), 'program'); writeFileSync(join(build, 'lamp.ino.elf'), 'names');
+  const good = start('upload.mjs', b.port.address, build, 'lamp.ino', 'pico-w'); assert.equal(await good.over, 0, good.text()); assert.deepEqual(b.files.map(String), ['program', 'names']);
+  for (const [args, says] of [[['lamp.ino', 'devkit-v1'], /lamp\.ino\.bootloader\.bin is missing/], [['lamp.ino', 'nano'], /built for the board "nano".*shows the board "pico-w"/], [['other.ino', 'pico-w'], /other\.ino\.bin is missing/]]) { const bad = start('upload.mjs', b.port.address, build, ...args); assert.equal(await bad.over, 1); assert.match(bad.text(), says); }
+});
+
 test('the list of ports of the Arduino IDE: it finds an open port by itself, and loses it when the port is closed', async () => {
   const d = start('discovery.mjs'), b = await made();
   d.tell('HELLO 1 "test"'); assert.deepEqual(await d.next('hello'), { eventType: 'hello', message: 'OK', protocolVersion: 1 });
   writeFileSync(join(mine, 'ports', '1.json'), JSON.stringify({ address: 'rfc2217://127.0.0.1:1', name: 'gone', board: 'devkit-v1', process: 2 ** 30 }));   // its simulator has ended without a goodbye
   writeFileSync(join(mine, 'ports', '2.json'), '{"address": "rfc22');                                                                                             // half written
   d.tell('START_SYNC'); await d.next('start_sync');
-  const { port } = await d.next('add'); assert.deepEqual([port.address, port.label, port.protocol, port.properties.board], [b.port.address, 'my-lamp', 'simulator', 'devkit-v1']);
+  const { port } = await d.next('add'); assert.deepEqual([port.address, port.label, port.protocol, port.properties.simulated], [b.port.address, 'my-lamp', 'simulator', 'devkit-v1']);
   d.tell('LIST'); assert.equal((await d.next('list')).ports.filter(p => p.address === b.port.address).length, 1);
   b.port.close(); assert.equal((await d.next('remove')).port.address, b.port.address);
   d.tell('NONSENSE'); assert.equal((await d.next('command_error')).error, true);

@@ -10,6 +10,7 @@
 // has, too: sockets.mjs and the bridge of the board (netbridge.mjs). So the router, the switch "Internet", the faults and the keys work as usual.
 import dns from 'node:dns';
 import net from 'node:net';
+import { isForUs, unpack } from './update.mjs';
 
 export const VERSION = '0.6.0';                // WIFI_FIRMWARE_LATEST_VERSION in WiFi.h: with an older one, usual sketches ask for an update
 const FIND = 250, ADDRESS = 1010, REFUSE = 33000, SEARCH = 2415, SCAN = 2400;   // milliseconds, see runtime/src/wifi.cpp
@@ -17,14 +18,15 @@ const PATIENCE = 9000;                         // the library waits for an answe
 const IDLE = 0, CONNECTED = 3, LOST = 5, AWAY = 6, OFF = 254, OWN = 7, OWN_WITH_GUEST = 8;   // the numbers of WiFi.status()
 const NOT_FOUND = 1, WRONG_PASSWORD = 4;       // only for the page
 const DATA = 3, END = 4, RESET = 5, PACKET = 7;   // what sockets.mjs says
+// What OTAUpdate gives back when something is wrong. The numbers are those of the library Arduino_ESP32_OTA.
+const NO_FILE = -2, BAD_ADDRESS = -5, NO_SERVER = -6, BAD_ANSWER = -7, BAD_LENGTH = -9, BAD_SUM = -10, BAD_MAGIC = -11, STOPPED = -12, NO_PAGE = -14, MOST = 1 << 20;
 const FAIL = Symbol('ERROR'), TIME = '192.0.2.123';   // TIME: an address that belongs to nobody
 const ROUTER = '02:5A:5E:00:FF:01', timeServer = /(^|\.)(arduino\.cc|ntp\.org|nist\.gov|google\.com|cloudflare\.com|windows\.com|apple\.com)$/i;
-const withBytes = { CLIENTSEND: 2, SSLCLIENTSEND: 2, SERVERWRITE: 2, UDPWRITE: 2, SETCAROOT: 2, SETECCSLOT: 3 };   // so many values, then the bytes
+const withBytes = { CLIENTSEND: 2, SSLCLIENTSEND: 2, SERVERWRITE: 2, UDPWRITE: 2, SETCAROOT: 2, SETECCSLOT: 3, OTASETCAROOT: 1 };   // so many values, then the bytes
 const missing = [
   [/^HCI/, 'The simulator does not have the Bluetooth of the Arduino Uno R4 WiFi yet, so BLE.begin() says 0. Its Wi-Fi works.'],
   [/^(FS|MOUNTFS)/, 'The simulator does not have the file system in the Wi-Fi chip of this board (WiFiFileSystem). For small data use #include <EEPROM.h>.'],
   [/^PREF/, 'The simulator does not have the memory for Preferences in the Wi-Fi chip of this board. Use #include <EEPROM.h>.'],
-  [/^OTA/, 'The simulator cannot update this board over Wi-Fi (OTAUpdate).'],
   [/^(SOFTSE|SETECCSLOT)/, 'The simulator does not have the memory for keys in the Wi-Fi chip of this board (SoftwareATSE, setEccSlot). Arduino Cloud needs it, so it does not work with this board here. A WiFiSSLClient without a certificate of its own works.']
 ];
 const hex = s => Buffer.from(s).toString('hex'), text = h => Buffer.from(h || '', 'hex').toString();
@@ -39,9 +41,9 @@ export function timeAnswer(question, now = Date.now()) {
 }
 
 export class Modem {
-  /** sockets: see sockets.mjs. send(bytes): to the chip. say(line): to the simulator, see runtime/src/sim.h. number: of the board */
-  constructor({ sockets, send, say, number = 1 }) {
-    Object.assign(this, { sockets, send, say, number, router: { on: false }, rest: Buffer.alloc(0), wait: null, turn: Promise.resolve(), flow: 1 << 20, asked: new Map(), shown: OFF, clients: new Map(), servers: new Map(), udp: new Map(), flows: new Map() });
+  /** sockets: see sockets.mjs. send(bytes): to the chip. say(line): to the simulator, see runtime/src/sim.h. number: of the board. renew(program): the chip gets this new program, and starts it */
+  constructor({ sockets, send, say, number = 1, renew = () => {} }) {
+    Object.assign(this, { sockets, send, say, number, renew, ota: null, router: { on: false }, rest: Buffer.alloc(0), wait: null, turn: Promise.resolve(), flow: 1 << 20, asked: new Map(), shown: OFF, clients: new Map(), servers: new Map(), udp: new Map(), flows: new Map() });
     sockets.tell = event => this.event(event);
     this.forget();
   }
@@ -54,7 +56,7 @@ export class Modem {
     for (const n of [...this.clients.keys()]) this.close(n);
     for (const n of [...this.udp.keys()]) this.stopUdp(n);
     if (this.own) this.say('A');
-    this.forget(); this.show(OFF);
+    this.ota = null; this.forget(); this.show(OFF);
   }
 
   // ---------- the serial port ----------
@@ -212,6 +214,39 @@ export class Modem {
     return data;
   }
 
+  // ---------- an update over Wi-Fi ----------
+  /** Loads the file, and says how big it is, or what is wrong (a number below 0). The rest of the file comes while the sketch goes on. */
+  async download(rest, all) {
+    const { ota } = this, comma = rest.lastIndexOf(','), url = comma < 0 ? rest : rest.slice(0, comma), [, kind, host, port, path] = /^(https?):\/\/([^/:?#]+)(?::(\d+))?([^#]*)/i.exec(url) || [];
+    if (!ota) return NO_FILE;
+    if (!host) { this.hint(`OTAUpdate cannot use the address "${url}". It begins with http:// or https://.`); return ota.got = BAD_ADDRESS; }
+    if (this.status !== CONNECTED) { this.hint('The download of the new sketch needs Wi-Fi first: WiFi.begin().'); return ota.got = NO_SERVER; }
+    const safe = /s$/i.test(kind), to = +port || (safe ? 443 : 80), c = { data: Buffer.alloc(0), open: false };
+    Object.assign(ota, { file: null, got: 0, path: comma < 0 ? '' : rest.slice(comma + 1) });
+    const why = await this.connect(c, `${safe ? 'tls' : 'tcp'} ${hex(host)} ${to} ${safe && ota.ca ? hex(ota.ca) : '-'} ${PATIENCE} ${safe ? PATIENCE : 0}`);
+    if (why) { this.hint(`Connection to ${host}:${to} failed: ${why.replace(/^\w+ /, '')}`); return ota.got = NO_SERVER; }
+    this.sockets.flows.get(c.id)?.write(`GET ${path[0] === '/' ? path : `/${path}`} HTTP/1.1\r\nHost: ${host}${port ? `:${port}` : ''}\r\nUser-Agent: Arduino_UNO_R4_WiFi\r\nConnection: close\r\n\r\n`);
+    const pieces = []; let size = 0;
+    /** Waits for more. False: the connection has ended, or nothing came for a long time. */
+    const more = async () => { for (const end = Date.now() + PATIENCE; !c.data.length; await new Promise(ok => setTimeout(ok, 10))) if (!c.open || Date.now() > end) return false; pieces.push(c.data); size += c.data.length; this.sockets.took({ took: c.id, n: c.data.length }); c.data = Buffer.alloc(0); return true; };
+    let head = -1, begin;
+    while (head < 0 && size < 16384 && await more()) head = (begin = Buffer.concat(pieces)).indexOf('\r\n\r\n');
+    const words = head < 0 ? '' : begin.subarray(0, head).toString('latin1'), [, code] = /^HTTP\/1\.\d (\d+)/.exec(words) || [], length = +(/^content-length: *(\d+)/im.exec(words)?.[1] || 0), end = wrong => { this.drop(c); return ota.got = wrong; };
+    if (code !== '200') { this.hint(code ? `The server ${host} answers with the number ${code} and not with the new sketch.${code[0] === '3' ? ' OTAUpdate does not go to another address.' : ''}` : `${host} does not answer like a web server.`); return end(code ? NO_PAGE : BAD_ANSWER); }
+    if (!length || length > MOST) { this.hint(`The server ${host} ${length ? 'sends a file that is too big for this board.' : 'does not say how big the file is (Content-Length), and OTAUpdate needs that.'}`); return end(BAD_ANSWER); }
+    pieces.splice(0, pieces.length, begin.subarray(head + 4)); size -= head + 4; ota.got = Math.min(size, length - 1);
+    const rest_ = (async () => {
+      while (size < length && await more()) ota.got = Math.min(size, length - 1);
+      if (this.ota !== ota) return this.drop(c);
+      const file = Buffer.concat(pieces).subarray(0, length);
+      if (file.length < length) { this.hint(`The connection to ${host} ended before the new sketch was complete: ${file.length} of ${length} bytes came.`); return end(STOPPED); }
+      if (!isForUs(file)) { this.hint('This file is not an update for the Uno R4 WiFi. It needs the file that ends with .ota: open the new sketch here, and choose More, Save the program for an update (.ota).'); return end(BAD_MAGIC); }
+      ota.file = file; end(length);
+    })();
+    if (all) await rest_;
+    return ota.got < 0 ? ota.got : length;
+  }
+
   // ---------- servers ----------
   server(port) { return [...this.servers.values()].find(s => s.port === port); }
   /** Somebody comes to a server of the sketch: a browser, the phone of the page or another board. */
@@ -255,8 +290,32 @@ export class Modem {
 }
 
 const u = (m, n) => m.udp.get(+n);
+const ownFirmware = 'OTAUpdate without the name of a file updates the Wi-Fi chip itself. The simulated one has the newest version already. For a new sketch, write a name: ota.begin("/update.bin");';
 /** The commands. this: the modem. They get the values after "=", and return a value, bytes, or FAIL. */
 const commands = {
+  // an update over Wi-Fi: the library OTAUpdate
+  OTABEGIN([path]) { if (!path) { this.hint(ownFirmware); return FAIL; } this.ota = { ca: '', path: '', file: null, got: 0 }; return 0; },
+  OTASETCAROOT(_, { data }) { if (!this.ota) return FAIL; this.ota.ca = data ? data.toString() : ''; },
+  OTADOWNLOAD(_, { rest }) { return this.download(rest, true); },
+  OTADOWNLOADSTART(_, { rest }) { return this.download(rest, false); },
+  OTADOWNLOADPROGRESS() { return this.ota ? this.ota.got : NO_FILE; },
+  OTAVERIFY() {
+    const { ota } = this;
+    if (!ota?.file) return ota?.got < 0 ? ota.got : NO_FILE;
+    ota.program = unpack(ota.file);
+    if (ota.program) return 0;
+    this.hint('The new sketch is not complete, so the board does not take it.');
+    return ota.file.readUInt32LE(0) !== ota.file.length - 8 ? BAD_LENGTH : BAD_SUM;
+  },
+  /** The board gets the new sketch and restarts. So the old one never hears an answer. */
+  OTAUPDATE([path]) {
+    if (!path) { this.hint(ownFirmware); return FAIL; }
+    const program = this.ota?.program || (this.ota?.file && unpack(this.ota.file));
+    if (!program || path !== this.ota.path) { this.hint(program ? `ota.update() wants the file "${path}", but the download is in "${this.ota.path}".` : 'ota.update() has no new sketch yet. First come ota.download() and ota.verify().'); return NO_FILE; }
+    this.renew(program);
+    return new Promise(() => {});
+  },
+  OTARESET() { this.ota = null; },
   SOFTRESETWIFI() { this.reset(); },
   FWVERSION: () => VERSION,
   FWVERSION_U32: () => String.fromCharCode(...VERSION.split('.').map(Number)),

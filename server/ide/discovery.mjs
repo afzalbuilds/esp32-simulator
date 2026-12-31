@@ -1,21 +1,21 @@
 // The Arduino IDE asks this program which simulated boards have a port now, as it asks other programs for the USB ports. The questions and
 // answers are described at https://arduino.github.io/arduino-cli/latest/pluggable-discovery-specification/
-// The simulator writes a small note for every open port into the folder "ports" beside this file, see server/real/platform.mjs. This program
-// only reads these notes. It uses no network.
+// The simulator writes a small note for every open port into the folder "ports" of the kind of board, see server/real/platform.mjs. This program
+// only reads these notes. It uses no network. Every kind of board has this program in its folder, but the Arduino IDE starts only one of them, so
+// each one looks into all of these folders.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
-const folder = new URL('./ports/', import.meta.url), say = answer => process.stdout.write(`${JSON.stringify(answer)}\n`);
+const all = new URL('../', import.meta.url), say = answer => process.stdout.write(`${JSON.stringify(answer)}\n`);
 const good = (eventType, more) => say({ eventType, message: 'OK', ...more });
 /** Does the simulator still run that has written the note? */
 const runs = number => { try { process.kill(number, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 function ports() {
-  let files = [];
-  try { files = readdirSync(folder).filter(f => f.endsWith('.json')).sort(); } catch { /* no simulator has made the folder yet */ }
-  return files.flatMap(f => {
+  const list = at => { try { return readdirSync(at).sort(); } catch { return []; } };   // no simulator has made the folder yet
+  return list(all).map(kind => new URL(`${kind}/ports/`, all)).flatMap(folder => list(folder).filter(f => f.endsWith('.json')).map(f => new URL(f, folder))).flatMap(f => {
     try {
-      const { address, name, board, process: number } = JSON.parse(readFileSync(new URL(f, folder), 'utf8'));
-      return runs(number) ? [{ address, label: name, protocol: 'simulator', protocolLabel: 'Tuts Simulator', properties: { board, name } }] : [];
+      const { address, name, board, process: number } = JSON.parse(readFileSync(f, 'utf8'));
+      return runs(number) ? [{ address, label: name, protocol: 'simulator', protocolLabel: 'Tuts Simulator', properties: { simulated: board, name } }] : [];
     } catch { return []; }   // half written: the next look is a moment later
   });
 }

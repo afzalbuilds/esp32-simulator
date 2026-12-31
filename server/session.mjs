@@ -1,13 +1,13 @@
 // One board: builds the sketch, runs it, and connects it with its circuit. Each browser window has its own.
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdir, readFile, rm } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StringDecoder } from 'node:string_decoder';
 import { build, cache, home } from './build.mjs';
 import { highOf, range } from '../parts/boards/chips.mjs';
-import { named, noPort, onlyReal, pinOf, pinsInWords, sameBoard } from '../parts/boards/index.mjs';
+import { named, noPort, onlyReal, pinOf, pinsInWords, portName, sameBoard } from '../parts/boards/index.mjs';
 import { parts } from '../parts/index.mjs';
 import { Circuit } from './circuit.mjs';
 import { Faults } from './faults.mjs';
@@ -18,8 +18,9 @@ import { dial, openBridge, openDoor } from './netbridge.mjs';
 import * as names from './names.mjs';
 import { Computer } from './computer.mjs';
 import { Phone } from './phone.mjs';
-import { pack, take } from './programs.mjs';
-import { buildFirmware } from './real/firmware.mjs';
+import { keep, keptIn, pack, take } from './programs.mjs';
+import { pack as packUpdate } from './real/ra4m1/update.mjs';
+import { buildFirmware, jobFor } from './real/firmware.mjs';
 import { FlashFiles } from './real/flashfs.mjs';
 import { find } from './real/install.mjs';
 import { Port } from './real/port.mjs';
@@ -82,11 +83,11 @@ export class Session extends EventEmitter {
     for (const p of this.circuit.parts) { const before = old.byId.get(p.id); if (before?.type === p.type) { p.mem = before.mem; p.kept = before.kept; if (p.carried) p.input = before.hand || before.input; } }   // a part that was only moved keeps its memory. circuit.json does not know the parts on the board, so they keep what the hand has set, too
     this.faults.carry();
     this.connectLogic();
-    if (other) this.binary = null;   // the program was made for the old board
-    if (other && noPort(this.circuit.model)) this.closePort();
+    if (other) { this.binary = null; this.job = this.made = null; }   // the program was made for the old board
     const wish = this.circuit.board.props.model;
     if (wish && wish !== this.circuit.model.name) this.hint(`This version of the simulator has no board "${wish}". It shows the ${this.circuit.model.name}.`);
     if (other && on) { this.stop(); this.hint(`The board is now the ${this.circuit.model.name}. Press Start to build the sketch for it.`); }
+    if (other) if (noPort(this.circuit.model)) this.closePort(); else this.port?.other();
     this.changed();
   }
   connectLogic() {
@@ -161,7 +162,7 @@ export class Session extends EventEmitter {
     for (const m of [...(result.errors || []), ...(result.warnings || [])]) m.text = this.secrets.maskErrors(m.text);
     this.say('build', { ok: result.ok, same: !!result.same, seconds: result.seconds, errors: result.errors, warnings: result.warnings || [], libraries: result.libraries, sizes: result.sizes });
     if (!result.ok) { this.setStatus('error'); return result; }
-    this.binary = result.binary; this.job = real ? result.job : null; this.newProgram = real;
+    this.binary = result.binary; this.job = this.made = real ? result.job : null; this.newProgram = real;
     this.programs = [{ binary: result.binary }, null]; this.boot = 0;   // the two places for a program, and which one starts next. In real hardware mode they are in the flash memory
     await this.upload();
     if (turn !== this.turn) return { ok: false, cancelled: true };
@@ -170,6 +171,7 @@ export class Session extends EventEmitter {
   }
 
   async start(reason, wake = {}) {
+    if (reason === 'update') await this.updated();
     this.circuit.reset(reason === 'power' || reason === 'brownout');
     this.connectLogic();
     this.levels = {}; this.sent = {}; this.sentDevices = new Map(); this.sketchBaud = 0; this.usb = false; this.wifi = 'off'; this.uarts.clear(); this.sound.clear(); can.clear(this); this.closeDoors(); this.network = null; this.sleeping = null; this.phone.reset(); this.computer[reason === 'power' ? 'reset' : 'unplug']();
@@ -218,7 +220,7 @@ export class Session extends EventEmitter {
     }));
     if (job?.use) this.ended = this.ended.then(() => new FlashFiles({ flash: job.flash, firmware: job.firmware, place: job.files, use: job.use, hint() {} }).after()).catch(() => {});   // the next start says what is wrong
     this.setStatus('running', { reason });
-    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: this.circuit.model.chip.word ? 'RESET button' : 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port' }[reason]} ---\n${program?.name ? `--- It runs the program "${program.name}", which it got as a .bin file. Start brings back the sketch of this window. ---\n` : ''}`, true);
+    this.serialOut(`\n--- Board started: ${{ power: 'power on', button: this.circuit.model.chip.word ? 'RESET button' : 'EN button', software: 'restart by the sketch', crash: 'after a crash', watchdog: 'restart by the watchdog', interrupts: 'restart by the interrupt watchdog', deepsleep: 'woke up from deep sleep', brownout: 'restart because the voltage was too low (brownout)', port: 'by the program at its port', upload: 'for an upload through its port', program: 'with the sketch that came through its port', update: 'with the sketch that came over Wi-Fi' }[reason]} ---\n${program?.name ? `--- It runs the program "${program.name}", which it got as a .bin file. Start brings back the sketch of this window. ---\n` : ''}`, true);
     clearInterval(this.ticker);
     this.ticker = setInterval(() => { this.logic.tick(); this.sound.check(); can.check(this); }, 50);
   }
@@ -282,7 +284,7 @@ export class Session extends EventEmitter {
   // ---------- the port for upload programs ----------
   /** The window shows this project now. The program of the project before is not for this board, and every project has a flash memory of its own. */
   open(project, source) {
-    if (project !== this.project) Object.assign(this, { project, job: null, binary: '', secrets: null, store: '' });
+    if (project !== this.project) Object.assign(this, { project, job: null, made: null, binary: '', secrets: null, store: '' });
     this.source = source; this.port?.tell();
   }
   /** Real hardware mode: the board gets a port, as if it was connected with a USB cable. See real/port.mjs. */
@@ -291,8 +293,8 @@ export class Session extends EventEmitter {
     if (!this.real) throw new Error('The port only works with real hardware mode. Switch "Real hardware" on first.');
     for (const b of boards) if (b !== this && b.port && b.listeners_ === 0 && !b.agent) b.closePort();   // its window was closed, or loaded again: then this window gets the same address
     if (noPort(this.circuit.model)) throw new Error(noPort(this.circuit.model));
-    if ((await find()).need.length) throw new Error('Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
-    const port = new Port({ name: () => this.project, off: () => this.hold(), start: upload => this.plug(upload), write: d => { this.child?.stdin.write(d); }, speed: () => this.sketchBaud, cover: () => this.secrets?.coverStream(), changed: () => this.show() });
+    if (!onlyReal(this.circuit.model) && (await find()).need.length) throw new Error('Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
+    const session = this, port = new Port({ kind: () => portName(this.circuit.model), get load() { return onlyReal(session.circuit.model) ? files => session.load(files) : null; }, name: () => this.project, off: () => this.hold(), start: upload => this.plug(upload), write: d => { this.child?.stdin.write(d); }, speed: () => this.sketchBaud, cover: () => this.secrets?.coverStream(), changed: () => this.show() });
     await port.open();
     if (this.port || this.closed) { port.close(); return this.port; }
     this.port = port; this.show();
@@ -312,6 +314,21 @@ export class Session extends EventEmitter {
       this.job = { chip, rom, firmware: '', source: '', addr2line: '', symbols: {}, bluetooth: null, use: null };
     }
     return this.restart(upload ? 'upload' : 'port');
+  }
+  /** A board without a boot loader got a program through its port: [the program, the .elf file]. It is the last wish, as in hold(). */
+  async load([program, elf]) {
+    const { model } = this.circuit, before = this.store, off = ['stopped', 'error'].includes(this.status), turn = this.turn = (this.turn || 0) + 1;
+    this.stop(false); this.setStatus('stopped');
+    if (!this.secrets) await this.prepare();
+    await this.ended;
+    const binary = join(this.dir, 'port', 'sketch.ino');
+    await mkdir(join(this.dir, 'port'), { recursive: true });
+    await writeFile(`${binary}${model.chip.arch === 'avr' ? '.hex' : '.bin'}`, program); await writeFile(`${binary}.elf`, elf);
+    const job = await jobFor(model, binary);
+    if (turn !== this.turn) return;   // somebody pressed Start in the meantime
+    Object.assign(this, { job, made: job, binary, newProgram: true, crashes: [] });
+    if (off || !this.store) { this.take(); if (this.store !== before) await this.upload(); }
+    if (turn === this.turn) await this.start('program');
   }
   /** The voltage falls for a moment. The board starts again, and nothing in the memory is left, also not in the parts. */
   async dip() {
@@ -438,8 +455,21 @@ export class Session extends EventEmitter {
   /** The other boards in the network. The emulated chip needs to know which addresses are real devices. */
   neighbours(list) { if (this.child && this.job) this.toSketch(`d = ${list.join(',')}`); }
   /** Questions of the sketch that need an answer from a part, or from another board. */
-  /** The program as a file, for an upload over Wi-Fi. */
-  async image() { return this.job ? readFile(`${this.binary}${this.circuit.model.chip.file || '.bin'}`) : pack(this.binary, { chip: this.circuit.model.chipId, name: this.keys || this.project }); }
+  /** The program as a file. air: for an update over Wi-Fi. A Raspberry Pi Pico wants the .bin file then, and the Uno R4 WiFi an .ota file. */
+  async image(air = false) {
+    const { chip, chipId, wifi } = this.circuit.model;
+    if (this.made && chip.core && wifi) { const data = keep(this.made, chipId); if (air) return chip.arch === 'ra4m1' ? packUpdate(data) : data; }
+    return this.made ? readFile(`${this.made.firmware}${chip.file || '.bin'}`) : pack(this.binary, { chip: this.circuit.model.chipId, name: this.keys || this.project });
+  }
+  /** A board with a chip of another family has written a new program into its flash memory, and starts again. Which one is it? */
+  async updated() {
+    if (!this.job) return;
+    const { model } = this.circuit, r4 = model.chip.arch === 'ra4m1', file = `${this.flashFile()}${r4 ? '.program' : ''}`, program = await readFile(file), found = keptIn(program, model.chipId), own = r4 && !found ? join(this.dir, 'air', 'sketch.ino') : '';
+    if (own) { await mkdir(dirname(own), { recursive: true }); await writeFile(`${own}.bin`, program); }   // the memory of this board is not in a file, so the program needs one
+    if (r4) await rm(file, { force: true });
+    this.job = found || { ...this.job, firmware: own, symbols: {}, addr2line: '' }; this.newProgram = false;
+    this.hint(found ? 'The board runs another program now. It came over Wi-Fi. Start brings back the sketch of this window.' : `The board runs a program now that did not come from this simulator. ${r4 ? 'I2C parts may not work with it, because' : 'Its Wi-Fi does not work here, because'} the simulator does not know where its functions are. Better make the file here: open the new sketch, and choose More, Save the program for an update.`);
+  }
 
   answer(kind, words) {
     if (kind === 'program') {   // a new one is there: its first bytes, its size

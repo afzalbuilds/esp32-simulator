@@ -65,7 +65,7 @@ test('what the compiler does not say: no room for files, 4095, and Wi-Fi on a bo
   assert.match(said('\nvoid setup() { LittleFS.begin(); }')[0], /^2 LittleFS\.begin\(\) fails now.*Flash Size/); assert.deepEqual(said('void setup() { LittleFS.begin(); }', pico, 65536), []);
   assert.match(said('void loop() { analogRead(A0); map(a, 0, 4095, 0, 9); }')[0], /^1 analogRead\(\) gives 0 to 1023 on the Raspberry Pi Pico.*analogReadResolution\(12\)/); assert.deepEqual(said('void setup() { analogReadResolution(12); } void loop() { analogRead(A0) / 4095; analogWrite(7, 1); attachInterrupt(digitalPinToInterrupt(9), f, LOW); }'), []);
   assert.match(said('// #include <WiFi.h>\n#include <WiFi.h>')[0], /^2 The Raspberry Pi Pico has no Wi-Fi/); assert.deepEqual(said('#include <WiFi.h>', picoW), []);
-  assert.match(said('#include <WiFi.h>\n#include <ArduinoOTA.h>', picoW)[0], /^2 The simulator cannot update the Raspberry Pi Pico W over Wi-Fi/);
+  assert.match(said('#include <WiFi.h>\n#include <ArduinoOTA.h>', picoW)[0], /^2 An update over Wi-Fi does not work now.*Flash Size with FS: 1MB/); assert.deepEqual(said('#include <WiFi.h>\n#include <ArduinoOTA.h>', picoW, 1048576), []);
   for (const [name, answer] of [['SerialBT', /Bluetooth/], ['BLE', /Bluetooth/], ['ArduinoIoTCloud', /^1 Arduino Cloud does not work/]]) assert.match(said(`#include <${name}.h>`, picoW).join(), answer, name);
   assert.match(said('void setup() { WiFi.beginAP("x");\nSerial.println(WiFi.localIP()); }', picoW)[0], /^2 In its own network.*WiFi\.softAPIP\(\)/); assert.deepEqual(said('void setup() { WiFi.begin("x"); WiFi.softAP("y"); Serial.println(WiFi.localIP()); }', picoW), []);
 });

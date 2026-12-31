@@ -242,7 +242,7 @@ const event = {
   4: (t, number, speed, rx, tx, data) => uart(t, number, speed, rx, tx, data),
   5: (t, route, count, low, high, data) => { const back = spi(route, count, [low, high], data); if (back) u8.set(back, reply); return back ? back.length : 0; },
   6: (t, route, address, count, some, data) => i2c(t, route, address, count, some ? data : null),
-  8: () => { uarts.clear(); off(); wifi?.reset(); if (air.length) flush(); },
+  8: () => { uarts.clear(); off(); wifi?.reset(); if (air.length) flush(); if (renewed()) { swapped = true; throw new Error('a new program'); } },
   13: (t, a, b, c, d, data) => socket(data),
   18: (t, empty) => hint(empty ? 'The flash memory of the board is empty. Press Start to upload the sketch.' : 'The sketch has started the boot loader (BOOTSEL), so the board waits for a new program, as a real one does. Press Start to run the sketch again.'),
   21: (t, pin, level) => { if (!pin) shine(t, level); },
@@ -308,11 +308,15 @@ function save() {
 // The program in the flash memory can be another one than that of this window. Its functions are at other places.
 const own = job.firmware ? readFileSync(`${job.firmware}.bin`) : null, ours = !!own && own.equals(memory.subarray(0, own.length));
 if (ours) for (const [name, what] of Object.entries(WATCHED)) if (what && job.symbols?.[name] && (what < 32 || job.wireless)) x.watch(job.symbols[name].at, what);
+// A sketch can get a new program over Wi-Fi: it writes a file, and a small program at the start of the flash memory copies this file and restarts the
+// chip. Now the functions are at other places. So this program ends, and the server starts it again with what it knows about the new sketch.
+let swapped = false;
+const shown = ours ? own : Buffer.from(memory.subarray(0, 256 * 1024)), renewed = () => { refresh(); return !shown.equals(u8.subarray(flashAt, flashAt + shown.length)); };
 // The Wi-Fi of a Pico W. Its frames go to the other thread, where router.mjs is.
 const driver = Object.fromEntries(Object.entries(WATCHED).map(([name, what]) => [what, name])), ram = x.memory_at(), RAM = RP2350 ? 520 * 1024 : 264 * 1024;
 /** A place in the memory of the chip as a place in ours, or -1. */
 const inside = (at, n) => { const from = at & 0xffffff; return at >>> 28 === 2 && from + n <= RAM ? ram + from : at >>> 28 === 1 && from + n <= FLASH ? flashAt + from : -1; };
-const wifi = ours && job.wireless && job.symbols?.cyw43_ll_wifi_join ? new Wifi({
+const wifi = ours && job.wireless && job.symbols?.cyw43_ll_bus_init ? new Wifi({
   at: Object.fromEntries(Object.entries(job.symbols).map(([name, { at }]) => [name, at & ~1])), number: job.number || 1, say, hint, send: m => air.push(m),
   read: (at, n) => { refresh(); const from = inside(at, n); return from < 0 ? Buffer.alloc(n) : Buffer.from(u8.slice(from, from + n)); },
   write: (at, data) => { refresh(); if (at >>> 28 === 2 && inside(at, data.length) >= 0) u8.set(data, inside(at, data.length)); },
@@ -373,7 +377,7 @@ for (;;) {
   if (use !== slow) x.slow_down(slow = use);
   const from = performance.now();
   waited = 0;
-  try { now = x.run(now + slice); } catch (e) { if (!crash) throw e; }
+  try { now = x.run(now + slice); } catch (e) { if (!crash && !swapped) throw e; }
   if (job.slower > 1) for (const end = performance.now() + (performance.now() - from - waited) * (job.slower - 1); performance.now() < end;);   // only for tests: like a slower computer
   const to = performance.now();
   refresh();
@@ -383,6 +387,7 @@ for (;;) {
   if (entries) x.change(taken());
   for (const m of models.values()) m.tick(now);
   save(); flush();
+  if (swapped) { say('X update'); flush(); closeSync(file); port.postMessage({ end: true }); for (;;) wait(1000); }
   if (crash) break;
   masked = x.is_masked(0) || x.is_masked(1) ? masked + 1 : 0;
   if (slow === need) { work += to - from - waited; time += slice / MS; }

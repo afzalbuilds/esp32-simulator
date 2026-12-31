@@ -2,25 +2,30 @@
 // the next numbers. An upload program that knows such addresses writes a real firmware into the flash memory, and a serial monitor can read there.
 // docs/UPLOAD.md says which programs can do it.
 //
+// On an ESP32, the program in the ROM of the emulated chip takes the upload, as on a real board. The other boards have no such program here, so
+// this file takes the whole sketch from ../ide/program.mjs and gives it to the board. Then DTR and RTS do nothing.
+//
 // An upload runs a program on the board, so nobody else may reach the port. It is open only inside of this computer. A web page can also
 // send something to such an address, but it always begins with letters. A program that knows RFC 2217 begins with 255. All others get no answer.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
-import { ANSWER, BAUD, BITS, CONTROL, DTR_OFF, DTR_ON, Line, order, PARITY, PURGE, RTS_OFF, RTS_ON, SIGNATURE, speed, STOP_BITS } from '../ide/line.mjs';
+import { ANSWER, BAUD, BITS, BOARD, CONTROL, DTR_OFF, DTR_ON, Line, order, PARITY, PROGRAM, PURGE, RTS_OFF, RTS_ON, SIGNATURE, speed, STOP_BITS } from '../ide/line.mjs';
 import { tell, tellGone } from './platform.mjs';
 
 const range = (process.env.SIMULATOR_PORTS || '8090-8099').split('-').map(Number);   // only 0: any free one
-const WAITS = 'waiting for download', FULL = 4 << 20;   // what the chip says when it waits for an upload. FULL: so many bytes wait for a program that does not read. More get lost, as on a real board
+const WAITS = 'waiting for download', FULL = 4 << 20, MOST = [6 << 20, 64 << 20];   // what the chip says when it waits for an upload. FULL: so many bytes wait for a program that does not read. More get lost, as on a real board. MOST: so many bytes can a program have, and its .elf file
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 /** At the wrong speed, a real port gives other signs, and not all of them. */
 const nonsense = bytes => Buffer.from(bytes.filter((_, i) => i % 3 === 0).map(b => b << 1 | 0x81));
 
 export class Port {
   /**
-   * board: { name(), off(), start(upload), write(bytes), speed(), cover(), changed() }. name(): the project. off(): the chip has no power.
+   * board: { kind(), load(files), name(), off(), start(upload), write(bytes), speed(), cover(), changed() }. name(): the project. off(): the chip has no power.
    * start(): it starts again, and with "upload" it waits for a new program. write(): bytes for its serial port. speed(): how fast the sketch
    * sends, or 0. cover(): a stream that puts stars in place of the keys. changed(): the page has to show something else.
+   * kind(): what the board package calls this board, see portName() in parts/boards. load([program, elf]): only for a board without a boot loader. It gets this program and starts it.
    */
-  constructor(board) { Object.assign(this, { board, number: 0, socket: null, line: null, baud: 115200, dtr: false, rts: false, off: false, upload: '', by: null, heard: '', todo: [], working: false, changes: 0 }); }
+  constructor(board) { Object.assign(this, { board, number: 0, socket: null, line: null, baud: 115200, dtr: false, rts: false, off: false, upload: '', by: null, heard: '', todo: [], working: false, changes: 0, coming: null }); }
   get address() { return `rfc2217://127.0.0.1:${this.number}`; }
 
   async open([first, last = first] = range) {
@@ -34,7 +39,9 @@ export class Port {
     throw new Error(`All addresses for the port of a board (port ${first} to ${last}) are in use. Close other simulator windows.`);
   }
   /** For the Arduino IDE: the address, the kind of board, and the project. */
-  tell() { tell(this.number, { address: this.address, name: this.board.name(), board: 'devkit-v1' }); }
+  tell() { tell(this.number, { address: this.address, name: this.board.name(), board: this.board.kind() }); }
+  /** Another board is at the port now. */
+  other() { this.interrupt(); this.off = false; this.drop(); this.tell(); }
   close() { this.closed = true; tellGone(this.number); this.server?.close(); this.drop(); }
   /** The program loses the port, as when somebody pulls the cable. */
   drop() { this.socket?.destroy(); }
@@ -46,7 +53,7 @@ export class Port {
       clearTimeout(late);
       if (start[0] !== 255 || this.socket || this.closed) return socket.destroy();   // a real port is only for one program at a time, too
       Object.assign(this, { socket, baud: 115200, todo: [] });
-      this.line = new Line(b => this.send(b), { data: d => { d = Buffer.from(d); if (this.upload && d[0] === 0xc0) this.by = socket; this.plan(() => this.board.write(this.wrong ? nonsense(d) : d)); }, order: (number, text) => this.plan(() => this.order(number, text)) });
+      this.line = new Line(b => this.send(b), { data: d => { d = Buffer.from(d); if (this.upload && d[0] === 0xc0) this.by = socket; this.plan(() => this.coming ? this.collect(d) : this.board.write(this.wrong ? nonsense(d) : d)); }, order: (number, text) => this.plan(() => this.order(number, text)) });
       socket.on('data', d => this.line.hear(d));
       this.line.hear(start);
       this.board.changed();
@@ -55,6 +62,7 @@ export class Port {
   }
   /** The program has gone. Then nobody holds the two lines any more. */
   left() {
+    if (this.coming) Object.assign(this, { coming: null, upload: '' });   // half of a program: the old one goes on
     Object.assign(this, { socket: null, line: null, todo: [], dtr: false, rts: false });
     if (!this.closed) this.wires().catch(() => {});
     this.board.changed();
@@ -79,6 +87,8 @@ export class Port {
     else if (number === BITS) answer(8);
     else if (number === PARITY || number === STOP_BITS) answer(1);   // no parity, one stop bit
     else if (number === PURGE) answer(...text);
+    else if (number === BOARD) answer(...Buffer.from(this.board.kind()));
+    else if (number === PROGRAM) answer(...Buffer.from(await this.program(text.toString()).catch(e => e.message)));
     else if (number === CONTROL) {
       const [value] = text;
       if (value === DTR_ON || value === DTR_OFF) this.dtr = value === DTR_ON;
@@ -93,11 +103,31 @@ export class Port {
    * then both, then only DTR. On the board this is quick enough, because a capacitor holds EN down for a moment. Here we wait for the last step.
    */
   async wires() {
+    if (this.board.load) return;
     const now = ++this.changes, low = this.rts && !this.dtr, boot = this.dtr && !this.rts;
     if (low) { if (!this.off && this.upload !== 'starts') this.stop(); this.off = true; }
     else if (this.off && !boot && this.dtr) sleep(500).then(() => { if (now === this.changes) return this.begin(false); }).catch(() => this.drop());
     else if (this.off) await this.begin(boot);
   }
+  /** A whole program comes, see ../ide/program.mjs. First its sizes, at the end no text. Returns what is wrong, or "". */
+  async program(text) {
+    const { board } = this;
+    if (!board.load) return 'This board takes an upload in another way.';
+    if (text) {
+      const { board: wanted, sizes, sha256 } = JSON.parse(text);
+      if (wanted !== board.kind()) return `This sketch was built for the board "${wanted}", but the simulator shows the board "${board.kind()}" at this port.`;
+      if (sizes?.length !== MOST.length || !sizes.every((n, i) => Number.isInteger(n) && n > 0 && n <= MOST[i])) return 'The program is too big for this board.';
+      Object.assign(this, { coming: { sizes, sha256, data: [], got: 0 }, upload: 'runs', by: this.socket }); board.changed();
+      return '';
+    }
+    const { coming } = this;
+    Object.assign(this, { coming: null, upload: '' }); board.changed();
+    const data = Buffer.concat(coming?.data || []), sum = createHash('sha256').update(data).digest('hex');
+    if (sum !== coming?.sha256) return 'The program did not come completely. Please upload it again.';
+    await board.load([data.subarray(0, coming.sizes[0]), data.subarray(coming.sizes[0])]);
+    return '';
+  }
+  collect(bytes) { const { coming } = this; if ((coming.got += bytes.length) > coming.sizes[0] + coming.sizes[1]) this.drop(); else coming.data.push(bytes); }
   stop() { this.upload = ''; this.board.off(); }
   async begin(upload) {
     this.off = false;
@@ -112,6 +142,7 @@ export class Port {
   started() { this.cover = null; }
   /** The chip says something. Returns what is for the page: everything that is not part of an upload. */
   hear(bytes) {
+    if (this.coming) return null;
     let show = bytes;
     if (this.upload === 'runs') show = null;
     else if (this.upload) {

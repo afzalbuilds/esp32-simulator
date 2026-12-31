@@ -16,7 +16,7 @@ export function makePort(sim) {
     $('#port-address').value = now?.address || ''; $('#port-copy').disabled = !now;
     $('#port-now').textContent = words(); $('#port-now').className = trouble ? 'bad' : '';
     if (!place) return;
-    $('#port-folder').textContent = place.folder;
+    $('#port-folder').textContent = place.folder; $('#port-name').textContent = place.name;
     $('#port-steps').hidden = !place.there; $('#port-why').hidden = place.there;
     $('#port-trouble').textContent = place.trouble;
     ide.textContent = place.there ? 'Remove it from the Arduino IDE' : 'Add it to the Arduino IDE'; ide.className = place.there ? 'quiet' : 'go';

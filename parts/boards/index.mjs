@@ -192,6 +192,8 @@ export const hasRadio = board => !board.chip.core || !!board.radio;
 export const hasWifi = board => hasRadio(board) || !!board.wifi;
 /** Why real hardware mode cannot run this board, or ''. */
 export const notReal = board => board.chip.real || onlyReal(board) ? '' : `Real hardware mode does not have the chip of the ${board.name} yet: the ${board.chip.name}.`;
-/** Why this board has no port for upload programs, or ''. They talk to the program that is built into the chip, and that was made to work only for the first ESP32. */
-export const noPort = board => board.name === usual ? '' : `The port works only with the ${usual}, not with the ${board.name}.`;
+/** Why this board has no port for upload programs, or ''. An ESP32 takes an upload with the program that is built into its chip, and that was made to work only for the first ESP32. The boards with a chip of another family get the whole program, see port.mjs. */
+export const noPort = board => board.name === usual || onlyReal(board) ? '' : `The port works with the ${usual} and with the Arduino and Raspberry Pi Pico boards, but not with the ${board.name}.`;
+/** The name of a board with a port in the board package for the Arduino IDE: "uno-r3", "pico-2-w". */
+export const portName = board => board.name === usual ? 'devkit-v1' : board.name.replace(/^(Arduino|Raspberry Pi) /, '').toLowerCase().replaceAll(' ', '-');
 const place = (gpio, board) => { const name = pinOf(gpio, board); if (board.chip.word) return !name || /^\d/.test(name) ? `${board.chip.word} ${gpio}` : name; return !name || board.numbered && +name === gpio ? `GPIO ${gpio}` : board.numbered ? name.split('.')[0] : `${name} (GPIO ${gpio})`; };

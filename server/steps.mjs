@@ -172,7 +172,7 @@ export const kinds = {
   async ota(b, step, within) {
     const find = () => waiting().find(o => o.board === b.s);
     await b.until(find, within, () => 'the sketch does not wait for a new one. It needs ArduinoOTA.begin() and Wi-Fi');
-    const problem = await send(find(), step.image || await b.s.image(), step.password, b.patience).then(() => '', e => e.message);
+    const problem = await send(find(), step.image || await b.s.image(true), step.password, b.patience).then(() => '', e => e.message);
     if (step.has ? !problem.includes(step.has) : problem) throw new Error(problem || 'the board took the sketch, but it must not');
   },
   /** A message that came to the broker of the test: { "mqtt": "plant/soil", "has": "12" }. After it, only newer messages count. */
@@ -191,7 +191,7 @@ export const kinds = {
   async visit(b, step, within) {
     if (!String(step.visit).startsWith('/')) throw new Error('visit needs a path on the board, for example "/" or "/data"');
     const door = await openedDoor(b, step, within), file = step.upload && new FormData();
-    file?.append(step.upload.field || 'file', new Blob([step.upload.firmware === true ? await b.s.image() : step.upload.text]), step.upload.name);
+    file?.append(step.upload.field || 'file', new Blob([step.upload.firmware === true ? await b.s.image(true) : step.upload.text]), step.upload.name);
     const seen = await fetch(`http://127.0.0.1:${door.address}${step.visit}`, { ...(step.form || file ? { method: 'POST', body: file || new URLSearchParams(step.form) } : {}), headers: { ...(step.form || file ? { Origin: `http://127.0.0.1:${door.address}` } : {}), ...(step.user ? { Authorization: `Basic ${btoa(step.user)}` } : {}), ...(step.browser ? { Accept: 'text/html,*/*' } : {}) }, signal: AbortSignal.timeout(within * b.patience) }).then(async r => ({ status: r.status, text: await r.text() }), e => ({ status: 0, text: e.message }));
     if (seen.status !== (step.status || 200) || (step.has && !seen.text.includes(step.has))) throw new Error(`${step.visit} answered ${seen.status}: ${seen.text.slice(0, 200)}`);
     return seen.text;
