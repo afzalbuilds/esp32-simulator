@@ -3,7 +3,6 @@
 // The display uses I2C. On the Pico, SDA is GP4 and SCL is GP5.
 #include <WiFi.h>
 #include <Wire.h>
-#include <time.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include "arduino_secrets.h"           // name and password of the router
