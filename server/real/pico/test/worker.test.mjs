@@ -147,14 +147,14 @@ on('pulses', 'two servos, tone() and a serial port in software at the same time'
   assert.match(Buffer.from(bytes).toString('latin1'), /^soft 0\r\nsoft 1\r\nsoft 2\r\n(soft \d+\r\n)+/);
 });
 
-on('wireless', 'the light of a Pico W, and a hint about Wi-Fi', { wireless: true }, async board => {
+on('wireless', 'the light of a Pico W, and Wi-Fi without a router', { wireless: true }, async board => {
   const b = await board();
   await b.until(/ready/);
   await b.ask('1', /on/); await b.until(() => b.levels[64] === 1);
   await b.ask('0', /off/); await b.until(() => b.levels[64] === 0);
   assert.deepEqual(b.hints(), []);
   assert.equal((await b.ask('w', /wifi (\d)/))[1], '0');
-  await b.until(() => b.hints().some(h => /wireless chip/.test(h)));
+  await b.until(() => b.hints().some(h => /There is no Wi-Fi network with the name "nobody"/.test(h)));   // more of it: wifi.test.mjs
 });
 
 /** An alarm from the time before must not reach the new program. That was a crash in one of three restarts. */

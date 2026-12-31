@@ -340,7 +340,7 @@ EXPORT(memory_at) uint8_t* memory_at(void) { return ram; }
 EXPORT(change) void change(int n) { news(n); }
 EXPORT(slow_down) void slow_down(int n) { slower = n < 1 ? 1 : n; }
 EXPORT(all_changes) void all_changes(int n, int on) { if (on) exact |= pin_bit(n); else exact &= ~pin_bit(n); }
-EXPORT(watch) void watch(uint32_t pc, int what) { if (watch_count < 16) { watched[watch_count] = pc & ~1u; watch_what[watch_count++] = what; } }
+EXPORT(watch) void watch(uint32_t pc, int what) { if (watch_count < WATCHES) { pc &= ~1u; watched[watch_count] = pc; watch_what[watch_count++] = what; watch_bits[pc >> 6 & 7] |= 1u << (pc >> 1 & 31); } }
 EXPORT(serial_in) void serial_in(int i, int n) {
   Port* p = &ports[i]; for (int k = 0; k < n; k++) { int next = (p->put + 1) % (int)sizeof p->in; if (next == p->get) break; p->in[p->put] = mail[k]; p->put = next; }
   if (!p->feeding && p->put != p->get) { p->feeding = true; IAlarm_schedule(p->alarm, 1000); }

@@ -10,7 +10,7 @@
 //           firmware  the way to the .bin and .elf of the sketch, without the ending. upload: put it into the flash memory now
 //           flash     the file with the flash memory of this board. megabytes: its size, 2 or 4
 //           files     a folder for the memory cards. symbols: { name: { at } } for the names in WATCHED. addr2line: a program, or ''
-//           wireless  it is a Pico W or a Pico 2 W: its light is the pin 64. inside: what the board itself connects, { pin: level or millivolts }
+//           wireless  it is a Pico W or a Pico 2 W: its light is the pin 64, and it has Wi-Fi (pico/wifi.mjs). number: of the board, for its address. inside: what the board itself connects, { pin: level or millivolts }
 //           slower, log: only for tests
 import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
@@ -19,6 +19,7 @@ import { performance } from 'node:perf_hooks';
 import { receiveMessageOnPort, workerData } from 'node:worker_threads';
 import { Card } from './card.mjs';
 import { WATCHED } from './pico/watched.mjs';
+import { Wifi } from './pico/wifi.mjs';
 import { Dht, MS, OneWire, Sonar, US } from './sensors.mjs';
 
 const { job, port, bell } = workerData;        // bell counts the messages for this thread, so it can sleep until one comes
@@ -38,7 +39,7 @@ for (const n of job.pins || Array.from({ length: 30 }, (_, i) => i)) pins[n] = {
 const all = pins.filter(Boolean);
 for (const [n, v] of Object.entries(job.inside || (job.wireless ? { 29: 0 } : { 24: 1, 29: 1667 }))) if (pins[n]) { if (+n < 26) pins[n].wanted = v; else pins[n].mv = v; }   // on a Pico: 5 V from USB is there, and a third of it
 const uarts = new Map(), answers = new Map(), cards = new Map(), models = new Map(), sonars = new Map(), forgotten = new Set(), later = [];
-let now = 0, going = false, moved = true, fresh = false, silent = false, order = 0, answered = 0, questions = 0, spiAnswers = null, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, waited = 0, exact = 0, button = 1;
+let now = 0, going = false, moved = true, fresh = false, silent = false, order = 0, answered = 0, questions = 0, spiAnswers = null, baud = 0, counted = 0, enabled = [0, 0], pulls = [0, 0, 0, 0], said = [], text = [], run = null, bus = null, waited = 0, exact = 0, button = 1, air = [];
 
 // ---------- messages ----------
 const hinted = new Set();
@@ -50,6 +51,7 @@ function flush() {
   if (run) say(''), said.pop();
   if (said.length) { port.postMessage(`${said.join('\n')}\n`); said = []; }
   if (text.length) { port.postMessage({ text: Buffer.concat(text) }); text = []; }
+  if (air.length) { port.postMessage({ air }); air = []; }
 }
 /** Hears everything that has come. */
 function take() {
@@ -75,7 +77,7 @@ function ask(question) { const id = ++questions; say(`Q ${id} ${question}`); flu
 /** Now the circuit knows every change, and its answers are here. */
 function settle() { fresh = false; say(`k ${++order}`); flush(); until(() => answered >= order); }
 
-/** A line of the server. They are explained in runtime/src/sim.h. Those for Wi-Fi, Bluetooth, CAN, sound and touch are not for these chips. */
+/** A line of the server. They are explained in runtime/src/sim.h. Those for Bluetooth, CAN, sound and touch are not for these chips, and router.mjs has the others for Wi-Fi. */
 function heard(line) {
   const [kind, a, b, c, d] = line.split(' '), p = pins[a];
   if (kind === 'D' && +a === BUTTON) { button = +b === 0 ? 0 : 1; moved = true; }
@@ -93,6 +95,7 @@ function heard(line) {
   else if (kind === 's') insert(line.split(' ').slice(1).filter(Boolean).map(w => w.split(',')));
   else if (kind === 'V') later.push({ uart: +a, data: unhex(b) });
   else if (kind === 'v') later.push({ dip: true });
+  else if (kind === 'N' && wifi) wifi.route({ on: a === '1', ssid: unhex(d?.slice(1)), password: unhex(line.split(' ')[5]?.slice(1)), rssi: +c });
   else if (kind === 'G') going = true;
 }
 /** The memory cards that are connected now. A card that is taken out keeps its files, and starts from the beginning when it comes back. */
@@ -239,14 +242,16 @@ const event = {
   4: (t, number, speed, rx, tx, data) => uart(t, number, speed, rx, tx, data),
   5: (t, route, count, low, high, data) => { const back = spi(route, count, [low, high], data); if (back) u8.set(back, reply); return back ? back.length : 0; },
   6: (t, route, address, count, some, data) => i2c(t, route, address, count, some ? data : null),
-  8: () => { uarts.clear(); off(); },
+  8: () => { uarts.clear(); off(); wifi?.reset(); if (air.length) flush(); },
   13: (t, a, b, c, d, data) => socket(data),
   18: (t, empty) => hint(empty ? 'The flash memory of the board is empty. Press Start to upload the sketch.' : 'The sketch has started the boot loader (BOOTSEL), so the board waits for a new program, as a real one does. Press Start to run the sketch again.'),
-  21: (t, pin, level) => { if (pin) return; if (!lamp) say(`M 64 3 ${Math.round(t / US)}`); if (lamp !== level + 1) say(`W 64 ${level}`); lamp = level + 1; fresh = true; },
-  22: () => { if (job.wireless) hint('The simulator does not have the wireless chip of this board yet. So Wi-Fi and Bluetooth do not work. Everything else does, and the light too.'); },
+  21: (t, pin, level) => { if (!pin) shine(t, level); },
+  22: (t, what, core, c, d, data, at) => wifi.call(driver[what], new Uint32Array(x.memory.buffer, at, 16)),   // a function of the driver of the wireless chip. The answer is the place where the program goes on
   20: () => hint('The sketch wrote to Serial before the USB port was open, so this text is lost. The same happens on the real board. Write while (!Serial) delay(10); after Serial.begin(), then the sketch waits for the Serial Monitor.'),
   19: (t, core, pc, address, lr, data) => { crash = { core, pc, address, lr, registers: new Uint32Array(data.buffer.slice(data.byteOffset, data.byteOffset + 64)) }; }
 };
+/** The light of a Pico W. */
+function shine(t, level) { if (!lamp) say(`M 64 3 ${Math.round(t / US)}`); if (lamp !== level + 1) say(`W 64 ${level}`); lamp = level + 1; fresh = true; }
 /** The outputs are off. */
 function off() { if (lamp) { say('W 64 0'); lamp = 1; }  for (const p of all) { p.pwm = false; p.fast = ''; p.count = newCount(now); p.up = 0; } enabled = [0, 0]; pulls = [0, 0, 0, 0]; modes(now); }
 const refresh = () => { const b = x.memory.buffer; if (u8?.buffer === b) return; u8 = new Uint8Array(b); u32 = new Uint32Array(b); f64 = new Float64Array(b); };
@@ -264,7 +269,7 @@ const host = {
   },
   host_modes: (t, outLow, outHigh, ...pull) => { refresh(); now = Math.max(now, t); enabled = [outLow, outHigh]; pulls = pull; modes(t); return taken(); },
   host_sync: t => { refresh(); now = t; if (silent) first(); if (fresh) settle(); return news(); },
-  host_event: (kind, t, a, b, c, d, ptr, len) => { refresh(); now = Math.max(now, t); const back = event[kind]?.(t, a >>> 0, b >>> 0, c >>> 0, d >>> 0, u8.slice(ptr, ptr + len)); return kind === 5 || kind === 6 ? back || 0 : taken(); },
+  host_event: (kind, t, a, b, c, d, ptr, len) => { refresh(); now = Math.max(now, t); const back = event[kind]?.(t, a >>> 0, b >>> 0, c >>> 0, d >>> 0, u8.slice(ptr, ptr + len), ptr); return kind === 5 || kind === 6 || kind === 22 ? back || 0 : taken(); },
   host_math: (what, a, b) => [Math.sin, Math.cos, Math.tan, Math.exp, Math.log, Math.atan2][what](a, b)
 };
 
@@ -302,7 +307,30 @@ function save() {
 }
 // The program in the flash memory can be another one than that of this window. Its functions are at other places.
 const own = job.firmware ? readFileSync(`${job.firmware}.bin`) : null, ours = !!own && own.equals(memory.subarray(0, own.length));
-if (ours) for (const [name, what] of Object.entries(WATCHED)) if (job.symbols?.[name]) x.watch(job.symbols[name].at, what);
+if (ours) for (const [name, what] of Object.entries(WATCHED)) if (what && job.symbols?.[name] && (what < 32 || job.wireless)) x.watch(job.symbols[name].at, what);
+// The Wi-Fi of a Pico W. Its frames go to the other thread, where router.mjs is.
+const driver = Object.fromEntries(Object.entries(WATCHED).map(([name, what]) => [what, name])), ram = x.memory_at(), RAM = RP2350 ? 520 * 1024 : 264 * 1024;
+/** A place in the memory of the chip as a place in ours, or -1. */
+const inside = (at, n) => { const from = at & 0xffffff; return at >>> 28 === 2 && from + n <= RAM ? ram + from : at >>> 28 === 1 && from + n <= FLASH ? flashAt + from : -1; };
+const wifi = ours && job.wireless && job.symbols?.cyw43_ll_wifi_join ? new Wifi({
+  at: Object.fromEntries(Object.entries(job.symbols).map(([name, { at }]) => [name, at & ~1])), number: job.number || 1, say, hint, send: m => air.push(m),
+  read: (at, n) => { refresh(); const from = inside(at, n); return from < 0 ? Buffer.alloc(n) : Buffer.from(u8.slice(from, from + n)); },
+  write: (at, data) => { refresh(); if (at >>> 28 === 2 && inside(at, data.length) >= 0) u8.set(data, inside(at, data.length)); },
+  lamp: level => { if (level === undefined) return lamp === 2; shine(now, level); },
+  pin: level => { const p = pins[24]; if (p.wanted === level) return; p.wanted = level; if (p.out) moved = true; else put(now, 24, p.told = level); }
+}) : null;
+/** Which addresses does the sketch have, and which ports does it listen on? Its network code has a list of both: lwIP, struct netif and tcp_pcb_listen. With IPv6, the addresses in them are longer. */
+let ports = new Set(), looked = 0;
+function servers() {
+  const nets = [], ip6 = !!job.symbols.ip6_input, flags = ip6 ? 257 : 83;   // struct netif: next, ip_addr, ... flags (1: on, 4: connected)
+  for (let at = job.symbols.netif_list ? wifi.read(job.symbols.netif_list.at, 4).readUInt32LE() : 0, i = 0; at && i < 5; i++) { const b = wifi.read(at, flags + 1); if ((b[flags] & 5) === 5 && b.readUInt32LE(4)) nets.push([...b.subarray(4, 8)].join('.')); at = b.readUInt32LE(0); }
+  wifi.has(nets);
+  const list = job.symbols.tcp_listen_pcbs?.at, more = ip6 ? 40 : 0, now_ = new Set();
+  for (let at = list && wifi.read(list, 4).readUInt32LE(), i = 0; at && i < 20; i++) { const b = wifi.read(at, 72); if (b[20 + more] !== 1) return; now_.add(b.readUInt16LE(22 + more)); at = b.readUInt32LE(12 + more); }   // next, state (1: listens), local_port
+  for (const p of now_) if (!ports.has(p)) say(`O ${p}`);
+  for (const p of ports) if (!now_.has(p)) say(`o ${p}`);
+  ports = now_;
+}
 
 /** The program has crashed. A real board is silent then, and its light stops. The simulator says where it was. */
 function crashed() {
@@ -334,8 +362,11 @@ for (;;) {
   take();
   for (const m of later.splice(0)) {
     if (m.uart !== undefined) for (let i = 0; i < m.data.length; i += 4096) { const some = m.data.subarray(i, i + 4096); refresh(); u8.set(some, mail); if (m.uart === 'usb') x.usb_in(some.length); else x.serial_in(m.uart, some.length); }
+    else if (m.air) for (const { own, data } of m.air) wifi?.frame(own, data);
+    else if (m.guests) { if (wifi) wifi.guests = m.guests; }
     else if (m.dip) { x.reset(); say('v 1'); insert([]); sonars.clear(); for (const p of all) { p.sensor = null; p.mode = 0; p.said = 0; } }   // the voltage was too low for a moment. The parts have no memory of the time before, so the server says everything again
   }
+  wifi?.tick(now);
   const some = news();
   if (some) x.change(some);
   const use = now < exact || masked >= 4 ? Math.min(need, 4) : need, slice = sonars.size || all.some(p => p.sensor) ? SLICE / 4 : SLICE;
@@ -348,6 +379,7 @@ for (;;) {
   refresh();
   if (now - counted > PICTURE) { counted = now; for (const p of all) if (!p.pwm && (p.count.changes || p.fast)) report(p, now); }
   if (silent) first();
+  if (wifi && now - looked > 100 * MS) { looked = now; servers(); }
   if (entries) x.change(taken());
   for (const m of models.values()) m.tick(now);
   save(); flush();

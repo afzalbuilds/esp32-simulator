@@ -7,6 +7,7 @@ import { MessageChannel, Worker } from 'node:worker_threads';
 import { boardOf } from '../../parts/boards/index.mjs';
 import { CrashReader } from './crash.mjs';
 import { FlashFiles } from './flashfs.mjs';
+import { Router } from './pico/router.mjs';
 import { Modem } from './ra4m1/modem.mjs';
 import { Sockets } from './sockets.mjs';
 
@@ -18,7 +19,7 @@ const channel = connect(server, '127.0.0.1', () => channel.write(`${token} chann
 let rest = '';
 channel.setNoDelay(true);
 channel.setEncoding('utf8');
-channel.on('data', d => { const end = d.lastIndexOf('\n'); if (end < 0) { rest += d; return; } let lines = rest + d.slice(0, end); rest = d.slice(end + 1); if (modem) lines = modem.lines(lines); else if (/^[yd] /m.test(lines)) lines = lines.split('\n').filter(l => l[0] === 'y' ? void sockets.neighbour(l) : l[0] === 'd' ? void message(l) : true).join('\n'); if (lines) tell({ lines }); });
+channel.on('data', d => { const end = d.lastIndexOf('\n'); if (end < 0) { rest += d; return; } let lines = rest + d.slice(0, end); rest = d.slice(end + 1); if (modem || router) lines = (modem || router).lines(lines); else if (/^[yd] /m.test(lines)) lines = lines.split('\n').filter(l => l[0] === 'y' ? void sockets.neighbour(l) : l[0] === 'd' ? void message(l) : true).join('\n'); if (lines) tell({ lines }); });
 const message = line => { const datagram = sockets.datagram(line); if (datagram) tell({ datagram }); };
 channel.on('error', () => {});
 channel.on('close', () => process.exit(0));   // Stop, or the simulator is gone. The flash memory is already in its file
@@ -30,6 +31,7 @@ process.stdin.on('error', () => {});
 process.stdout.on('error', () => {});
 const sockets = new Sockets({ port: server, token, tell: event => tell({ net: event }), say: line => channel.write(`${line}\n`), names: job.names });
 const modem = job.kind === 'unor4wifi' ? new Modem({ sockets, send: data => tell({ uart: 'modem', data }), say: line => channel.write(`${line}\n`), number: job.number }) : null;   // the second chip of the Uno R4 WiFi
+const router = job.wireless ? new Router({ sockets, send: tell, say: line => channel.write(`${line}\n`), number: job.number }) : null;   // a Pico W sends whole Ethernet frames
 
 const hint = text => { const say = () => channel.write(`H ${text}\n`); if (channel.connecting) channel.once('connect', say); else say(); };
 const files = job.use && new FlashFiles({ flash: job.flash, firmware: job.firmware, fresh: job.upload, place: job.files, use: job.use, hint });
@@ -42,6 +44,7 @@ chip.on('message', m => {
   else if (m.text) { if (!job.port) crashes?.read(typeof m.text === 'string' ? m.text : Buffer.from(m.text).toString('latin1')); if (held) held.push(Buffer.from(m.text)); else process.stdout.write(m.text); }
   else if (m.stack) crashes.more = m.stack;
   else if (m.modem !== undefined) modem.hear(m.modem && Buffer.from(m.modem));
+  else if (m.air) router.take(m.air);
   else if (m.ops) sockets.take(m.ops);
   else if (m.took) sockets.took(m);
   else if (m.visit) sockets.visit(m);

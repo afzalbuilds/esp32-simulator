@@ -8,15 +8,15 @@ import { WATCHED } from '../watched.mjs';
 const pause = ms => new Promise(done => setTimeout(done, ms));
 
 export class Board {
-  /** kind: rp2040 or rp2350. chip, rom: the files of build.mjs. firmware: the .bin without its ending. folder: for the flash memory, it stays between two boards */
+  /** kind: rp2040 or rp2350. chip, rom: the files of build.mjs. firmware: the .bin without its ending. folder: for the flash memory, it stays between two boards. other(message): what is no line and no text */
   constructor(options) { Object.assign(this, { i2c: {}, spi: null, wires: {}, addr2line: '', slower: 1 }, options, { lines: [], text: '', levels: {}, modes: {}, pwm: {}, ended: false }); }
   async start({ upload = false, before = [] } = {}) {
     mkdirSync(this.folder, { recursive: true });
     const bell = new Int32Array(new SharedArrayBuffer(4)), { port1, port2 } = new MessageChannel();
-    const job = { kind: this.kind, chip: this.chip, rom: this.rom, firmware: this.firmware, flash: join(this.folder, 'flash.bin'), files: this.folder, megabytes: this.megabytes, upload, addr2line: this.addr2line, slower: this.slower, log: this.log, wireless: this.wireless,
+    const job = { kind: this.kind, chip: this.chip, rom: this.rom, firmware: this.firmware, flash: join(this.folder, 'flash.bin'), files: this.folder, megabytes: this.megabytes, upload, addr2line: this.addr2line, slower: this.slower, log: this.log, wireless: this.wireless, number: this.number,
       symbols: await symbols(`${this.firmware}.elf`, Object.keys(WATCHED)) };
     this.port = port1; this.bell = bell;
-    port1.on('message', m => typeof m === 'string' ? m.split('\n').filter(Boolean).forEach(l => this.line(l)) : m.text ? this.text += Buffer.from(m.text).toString('latin1') : 0);
+    port1.on('message', m => typeof m === 'string' ? m.split('\n').filter(Boolean).forEach(l => this.line(l)) : m.text ? this.text += Buffer.from(m.text).toString('latin1') : this.other?.(m));
     this.worker = new Worker(new URL('../../pico.mjs', import.meta.url), { workerData: { job, bell, port: port2 }, transferList: [port2] });
     this.worker.on('error', e => { this.error = e; });
     this.send(...before, 'G');
