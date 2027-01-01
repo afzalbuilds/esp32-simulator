@@ -28,7 +28,7 @@ const ownOf = pack => own + (pack.apart || '');
 const packageOf = (data, pack) => join(data, 'packages', pack.owner);
 /** Where arduino-cli builds. The ESP32 package hands this path to bash without quotes, so brackets or "&" in it would stop every build.
  *  And below it are long names. Then it is the usual place for such files. */
-const built = join(/^[\w .:/\\~-]+$/.test(cache) && roomy(cache) ? cache : caches, 'arduino');
+export const built = join(/^[\w .:/\\~-]+$/.test(cache) && roomy(cache) ? cache : caches, 'arduino');
 // The name of this computer in our list, and in the lists of Arduino.
 const system = { 'win32-arm64': 'win32-x64' }[`${process.platform}-${process.arch}`] || `${process.platform}-${process.arch}`;
 const host = { 'darwin-arm64': 'arm64-apple-darwin', 'darwin-x64': 'x86_64-apple-darwin', 'linux-arm64': 'aarch64-linux-gnu', 'linux-x64': 'x86_64-pc-linux-gnu', 'win32-x64': 'x86_64-mingw32' }[system];
