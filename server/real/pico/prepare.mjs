@@ -128,6 +128,12 @@ export function prepare(text) {
   change('(int32_t)(224)', '(int32_t)(240)', 2, 'CortexM33Core_checkForInterrupts');
   change('(int32_t)(224)', '(int32_t)(240)', 4, 'CortexM33Core_exceptionPriority');
   change(/\(regs->basepri = \(\(int32_t\)\(value\) & \(int32_t\)\(255\)\)\);/g, '(regs->basepri = ((int32_t)(value) & (int32_t)(240)));', 2);
+  // 16. The registers with these priorities (NVIC_IPR) start at 0xE000E400. The emulator of the RP2350 had them at 0xE000E500, so every priority stayed 0, the highest
+  //     one, and BASEPRI held no interrupt back. FreeRTOS locks with BASEPRI: an interrupt came into the middle of it and waited forever for a lock of its own core.
+  //     The RP2040 has the same name for another number, which is right.
+  for (const name of ['RPPPB2350_readUint32ViaCore', 'RPPPB2350_writeUint32ViaCore']) {
+    change('(NVIC_BASE + NVIC_IPR0)', '(NVIC_BASE + 0x300)', 2, name); change('(NVIC_BASE + NVIC_IPR_LAST)', '(NVIC_BASE + 0x33f)', 1, name);
+  }
   // 7. The table of peripherals has 5 MB of entries, and an address behind its end read foreign memory. In JavaScript it finds nothing.
   for (const [chip, size] of [['RP2040', 328449], ['RP2350', 329217]]) {
     change(`calloc(${size}, sizeof(Peripheral))`, (all) => all); // has to be there
