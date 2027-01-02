@@ -530,7 +530,7 @@ const uses = sizes => { const part = ([n, most]) => `${n} bytes (${Math.round(n 
 const handle = {
   status: e => setStatus(e.status),
   progress: e => { if (status === 'building' && !real.on()) $('#status span').textContent = e.count ? `Building… ${e.count} files` : 'Building…'; },
-  build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- ${e.same ? 'Nothing has changed, so the firmware is ready' : `${real.on() ? 'The real firmware was built' : 'Built'} in ${e.seconds.toFixed(1)} seconds`} ---\n${uses(e.sizes)}${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
+  build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- ${e.same ? `Nothing has changed, so the ${real.on() ? 'firmware' : 'program'} is ready` : `${real.on() ? 'The real firmware was built' : 'Built'} in ${e.seconds.toFixed(1)} seconds`} ---\n${uses(e.sizes)}${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
   project: e => { if (!saved) return hint('The agent has changed this project. This window still shows your version, because it is not saved.'); events.close(); openProject(e.folder, e.name); },
   serial: e => print(e.text), sound: hear, hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text), real: e => real.show(e),
   state: e => {   // only the parts that changed are in it

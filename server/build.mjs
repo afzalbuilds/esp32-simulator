@@ -2,7 +2,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +58,12 @@ export const knownHeaders = Object.fromEntries(Object.entries({
 const notYet = /^(esp_|driver\/|hal\/|soc\/|rom\/|lwip\/|mbedtls\/|freertos\/|BLEHID|BLEBeacon|BLEEddystone|USB|ETH|PPP|SD_MMC|Matter|Zigbee|OpenThread|ESP32_NOW|WiFiProv|SimpleBLE|NetBIOS|ESP_SR)/;
 const isSource = f => /\.(cpp|cc|cxx|c)$/.test(f);
 const hash = (...parts) => createHash('sha1').update(parts.join('\0')).digest('hex').slice(0, 20);
+/** In place of something that nobody knows. It is never the same, so the compiler has to work. */
+const never = () => `? ${Math.random()}`;
+// A newer version of the simulator can build in another way, or say other things. Then an older program is not right any more.
+const ourselves = Promise.all(['build.mjs', 'boards.mjs', 'explain.mjs', 'sketch.mjs', '../parts/boards/index.mjs'].map(f => readFile(new URL(f, import.meta.url), 'utf8')));
+/** Folders and settings that the compiler also takes from outside. */
+const outside = () => ['CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'LIBRARY_PATH', 'SDKROOT', 'MACOSX_DEPLOYMENT_TARGET'].map(name => process.env[name]);
 
 /** How often the compiler was started, and what for. The tests look at it. */
 export const starts = { headers: 0, compile: 0, link: 0 };
@@ -70,13 +76,13 @@ async function limited(job) {
   try { return await job(); } finally { const next = queue.shift(); if (next) next(); else free++; }
 }
 
-/** The content of a file as a number. The time of a file would not be enough: a container and a new copy from git have other times. */
+/** The content of a file as a number. The time of a file would not be enough: a container and a new copy from git have other times. A file that is only some seconds old is read every time: on some disks, two changes can have the same time. */
 const stamps = new Map();
 async function stamp(file) {
   const { mtimeMs, size } = await stat(file), known = stamps.get(file);
   if (known?.mtimeMs === mtimeMs && known.size === size) return known.value;
   const value = createHash('sha1').update(await readFile(file)).digest('hex');
-  stamps.set(file, { mtimeMs, size, value });
+  if (Date.now() - mtimeMs > 3000) stamps.set(file, { mtimeMs, size, value });
   return value;
 }
 
@@ -84,9 +90,11 @@ async function stamp(file) {
 const selfCheck = library => ({ memory: [library ? '-fsanitize=address' : '-fsanitize=address,undefined'], threads: ['-fsanitize=thread'] }[process.env.SIMULATOR_CHECK] || []).flatMap(f => [f, '-g', '-fno-omit-frame-pointer']);
 // Two sketches can need the same file of a library at the same time. Then it is compiled once, and the other one waits for it.
 const compiling = new Map();
-async function compile(object, tool, args) {
+async function compile(object, tool, args, unchanged) {
   const file = compiler.clang ? object : `${object}.${process.pid}`;   // GCC writes into the file itself, and another program could read it too early
   const r = await run(tool, [...args, '-o', slash(file)]);
+  // Somebody changed a library while the compiler read it. Then the file must not keep this name: it belongs to the older text.
+  if (r.ok && !await unchanged()) { const newer = object.replace(/\.o$/, '-newer.o'); await rename(file, newer); return { ...r, object: newer }; }
   // The warnings are kept too, so that a second start of the same sketch shows them again.
   if (r.ok && r.stderr.trim()) await writeFile(`${object}.txt`, r.stderr);
   if (r.ok && file !== object) await rename(file, object);
@@ -144,13 +152,17 @@ const careful = ['-fno-delete-null-pointer-checks', ...(process.arch === 'arm64'
 const flags = file => extname(file) === '.c' ? ['-std=gnu11'] : ['-std=gnu++17', ...(compiler.clang ? ['-Wc++11-narrowing', '-Wno-error=c++11-narrowing'] : []), ...pointers, '-include', slash(join(runtime, 'include', 'board_strings.h'))];
 const program = file => extname(file) === '.c' ? compiler.cc : compiler.cxx;
 /** Reads the list that the compiler makes for "make". */
-const listOf = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replaceAll('\\ ', ' ')).filter(Boolean);
+const listOf = text => text.replace(/\\\n/g, ' ').replace(/^[^:]*:/, '').split(/(?<!\\)\s+/).map(h => h.replace(/\\([ #:])/g, '$1').replaceAll('$$', '$')).filter(Boolean);
 /** Headers that the compiler did not find are in this list without a folder. */
 export const missingHeaders = text => listOf(text).filter(h => !isAbsolute(h) && !/^[A-Za-z]:\//.test(h));
-/** Asks the compiler which headers a file really needs. Headers behind #if for other boards are not in the answer. It must be -M, because with -MM the GCC of Linux leaves out a missing <Header.h>. */
-async function headersOf(file, more, sketch) {
-  const r = await limited(() => run(program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)]));
-  return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)), own: listOf(r.stdout).filter(h => slash(dirname(h)) === slash(sketch)).map(h => basename(h)) };
+/**
+ * Asks the compiler which headers a file really needs. Headers behind #if for other boards are not in the answer. It must be -M, because with -MM the GCC of Linux leaves out a missing <Header.h>.
+ * reads: all files that it read for this, without those of the runtime. A file of the sketch has only its name, because every window has its own copy. near: says which other ones count.
+ * When the compiler did not come to its end, there is a "?" in the list: nobody knows the rest.
+ */
+async function headersOf(file, more, sketch, near) {
+  const r = await limited(() => run(program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)])), own = h => slash(dirname(h)) === slash(sketch), found = listOf(r.stdout).map(slash).filter(h => isAbsolute(h) && !h.startsWith(slash(join(runtime, '/'))));
+  return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)), reads: [...found.filter(h => own(h) || near(h)).map(h => own(h) ? basename(h) : h), ...(r.ok ? [] : ['?'])] };
 }
 /**
  * Which headers are missing, and the first file that wants each of them. ask(file) gives the list of one file. The answers come in by chance, but they
@@ -162,8 +174,18 @@ export async function missingIn(files, ask) {
   return missing;
 }
 
-/** files: { name: text }. options: the settings of the board, for example { model: "XIAO ESP32C3" }, see parts/board.mjs. Returns { ok, binary, errors, libraries, seconds }. */
-export async function build(files, dir, report = () => {}, options = {}) {
+const last = new Map();   // the last build in every folder
+/**
+ * files: { name: text }. options: the settings of the board, for example { model: "XIAO ESP32C3" }, see parts/board.mjs. Returns { ok, binary, errors, warnings, libraries, seconds }.
+ * same: nothing is different from the last time, so the program is ready, and the compiler was not needed.
+ */
+export async function build(files, dir, report, options) {
+  // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other, and the program could be the one of the older sketch.
+  const before = last.get(dir), mine = (async () => { await before?.catch(() => {}); return make(files, dir, report, options); })();
+  last.set(dir, mine);
+  try { return await mine; } finally { if (last.get(dir) === mine) last.delete(dir); }
+}
+async function make(files, dir, report = () => {}, options = {}) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], libraries: [], ...r });
   const board = boardOf({ props: options }), table = tableOf(board, options.scheme), tableFile = join(cache, 'boards', `board-${hash(table)}.cpp`), macros = macrosOf(), macrosFile = join(cache, 'boards', `numbers-${hash(macros)}.h`), words = definesOf(board, slash(macrosFile));
   for (const folder of [join(dir, 'src'), join(cache, 'obj'), join(cache, 'boards')]) await mkdir(folder, { recursive: true });
@@ -185,7 +207,23 @@ export async function build(files, dir, report = () => {}, options = {}) {
   const keys = files[secrets] && /\bSECRET_\w/.test(texts) && !/^[ \t]*#[ \t]*include[ \t]*["<]arduino_secrets\.h/m.test(texts) ? ['-include', slash(join(dir, 'src', secrets))] : [];
 
   report('Looking for libraries');
-  const all = await allLibraries(), used = [], base = [`-I${slash(join(runtime, 'include'))}`, `-I${slash(join(dir, 'src'))}`];
+  // Every file as it is now, before the compiler reads it. So a change that comes while it works is seen at the next start.
+  const fresh = f => stamp(isAbsolute(f) ? f : join(sketch, f)).catch(never), seen = new Map(), stampOf = f => { if (!seen.has(f)) seen.set(f, fresh(f)); return seen.get(f); };
+  const stampsOf = async list => Promise.all(list.map(async f => `${f} ${await stampOf(f)}`)), unchanged = async list => (await Promise.all(list.map(async f => await fresh(f) === await stampOf(f)))).every(Boolean);
+  // The names of all files in these libraries: a new one can take the place of another one, and some libraries only look if a file is there.
+  const inside = new Map(), namesIn = async folders => Promise.all(folders.map(f => { if (!inside.has(f)) inside.set(f, walk(f).then(list => list.sort().join('\n'))); return inside.get(f); }));
+  const runtimeFiles = (await walk(runtime)).sort(), headerStamp = hash(...await stampsOf(runtimeFiles), compiler.version, ...outside(), ...pointers, ...careful, ...selfCheck());
+  const all = await allLibraries(), binary = join(dir, windows ? 'sketch.exe' : 'sketch'), note = join(dir, '.last.json'), ageOf = async f => { const { mtimeMs, size } = await stat(f); return `${mtimeMs} ${size}`; };
+  /** Everything that goes into the program, as a short text. folders: of the used libraries. read: the files that the compiler read, from the sketch, the libraries and the system. Another library could be chosen now, so the list of all of them belongs to it. */
+  const stateOf = async ({ folders, read }) => hash(JSON.stringify([await ourselves, files, table, words, headerStamp, compiler.cxx, compiler.cc, process.env.SIMULATOR_CHECK, all, folders, await namesIn(folders), await stampsOf(read)]));
+  // Nothing changed since the last time, and the program is still there? Then the old answer is right.
+  const before = await readFile(note, 'utf8').then(JSON.parse).catch(() => null);
+  if (before && before.program === await ageOf(binary).catch(never) && before.state === await stateOf(before).catch(never)) {
+    const now = new Date();
+    await utimes(dir, now, now).catch(() => {});   // a folder that nobody used for some days is deleted, see tidy() in http.mjs
+    return done({ ok: true, binary, ...before.answer, same: true });
+  }
+  const used = [], places = libraryFolders().map(f => slash(join(f, '/'))), base = [`-I${slash(join(runtime, 'include'))}`, `-I${slash(join(dir, 'src'))}`];
   const folders = () => used.flatMap(l => [l.src, ...(l.flat && existsSync(join(l.src, 'utility')) ? [join(l.src, 'utility')] : [])]).map(slash);
   const includes = () => [...base, ...folders().map(d => `-I${d}`)];
   // For the sketch, the libraries count as part of the system. Then the compiler only warns about the student's own lines.
@@ -194,9 +232,10 @@ export async function build(files, dir, report = () => {}, options = {}) {
   const plainName = l => l.name.replace(/\W/g, '_'), libraryOf = new Map(), marks = file => libraryOf.has(file) ? [`-DSIM_LIBRARY_${plainName(libraryOf.get(file))}`] : [];
   const compat = file => [...defines, ...words, ...marks(file), ...used.map(l => join(runtime, 'compat', `${plainName(l)}.h`)).filter(existsSync).flatMap(f => ['-include', slash(f)])];
   let check = [...mine], unknown = new Map();
-  const reads = new Map();   // TFT_eSPI, for example, reads a file of the sketch with its settings
+  // What the compiler read for each file. TFT_eSPI, for example, reads a file of the sketch with its settings. For a library, the headers of the system do not count: they belong to the version of the compiler. A sketch can also have a header from any other folder.
+  const reads = new Map();
   for (let round = 0; round < 20 && check.length; round++) {
-    const missing = await missingIn(check, async f => { const r = await headersOf(f, [...includes(), ...compat(f)], sketch); reads.set(f, r.own); return r.missing; });
+    const missing = await missingIn(check, async f => { const r = await headersOf(f, [...includes(), ...compat(f)], sketch, h => mine.includes(f) || places.some(p => h.startsWith(p))); reads.set(f, r.reads); return r.missing; });
     let added = false;
     unknown = new Map();
     for (const [h, from] of missing) {
@@ -216,18 +255,18 @@ export async function build(files, dir, report = () => {}, options = {}) {
   }
 
   const libSources = [...libraryOf.keys()], runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource);
-  const headerStamp = hash(...(await Promise.all((await walk(runtime)).map(async f => `${f}${await stamp(f)}`))), compiler.version, ...pointers, ...careful, ...selfCheck()), libraryStamp = hash(...used.map(l => l.dir + l.version));
+  const libraryStamp = hash(...used.map(l => l.dir + l.version), ...await namesIn(used.map(l => l.src)));
   const jobs = [...runtimeSources, tableFile, ...libSources, ...mine].map(async file => {
     // The runtime knows nothing about libraries and boards. So it is compiled once, and not again for every other set of libraries.
-    const own = mine.includes(file), core = runtimeSources.includes(file) || file === tableFile, s = own ? hash(...Object.entries(files).flat()) : await stamp(file);
-    const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp, ...words, ...(own ? [] : (reads.get(file) || []).flatMap(h => [h, files[h]])))}.o`, ready = join(root, '.cache', 'obj', name);
+    const own = mine.includes(file), core = runtimeSources.includes(file) || file === tableFile, s = own ? hash(...Object.entries(files).flat()) : await stampOf(file);
+    const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp, ...words, ...await stampsOf(reads.get(file)))}.o`, ready = join(root, '.cache', 'obj', name);
     const object = home !== root && existsSync(ready) ? ready : join(cache, 'obj', name);   // the container brings the usual ones
     if (!existsSync(object)) {
       if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...(own ? [...quiet(), ...keys] : core ? [...base.slice(0, 1), `-I${slash(join(runtime, 'src'))}`] : includes()), ...(core ? [...defines, ...forRuntime] : [...compat(file), ...(process.env.SIMULATOR_CHECK ? [] : careful)]), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
-        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) === '.c' && compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)])).finally(() => compiling.delete(object)));
+        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) === '.c' && compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)], () => unchanged([file, ...runtimeFiles, ...(reads.get(file) || [])]))).finally(() => compiling.delete(object)));
       const r = await compiling.get(object);
       report(null, basename(file));
-      return { file, object, ok: r.ok, text: r.stderr };
+      return { file, object: r.object || object, ok: r.ok, text: r.stderr };
     }
     return { file, object, ok: true, text: own ? await readFile(`${object}.txt`, 'utf8').catch(() => '') : '' };
   });
@@ -239,7 +278,8 @@ export async function build(files, dir, report = () => {}, options = {}) {
   if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
 
   report('Linking');
-  const binary = join(dir, windows ? 'sketch.exe' : 'sketch'), objects = results.map(r => slash(r.object));
+  await rm(note, { force: true }).catch(() => {});   // from here on, the old program is not complete any more
+  const objects = results.map(r => slash(r.object));
   // Objects outside of all functions must start in this order: runtime, libraries, sketch. Many libraries set their pins at that moment. A program for Windows starts with the last file.
   if (windows) objects.reverse();
   const link = () => run(compiler.cxx, ['-pthread', ...selfCheck(), ...(process.env.SIMULATOR_CHECK ? [process.platform === 'darwin' ? '-Wl,-undefined,dynamic_lookup' : '-Wl,--unresolved-symbols=ignore-all'] : []), ...objects, '-o', slash(binary), process.platform === 'darwin' ? '-Wl,-dead_strip' : '-Wl,--gc-sections', ...(windows ? ['-static', '-lws2_32'] : [])]);
@@ -251,7 +291,9 @@ export async function build(files, dir, report = () => {}, options = {}) {
     return done({ ok: false, warnings, libraries: used.map(l => `${l.name} ${l.version}`), errors: lost.length ? [...new Set(lost)].slice(0, 5).map(f => ({ file: '', line: 0,
       text: /\b(setup|loop)\(\)/.test(f) ? `The function ${f} is missing in the sketch.` : `${f} is used, but nobody wrote it. If it is an ESP32 function, the simulator does not support it yet.` })) : [{ file: '', line: 0, text: linked.stderr.slice(0, 600) }] });
   }
-  return done({ ok: true, binary, warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
+  const answer = { warnings, libraries: used.map(l => `${l.name} ${l.version}`) }, known = { folders: used.map(l => l.src), read: [...new Set([...libSources, ...[...reads.values()].flat()])] };
+  await writeFile(note, JSON.stringify({ state: await stateOf(known), program: await ageOf(binary), ...known, answer })).catch(() => {});
+  return done({ ok: true, binary, ...answer });
 }
 
 /** What the linkers of macOS, Linux and Windows say about a function that nobody wrote. */
