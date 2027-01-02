@@ -72,11 +72,12 @@ test('the libraries keep their order, so no file of a library is compiled again'
 test('nothing changed: the program is ready without the compiler, with the same warnings and libraries', async () => {
   library('TutsTestSame', `#define SAME_TEXT "${text('same')}"`);
   const files = { 'sketch.ino': '#include <TutsTestSame.h>\nvoid setup() {\n  int r = TutsTestSame(), g = 20;\n  uint8_t color[] = { r, g };\n  Serial.println(color[1]);\n  Serial.println(SAME_TEXT);\n}\nvoid loop() {}\n' };
-  const first = await built(files, 'same');
+  const dir = 'same #1 $x';   // compilers write these signs in another way in their lists
+  const first = await built(files, dir);
   assert.ok(first.ok, JSON.stringify(first.errors)); assert.ok(!first.same); assert.equal(first.starts.link, 1); assert.ok(first.has(text('same')));
   assert.equal(first.warnings[0]?.line, 4);
   for (let i = 0; i < 2; i++) {
-    const r = await built(files, 'same');
+    const r = await built(files, dir);
     assert.equal(r.same, true); assert.deepEqual(r.starts, none);
     for (const key of ['ok', 'binary', 'warnings', 'libraries', 'errors']) assert.deepEqual(r[key], first[key], key);
   }
