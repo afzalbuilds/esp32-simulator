@@ -59,8 +59,10 @@ const notYet = /^(esp_|driver\/|hal\/|soc\/|rom\/|lwip\/|mbedtls\/|freertos\/|BL
 const isSource = f => /\.(cpp|cc|cxx|c)$/.test(f);
 const hash = (...parts) => createHash('sha1').update(parts.join('\0')).digest('hex').slice(0, 20);
 
-const run = (file, args, options = {}) => new Promise(done => execFile(file, args, { maxBuffer: 32 << 20, timeout: 300000, windowsHide: true, env: { ...process.env, LC_ALL: 'C' }, ...options },
-  (error, stdout, stderr) => done({ ok: !error, code: error?.code, stdout: stdout.replaceAll('\r', ''), stderr: String(stderr || error?.message || '').replaceAll('\r', '') })));
+/** How often the compiler was started, and what for. The tests look at it. */
+export const starts = { headers: 0, compile: 0, link: 0 };
+const run = (file, args, options = {}) => new Promise(done => { starts[args.includes('-M') ? 'headers' : args.includes('-c') ? 'compile' : 'link']++; execFile(file, args, { maxBuffer: 32 << 20, timeout: 300000, windowsHide: true, env: { ...process.env, LC_ALL: 'C' }, ...options },
+  (error, stdout, stderr) => done({ ok: !error, code: error?.code, stdout: stdout.replaceAll('\r', ''), stderr: String(stderr || error?.message || '').replaceAll('\r', '') })); });
 let free = Math.max(1, availableParallelism() - 1);
 const queue = [];
 async function limited(job) {
@@ -150,6 +152,15 @@ async function headersOf(file, more, sketch) {
   const r = await limited(() => run(program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)]));
   return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)), own: listOf(r.stdout).filter(h => slash(dirname(h)) === slash(sketch)).map(h => basename(h)) };
 }
+/**
+ * Which headers are missing, and the first file that wants each of them. ask(file) gives the list of one file. The answers come in by chance, but they
+ * are read in the order of the files: the libraries get their order from this, and with another order all their files would be compiled again.
+ */
+export async function missingIn(files, ask) {
+  const lists = await Promise.all(files.map(ask)), missing = new Map();
+  lists.forEach((list, i) => { for (const h of list) if (!missing.has(h)) missing.set(h, files[i]); });
+  return missing;
+}
 
 /** files: { name: text }. options: the settings of the board, for example { model: "XIAO ESP32C3" }, see parts/board.mjs. Returns { ok, binary, errors, libraries, seconds }. */
 export async function build(files, dir, report = () => {}, options = {}) {
@@ -185,8 +196,7 @@ export async function build(files, dir, report = () => {}, options = {}) {
   let check = [...mine], unknown = new Map();
   const reads = new Map();   // TFT_eSPI, for example, reads a file of the sketch with its settings
   for (let round = 0; round < 20 && check.length; round++) {
-    const missing = new Map();
-    await Promise.all(check.map(async f => { const r = await headersOf(f, [...includes(), ...compat(f)], sketch); reads.set(f, r.own); for (const h of r.missing) if (!missing.has(h)) missing.set(h, f); }));
+    const missing = await missingIn(check, async f => { const r = await headersOf(f, [...includes(), ...compat(f)], sketch); reads.set(f, r.own); return r.missing; });
     let added = false;
     unknown = new Map();
     for (const [h, from] of missing) {
