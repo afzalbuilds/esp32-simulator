@@ -2,7 +2,7 @@
 
 You can choose a board for each project. A project that says nothing about its board gets the ESP32 DevKit V1, as before.
 
-![The thirteen boards with an ESP32, from the Cheap Yellow Display with its big screen to the small XIAO boards with 14 pins](boards.png)
+![All twenty-two boards: thirteen with an ESP32, for example the Cheap Yellow Display with its big screen and the small XIAO boards, and nine with other chips: the Arduino Uno and Nano boards and the Raspberry Pi Pico boards](boards.png)
 
 | Board | Chip | Speed | Flash | Light for the sketch | [Real hardware mode](REAL-HARDWARE.md) |
 |---|---|---|---|---|---|
@@ -29,7 +29,7 @@ You can choose a board for each project. A project that says nothing about its b
 | **Raspberry Pi Pico 2**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | GP25, on at HIGH | Always |
 | **Raspberry Pi Pico 2 W**, 40 pins | RP2350, 2 cores | 150 MHz | 4 MB | At the Wi-Fi chip, on at HIGH | Always |
 
-The last nine are no ESP32. The Uno R3 and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 are newer ones, with 5 V and a faster chip. The Uno R4 WiFi has Wi-Fi, and it works here. It also has Bluetooth, but **that does not work in the simulator yet.** The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi, and it works here. Their Bluetooth **does not work in the simulator yet.** None of the nine is in the picture yet. Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano), [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
+The last nine are no ESP32. The Uno R3 and the Nano are the classic boards of Arduino, with 5 V and without Wi-Fi. The Uno R4 WiFi, the Uno R4 Minima and the Nano R4 are newer ones, with 5 V and a faster chip. The Uno R4 WiFi has Wi-Fi, and it works here. It also has Bluetooth, but **that does not work in the simulator yet.** The four Pico boards are by Raspberry Pi, with 3.3 V. The Pico W and the Pico 2 W have Wi-Fi, and it works here. Their Bluetooth **does not work in the simulator yet.** Read [The Arduino Uno and the Arduino Nano](#the-arduino-uno-and-the-arduino-nano), [The Arduino Uno R4 and the Arduino Nano R4](#the-arduino-uno-r4-and-the-arduino-nano-r4) or [The Raspberry Pi Pico boards](#the-raspberry-pi-pico-boards) first.
 
 The names with **DevKitC** and **DevKitM** are the official boards of Espressif, the maker of the chips. The XIAO boards are made by Seeed Studio, the Nano by Arduino, and the Pico boards by Raspberry Pi. Many makers sell the DevKit V1, the SuperMini and the Cheap Yellow Display.
 
@@ -84,7 +84,7 @@ The wires go with it. An analog sensor gets an analog pin again, a display with 
 - Has the new board too few pins? Then the page names the wires that it had to remove.
 - Ctrl+Z brings the old board and its wires back.
 
-The board is saved with your project. Ten examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67 and 70 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. Ten are for the Pico boards: 111 to 118, 129 and 130. And ten are for the Uno R4 and Nano R4: 119 to 128.
+The board is saved with your project. Seventeen examples show the newer boards with an ESP32, for example a doorbell, a kitchen timer and a voice recorder. They are 52 to 59, 67, 70, 77 to 81, 84 and 100 in the list of examples. Eight more are for the Arduino Uno and Nano: 103 to 110. Ten are for the Pico boards: 111 to 118, 129 and 130. And ten are for the Uno R4 and Nano R4: 119 to 128.
 
 **In the Arduino IDE:** choose the same board under **Tools > Board > esp32** before you send the sketch to your real board. The Uno R3 and the Nano are under **Tools > Board > Arduino AVR Boards**. The Uno R4 and the Nano R4 are under **Tools > Board > Arduino UNO R4 Boards**. The Pico boards need one more package, see [In the Arduino IDE](#the-pico-boards-in-the-arduino-ide).
 
