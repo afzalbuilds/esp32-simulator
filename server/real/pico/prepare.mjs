@@ -74,7 +74,7 @@ export function prepare(text) {
 
   // 2. The translation to C could not translate one line of the timer SysTick: the program stopped at its first interrupt.
   change(/\(__extension__\(\{ fprintf\(stderr, "cts2c: unsupported: %s\\n", "iface assign \[src\/peripherals\/ppb_rp2350[^\n]*/g,
-    '((CortexM33Core*)core.obj)->interruptsUpdated = true; ((CortexM33Core*)core.obj)->waiting = false;', 1, 'SystickAlarmCallback_fire');
+    '((CortexM33Core*)core.obj)->interruptsUpdated = true; chip_wake(core.obj);', 1, 'SystickAlarmCallback_fire');
   //    It did not wake a sleeping core either. And the timer has to start with its value, not with 0: the first tick came after 2^24 steps.
   change('Timer32_enable_set(st->systickTimer, (((int32_t)(value) & (int32_t)(1)) != 0));',
     'if ((value & 1) && !Timer32_enable_get(st->systickTimer) && !Timer32_counter_get(st->systickTimer)) Timer32_set(st->systickTimer, st->systickReload, false);\n  Timer32_enable_set(st->systickTimer, (value & 1) != 0);', 1, 'RPPPB2350_writeUint32ViaCore');
@@ -134,6 +134,21 @@ export function prepare(text) {
   for (const name of ['RPPPB2350_readUint32ViaCore', 'RPPPB2350_writeUint32ViaCore']) {
     change('(NVIC_BASE + NVIC_IPR0)', '(NVIC_BASE + 0x300)', 2, name); change('(NVIC_BASE + NVIC_IPR_LAST)', '(NVIC_BASE + 0x33f)', 1, name);
   }
+  // 17. What ends the sleep of a core, WFE or WFI. The rules are in locks.h. On the RP2040, an interrupt came into a part of the program that had switched the interrupts off,
+  //     when the core slept there, and the timer SysTick, which is the clock of FreeRTOS, did not wake its core. On the RP2350, an interrupt that BASEPRI or PRIMASK holds back ended
+  //     WFE. On both, WFI ended with an event, and SEV was no event for the own core.
+  for (const core of ['CortexM0Core', 'CortexM33Core']) body(`${core}_fireSEV`, `  chip_event(self);\n  ${core === 'CortexM33Core' ? 'if (!self->otherCore->heldInReset) ' : ''}chip_event(self->otherCore);`);
+  change('  (self->eventRegistered = false);\n  } else {\n  (self->waiting = true);', '  (self->eventRegistered = false);\n  } else {\n  (self->waiting = chip_rest(self, false));', 1, 'CortexM0Core_executeInstruction');
+  change('(self->waiting = true);', '(self->waiting = chip_rest(self, true));', 1, 'CortexM0Core_executeInstruction');
+  change('(core->waiting = true);', '(core->waiting = chip_rest(core, false));', 1, 'handleHint');
+  change('(core->waiting = (!CortexM33Core_wakeEventPending(core)));', '(core->waiting = chip_rest(core, true));', 1, 'handleHint');
+  change('  if ((self->waiting && CortexM0Core_checkForInterrupts(self))) {\n  (self->waiting = false);\n  }', '  chip_wake(self);', 1, 'CortexM0Core_setInterrupt');
+  change('  if ((self->waiting && (((int32_t)(st->nvicEnabled[bank]) & (int32_t)(mask)) != 0))) {\n  (self->waiting = false);\n  }', '  chip_wake(self);', 1, 'CortexM33Core_setInterrupt');
+  change('(RP2040_core0_get(rpchip)->interruptsUpdated = true);', '(RP2040_core0_get(rpchip)->interruptsUpdated = true); chip_wake(RP2040_core0_get(rpchip));', 1, 'RPPPB_fire');
+  // 18. LDREX and STREX, the locks of the RP2350: a write of the other core ends the reservation of LDREX. Both cores could get the same lock. This is in locks.h, too.
+  change('(core->exclusiveOpen = true);', '(core->exclusiveOpen = true); chip_reserve(core, base);', 2, 'executeThumb32');
+  change('  storeSized(core, addr, size, value);', '  storeSized(core, addr, size, value);\n  chip_event(core);', 1, 'storeExclusive');
+  change('static void storeSized(CortexM33Core* core, int32_t addr, int32_t size, int32_t value) {', (all) => `${all}\n  chip_stored(core, addr);`, 1, 'storeSized');
   // 7. The table of peripherals has 5 MB of entries, and an address behind its end read foreign memory. In JavaScript it finds nothing.
   for (const [chip, size] of [['RP2040', 328449], ['RP2350', 329217]]) {
     change(`calloc(${size}, sizeof(Peripheral))`, (all) => all); // has to be there

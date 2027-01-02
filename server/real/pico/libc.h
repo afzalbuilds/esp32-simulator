@@ -38,6 +38,7 @@ static void* calloc(size_t n, size_t each) { void* p = malloc(n * each); memset(
 static void free(void* p) { if (!p) return; int size = *(uint32_t*)((uint8_t*)p - 16); *(void**)p = waiting_blocks[size]; waiting_blocks[size] = p; }
 static size_t strlen(const char* s) { size_t n = 0; while (s[n]) n++; return n; }
 static int strcmp(const char* a, const char* b) { while (*a && *a == *b) a++, b++; return *(const uint8_t*)a - *(const uint8_t*)b; }
+static int memcmp(const void* a, const void* b, size_t n) { const uint8_t *p = a, *q = b; for (; n; n--, p++, q++) if (*p != *q) return *p - *q; return 0; }
 static double round(double x) { return floor(x + 0.5); }
 /** The rest of a division, for the numbers that the emulator has: whole ones, and a clock. */
 static double fmod(double x, double y) { if (fabs(x) < 9e15 && fabs(y) < 9e15 && x == trunc(x) && y == trunc(y) && y) return (double)((int64_t)x % (int64_t)y); return x - trunc(x / y) * y; }

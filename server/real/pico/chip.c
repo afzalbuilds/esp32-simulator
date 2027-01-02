@@ -28,6 +28,11 @@ static int32_t chip_uart(int number, int32_t flags);
 _Noreturn static void chip_stop(void);
 static uint32_t chip_other_read(uint32_t at);
 static void chip_other_write(uint32_t at, uint32_t v);
+static bool chip_rest(void* core, bool wfi);
+static void chip_wake(void* core);
+static void chip_event(void* core);
+static void chip_reserve(void* core, uint32_t at);
+static inline void chip_stored(void* core, uint32_t at);
 // The emulator writes warnings for its own makers and gives up at a wrong address. Here the warnings are silent, and giving up is a crash of the program on the chip.
 #pragma push_macro("abort")
 #undef abort
@@ -46,6 +51,7 @@ static uint8_t *ram, *flash, *rom; static uint32_t ram_size, rom_size;
 
 // What the two cores need between two runs
 #include "decode.h"
+#include "locks.h"
 typedef struct { Entry *last, *folded; uint32_t late; bool odd; } Side;
 static Side sides[2];
 static Entry nothing = { .op = SLOW };
@@ -244,10 +250,12 @@ static inline int64_t* cycles_of(int i) { return kind ? &((CortexM33Core*)cores[
 static int slower = 1;
 static void run_core(int i, int64_t until) {
   int64_t* cy = cycles_of(i); if (*cy >= until) return;
+  reserved_look(i);
   if (sleeping(i)) { *cy = until; return; }
   int64_t from = *cy; running = i; if (slower > 1) until = from + (until - from + slower - 1) / slower;
   if (kind) run_m33(cores[i], until); else run_m0(cores[i], until);
   *cy += (*cy - from) * (slower - 1);
+  reserved_keep(i);
 }
 /** What rp2350js leaves as it was when the RP2040 starts again. An old alarm came before the new program was ready for it, and that was a crash. */
 static void clear_rp2040(void) {
@@ -286,8 +294,9 @@ static void run_to(int64_t end) {
     if (UNLIKELY((kind ? b->clkSys : a->clkSys) != clk_sys)) { clock_changed(); return; }
     int64_t stop = next_alarm(); if (stop > end) stop = end;
     if (pio_active()) { int64_t p = pio_quiet > synced + 32 ? pio_quiet : synced + 32; if (p < stop) stop = p; } // a PIO block may wake a core
+    reserved_look(0); reserved_look(1);
     bool s0 = sleeping(0), s1 = sleeping(1);
-    if (!s0 && !s1 && stop > synced + TURN) stop = synced + TURN;
+    if (((!s0 && !s1) || (kind && ((s0 && RESERVED(0)) || (s1 && RESERVED(1))))) && stop > synced + TURN) stop = synced + TURN; // a write of the other core can end a sleep with LDREX and WFE
     if (slower > 1 && stop > synced + 256 * slower) stop = synced + 256 * slower;
     if (stop <= synced) { sync_slow(synced + 1); continue; }
     deadline = stop; leave = 0; other_slept = s1;
@@ -299,7 +308,7 @@ static void run_to(int64_t end) {
       int64_t before = *cycles_of(1);
       run_core(1, to); if (*cycles_of(1) < to && *cycles_of(1) > before) to = *cycles_of(1);
     } else if (*cycles_of(1) < to) *cycles_of(1) = to; // it sleeps, or it wakes up now
-    if ((s0 || sleeping(0)) && *cycles_of(0) < to) *cycles_of(0) = to;
+    if (s0 || (sleeping(0) && *cycles_of(0) < to)) *cycles_of(0) = to; // also back: core 1 woke it up before the time that it wanted to sleep
     if (to > synced) sync(to);
   }
 }

@@ -223,6 +223,7 @@ The emulated chips are files of the simulator: they are made from [rp2350js](htt
 - **On Linux, the build uses the `python3` of your system.** Most systems have it, and the Docker image has it, too.
 - **The compiled program:** the button **…** gives you the file `.uf2`, for a real board.
 - **Is your computer too slow or too busy?** Then the board runs slower, but every time inside of the sketch stays right. A hint tells you.
+- **Does your sketch stop inside of `noInterrupts()` or `taskENTER_CRITICAL()`?** With this package, `delay()` and `delayMicroseconds()` sleep until an interrupt comes. With the interrupts off, none comes, so the sketch hangs. By the rules of the chip, a real board does the same. Use `busy_wait_us()` there.
 
 ### Speed
 
@@ -314,7 +315,7 @@ A board in real hardware mode can talk with a board in the usual way, for exampl
 
 Nobody has compared them with a real board.
 
-**Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own ten examples pass. So do 20 tests of the emulated chips with real sketches, ten on the RP2040 and ten on the RP2350, and 24 tests of the Wi-Fi, twelve for the Pico W and twelve for the Pico 2 W. Nobody has compared these boards with real ones.
+**Raspberry Pi Pico boards:** On a Mac with an Apple chip, their own ten examples pass. So do 22 tests of the emulated chips with real sketches, eleven on the RP2040 and eleven on the RP2350, and 24 tests of the Wi-Fi, twelve for the Pico W and twelve for the Pico 2 W. Nobody has compared these boards with real ones.
 
 **Arduino Uno R4 and Nano R4:** On a Mac with an Apple chip, 35 tests of the emulated chip with real sketches pass, 12 tests of the Wi-Fi of the Uno R4 WiFi, and also the ten examples 119 to 128. Nobody has compared these boards with real ones.
 
