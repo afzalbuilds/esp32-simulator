@@ -165,11 +165,28 @@ on('keeps', 'twelve restarts by the watchdog, and none of them crashes', {}, asy
   assert.deepEqual(b.hints(), []);
 });
 
-on('tasks', 'FreeRTOS with a task on each core, also after a restart', {}, async (board, kind) => {
+on('tasks', 'FreeRTOS with a task on each core, also after a restart', {}, async board => {
   const b = await board();
   await b.until(/ready/); await b.ask('r', /ready/);
   const [, fast, slow, core] = await b.ask('t', /tasks (\d+) (\d+) on (\d)/);
   near(+fast, 50, 2, 'the task every 10 ms'); near(+slow, 20, 2, 'the task every 25 ms'); assert.equal(core, '1');
-  if (kind === 'rp2350') assert.deepEqual([...await b.ask('i', /interrupt (\d+) (\d+) level (\d+)/)].slice(1), ['0', '1', '128'], 'an interrupt waits until the critical section is over');   // the RP2040 locks in another way, and its sketch hangs here: not solved yet
+  assert.deepEqual([...await b.ask('i', /interrupt (\d+) (\d+) level (\d+)/)].slice(1), ['0', '1', '128'], 'an interrupt waits until the critical section is over');
+  assert.deepEqual(b.hints(), []);
+});
+on('locks', 'what ends the sleep of a core, and only one core gets a lock', {}, async (board, kind) => {
+  const b = await board(), newer = kind === 'rp2350';
+  await b.until(/ready/);
+  /** How long core 0 slept, and if the handler of the interrupt ran during its sleep and after it. */
+  const nap = async (letter, name, time, inside, after, what) => {
+    const [, t, i, a] = await b.ask(letter, new RegExp(`${name} (\\d+) (\\d+) (\\d+)`));
+    near(+t, time, 30, what); assert.deepEqual([+i, +a], [inside, after], `${what}: the handler ran`);
+  };
+  await nap('e', 'event', 3000, 0, 1, 'WFE: an interrupt that PRIMASK holds back does not end it, an event does');
+  if (newer) await nap('b', 'level', 3000, 0, 1, 'the same with BASEPRI'); else await nap('b', 'level', 1000, 1, 1, 'WFE: an interrupt that nobody holds back ends it');
+  await nap('i', 'interrupt', 3000, 0, 1, 'WFI: an event does not end it, an interrupt does, and its handler waits');
+  await nap('s', 'tick', 1000, 0, 0, 'the timer SysTick ends WFE');
+  near(+(await b.ask('o', /own (\d+)/))[1], 0, 30, 'SEV is an event for the own core too');
+  if (newer) near(+(await b.ask('x', /taken (\d+)/))[1], 0, 30, 'STREX is an event for its core');
+  assert.equal(+(await b.ask('l', /count (\d+)/))[1], 100000, 'two cores that count with one lock');
   assert.deepEqual(b.hints(), []);
 });

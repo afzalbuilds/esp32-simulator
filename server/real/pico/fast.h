@@ -132,7 +132,7 @@ far: // to another page
       case WAIT_1: NEXT
       case WAIT_2: MORE(1, 2); last = u; u += 2; continue;
       case SEND_EVENT: {
-        CORE* other = core->otherCore;
+        CORE* other = core->otherCore; core->eventRegistered = true;
         if (other->waiting) { if (waits_in_rom(core != cores[1])) NEXT cy--; goto slow; }
         if (M33 ? !((CortexM33Core*)other)->heldInReset : 1) other->eventRegistered = true;
         NEXT
@@ -143,15 +143,16 @@ far: // to another page
         uint32_t at = r[u->n] + u->imm - 0x20000000u; int size = u->sh;
         if (at > ram_size - 4 || at & ((1u << size) - 1)) { cy--; goto slow; }
         r[u->d] = size == 0 ? mem[at] : size == 1 ? *(uint16_t*)(mem + at) : *(uint32_t*)(mem + at);
-        if (u->m) core->exclusiveOpen = true;
+        if (u->m) { core->exclusiveOpen = true; chip_reserve(core, at + 0x20000000u); }
         cy++; NEXT
       }
       case LOCK_STORE: {
         uint32_t at = r[u->n] + u->imm - 0x20000000u, x = r[u->d]; int size = u->sh;
         if (at > ram_size - 4 || at & ((1u << size) - 1)) { cy--; goto slow; }
         cy++;
-        if (u->m != NONE) { bool open = core->exclusiveOpen; core->exclusiveOpen = false; r[u->m] = !open; if (!open) NEXT }
+        if (u->m != NONE) { bool open = core->exclusiveOpen; core->exclusiveOpen = false; r[u->m] = !open; if (!open) NEXT core->eventRegistered = true; }
         if (size == 0) mem[at] = x; else if (size == 1) *(uint16_t*)(mem + at) = x; else *(uint32_t*)(mem + at) = x;
+        chip_stored(core, at + 0x20000000u);
         if (UNLIKELY(ram_pages[at >> 12] != 0)) forget_ram(at, 1 << size);
         NEXT
       }
@@ -376,6 +377,12 @@ slow_here: {
     if (here && core->lastPC == (int32_t)npc) { last = here; folded = core->lastFolded ? here : 0; if (here->op == DECODE) decode(here, npc, false); }
     if (to != npc + (code16(npc) >= 0xe800 ? 4 : 2)) late |= JUMPED;
 #else
+    // The emulator's own core does not know the functions of our boot ROM and would jump over one. An interrupt that waits comes first, as always.
+    if (UNLIKELY(npc < rom_size && code16(npc) >> 8 == 0xde)) {
+      if (!core->interruptsUpdated || !CortexM0Core_checkForInterrupts(core)) goto rom_here;
+      core->cycles += 15; cy = core->cycles; npc = r[15] & ~1u; GET_FLAGS
+      goto slow_here;
+    }
     sync(cy); now_core(core == cores[1]);
     int before = core->IPSR;
     CortexM0Core_executeInstruction(core);
@@ -391,8 +398,9 @@ slow_here: {
 #if !M33
 rom_call: { // a function of our own boot ROM, written in C
     npc = PC; PUT_FLAGS; core->cycles = cy;
+rom_here:
     sync(cy); now_core(core == cores[1]);
-    npc = rom_call(core, u->imm, npc) & ~1u;
+    npc = rom_call(core, code16(npc) & 255, npc) & ~1u;
     after_slow(core == cores[1]);
     cy = core->cycles; GET_FLAGS
     if (core->waiting || leave || cy >= limit || core->interruptsUpdated) { u = 0; goto save; }

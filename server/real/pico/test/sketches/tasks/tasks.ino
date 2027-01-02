@@ -16,11 +16,11 @@ void setup() {
 void loop() {
   int c = Serial.read();
   if (c == 't') { int a = fast, b = slow; delay(500); Serial.printf("tasks %d %d on %d\n", fast - a, slow - b, core); }
-  if (c == 'i') {   // inside of a critical section, no usual interrupt may come. It comes directly after it
+  if (c == 'i') {   // inside of a critical section, no usual interrupt may come. It comes directly after it. delayMicroseconds() would sleep there for ever, on a real board too: it waits for an interrupt
     static int n = -1;
     if (n < 0) { n = user_irq_claim_unused(true); irq_set_exclusive_handler(n, hear); irq_set_enabled(n, true); }
     heard = 0;
-    taskENTER_CRITICAL(); irq_set_pending(n); delayMicroseconds(50); int inside = heard; taskEXIT_CRITICAL();
+    taskENTER_CRITICAL(); irq_set_pending(n); busy_wait_us(50); int inside = heard; taskEXIT_CRITICAL();
     delay(2); Serial.printf("interrupt %d %d level %d\n", inside, heard, irq_get_priority(n));
   }
   if (c == 'r') rp2040.reboot();
