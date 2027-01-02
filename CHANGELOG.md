@@ -19,6 +19,13 @@
 - **Errors:** the wrong line is marked in the code, and a button puts the cursor there.
 - **Quick** and **Real hardware** are next to each other at the top. **Save as…** is now **Save**.
 
+**Start is faster, in the usual way for the ESP32 boards.** The compiler works only when it has to. This helps most on a small computer, and with big libraries.
+
+- **Nothing changed:** the program starts at once, without the compiler.
+- **A change in your sketch:** the simulator remembers what it knows about the files of the libraries. For the example with Arduino Cloud, the compiler starts 5 times now. Before, it was 106 times.
+- **Repaired:** now and then, all files of the libraries were compiled again for no reason.
+- **Repaired:** when you changed a header file of a library yourself, the old program could go on running. Now everything that reads this file is compiled again.
+
 **Upload from the Arduino IDE for the Arduino and Raspberry Pi Pico boards.** The button **Port** is there for the Uno R3, the Nano, the three R4 boards and the four Pico boards, too. The simulator adds them to the Arduino IDE when it has their official package. [How to do it](docs/UPLOAD.md).
 
 - If you added the ESP32 to the Arduino IDE before, press **Remove it from the Arduino IDE** and **Add it to the Arduino IDE** once, and open the Arduino IDE again.
