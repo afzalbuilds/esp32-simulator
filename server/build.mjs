@@ -162,7 +162,24 @@ export const missingHeaders = text => listOf(text).filter(h => !isAbsolute(h) &&
  */
 async function headersOf(file, more, sketch, near) {
   const r = await limited(() => run(program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)])), own = h => slash(dirname(h)) === slash(sketch), found = listOf(r.stdout).map(slash).filter(h => isAbsolute(h) && !h.startsWith(slash(join(runtime, '/'))));
-  return { missing: missingHeaders(r.stdout).filter(h => !existsSync(h)), reads: [...found.filter(h => own(h) || near(h)).map(h => own(h) ? basename(h) : h), ...(r.ok ? [] : ['?'])] };
+  return { missing: missingHeaders(r.stdout), reads: [...found.filter(h => own(h) || near(h)).map(h => own(h) ? basename(h) : h), ...(r.ok ? [] : ['?'])] };
+}
+/**
+ * What the compiler said about the files of libraries, so that it is not asked again at every start. name: for these flags, this board and these libraries.
+ * An answer counts only as long as every file that the compiler read for it is the same. Returns { file: { missing, reads } } as a Map, see headersOf().
+ */
+async function oldAnswers(name, stampOf) {
+  for (const place of [cache, join(root, '.cache')]) try {   // the container brings the usual ones
+    const { files, answers } = JSON.parse(await readFile(join(place, 'headers', name), 'utf8')), same = await Promise.all(files.map(async ([f, stamp]) => await stampOf(f) === stamp));
+    return new Map(answers.filter(([, , reads]) => reads.every(i => same[i])).map(([f, missing, reads]) => [f, { missing, reads: reads.map(i => files[i][0]) }]));
+  } catch { /* nobody asked before */ }
+  return new Map();
+}
+async function keepAnswers(name, answers, stampOf) {
+  const files = [...new Set([...answers.values()].flatMap(a => a.reads))], number = new Map(files.map((f, i) => [f, i])), target = join(cache, 'headers', name), part = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}`;
+  const text = JSON.stringify({ files: await Promise.all(files.map(async f => [f, await stampOf(f)])), answers: [...answers].map(([f, a]) => [f, a.missing, a.reads.map(r => number.get(r))]) });
+  // Another window can read it at this moment, and Windows does not replace such a file. Then the compiler is asked once more.
+  try { await mkdir(dirname(target), { recursive: true }); await writeFile(part, text); await rename(part, target); } catch { await rm(part, { force: true }).catch(() => {}); }
 }
 /**
  * Which headers are missing, and the first file that wants each of them. ask(file) gives the list of one file. The answers come in by chance, but they
@@ -208,7 +225,7 @@ async function make(files, dir, report = () => {}, options = {}) {
 
   report('Looking for libraries');
   // Every file as it is now, before the compiler reads it. So a change that comes while it works is seen at the next start.
-  const fresh = f => stamp(isAbsolute(f) ? f : join(sketch, f)).catch(never), seen = new Map(), stampOf = f => { if (!seen.has(f)) seen.set(f, fresh(f)); return seen.get(f); };
+  const at = f => isAbsolute(f) ? f : join(sketch, f), fresh = f => stamp(at(f)).catch(never), seen = new Map(), stampOf = f => { if (!seen.has(f)) seen.set(f, fresh(f)); return seen.get(f); };
   const stampsOf = async list => Promise.all(list.map(async f => `${f} ${await stampOf(f)}`)), unchanged = async list => (await Promise.all(list.map(async f => await fresh(f) === await stampOf(f)))).every(Boolean);
   // The names of all files in these libraries: a new one can take the place of another one, and some libraries only look if a file is there.
   const inside = new Map(), namesIn = async folders => Promise.all(folders.map(f => { if (!inside.has(f)) inside.set(f, walk(f).then(list => list.sort().join('\n'))); return inside.get(f); }));
@@ -231,11 +248,26 @@ async function make(files, dir, report = () => {}, options = {}) {
   // Some libraries need a few lines first, see runtime/compat. SIM_LIBRARY_... tells these lines that the file belongs to the library itself.
   const plainName = l => l.name.replace(/\W/g, '_'), libraryOf = new Map(), marks = file => libraryOf.has(file) ? [`-DSIM_LIBRARY_${plainName(libraryOf.get(file))}`] : [];
   const compat = file => [...defines, ...words, ...marks(file), ...used.map(l => join(runtime, 'compat', `${plainName(l)}.h`)).filter(existsSync).flatMap(f => ['-include', slash(f)])];
-  let check = [...mine], unknown = new Map();
+  let check = [...mine], unknown = new Map(), question = '';
   // What the compiler read for each file. TFT_eSPI, for example, reads a file of the sketch with its settings. For a library, the headers of the system do not count: they belong to the version of the compiler. A sketch can also have a header from any other folder.
   const reads = new Map();
+  const libraryStamp = async () => hash(...used.map(l => `${l.name} ${l.dir} ${l.version}`), ...await namesIn(used.map(l => l.src)));
   for (let round = 0; round < 20 && check.length; round++) {
-    const missing = await missingIn(check, async f => { const r = await headersOf(f, [...includes(), ...compat(f)], sketch, h => mine.includes(f) || places.some(p => h.startsWith(p))); reads.set(f, r.reads); return r.missing; });
+    // The names of the files of the sketch belong to the question: a library can look if one of them is there.
+    question = `${hash(...await ourselves, compiler.cxx, compiler.cc, headerStamp, await libraryStamp(), ...words, ...[...names].sort())}.json`;
+    const old = check.length > mine.length ? await oldAnswers(question, stampOf) : new Map(), asked = Date.now(), news = new Map();
+    const missing = await missingIn(check, async f => {
+      const own = mine.includes(f), answer = old.get(f) || await headersOf(f, [...includes(), ...compat(f)], sketch, h => own || places.some(p => h.startsWith(p)));
+      if (!own && !old.has(f)) news.set(f, answer);
+      reads.set(f, answer.reads);
+      return answer.missing.filter(h => !existsSync(h));
+    });
+    if (news.size) {
+      // When a file changed a moment ago, maybe after the compiler read it, the answer is not for the next time.
+      const late = new Set(await Promise.all([...new Set([...news.values()].flatMap(a => a.reads))].map(f => stat(at(f)).then(s => s.mtimeMs < asked ? '' : f, () => f))));
+      for (const [f, a] of news) if (!a.reads.some(r => late.has(r))) old.set(f, a);
+      await keepAnswers(question, old, stampOf);
+    }
     let added = false;
     unknown = new Map();
     for (const [h, from] of missing) {
@@ -248,18 +280,18 @@ async function make(files, dir, report = () => {}, options = {}) {
     for (const l of used) for (const f of await sources(l)) { libraryOf.set(f, l); check.push(f); }
   }
   if (unknown.size) {
+    await rm(join(cache, 'headers', question), { force: true }).catch(() => {});   // somebody can install the header for the whole computer, so the next start asks again
     const nameOf = h => explainHeader(h, board) ? undefined : knownHeaders[h], names = [...new Set([...unknown.keys()].map(nameOf).filter(Boolean))], other = [...unknown].filter(([h]) => !nameOf(h) && !(names.length && h.includes('/')));
     return done({ ok: false, missingLibraries: names, libraries: used.map(l => l.name), errors: [
       ...names.map(n => ({ file: '', line: 0, text: `The library "${n}" is missing. Install it in the tab "Libraries", or in the Arduino IDE.`, library: n })),
       ...other.map(([h, from]) => ({ file: basename(from).replace(/\.ino\.cpp$/, '.ino'), line: 0, text: `"${h}" was not found. ${explainHeader(h, board) ? explainHeader(h, board) : notYet.test(h) ? 'The simulator does not support it yet. See docs/LIMITS.md.' : 'Look for its library in the tab "Libraries", or install it in the Arduino IDE.'}`, ...(notYet.test(h) || explainHeader(h, board) ? {} : { header: h }) }))] });
   }
 
-  const libSources = [...libraryOf.keys()], runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource);
-  const libraryStamp = hash(...used.map(l => l.dir + l.version), ...await namesIn(used.map(l => l.src)));
+  const libSources = [...libraryOf.keys()], runtimeSources = (await walk(join(runtime, 'src'))).filter(isSource), usedStamp = await libraryStamp();
   const jobs = [...runtimeSources, tableFile, ...libSources, ...mine].map(async file => {
     // The runtime knows nothing about libraries and boards. So it is compiled once, and not again for every other set of libraries.
     const own = mine.includes(file), core = runtimeSources.includes(file) || file === tableFile, s = own ? hash(...Object.entries(files).flat()) : await stampOf(file);
-    const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, libraryStamp, ...words, ...await stampsOf(reads.get(file)))}.o`, ready = join(root, '.cache', 'obj', name);
+    const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, usedStamp, ...words, ...await stampsOf(reads.get(file)))}.o`, ready = join(root, '.cache', 'obj', name);
     const object = home !== root && existsSync(ready) ? ready : join(cache, 'obj', name);   // the container brings the usual ones
     if (!existsSync(object)) {
       if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...(own ? [...quiet(), ...keys] : core ? [...base.slice(0, 1), `-I${slash(join(runtime, 'src'))}`] : includes()), ...(core ? [...defines, ...forRuntime] : [...compat(file), ...(process.env.SIMULATOR_CHECK ? [] : careful)]), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),

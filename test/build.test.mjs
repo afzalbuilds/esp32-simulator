@@ -1,19 +1,18 @@
 // When does a Start need the compiler, and when not? A program that is older than its sketch or its libraries would be the worst answer.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// The libraries of these tests are in a folder of their own. What was compiled before is used again.
+// The libraries of these tests, and what is made from them, are in a folder of their own. The compiled runtime is the one of the other tests, when it is there.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), folder = mkdtempSync(join(tmpdir(), 'simulator-build-')), windows = process.platform === 'win32';
-process.env.SIMULATOR_CACHE ||= join(process.env.SIMULATOR_DATA || root, '.cache');
-process.env.SIMULATOR_DATA = folder;
+Object.assign(process.env, { SIMULATOR_DATA: folder, SIMULATOR_CACHE: join(folder, '.cache') });
 after(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 const put = (file, text) => { const at = join(folder, file); mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, text); return at; };
-// A small program in front of the compiler. It gives the answer about the headers of the file $LATE only after the answer about another file, and before it compiles the file $CHANGE, it takes $WITH in place of its header. Windows does not start a script in place of a program.
+// A small program in front of the compiler. It gives the answer about the headers of the file $LATE only after the answer about another file, and $WITH takes the place of the file $HEADER before it compiles $CHANGE, or right after it looked for the headers of $ASKED. Windows does not start a script in place of a program.
 if (!windows) process.env.CXX = (() => {
   const at = put('late-compiler', `#!/bin/sh
 for last; do :; done
@@ -27,6 +26,7 @@ if [ -n "$LATE" ]; then case "$last" in
   *"$LATE") n=0; while [ ! -e "$0.first" ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n+1)); done; sleep 0.3;;
   *) : > "$0.first";;
 esac; fi
+if [ -n "$ASKED" ]; then case "$last" in *"/$ASKED.cpp") cp "$WITH" "$HEADER";; esac; fi
 cat "$0.$$"; rm -f "$0.$$"; exit $code
 `);
   rmSync(`${at}.first`, { force: true }); execFileSync('chmod', ['+x', at]);
@@ -124,7 +124,7 @@ test('whatever changes, the program is a new one', async t => {
       const again = await built(files, 'new', options);
       assert.equal(again.same, true, 'and then it is ready'); assert.deepEqual(again.starts, none);
       last = r;
-    } finally { delete process.env.CPATH; delete process.env.SIMULATOR_CHECK; }
+    } finally { if (process.env.CPATH || process.env.SIMULATOR_CHECK) { delete process.env.CPATH; delete process.env.SIMULATOR_CHECK; await built(files, 'new', options); } }
   });
 });
 
@@ -174,4 +174,68 @@ test('a board starts again without a new build, and says so', async () => {
     }
   } finally { await s.close(); }
   assert.ok(!existsSync(s.dir), 'the folder is gone with the window');
+});
+
+test('after an edit of the sketch, the files of the libraries are not asked for their headers again', async t => {
+  // Two files of the first library need more: one a header, which needs a second library, and one a file of the sketch, if it is there.
+  const A = 'libraries/TutsTestAsk/src', inner = more => `#pragma once\n#include <TutsTestDeep.h>\n#define INNER "${text(more)}"\n`;
+  library('TutsTestAsk'); library('TutsTestDeep'); library('TutsTestLater', `#define LATER "${text('later')}"`);
+  put(`${A}/inner.h`, inner('inner 1')); put(`${A}/inside.cpp`, '#include "inner.h"\nconst char *inside() { return INNER; }\n');
+  put(`${A}/setup.cpp`, '#if __has_include(<tuts_setup.h>)\n#include <tuts_setup.h>\n#elif __has_include("own_setup.h")\n#include "own_setup.h"\n#else\n#define SETUP "' + text('no setup') + '"\n#endif\nconst char *setupText() { return SETUP; }\n');
+  let files = { 'sketch.ino': `#include <TutsTestAsk.h>\nconst char *inside();\nconst char *setupText();\nvoid setup() { Serial.println(inside()); Serial.println(setupText()); }\nvoid loop() {}\n` }, edits = 0, options = {};
+  const edit = () => { files = { ...files, 'sketch.ino': `${files['sketch.ino']}// edit ${++edits}\n` }; };
+  /** headers: 3 rounds for the sketch, 2 for the three files of the first library, and 1 for the second one. */
+  const all = { headers: 3 + 2 * 3 + 1, compile: 1 + 3 + 1, link: 1 };
+  for (const model of ['', 'XIAO ESP32C3']) assert.ok((await built({ 'sketch.ino': 'void setup() {}\nvoid loop() {}\n' }, 'plain', { model })).ok);   // the runtime, and the tables of both boards
+  const first = await built(files, 'ask');
+  assert.ok(first.ok, JSON.stringify(first.errors)); assert.deepEqual(first.libraries, ['TutsTestAsk 1.0.0', 'TutsTestDeep 1.0.0']);
+  assert.deepEqual(first.starts, all);
+  for (const [what, job, wanted, has] of [
+    ['only the sketch', edit, { headers: 3, compile: 1, link: 1 }, ['inner 1', 'no setup']],
+    ['a header of a library: only the file that reads it', () => put(`${A}/inner.h`, inner('inner 2')), { headers: 3 + 2, compile: 1, link: 1 }, ['inner 2', 'no setup']],
+    ['a new file of the sketch: a library can look for it', () => { files = { ...files, 'tuts_setup.h': `#define SETUP "${text('setup 1')}"\n` }; }, { ...all, compile: 1 + 1 }, ['inner 2', 'setup 1']],
+    ['the sketch again', edit, { headers: 3, compile: 1, link: 1 }, ['inner 2', 'setup 1']],
+    ['the file of the sketch that the library reads', () => { files = { ...files, 'tuts_setup.h': `#define SETUP "${text('setup 2')}"\n` }; }, { headers: 3 + 2, compile: 1 + 1, link: 1 }, ['inner 2', 'setup 2']],
+    ['this file is gone', () => { const { 'tuts_setup.h': _, ...rest } = files; files = rest; edit(); }, { headers: 3, compile: 1, link: 1 }, ['inner 2', 'no setup']],   // the same as before the file came, and what was made then is still right
+    ['another board', () => { options = { model: 'XIAO ESP32C3' }; }, all, ['inner 2', 'no setup']],
+    ['a source file of a library', () => put('libraries/TutsTestDeep/src/TutsTestDeep.cpp', `#include "TutsTestDeep.h"\nextern const char *const deep = "x";\nint TutsTestDeep() { return 3; }\n`), { headers: 3 + 1, compile: 1, link: 1 }, ['inner 2']],
+    ['a new file of a library', () => put(`${A}/own_setup.h`, `#define SETUP "${text('own setup')}"\n`), all, ['inner 2', 'own setup']],
+    ['damaged answers', () => { for (const f of readdirSync(join(folder, '.cache/headers'))) put(`.cache/headers/${f}`, '{"files":[['); edit(); }, { ...all, compile: 1 }, ['inner 2']]
+  ]) await t.test(what, async () => {
+    job();
+    const r = await built(files, 'ask', options);
+    assert.ok(r.ok, JSON.stringify(r.errors)); assert.deepEqual(r.starts, wanted);
+    for (const name of has) assert.ok(r.has(text(name)), `"${name}" is in the program`);
+  });
+  await t.test('a header of a library that needs one more library now', async () => {
+    put(`${A}/inner.h`, `${inner('inner 3')}#include <TutsTestLater.h>\n#undef INNER\n#define INNER LATER\n`);
+    const r = await built(files, 'ask', options);
+    assert.ok(r.ok, JSON.stringify(r.errors)); assert.deepEqual(r.libraries.at(-1), 'TutsTestLater 1.0.0'); assert.ok(r.has(text('later')));
+  });
+  await t.test('other windows use the same answers, also at the same time', async () => {
+    put(`${A}/inner.h`, inner('inner 4'));
+    const before = { ...starts }, many = await Promise.all([1, 2, 3, 4].map(n => build({ 'sketch.ino': `${files['sketch.ino']}// window ${n}\n` }, join(folder, 'work', `ask-${n}`), undefined, options)));
+    assert.ok(many.every(r => r.ok)); assert.equal(starts.compile - before.compile, 4 + 1, 'four sketches, and one file of the library for all of them');
+    assert.ok(readdirSync(join(folder, '.cache/headers')).every(f => f.endsWith('.json')), 'no half files stay');
+    const next = await built(files, 'ask-5', options);
+    assert.deepEqual(next.starts, { headers: 3, compile: 1, link: 1 }); assert.ok(next.has(text('inner 4')));
+  });
+});
+
+test('a header that nobody has: the next start asks again, because somebody can install it', async () => {
+  library('TutsTestLacks', '', '#include <TutsNobodyHas.h>');
+  const files = { 'sketch.ino': '#include <TutsTestLacks.h>\nvoid setup() { TutsTestLacks(); }\nvoid loop() {}\n' };
+  for (let i = 0; i < 2; i++) { const r = await built(files, 'lacks'); assert.match(r.errors[0].text, /"TutsNobodyHas\.h" was not found/); assert.equal(r.starts.headers, 1 + 2); }
+  library('TutsNobodyHas');
+  const r = await built(files, 'lacks');
+  assert.ok(r.ok, JSON.stringify(r.errors)); assert.deepEqual(r.libraries, ['TutsTestLacks 1.0.0', 'TutsNobodyHas 1.0.0']);
+});
+
+test('somebody changes a library right after the compiler looked at it: this answer is not for the next time', script, async () => {
+  library('TutsTestTurn', '', '#include "turn.h"'); library('TutsTestMore');
+  const file = put('libraries/TutsTestTurn/src/turn.h', '#pragma once\n'), files = { 'sketch.ino': '#include <TutsTestTurn.h>\nvoid setup() { TutsTestTurn(); }\nvoid loop() {}\n' };   // the sketch does not read turn.h
+  Object.assign(process.env, { ASKED: 'TutsTestTurn', WITH: put('elsewhere/turn.h', '#pragma once\n#include <TutsTestMore.h>\n'), HEADER: file });
+  try { await built(files, 'turn'); } finally { for (const name of ['ASKED', 'WITH', 'HEADER']) delete process.env[name]; }   // this one can fail: the library changed under its feet
+  const r = await built(files, 'turn');
+  assert.ok(r.ok, JSON.stringify(r.errors)); assert.deepEqual(r.libraries, ['TutsTestTurn 1.0.0', 'TutsTestMore 1.0.0']);
 });
