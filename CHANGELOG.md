@@ -7,6 +7,7 @@
 - Your projects, your keys and your saved programs stay where they are. The folders on your computer keep their old names.
 - **GitHub:** the address is `github.com/afzalbuilds/tuts-simulator` now. The old one leads there. Only a workflow that tests your projects needs a change: write `uses: afzalbuilds/tuts-simulator@main`.
 - **Docker:** the image is `mafzal9/tuts-simulator` now. The old one gets no new versions. [Take your projects with you](docs/DOCKER.md#update).
+- **Without Docker:** the steps for an update now also name the folder with everything that your sketches saved on the board. Before, this got lost. [Update](docs/INSTALL.md#update).
 - The Arduino IDE shows the new name when you have switched on the port of the board again and opened the Arduino IDE again.
 
 **A new look.** The page looks like the website now, and it is easier to find things.

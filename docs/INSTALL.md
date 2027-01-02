@@ -284,7 +284,21 @@ node simulator.mjs --install real "Raspberry Pi Pico"
 1. Stop the simulator.
 2. Download the new ZIP file and unpack it.
 3. Copy these folders from the old folder into the new one, if you have them: `projects` (your work), `secrets` (your keys), `libraries` (libraries that you copied there), `engine` (the download for real hardware mode).
-4. Start the simulator in the new folder. If everything is there, delete the old folder.
+4. Did your sketches save something on the board, for example with `Preferences`, in files or on a memory card? This is in the folder `.cache/flash`. To keep it, open a terminal in the new folder and copy it, too. In the command, write the name of your old folder in place of `old-folder`.
+
+   Mac and Linux:
+
+   ```bash
+   mkdir -p .cache && cp -R ../old-folder/.cache/flash .cache/
+   ```
+
+   Windows:
+
+   ```powershell
+   xcopy ..\old-folder\.cache\flash .cache\flash /E /I
+   ```
+
+5. Start the simulator in the new folder. If everything is there, delete the old folder.
 
 ## Remove
 
