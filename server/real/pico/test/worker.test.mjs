@@ -165,10 +165,11 @@ on('keeps', 'twelve restarts by the watchdog, and none of them crashes', {}, asy
   assert.deepEqual(b.hints(), []);
 });
 
-on('tasks', 'FreeRTOS with a task on each core, also after a restart', {}, async board => {
+on('tasks', 'FreeRTOS with a task on each core, also after a restart', {}, async (board, kind) => {
   const b = await board();
   await b.until(/ready/); await b.ask('r', /ready/);
   const [, fast, slow, core] = await b.ask('t', /tasks (\d+) (\d+) on (\d)/);
   near(+fast, 50, 2, 'the task every 10 ms'); near(+slow, 20, 2, 'the task every 25 ms'); assert.equal(core, '1');
+  if (kind === 'rp2350') assert.deepEqual([...await b.ask('i', /interrupt (\d+) (\d+) level (\d+)/)].slice(1), ['0', '1', '128'], 'an interrupt waits until the critical section is over');   // the RP2040 locks in another way, and its sketch hangs here: not solved yet
   assert.deepEqual(b.hints(), []);
 });
