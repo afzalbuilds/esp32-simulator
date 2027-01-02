@@ -137,10 +137,10 @@ test('after a mistake, the program of the text before it is still right', async 
   assert.equal((await built({ 'sketch.ino': good['sketch.ino'].replace(';', '') }, 'mistake')).ok, false, 'a mistake is never "nothing changed"');
   const back = await built(good, 'mistake');
   assert.equal(back.same, true); assert.ok(back.has(text('good')));
-  // Here the linker finds the mistake. It may have deleted the program.
+  // Here the linker finds the mistake. It writes into a new file, so the old program is still there.
   assert.equal((await built({ 'sketch.ino': good['sketch.ino'].replace('void loop() {}', '') }, 'mistake')).ok, false);
   const again = await built(good, 'mistake');
-  assert.ok(again.ok); assert.ok(!again.same); assert.ok(again.has(text('good')));
+  assert.ok(again.ok); assert.equal(again.same, true); assert.ok(again.has(text('good')));
 });
 
 test('two builds in one folder: the program is the one of the last', async () => {

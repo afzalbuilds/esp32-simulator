@@ -66,13 +66,16 @@ async function pack({ name, files, circuit, folder }) {
   return writeZip(out);
 }
 /** Builds a sketch and returns it as a .bin file, for an upload over Wi-Fi. The boards of the windows do not notice it. { image } or { errors }
+ *  signal: nobody waits for it any more.
  *  air: for an update over Wi-Fi, see image() in session.mjs. One after the other: each one has its folder for itself, and the folder goes away at the end. */
 let lastProgram = Promise.resolve();
-export const programOf = what => lastProgram = lastProgram.catch(() => {}).then(() => makeProgram(what));
-async function makeProgram({ name, files, circuit, real: chip, air }) {
+export const programOf = (what, signal) => lastProgram = lastProgram.catch(() => {}).then(() => makeProgram(what, signal));
+async function makeProgram({ name, files, circuit, real: chip, air }, signal) {
+  if (signal?.aborted) return { errors: [] };   // the window was closed in the meantime
   const s = new Session(`program-${name}`, `program-${name}`);
   s.keys = name; s.real = !!chip; s.setCircuit(circuit);
-  try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image(air) } : { errors: r.errors }; } finally { await s.close(); }
+  signal?.addEventListener('abort', () => s.stop(), { once: true });
+  try { const r = await s.run(files, { start: false }); return r.ok ? { image: await s.image(air) } : { errors: r.errors || [] }; } finally { await s.close(); }
 }
 /** Opens a ZIP file of this program, a ZIP file of an Arduino sketch, or a single .ino file. */
 async function unpack(file, data) {
@@ -199,7 +202,7 @@ export async function serve(port) {
         const data = Buffer.concat(parts);
         if (url.pathname === '/api/import') return reply(200, await unpack(q.get('name') || 'project.zip', data));
         if (url.pathname === '/api/export') return reply(200, await pack(JSON.parse(data)), 'application/zip');
-        if (url.pathname === '/api/program') { const r = await programOf(JSON.parse(data)); return r.image ? reply(200, r.image, 'application/octet-stream') : reply(400, { error: 'The sketch has an error.', errors: r.errors }); }
+        if (url.pathname === '/api/program') { const gone = new AbortController(); res.on('close', () => gone.abort()); const r = await programOf(JSON.parse(data), gone.signal); return r.image ? reply(200, r.image, 'application/octet-stream') : reply(400, { error: 'The sketch has an error.', errors: r.errors }); }
         await settled(q.get('session'));
         await putFile(memory(q.get('session'), project(q)), q.get('place'), q.get('path'), data);
         told(q.get('session'), q.get('place'));

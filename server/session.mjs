@@ -139,9 +139,11 @@ export class Session extends EventEmitter {
     this.tell = this.secrets.pieces(t => this.print(t));
     return this.dir = join(cache, 'sketches', `${this.project}-${this.id.replace(/\W/g, '')}`);
   }
+  /** Somebody wants something else now: Start, Stop, or a program through the port. So nobody needs the build before it any more, and its compilers end. */
+  nextTurn() { this.wanting?.abort(); return this.turn = (this.turn || 0) + 1; }
   /** Builds the sketch and starts it. With { start: false } it only builds. */
   async run(files, { start = true } = {}) {
-    const turn = this.turn = (this.turn || 0) + 1;
+    const turn = this.nextTurn(), before = this.work, wanted = this.wanting = new AbortController();
     if (this.real) this.port?.interrupt(); else this.closePort();
     this.stop(false);
     this.hints = []; this.crashes = []; this.log = '';
@@ -153,7 +155,9 @@ export class Session extends EventEmitter {
     this.take();
     this.setStatus('building', { text: 'Building' });
     let count = 0;
-    const real = this.real, result = await (real ? buildFirmware : build)({ ...files, 'arduino_secrets.h': this.secrets.text }, dir, (step, file) => { if (file) count++; this.say('progress', { step, count }); }, { ...this.circuit.parts.find(p => p.type === 'board')?.props, place: join(cache, 'real', this.project) });
+    const real = this.real, work = (real ? buildFirmware : build)({ ...files, 'arduino_secrets.h': this.secrets.text }, dir, (step, file, waits = '') => { if (turn !== this.turn) return; if (file) count++; this.say('progress', { step, count, ...(waits ? { waits } : {}) }); }, { ...this.circuit.parts.find(p => p.type === 'board')?.props, place: join(cache, 'real', this.project), signal: wanted.signal });
+    this.work = Promise.allSettled([before, work]);
+    const result = await work;
     if (turn !== this.turn) return { ok: false, cancelled: true };
     for (const m of result.errors || []) {
       const name = /undeclared|not declared/.test(m.text) && /'(SECRET_\w+)'/.exec(m.text)?.[1];
@@ -302,7 +306,7 @@ export class Session extends EventEmitter {
   }
   closePort() { const { port } = this; if (!port) return; this.port = null; port.close(); this.show(); }
   /** The program at the port makes EN LOW: the chip is off. It is the last wish, so a build that still works does not count any more. */
-  hold() { this.turn = (this.turn || 0) + 1; this.stop(false); this.timer = setTimeout(() => this.setStatus('stopped'), 1000); }
+  hold() { this.nextTurn(); this.stop(false); this.timer = setTimeout(() => this.setStatus('stopped'), 1000); }
   /** EN is HIGH again. Without a sketch from the page it is like a new board from the shop: its flash memory is empty, or has what the last upload brought. */
   async plug(upload) {
     clearTimeout(this.timer);
@@ -317,7 +321,7 @@ export class Session extends EventEmitter {
   }
   /** A board without a boot loader got a program through its port: [the program, the .elf file]. It is the last wish, as in hold(). */
   async load([program, elf]) {
-    const { model } = this.circuit, before = this.store, off = ['stopped', 'error'].includes(this.status), turn = this.turn = (this.turn || 0) + 1;
+    const { model } = this.circuit, before = this.store, off = ['stopped', 'error'].includes(this.status), turn = this.nextTurn();
     this.stop(false); this.setStatus('stopped');
     if (!this.secrets) await this.prepare();
     await this.ended;
@@ -356,7 +360,7 @@ export class Session extends EventEmitter {
     const child = this.child, channel = this.channel; this.child = null; this.channel = null;
     if (child) { child.kill('SIGKILL'); channel?.destroy(); this.bridge.close(); }
     this.circuit.reset(tell); this.connectLogic(); this.wifi = 'off'; this.changed();
-    if (tell) { this.turn = (this.turn || 0) + 1; this.setStatus('stopped'); }
+    if (tell) { this.nextTurn(); this.setStatus('stopped'); }
   }
   /** What stays when the power is off: the flash memory of an ESP32 or a Pico, or the EEPROM of an ATmega. So a project can change its board, and both keep what they know. */
   flashFile() { return join(flash, `${this.store}.${this.circuit.model.chip.core ? `${this.circuit.model.chipId}.eeprom` : 'bin'}`); }
@@ -372,7 +376,7 @@ export class Session extends EventEmitter {
   /** The window is gone. Its folder has only the program, and the next window builds its own. keep: only the tests need the program again. */
   close(keep = false) {
     this.closed = true; this.closePort(); this.faults.close(); this.stop(); clearTimeout(this.showing); boards.delete(this);
-    if (this.dir && !keep) this.ended = Promise.resolve(this.ended).then(() => rm(this.dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })).catch(() => {});
+    if (this.dir && !keep) this.ended = Promise.all([this.ended, this.work]).then(() => rm(this.dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 })).catch(() => {});
     return this.ended;
   }
 

@@ -1,14 +1,17 @@
 // Compiles a sketch for this computer. Object files are kept in .cache, so only the first build is slow.
-import { execFile, execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
-import { availableParallelism, homedir } from 'node:os';
+import { homedir } from 'node:os';
 import { basename, delimiter, dirname, extname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardOf } from '../parts/boards/index.mjs';
 import { definesOf, macrosOf, tableOf } from './boards.mjs';
 import { explainAll, explainHeader, knownTroubles } from './explain.mjs';
+import { launch } from './launch.mjs';
+import { lock } from './lock.mjs';
+import { queue, stopped, teller } from './queue.mjs';
 import { toCpp } from './sketch.mjs';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -67,13 +70,12 @@ const outside = () => ['CPATH', 'C_INCLUDE_PATH', 'CPLUS_INCLUDE_PATH', 'LIBRARY
 
 /** How often the compiler was started, and what for. The tests look at it. */
 export const starts = { headers: 0, compile: 0, link: 0 };
-const run = (file, args, options = {}) => new Promise(done => { starts[args.includes('-M') ? 'headers' : args.includes('-c') ? 'compile' : 'link']++; execFile(file, args, { maxBuffer: 32 << 20, timeout: 300000, windowsHide: true, env: { ...process.env, LC_ALL: 'C' }, ...options },
-  (error, stdout, stderr) => done({ ok: !error, code: error?.code, stdout: stdout.replaceAll('\r', ''), stderr: String(stderr || error?.message || '').replaceAll('\r', '') })); });
-let free = Math.max(1, availableParallelism() - 1);
-const queue = [];
-async function limited(job) {
-  if (free <= 0) await new Promise(r => queue.push(r)); else free--;
-  try { return await job(); } finally { const next = queue.shift(); if (next) next(); else free++; }
+/** Starts the compiler in the next free place of the queue, see queue.mjs. work: { turn, signal } of this build. Nobody wants the build any more? Then it throws stopped(). */
+async function run(work, file, args) {
+  const r = await work.turn.run(() => { starts[args.includes('-M') ? 'headers' : args.includes('-c') ? 'compile' : 'link']++; return launch(file, args, { timeout: 300000, signal: work.signal, env: { ...process.env, LC_ALL: 'C' } }); }, work.signal);
+  if (r.stopped) throw stopped();
+  if (r.late) r.stderr += '\nThe compiler needed more than 5 minutes for this file, so it was stopped. It is faster when you close other programs.';
+  return { ...r, stdout: r.stdout.replaceAll('\r', ''), stderr: r.stderr.replaceAll('\r', '') };
 }
 
 /** The content of a file as a number. The time of a file would not be enough: a container and a new copy from git have other times. A file that is only some seconds old is read every time: on some disks, two changes can have the same time. */
@@ -88,16 +90,34 @@ async function stamp(file) {
 
 /** For developers: "npm test -- --memory" and "--threads". The program then looks for its own mistakes, see CONTRIBUTING.md. */
 const selfCheck = library => ({ memory: [library ? '-fsanitize=address' : '-fsanitize=address,undefined'], threads: ['-fsanitize=thread'] }[process.env.SIMULATOR_CHECK] || []).flatMap(f => [f, '-g', '-fno-omit-frame-pointer']);
-// Two sketches can need the same file of a library at the same time. Then it is compiled once, and the other one waits for it.
+/** Like Promise.all(), but when one fails, the others come to their end, too. So after a Stop, no compiler of this build works any more. */
+const every = async list => { try { return await Promise.all(list); } catch (e) { await Promise.allSettled(list); throw e; } };
+// Two sketches can need the same file of a library at the same time. Then it is compiled once, and the other one waits for it. It ends only when none of them wants it any more.
 const compiling = new Map();
-async function compile(object, tool, args, unchanged) {
-  const file = compiler.clang ? object : `${object}.${process.pid}`;   // GCC writes into the file itself, and another program could read it too early
-  const r = await run(tool, [...args, '-o', slash(file)]);
+function compileOnce(object, signal, start) {
+  let c = compiling.get(object);
+  if (!c) {
+    const end = new AbortController(), leave = () => { if (compiling.get(object) === c) compiling.delete(object); };
+    c = { wanted: 0, end: () => { leave(); end.abort(); } };
+    c.done = start(end.signal).finally(leave); c.done.catch(() => {});
+    compiling.set(object, c);
+  }
+  c.wanted++;
+  return new Promise((done, no) => {
+    const give = () => { if (--c.wanted) return no(stopped()); c.end(); c.done.catch(() => {}).then(() => no(stopped())); };   // the last one waits until the compiler is gone
+    if (signal?.aborted) return give();
+    signal?.addEventListener('abort', give, { once: true });
+    c.done.then(done, no).finally(() => signal?.removeEventListener('abort', give));
+  });
+}
+async function compile(work, object, tool, args, unchanged) {
+  const file = `${object}.${randomUUID().slice(0, 8)}.part`;   // it gets its name when it is complete. Another build, or another program, could take a half one for a good one
+  const r = await run(work, tool, [...args, '-o', slash(file)]).catch(async e => { await rm(file, { force: true }).catch(() => {}); throw e; });
   // Somebody changed a library while the compiler read it. Then the file must not keep this name: it belongs to the older text.
   if (r.ok && !await unchanged()) { const newer = object.replace(/\.o$/, '-newer.o'); await rename(file, newer); return { ...r, object: newer }; }
   // The warnings are kept too, so that a second start of the same sketch shows them again.
   if (r.ok && r.stderr.trim()) await writeFile(`${object}.txt`, r.stderr);
-  if (r.ok && file !== object) await rename(file, object);
+  if (r.ok) await rename(file, object); else await rm(file, { force: true }).catch(() => {});
   return r;
 }
 
@@ -160,8 +180,8 @@ export const missingHeaders = text => listOf(text).filter(h => !isAbsolute(h) &&
  * reads: all files that it read for this, without those of the runtime. A file of the sketch has only its name, because every window has its own copy. near: says which other ones count.
  * When the compiler did not come to its end, there is a "?" in the list: nobody knows the rest.
  */
-async function headersOf(file, more, sketch, near) {
-  const r = await limited(() => run(program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)])), own = h => slash(dirname(h)) === slash(sketch), found = listOf(r.stdout).map(slash).filter(h => isAbsolute(h) && !h.startsWith(slash(join(runtime, '/'))));
+async function headersOf(work, file, more, sketch, near) {
+  const r = await run(work, program(file), [...flags(file), ...more, '-w', '-M', '-MG', slash(file)]), own = h => slash(dirname(h)) === slash(sketch), found = listOf(r.stdout).map(slash).filter(h => isAbsolute(h) && !h.startsWith(slash(join(runtime, '/'))));
   return { missing: missingHeaders(r.stdout), reads: [...found.filter(h => own(h) || near(h)).map(h => own(h) ? basename(h) : h), ...(r.ok ? [] : ['?'])] };
 }
 /**
@@ -170,7 +190,7 @@ async function headersOf(file, more, sketch, near) {
  */
 async function oldAnswers(name, stampOf) {
   for (const place of [cache, join(root, '.cache')]) try {   // the container brings the usual ones
-    const { files, answers } = JSON.parse(await readFile(join(place, 'headers', name), 'utf8')), same = await Promise.all(files.map(async ([f, stamp]) => await stampOf(f) === stamp));
+    const { files, answers } = JSON.parse(await readFile(join(place, 'headers', name), 'utf8')), same = await Promise.all(files.map(async ([f, stamp]) => await stampOf(f) === stamp)), now = new Date();
     return new Map(answers.filter(([, , reads]) => reads.every(i => same[i])).map(([f, missing, reads]) => [f, { missing, reads: reads.map(i => files[i][0]) }]));
   } catch { /* nobody asked before */ }
   return new Map();
@@ -186,23 +206,27 @@ async function keepAnswers(name, answers, stampOf) {
  * are read in the order of the files: the libraries get their order from this, and with another order all their files would be compiled again.
  */
 export async function missingIn(files, ask) {
-  const lists = await Promise.all(files.map(ask)), missing = new Map();
+  const lists = await every(files.map(ask)), missing = new Map();
   lists.forEach((list, i) => { for (const h of list) if (!missing.has(h)) missing.set(h, files[i]); });
   return missing;
 }
 
-const last = new Map();   // the last build in every folder
 /**
  * files: { name: text }. options: the settings of the board, for example { model: "XIAO ESP32C3" }, see parts/board.mjs. Returns { ok, binary, errors, warnings, libraries, seconds }.
  * same: nothing is different from the last time, so the program is ready, and the compiler was not needed.
+ * report(step, file, waits): what it does now. waits: it stands still, because another "build" or another "program" has to finish first. With '' it goes on.
+ * options.signal: nobody wants the program any more, for example after Stop. Then the compilers end at once, and the answer is { ok: false, cancelled: true }. Everything that was finished stays.
  */
-export async function build(files, dir, report, options) {
-  // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other, and the program could be the one of the older sketch.
-  const before = last.get(dir), mine = (async () => { await before?.catch(() => {}); return make(files, dir, report, options); })();
-  last.set(dir, mine);
-  try { return await mine; } finally { if (last.get(dir) === mine) last.delete(dir); }
+export async function build(files, dir, report = () => {}, { signal, ...options } = {}) {
+  const began = Date.now(), waits = teller(why => report(undefined, '', why)), turn = queue.join({ signal, waits: on => waits(on ? 'build' : '') });
+  let mine;
+  try {
+    // After "Stop" and "Start" the first build may still be there for a moment. Two of them in one folder would disturb each other, and the program could be the one of the older sketch.
+    mine = await lock(join(dir, '.lock'), { signal, waits }); waits('');
+    return await make(files, dir, report, options, { turn, signal });
+  } catch (e) { if (!e.stopped) throw e; return { ok: false, cancelled: true, errors: [], libraries: [], seconds: (Date.now() - began) / 1000 }; } finally { waits(''); await mine?.free(); }
 }
-async function make(files, dir, report = () => {}, options = {}) {
+async function make(files, dir, report, options, work) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], libraries: [], ...r });
   const board = boardOf({ props: options }), table = tableOf(board, options.scheme), tableFile = join(cache, 'boards', `board-${hash(table)}.cpp`), macros = macrosOf(), macrosFile = join(cache, 'boards', `numbers-${hash(macros)}.h`), words = definesOf(board, slash(macrosFile));
   for (const folder of [join(dir, 'src'), join(cache, 'obj'), join(cache, 'boards')]) await mkdir(folder, { recursive: true });
@@ -229,6 +253,8 @@ async function make(files, dir, report = () => {}, options = {}) {
   const stampsOf = async list => Promise.all(list.map(async f => `${f} ${await stampOf(f)}`)), unchanged = async list => (await Promise.all(list.map(async f => await fresh(f) === await stampOf(f)))).every(Boolean);
   // The names of all files in these libraries: a new one can take the place of another one, and some libraries only look if a file is there.
   const inside = new Map(), namesIn = async folders => Promise.all(folders.map(f => { if (!inside.has(f)) inside.set(f, walk(f).then(list => list.sort().join('\n'))); return inside.get(f); }));
+  // All files of the runtime are still the same. Many compilers end at nearly the same time, and one look is enough for all that wait for it: on some computers, looking at 244 files takes longer than one thinks.
+  let looking, later; const sameRuntime = () => later ||= Promise.resolve(looking).then(() => { later = null; return looking = unchanged(runtimeFiles); });
   const runtimeFiles = (await walk(runtime)).sort(), headerStamp = hash(...await stampsOf(runtimeFiles), compiler.version, ...outside(), ...pointers, ...careful, ...selfCheck());
   const all = await allLibraries(), binary = join(dir, windows ? 'sketch.exe' : 'sketch'), note = join(dir, '.last.json'), ageOf = async f => { const { mtimeMs, size } = await stat(f); return `${mtimeMs} ${size}`; };
   /** Everything that goes into the program, as a short text. folders: of the used libraries. read: the files that the compiler read, from the sketch, the libraries and the system. Another library could be chosen now, so the list of all of them belongs to it. */
@@ -257,7 +283,7 @@ async function make(files, dir, report = () => {}, options = {}) {
     question = `${hash(...await ourselves, compiler.cxx, compiler.cc, headerStamp, await libraryStamp(), ...words, ...[...names].sort())}.json`;
     const old = check.length > mine.length ? await oldAnswers(question, stampOf) : new Map(), asked = Date.now(), news = new Map();
     const missing = await missingIn(check, async f => {
-      const own = mine.includes(f), answer = old.get(f) || await headersOf(f, [...includes(), ...compat(f)], sketch, h => own || places.some(p => h.startsWith(p)));
+      const own = mine.includes(f), answer = old.get(f) || await headersOf(work, f, [...includes(), ...compat(f)], sketch, h => own || places.some(p => h.startsWith(p)));
       if (!own && !old.has(f)) news.set(f, answer);
       reads.set(f, answer.reads);
       return answer.missing.filter(h => !existsSync(h));
@@ -294,35 +320,37 @@ async function make(files, dir, report = () => {}, options = {}) {
     const name = `${basename(file)}-${core ? hash(file === tableFile ? '' : file, s, headerStamp) : hash(file, s, headerStamp, usedStamp, ...words, ...await stampsOf(reads.get(file)))}.o`, ready = join(root, '.cache', 'obj', name);
     const object = home !== root && existsSync(ready) ? ready : join(cache, 'obj', name);   // the container brings the usual ones
     if (!existsSync(object)) {
-      if (!compiling.has(object)) compiling.set(object, limited(() => compile(object, program(file), [...flags(file), ...(own ? [...quiet(), ...keys] : core ? [...base.slice(0, 1), `-I${slash(join(runtime, 'src'))}`] : includes()), ...(core ? [...defines, ...forRuntime] : [...compat(file), ...(process.env.SIMULATOR_CHECK ? [] : careful)]), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
-        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) === '.c' && compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)], () => unchanged([file, ...runtimeFiles, ...(reads.get(file) || [])]))).finally(() => compiling.delete(object)));
-      const r = await compiling.get(object);
+      const r = await compileOnce(object, work.signal, signal => compile({ ...work, signal }, object, program(file), [...flags(file), ...(own ? [...quiet(), ...keys] : core ? [...base.slice(0, 1), `-I${slash(join(runtime, 'src'))}`] : includes()), ...(core ? [...defines, ...forRuntime] : [...compat(file), ...(process.env.SIMULATOR_CHECK ? [] : careful)]), '-O1', '-pthread', '-ffunction-sections', '-fdata-sections', ...selfCheck(!own && !core),
+        ...(own ? ['-Wall', '-Wno-unused', '-Wno-format', '-Wno-sign-compare', '-Wno-deprecated-declarations', compiler.clang ? '-fno-caret-diagnostics' : '-fno-diagnostics-show-caret'] : ['-w', ...(extname(file) === '.c' && compiler.clang ? ['-Wno-incompatible-function-pointer-types'] : [])]), '-c', slash(file)], async () => await unchanged([file, ...(reads.get(file) || [])]) && await sameRuntime()));
       report(null, basename(file));
       return { file, object: r.object || object, ok: r.ok, text: r.stderr };
     }
     return { file, object, ok: true, text: own ? await readFile(`${object}.txt`, 'utf8').catch(() => '') : '' };
   });
   report('Compiling');
-  const results = await Promise.all(jobs), found = new Map(results.flatMap(r => readErrors(r.text, r.file)).map(m => [`${m.file}:${m.line}:${m.text}`, m]));   // a header can be in many files
+  const results = await every(jobs), found = new Map(results.flatMap(r => readErrors(r.text, r.file)).map(m => [`${m.file}:${m.line}:${m.text}`, m]));   // a header can be in many files
   const messages = [...found.values()];
   const troubles = knownTroubles(used, files, board), errors = explainAll(messages.filter(m => m.kind === 'error'), files, board, troubles), warnings = messages.filter(m => m.kind === 'warning');
   if (!errors.length) warnings.unshift(...troubles);
-  if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
+  if (errors.length || results.some(r => !r.ok)) return done({ ok: false, errors: errors.length ? errors : [{ file: '', line: 0, text: results.find(r => !r.ok).text.trim().slice(0, 600) }], warnings, libraries: used.map(l => `${l.name} ${l.version}`) });
 
   report('Linking');
-  await rm(note, { force: true }).catch(() => {});   // from here on, the old program is not complete any more
   const objects = results.map(r => slash(r.object));
   // Objects outside of all functions must start in this order: runtime, libraries, sketch. Many libraries set their pins at that moment. A program for Windows starts with the last file.
   if (windows) objects.reverse();
-  const link = () => run(compiler.cxx, ['-pthread', ...selfCheck(), ...(process.env.SIMULATOR_CHECK ? [process.platform === 'darwin' ? '-Wl,-undefined,dynamic_lookup' : '-Wl,--unresolved-symbols=ignore-all'] : []), ...objects, '-o', slash(binary), process.platform === 'darwin' ? '-Wl,-dead_strip' : '-Wl,--gc-sections', ...(windows ? ['-static', '-lws2_32'] : [])]);
+  // It gets its name when it is complete. So after "Stop" in the middle, the old program is still there.
+  const linkedTo = join(dir, windows ? 'sketch-new.exe' : 'sketch-new'), link = () => run(work, compiler.cxx, ['-pthread', ...selfCheck(), ...(process.env.SIMULATOR_CHECK ? [process.platform === 'darwin' ? '-Wl,-undefined,dynamic_lookup' : '-Wl,--unresolved-symbols=ignore-all'] : []), ...objects, '-o', slash(linkedTo), process.platform === 'darwin' ? '-Wl,-dead_strip' : '-Wl,--gc-sections', ...(windows ? ['-static', '-lws2_32'] : [])]);
   let linked = await link();
-  // A virus scanner can hold the old program for a moment.
+  // A virus scanner can hold a program for a moment.
   for (let i = 0; windows && !linked.ok && i < 5 && /denied|in use|cannot open output/i.test(linked.stderr); i++) { await new Promise(r => setTimeout(r, 300)); linked = await link(); }
   if (!linked.ok) {
     const lost = undefinedNames(linked.stderr);
     return done({ ok: false, warnings, libraries: used.map(l => `${l.name} ${l.version}`), errors: lost.length ? [...new Set(lost)].slice(0, 5).map(f => ({ file: '', line: 0,
       text: /\b(setup|loop)\(\)/.test(f) ? `The function ${f} is missing in the sketch.` : `${f} is used, but nobody wrote it. If it is an ESP32 function, the simulator does not support it yet.` })) : [{ file: '', line: 0, text: linked.stderr.slice(0, 600) }] });
   }
+  if (work.signal?.aborted) throw stopped();
+  await rm(note, { force: true }).catch(() => {});   // it belongs to the old program
+  for (let i = 0; ; i++) try { await rename(linkedTo, binary); break; } catch (e) { if (i > 20) throw e; await new Promise(r => setTimeout(r, 100)); }
   const answer = { warnings, libraries: used.map(l => `${l.name} ${l.version}`) }, known = { folders: used.map(l => l.src), read: [...new Set([...libSources, ...[...reads.values()].flat()])] };
   await writeFile(note, JSON.stringify({ state: await stateOf(known), program: await ageOf(binary), ...known, answer })).catch(() => {});
   return done({ ok: true, binary, ...answer });

@@ -514,14 +514,15 @@ function hint(text) {
   s.textContent = text; b.textContent = '×'; b.ariaLabel = 'Close'; b.onclick = () => p.remove(); p.append(s, b); $('#hints').append(p);
   while ($('#hints').children.length > 3) $('#hints').firstChild.remove();
 }
-let began = 0;
-setInterval(() => { if (status === 'building' && real.on()) $('#status span').textContent = `Building… ${Math.round((Date.now() - began) / 1000)} s`; }, 500);   // the real compiler does not say how far it is
+let began = 0, waits = '';   // waits: the build stands still, because another one works
+const standing = { build: 'Waiting for another build…', program: 'Waiting for another simulator…' };
+setInterval(() => { if (status === 'building' && real.on() && !waits) $('#status span').textContent = `Building… ${Math.round((Date.now() - began) / 1000)} s`; }, 500);   // the real compiler does not say how far it is
 const statusText = { stopped: 'Stopped', building: 'Building…', running: 'Running', sleeping: 'Deep sleep', error: 'Not started' }, words = () => status === 'running' && { runs: 'Upload…', waits: 'Waiting' }[port.upload] || statusText[status];
 function setStatus(s) {
   status = s;
   $('#status').className = s; $('#status span').textContent = words();
   $('#run').className = isBusy() ? 'stop' : ''; $('#run span').textContent = isBusy() ? 'Stop' : 'Start'; $('#restart').disabled = !isOn(); real.lock(isBusy());
-  if (s === 'building') began = Date.now();
+  if (s === 'building') { began = Date.now(); waits = ''; }
   if (!isOn()) silence();
   for (const it of items.values()) refresh(it);
 }
@@ -529,7 +530,7 @@ function setStatus(s) {
 const uses = sizes => { const part = ([n, most]) => `${n} bytes (${Math.round(n / most * 100)} %)`; return sizes?.text && sizes.data ? `The sketch uses ${part(sizes.text)} of the place for the program, and ${part(sizes.data)} of the memory.\n` : ''; };
 const handle = {
   status: e => setStatus(e.status),
-  progress: e => { if (status === 'building' && !real.on()) $('#status span').textContent = e.count ? `Building… ${e.count} files` : 'Building…'; },
+  progress: e => { waits = e.waits || ''; if (status === 'building' && (waits || !real.on())) $('#status span').textContent = standing[waits] || (e.count ? `Building… ${e.count} files` : 'Building…'); },
   build: e => { problems(e.ok ? e.warnings : e.errors, e.ok ? 'warn' : 'bad'); if (e.ok) print(`--- ${e.same ? `Nothing has changed, so the ${real.on() ? 'firmware' : 'program'} is ready` : `${real.on() ? 'The real firmware was built' : 'Built'} in ${e.seconds.toFixed(1)} seconds`} ---\n${uses(e.sizes)}${e.libraries.length ? `Libraries: ${e.libraries.join(', ')}\n` : ''}`); else print('--- The sketch has an error. See below the code. ---\n'); },
   project: e => { if (!saved) return hint('The agent has changed this project. This window still shows your version, because it is not saved.'); events.close(); openProject(e.folder, e.name); },
   serial: e => print(e.text), sound: hear, hint: e => hint(e.text), hintOver: e => hintAt(e.text)?.remove(), library: e => panels.progress(e.text), real: e => real.show(e),

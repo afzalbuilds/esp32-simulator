@@ -9,9 +9,11 @@ import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { compiler, noCompiler } from './server/build.mjs';
 import { serve, version } from './server/http.mjs';
+import { places } from './server/queue.mjs';
 
 const args = process.argv.slice(2), wanted = args.includes('--port') ? Number(args[args.indexOf('--port') + 1]) : 8032;
 if (Number(process.versions.node.split('.')[0]) < 22) { console.error(`This simulator needs Node.js 22 or newer. You have ${process.versions.node}. Get it from https://nodejs.org`); process.exit(1); }
+if (places.wrong) { console.error(places.wrong); process.exit(1); }
 if (args[0] === '--install' && args[1] === 'real') { const { inTerminal } = await import('./server/real/install.mjs'); process.exit(await inTerminal(args.slice(2)) ? 0 : 1); }
 if (args[0] === '--install') {
   const { install } = await import('./server/libraries.mjs');
@@ -50,6 +52,7 @@ for (let port = wanted; !server; port++) {
 }
 const address = `http://127.0.0.1:${server.address().port}/`;
 console.log(process.env.SIMULATOR_HOST ? `The simulator ${version} is running. Open http://localhost:${server.address().port} in your browser, or the port that you chose.` : `The simulator is running: ${address}\nStop it with Ctrl+C.`);
+if (process.env.SIMULATOR_COMPILERS) console.log(`At most ${places.most} ${places.most === 1 ? 'compiler works' : 'compilers work'} at the same time.`);
 if (!args.includes('--no-open')) {
   const [program, ...rest] = { darwin: ['open'], win32: ['cmd', '/c', 'start', '""'] }[process.platform] || ['xdg-open'];
   spawn(program, [...rest, address], { stdio: 'ignore', detached: true, windowsHide: true, windowsVerbatimArguments: true }).on('error', () => {}).unref();   // no browser found: the address is above

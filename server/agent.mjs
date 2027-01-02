@@ -22,6 +22,7 @@ const MOST = 6;           // boards at the same time
 const IDLE = 15 * 60e3;   // after this time without a call a board stops
 const LONGEST = 45000;    // milliseconds of one step
 const pause = ms => new Promise(r => setTimeout(r, ms));
+const standing = { build: 'Waiting for another build', program: 'Waiting for another simulator program that uses the same folder' };
 
 /** Covers the keys of all projects, not only those of one. The text of a board is covered before, letter by letter, see serialOut in session.mjs. */
 const allKeys = async () => (await loadSecrets('', { all: true })).mask;
@@ -239,7 +240,7 @@ export const tools = {
       await ready(p.circuit, real);
       const s = new Session(`agent-${this.id}-check${++this.count}`, p.name);
       s.real = real; s.setCircuit(p.circuit);   // the board has a setting for the size of the sketch
-      s.on('event', e => { if (e.type === 'progress' && e.count) call.say(`Building: ${e.count} files`); });
+      s.on('event', e => { if (e.type === 'progress' && (e.waits || e.count)) call.say(e.waits ? standing[e.waits] : `Building: ${e.count} files`); });
       const stop = () => s.stop();
       call.signal.addEventListener('abort', stop);
       try {
