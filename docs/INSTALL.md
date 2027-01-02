@@ -219,6 +219,26 @@ node test/run.mjs
 
 At the end it says `Everything that ran passed.` An example is skipped if you do not have its library, and the test of the page is skipped if you do not have Chrome.
 
+## On a small computer
+
+When you press Start, several compilers work at the same time. The simulator looks at the processor and at the memory of your computer and chooses how many. All windows share this number, so your computer stays usable when you start several sketches at once. You do not have to do anything.
+
+Do you want fewer, for example because other programs need the memory? Or more? Then start the simulator with the setting `SIMULATOR_COMPILERS`, a whole number from 1 to 100. With 1, a big library needs much longer the first time.
+
+On Windows, in PowerShell:
+
+```powershell
+$env:SIMULATOR_COMPILERS = 2; node simulator.mjs
+```
+
+On a Mac and on Linux:
+
+```bash
+SIMULATOR_COMPILERS=2 node simulator.mjs
+```
+
+The terminal then says: `At most 2 compilers work at the same time.`
+
 ## Real hardware mode, if you want it
 
 This is an extra. The simulator works without it. In [real hardware mode](REAL-HARDWARE.md), the same firmware that goes onto a real board runs on an emulated chip.
@@ -294,6 +314,9 @@ winget uninstall --id OpenJS.NodeJS.LTS
 | `npm.ps1 cannot be loaded because running scripts is disabled on this system` | You do not need `npm`. Use `node simulator.mjs` and `node test/run.mjs` |
 | The address ends with `8033` instead of `8032` | The simulator is already running in another terminal. Both work. Stop the one that you do not need |
 | The page says `The simulator is not running any more.` | The terminal was closed or stopped. Start the simulator again, then load the page again |
+| `Waiting for another build…` at the top of the page | Another window compiles just now. Your sketch is next. This is no mistake |
+| `Waiting for another simulator…` at the top of the page | A second simulator in another terminal uses the same folder and compiles the same just now. If a simulator was closed by force a moment ago, for example in the Task Manager, this takes about 20 seconds, and then it goes on |
+| `SIMULATOR_COMPILERS is "…". It must be a whole number from 1 to 100` | The [setting for a small computer](#on-a-small-computer) has a wrong value. Correct it, or leave it out |
 | `The library "…" is missing.` | Press the button in the red box. It installs the library. See also [Libraries](USE.md#libraries) |
 | `The computer did not start the sketch:` | A security program can block the freshly built sketch, for example [Smart App Control](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) in Windows 11. Do not switch your protection off for this. Use [Docker](DOCKER.md) |
 

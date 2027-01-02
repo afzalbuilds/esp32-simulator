@@ -26,6 +26,15 @@
 - **Repaired:** now and then, all files of the libraries were compiled again for no reason.
 - **Repaired:** when you changed a header file of a library yourself, the old program could go on running. Now everything that reads this file is compiled again.
 
+**Lighter for small computers, and several windows do not disturb each other.**
+
+- **Not too many compilers:** their number fits the processor and the memory of your computer, or of the container. All windows and all boards share it. `SIMULATOR_COMPILERS=2` chooses another number. [More about it](docs/INSTALL.md#on-a-small-computer).
+- **Two processor cores:** now both of them compile. The first Start of the example with Arduino Cloud needed 18 seconds in place of 32, in a container with two cores.
+- **A small sketch does not wait for a big library:** it gets the next free place. When a build waits, the page says so.
+- **Stop really stops:** the compilers end at once. Before, they went on, and the next Start waited for them. The same happens when you close a window.
+- **Two simulators with the same folder** wait for each other when they compile the same. Before, sketches for the Pico boards sometimes did not compile then.
+- **Repaired:** when the computer went off while the compiler made the real firmware, a half file could stay. Then no sketch for this board compiled any more. Such a file from an older version is repaired by itself, too.
+
 **Upload from the Arduino IDE for the Arduino and Raspberry Pi Pico boards.** The button **Port** is there for the Uno R3, the Nano, the three R4 boards and the four Pico boards, too. The simulator adds them to the Arduino IDE when it has their official package. [How to do it](docs/UPLOAD.md).
 
 - If you added the ESP32 to the Arduino IDE before, press **Remove it from the Arduino IDE** and **Add it to the Arduino IDE** once, and open the Arduino IDE again.

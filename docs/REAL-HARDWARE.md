@@ -430,5 +430,6 @@ This runs all examples and test sketches in real hardware mode, and the tests th
 | `SIMULATOR_ENGINE` | Another place for the folder `engine`, for example one that several copies of the simulator share |
 | `SIMULATOR_DOWNLOADS` | The address of a server with the same files, for example in a school |
 | `ARDUINO_CLI`, `ARDUINO_DIRECTORIES_DATA` | Another place for `arduino-cli` and for the folder of the Arduino IDE |
+| `SIMULATOR_COMPILERS` | How many compilers work at the same time, a whole number from 1 to 100. It also counts for the usual way. Without it, the simulator [chooses the number itself](INSTALL.md#on-a-small-computer) |
 | `SIMULATOR_PORTS` | Other numbers for the ports of the boards, for example `8200-8209`. Usually they are 8090 to 8099 |
 | `SIM_CHIP_LOG` | Writes messages of the emulated chip to the terminal |

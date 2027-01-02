@@ -38,6 +38,8 @@ What the parts of the command mean:
 
 In Docker Desktop you can also press the buttons **Start** and **Stop** in the list **Containers**.
 
+The simulator chooses how many compilers work at the same time. It looks at the processors and at the memory that the container may use, so a limit like `--memory 4g` or `--cpus 2` counts, too. For another number, add `-e SIMULATOR_COMPILERS=2` to the long command, before the name of the image.
+
 ## With an AI agent
 
 Claude Code, Cursor and others can use the simulator in the container. Give them the address `http://localhost:8032/mcp`. **[Use the simulator with an AI agent](MCP.md)** has the steps for each program.
