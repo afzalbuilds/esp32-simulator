@@ -85,6 +85,20 @@ void nap(const char *name, int mask, bool wfi, uint32_t alarm, uint32_t event, b
   Serial.printf("%s %lu %d %d\n", name, now - from, inside, heard);
 }
 
+/** SysTick with one round in 1000 microseconds: how long is its first round, and a round after a new start in the middle of one? */
+void rounds() {
+  uint32_t save = save_and_disable_interrupts(), csr = systick_hw->csr, rvr = systick_hw->rvr, t[2];
+  systick_hw->csr = 0; systick_hw->rvr = clock_get_hz(clk_sys) / 1000 - 1;
+  for (int i = 0; i < 2; i++) {
+    systick_hw->cvr = 0; uint32_t from = time_us_32(); systick_hw->csr = 5;   // any number that is written makes it 0, and then it starts with the number in rvr
+    while (!(systick_hw->csr & 1 << 16)) tight_loop_contents();
+    t[i] = time_us_32() - from; busy_wait_us(500);
+  }
+  systick_hw->csr = 0; systick_hw->rvr = rvr; systick_hw->cvr = 0; systick_hw->csr = csr;
+  restore_interrupts(save);
+  Serial.printf("rounds %lu %lu\n", t[0], t[1]);
+}
+
 void setup() {
   Serial.begin(115200);
   while (!Serial) delay(10);
@@ -103,6 +117,7 @@ void loop() {
     case 'b': nap("level", BASEPRI_ON, false, 1000, 3000); break;       // the same with BASEPRI, which only the RP2350 has
     case 'i': nap("interrupt", PRIMASK_ON, true, 3000, 1000); break;    // WFI: here it does, and an event does not
     case 's': nap("tick", NOTHING, false, 0, 3000, true); break;        // the timer SysTick wakes its core
+    case 'f': rounds(); break;
     case 'o': { uint32_t save = save_and_disable_interrupts(), t = time_us_32(); call = (t + 3000) | 1; __sev(); __wfe(); __sev(); __wfe(); t = time_us_32() - t; restore_interrupts(save); while (call) tight_loop_contents(); Serial.printf("own %lu\n", t); break; }   // SEV is for both cores
 #if PICO_RP2350
     case 'x': {   // a lock that was taken leaves an event for the own core, and WFE ends at once. The mutexes of the Pico SDK need that
