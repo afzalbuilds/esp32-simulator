@@ -1,16 +1,18 @@
 // Real hardware mode: the official package of the Arduino IDE for the board compiles the sketch to the same firmware that a real board gets.
 // arduino-cli does that, the program that also works inside of the Arduino IDE. Where it is, and what else is needed: install.mjs.
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants, existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, normalize } from 'node:path';
+import { copyFile, mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardOf, builtAs, fqbnOf, notReal, onlyReal } from '../../parts/boards/index.mjs';
 import { filesOf, schemesOf } from '../../parts/boards/schemes.mjs';
 import { home, knownHeaders, libraryFolders, readErrors, root } from '../build.mjs';
 import { careful, foreign } from '../explain-others.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
+import { launch } from '../launch.mjs';
+import { lock } from '../lock.mjs';
+import { queue, stopped, teller } from '../queue.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
 import { symbols } from './elf.mjs';
 import { built, find, ide, installReal, settings } from './install.mjs';
@@ -151,9 +153,17 @@ async function fill(folder, files) {
 }
 
 let noCtags = false;      // the ctags of the Arduino IDE cannot run on this computer
-const last = new Map();   // the last build of every project
-const cores = new Map();  // the first build for a board also compiles its core, which all sketches for this board share. The others wait for it. Without that, ten of them compile ten cores at once
-const ready = new Set();  // the boards with such a core. A sketch was finished with it, so it is a good one
+/**
+ * The first build for a board also compiles its core, which all sketches for this board share. The others wait for it, also those of another simulator program with the same folder. Without that,
+ * ten of them compile ten cores at once. mark: a small file beside the core. It was made to its end, or a sketch was finished with it, so it is a good one.
+ * ready: the same for a newer arduino-cli that has another place for its cores. Then only this program knows it.
+ */
+const mark = '.good', ready = new Set();
+/** The folder of arduino-cli for the core of a board. platform: the folder of the package. arduino-cli makes the name from both, and it takes only the number when the name is long. */
+export function coreOf(fqbn, platform) { const md5 = text => createHash('md5').update(text).digest('hex'), name = `${fqbn.replace(/[:=]/g, '_')}_${md5(platform)}`; return join(built, 'cores', name.length > 100 ? md5(name) : name); }
+const hasCore = dir => existsSync(join(dir, 'core.a')) && existsSync(join(dir, mark)) || ready.has(dir);
+const keepCore = async dir => { if (existsSync(join(dir, 'core.a'))) await writeFile(join(dir, mark), '').catch(() => {}); else ready.add(dir); };
+
 /** Which library has this header. These boards also have libraries that the ESP32 does not know. */
 const libraryWith = header => ({ 'TimerOne.h': 'TimerOne', 'LowPower.h': 'Low-Power' })[header] || knownHeaders[header];
 /** "DHT.h: No such file or directory" in words, and with what the page needs for its button "Install". */
@@ -162,38 +172,49 @@ const noLibrary = e => {
   return !header ? e : name ? { ...e, text: `The library "${name}" is missing. Install it in the tab "Libraries", or in the Arduino IDE.`, library: name }
     : { ...e, text: `"${header}" was not found. Look for its library in the tab "Libraries", or install it in the Arduino IDE.`, header };
 };
-/** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. limit: so many milliseconds the compiler may need. */
-export async function buildFirmware(files, dir, report, { scheme, model, numbering, usb, place, limit = 30 * 60000 }) {
-  const board = builtAs(boardOf({ props: { model, numbering, usb } }), usb, Object.values(files).join('\n'));
+/**
+ * The same question and the same answer as build() in build.mjs, also for "report" and "signal". "binary" is the start of the file names of the firmware. All windows with the same project share
+ * the folder "place", so only the first one waits for the libraries. limit: so many milliseconds the compiler may need.
+ */
+export async function buildFirmware(files, dir, report = () => {}, { scheme, model, numbering, usb, place, limit = 30 * 60000, signal }) {
+  const board = builtAs(boardOf({ props: { model, numbering, usb } }), usb, Object.values(files).join('\n')), began = Date.now();
   if (notReal(board)) return { ok: false, seconds: 0, warnings: [], libraries: [], errors: [{ file: '', line: 0, text: `${notReal(board)} Use the usual way for this board, without "Real hardware".` }] };
-  // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other.
-  const before = last.get(place), mine = (async () => {
-    await before?.catch(() => {});
-    const name = nameFor(board, scheme, files);
-    while (cores.has(name)) await cores.get(name);
-    let done;
-    if (!ready.has(name)) cores.set(name, new Promise(r => done = r));
-    try { const r = await make(files, join(dir, 'real', ino), report, scheme, place, board, limit); if (r.ok && !r.same) ready.add(name); return r; } finally { if (done) { cores.delete(name); done(); } }
-  })();
-  last.set(place, mine);
-  try { return await mine; } finally { if (last.get(place) === mine) last.delete(place); }
+  const waits = teller(why => report(undefined, '', why)), turn = queue.join({ signal, waits: on => waits(on ? 'build' : '') }), cancelled = () => ({ ok: false, cancelled: true, seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [] });
+  try {
+    for (;;) {
+      // After "Stop" and "Start" the first build may still be there for a moment, and another window or another program can build the same project. Two of them in one folder would disturb each other.
+      const project = await lock(join(place, '.lock'), { signal, waits }); waits('');
+      const work = { turn, waits, broken: project.broken, lost: project.lost, signal: signal ? AbortSignal.any([signal, project.lost]) : project.lost };
+      try { return await make(files, join(dir, 'real', ino), report, scheme, place, board, limit, work); }
+      // This computer slept, and the program of another one took a lock. Then everything starts again.
+      catch (e) { if (!e.stopped || signal?.aborted) throw e; } finally { work.places?.done(); await work.core?.free(); await project.free(); }
+    }
+  } catch (e) { if (!e.stopped) throw e; return cancelled(); } finally { waits(''); }
+}
+/** A file that a compiler wrote to its end. Its beginning says where its last part is, and that comes last. */
+async function complete(file) {
+  const f = await open(file).catch(() => null); if (!f) return true;
+  try {
+    const head = Buffer.alloc(64), { bytesRead } = await f.read(head, 0, 64, 0), { size } = await f.stat();
+    if (bytesRead < 52 || head.toString('latin1', 0, 4) !== '\x7fELF') return false;
+    const wide = head[4] === 2, at = wide ? Number(head.readBigUInt64LE(40)) : head.readUInt32LE(32), each = head.readUInt16LE(wide ? 58 : 46), n = head.readUInt16LE(wide ? 60 : 48);
+    return at > 0 && at + each * n <= size;
+  } finally { await f.close(); }
 }
 /**
  * After a build that did not come to its end: arduino-cli packs the files of the core one by one. When it stops in the middle, it takes the half packed core for a good one
  * the next time, and gives it to all sketches for this board. Then none of them compiles. So what it packed goes away. What it compiled stays, or a slow computer would never get to the end.
  */
-async function tidy(source, { since, name }) {
-  const empty = async f => (await stat(f).catch(() => null))?.size === 0, real = async f => normalize(await realpath(f).catch(() => f)).toLowerCase(), mine = await real(source), all = join(built, 'sketches'), shared = join(built, 'cores'), start = `${name.replace(/[:=]/g, '_')}_`;
+async function tidy(source) {
+  const real = async f => normalize(await realpath(f).catch(() => f)).toLowerCase(), mine = await real(source), all = join(built, 'sketches');
   for (const d of await readdir(all).catch(() => [])) {
     const { sketchLocation } = readAnswer(await readFile(join(all, d, 'build.options.json'), 'utf8').catch(() => ''));
     if (!sketchLocation || await real(sketchLocation) !== mine) continue;
-    for (const f of await readdir(join(all, d), { recursive: true })) if (f.endsWith('.a') || f.endsWith('.o') && await empty(join(all, d, f))) await rm(join(all, d, f), { force: true });
+    for (const f of await readdir(join(all, d), { recursive: true })) if (f.endsWith('.a') || f.endsWith('.o') && !await complete(join(all, d, f))) await rm(join(all, d, f), { force: true });
   }
-  if (ready.has(name)) return;   // other sketches may use the shared one now
-  // Its folder has the name of the board and 32 more characters, or only these, when the name is long.
-  for (const d of await readdir(shared).catch(() => [])) if (/^[\da-f]{32}$/.test(d.startsWith(start) ? d.slice(start.length) : d) && (await stat(join(shared, d, 'core.a')).catch(() => null))?.mtimeMs >= since) await rm(join(shared, d), { recursive: true, force: true });
 }
-async function make(files, binary, report = () => {}, scheme, place, board, limit) {
+async function make(files, binary, report, scheme, place, board, limit, work) {
+  const { turn, waits, broken, signal } = work;
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [], ...r }), tools = await find(board.chipId), wrong = (text, file = '') => done({ ok: false, errors: [{ file, line: 0, text }] });
   if (tools.need.length) return wrong(onlyReal(board) ? `The ${board.name} needs programs that are not complete on this computer. Press Start in the page: then it says what is missing. Or use this command: ${installReal(board)}` : 'Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
   const main = mainOf(files), given = Object.entries(files);
@@ -203,21 +224,35 @@ async function make(files, binary, report = () => {}, scheme, place, board, limi
   const folder = main.slice(0, -4), source = join(place, folder), written = join(place, '.written'), note = join(place, '.last.json');
   files = withKeys(files, written, main);
   await fill(source, files);
-  await keep(place, [folder, '.written', '.last.json']);
+  await keep(place, [folder, '.written', '.last.json', ...(await readdir(place)).filter(f => f.startsWith('.lock.'))]);
   await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
   const small = isAvr(board), pico = isPico(board), family = familyOf(board), ends = family ? family.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = schemesOf(board), [table, room, flash] = schemeFor(board, scheme), own = libraries(), fqbn = nameFor(board, scheme, files), wishes = family ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
   const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbn).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name, cable: !!board.chip.otg && (/USBMode=default/.test(board.options) || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(Object.values(files).join('\n'))) } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary, ends).then(() => true, () => false)) return { ...good(before.answer), same: true };
+  // The core of the board. Who waited for it can take the one that the other build has made.
+  const shared = coreOf(fqbn, tools.platform);
+  let core = null, doubt = false;   // doubt: a core from a simulator that did not know the mark. Such a core could be a half one, and then no sketch for this board came to its end any more
+  if (!hasCore(shared)) { core = work.core = await lock(join(built, 'locks', basename(shared)), { signal, waits }); waits(''); if (hasCore(shared)) { await core.free(); core = null; } else if (core.broken) await rm(shared, { recursive: true, force: true }); else doubt = existsSync(join(shared, 'core.a')); }
+  const noted = busy => writeFile(note, JSON.stringify({ ...before, state: '', busy })), stops = core ? AbortSignal.any([signal, core.lost]) : signal;
+  const build = async () => {
+    const { stdout, stderr, ...end } = await launch(tools.cli, ['compile', '--jobs', String(work.places.places), '--fqbn', fqbn, '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
+      { guard: true, signal: stops, timeout: limit, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } });
+    // It did not come to its end. What is half goes away at once: another sketch for this board could take it. But not when another program works there now.
+    if ((end.stopped || end.late) && !work.lost.aborted) { await tidy(source); if (core && !core.lost.aborted) await rm(shared, { recursive: true, force: true }); await noted(); }
+    if (end.stopped) throw stopped();
+    return { ...end, said: readAnswer(stdout), text: stderr };
+  };
+  work.places = small ? await turn.take(false, 4) : await turn.take(!!core);   // an ATmega has a small core and small libraries: it does not wait for many places, and it does not take them from others
   report('Compiling the real firmware');
-  if (before.busy) await tidy(source, before.busy);
-  const noted = busy => writeFile(note, JSON.stringify({ ...before, state: '', busy }));
-  await noted({ since: Date.now(), name: fqbn });   // from here on, the old firmware is not complete any more
-  const build = () => new Promise(answer => execFile(tools.cli, ['compile', '--fqbn', fqbn, '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
-    { maxBuffer: 32 << 20, timeout: limit, windowsHide: true, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } }, (error, stdout, stderr) => answer({ ok: !error, late: !!error?.killed && error.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', said: readAnswer(stdout), text: stderr || error?.message || '' })));
+  if (before.busy || broken) await tidy(source);
+  await noted(true);   // from here on, the old firmware is not complete any more
   let r = await build();
   if (!r.ok && !tools.data && !noCtags && /[\\/]ctags(?:\.exe)?\b.*:/.test(r.text + (r.said.error || ''))) { noCtags = true; r = await build(); }
+  // The program could not be put together with the old core. That can be a mistake in the sketch, too. A new core says which of both it is, and it costs its time only once.
+  if (!r.ok && !r.late && doubt && /undefined reference|ld returned|core\.a/.test(r.text + (r.said.compiler_err || ''))) { await rm(shared, { recursive: true, force: true }); await tidy(source); doubt = false; r = await build(); }
+  if (core && !doubt && !r.late && existsSync(join(shared, 'core.a'))) await keepCore(shared);
   const textOf = () => r.said.compiler_err || r.text.replace(/^.*discovery builtin:.*\n?/gm, '');
   /** The compiled files of the sketch, with their age. */
   const objects = async (folder = join(r.said.builder_result.build_path, 'sketch')) => Object.fromEntries(await Promise.all((await readdir(folder)).filter(f => f.endsWith('.o')).map(async f => [f, (await stat(join(folder, f))).mtimeMs])));
@@ -246,6 +281,7 @@ async function make(files, binary, report = () => {}, scheme, place, board, limi
   const times = await objects(), again = Object.keys(times).filter(f => times[f] !== before.times?.[f]);
   const object = file => `${file.endsWith('.ino') ? `${main}.cpp` : file}.o`, old = (before.answer?.warnings || []).filter(w => w.file).filter(w => object(w.file) in times ? !again.includes(object(w.file)) : !again.length);
   if (small && sizes.data && sizes.data[0] > 0.8 * sizes.data[1]) troubles.push({ file: '', line: 0, text: `The variables of the sketch need ${sizes.data[0]} of the ${sizes.data[1]} bytes of memory. The rest is for the functions while they run, and that can be too little. Then a sketch does strange things or starts again. Write texts as F("text"), and make arrays smaller.` });
+  if (core) await keepCore(shared);
   const answer = { ok: true, libraries: names_, warnings: [...troubles, ...warnings, ...old], sizes, job: family ? aboutProgram(board, tools, places, existsSync(addr2line) ? addr2line : '', place) : { chip: tools.chip, rom: tools.rom, source: place, addr2line: existsSync(addr2line) ? addr2line : '', symbols: Object.fromEntries(Object.entries(places).map(([n, p]) => [n, p.at])), keepsText: places[keepsText]?.at || 0,
     bluetooth: places[bluetooth[0]] ? bluetooth.filter(n => places[n]).map(n => `${n} ${places[n].at.toString(16)} ${places[n].size.toString(16)}`).join('\n') : '', use: kind ? { kind, tool } : null } }, folders = used.map(l => l.install_dir);
   await bring(firmware, binary, ends);

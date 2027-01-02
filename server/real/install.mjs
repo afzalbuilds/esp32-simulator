@@ -84,7 +84,7 @@ async function missing(id) {
 }
 
 let noLink = false;   // this computer does not allow a link between folders
-/** For a chip: { cli, data, version, chip, rom, need }. data: the Arduino folder, '' means the one of the Arduino IDE. need: what is missing, as names of steps.
+/** For a chip: { cli, data, version, platform, chip, rom, need }. data: the Arduino folder, '' means the one of the Arduino IDE. platform: the folder of the package. need: what is missing, as names of steps.
  *  The step "link" loads nothing: the own folder gets a link to the package of the Arduino IDE. */
 export async function find(id = first) {
   const pack = packOf(id), [mine, ide, theirs] = await Promise.all([packageIn(ownOf(pack), pack), packageIn(ideFolder, pack), cliOfIde()]), cli = existsSync(ownCli) && ownCli, need = [];
@@ -94,7 +94,7 @@ export async function find(id = first) {
   const direct = !mine && ide && theirs;   // the usual case: everything of the Arduino IDE is there
   if (!direct && !mine) need.push(ide && !noLink ? 'link' : 'package');
   else if (!direct && (await missing(id)).length) need.push('package');   // it was loaded for another chip
-  return { cli: direct ? theirs : cli || theirs, data: direct ? '' : ownOf(pack), version: mine || ide, chip: program(id), rom: rom(id), need };
+  return { cli: direct ? theirs : cli || theirs, data: direct ? '' : ownOf(pack), version: mine || ide, platform: join(packageOf(direct ? ideFolder : ownOf(pack), pack), 'hardware', pack.arch, mine || ide), chip: program(id), rom: rom(id), need };
 }
 /** The settings of arduino-cli. With an own folder it uses only that one. It asks nothing from the internet, also not for updates. */
 export const settings = data => ({ ARDUINO_UPDATER_ENABLE_NOTIFICATION: 'false', ARDUINO_BUILD_CACHE_PATH: built,
