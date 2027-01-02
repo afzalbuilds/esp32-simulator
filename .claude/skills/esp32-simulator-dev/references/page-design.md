@@ -10,7 +10,8 @@ It is recorded at 1920x1080 and often watched on a phone or in a small window. R
 - Code and Serial text at least 18 px at 1920x1080. No text under 14 px.
 
 ## Look
-- The look is the one of the website tuts.cc: a dark header and a dark lower area, Barlow for text, Barlow Condensed for titles, JetBrains Mono for code. The icons are `<symbol>`s in `web/index.html`, drawn for this page.
+- The look is the one of the website tuts.cc: a dark header and a dark lower area (`#0B1210`), Geist for text and titles, JetBrains Mono for code, buttons and fields with round corners (12px), states as pills. The green `#2BD97C` is for the main action (Start) with dark text on it, never for text on a light ground. The icons are `<symbol>`s in `web/index.html`, drawn for this page.
+- The drawing of the circuit keeps the font Barlow and its own colors: the parts are drawn for its letter widths, and the pictures of the website are made from `web/drawing.css`.
 - `web/drawing.css` has the look of the circuit, `web/style.css` the rest. The small pictures come from `server/pictures.mjs`, which uses only `drawing.css`.
 - Own look: do not imitate another simulator. No logos of Arduino or Espressif.
 - One accent color for "running". Red only for errors. Color is never the only signal: an LED also shows "on" in its label.

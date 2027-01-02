@@ -89,6 +89,9 @@
 - **Repaired:** a sketch that read only the temperature or only the humidity of a BME280 saw the first value forever. The same with a sketch that read only the turning of an MPU-6050.
 - **Repaired:** the scale (HX711) gave twice the weight as its first value after `power_up()`, and 0 when the sketch asked in the first moment. On a very busy computer, now and then a value was much too high.
 - **Repaired:** a change in `tft_setup.h` had no effect when the library TFT_eSPI was already compiled. So a corrected pin of the display stayed wrong. This file can now also ask for the chip, as on a real board: `#if CONFIG_IDF_TARGET_ESP32S3`.
+- **Repaired:** in a test, and for an AI agent, a second `cut` put the wires of the first one back. Now they stay off.
+- **Repaired:** when a build of a real program was stopped in the middle, for example because the computer went off, every later sketch for the same board could fail with "undefined reference". Now the next build cleans up first. This is for the Arduino and Pico boards, and for real hardware mode.
+- On a slow computer, a build of a real program may take 30 minutes now, not 15. After that, the page says what happened. And when you start several sketches for the same board, they wait for the part that they share, so it is compiled only once.
 - The ESP32 has four hardware timers, 16 PWM channels and eight RMT channels. One more is now an error, as on the real board. Before, the simulator had as many as you wanted. A task for a core that the chip does not have stops the board, as on the real one.
 
 **Nine more parts: the simple sensors that are in almost every starter kit.** Door sensor (reed switch), tilt switch, vibration sensor, magnet sensor, obstacle sensor, line sensor, flame sensor, rain sensor and water level sensor.

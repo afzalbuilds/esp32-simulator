@@ -117,6 +117,25 @@ test('a library that is not there: its name, and what the button "Install" needs
   const r = await of('NobodyHasThis.h'); assert.equal(r.ok, false);
   assert.deepEqual([r.errors.length, r.errors[0].header, r.errors[0].line, r.missingLibraries], [1, 'NobodyHasThis.h', 1, ['NobodyHasThis.h']]); assert.match(r.errors[0].text, /^"NobodyHasThis\.h" was not found\. Look for its library in the tab "Libraries"/);
 });
+test('sketches for the same board share one core, also when they start at the same moment, and a stopped build does not disturb the next ones', { skip }, async () => {
+  const all = join(folder, 'cores'), file = f => JSON.stringify(pathToFileURL(join(root, 'server/real', f)).href), start = `
+    import { readdirSync, writeFileSync } from 'node:fs';
+    import { join } from 'node:path';
+    import { buildFirmware } from ${file('firmware.mjs')};
+    import { built } from ${file('install.mjs')};
+    const cores = place => readdirSync(join(built, place), { recursive: true }).filter(f => f.endsWith('core.a')).map(f => join(built, place, f));
+    const build = async (name, model, version, limit) => {
+      const r = await buildFirmware({ 'sketch.ino': 'void setup() { Serial.begin(9600); } void loop() { Serial.println(millis()); } // ' + version }, join(${JSON.stringify(all)}, name), () => {}, { model, place: join(${JSON.stringify(all)}, name + '-place'), limit });
+      return r.ok || r.errors[0].text;
+    };`;
+  // A program of its own with an empty cache, because nothing may be compiled yet.
+  const run = async code => JSON.parse(await new Promise((done, failed) => execFile(process.execPath, ['--input-type=module', '-e', `${start}\nconsole.log(JSON.stringify(${code}));`], { env: { ...process.env, SIMULATOR_CACHE: join(folder, 'cache') } }, (e, out) => e ? failed(e) : done(out))));
+  assert.deepEqual(await run(`[await Promise.all([build('a', '${uno.name}', 1), ...['b', 'c', 'd'].map(n => build(n, '${nano.name}', 1))]), cores('sketches').length, cores('cores').length]`), [[true, true, true, true], 2, 2]);   // one core for the Uno, and one for the three sketches on the Nano
+  // arduino-cli was stopped while it packed the core: the file is there, and most of it is missing.
+  const [said] = await run(`[await build('b', '${nano.name}', 2, 1), [...cores('sketches'), ...cores('cores')].forEach(f => writeFileSync(f, '!<arch>' + String.fromCharCode(10)))]`);
+  assert.match(said, /^The compiler needed more than 0 minutes, so it was stopped\. Press Start again/);
+  assert.deepEqual(await run(`[await build('b', '${nano.name}', 2), await build('c', '${nano.name}', 2)]`), [true, true]);
+});
 test('a sketch on the chip: 16 bits, the EEPROM over a reset, the Serial Monitor in both directions, and the watchdog', { skip }, () => play([
   { wait: 'start 1' }, { wait: '2 bytes' }, { type: 'hello' }, { wait: 'I got hello' }, { restart: true }, { wait: 'start 2' }, { type: 'hang' }, { wait: 'start 3' }, { erase: true }, { restart: true }, { wait: 'start 1' }
 ], `#include <EEPROM.h>

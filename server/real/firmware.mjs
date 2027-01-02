@@ -3,8 +3,8 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants, existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { copyFile, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { boardOf, builtAs, fqbnOf, notReal, onlyReal } from '../../parts/boards/index.mjs';
 import { filesOf, schemesOf } from '../../parts/boards/schemes.mjs';
@@ -13,7 +13,7 @@ import { careful, foreign } from '../explain-others.mjs';
 import { explainAll, knownTroubles } from '../explain.mjs';
 import { names as bluetooth, PIN } from './bluetooth.mjs';
 import { symbols } from './elf.mjs';
-import { find, ide, installReal, settings } from './install.mjs';
+import { built, find, ide, installReal, settings } from './install.mjs';
 import { WATCHED } from './pico/watched.mjs';
 import { WATCHED as WATCHED_R4 } from './ra4m1/watched.mjs';
 import { names } from './radio.mjs';
@@ -35,6 +35,10 @@ const rp2 = { ends: ['.bin', '.elf', '.uf2'], wanted: Object.keys(WATCHED) }, is
 const ra4m1 = { ends: ['.bin', '.elf'], wanted: Object.keys(WATCHED_R4) }, isR4 = board => board.chip.arch === 'ra4m1';
 /** The board with the choices of the menus that a sketch needs: how much room its files have, and FreeRTOS. */
 const picoFor = (board, table, code) => ({ ...board, options: [board.options, `flash=${table}`, /^[ \t]*#[ \t]*include[ \t]*[<"](FreeRTOS|task|queue|semphr)\.h[>"]/m.test(code) && 'os=freertos'].filter(Boolean).join(',') });
+/** How the flash memory is shared: what the menu says, or its first line. */
+const schemeFor = (board, scheme) => { const all = schemesOf(board); return (Object.hasOwn(all, scheme || '') ? all[scheme] : Object.values(all)[0]) || []; };
+/** The name of the board for arduino-cli, with the choices of its menus. */
+const nameFor = (board, scheme, files) => fqbnOf(isPico(board) ? picoFor(board, schemeFor(board, scheme)[0], Object.values(files).join('\n')) : board);
 
 /** What the emulated chip needs to know about a finished program: everything of the job that comes from its .elf file. */
 const familyOf = board => isAvr(board) ? avr : isPico(board) ? rp2 : isR4(board) ? ra4m1 : null;
@@ -148,7 +152,8 @@ async function fill(folder, files) {
 
 let noCtags = false;      // the ctags of the Arduino IDE cannot run on this computer
 const last = new Map();   // the last build of every project
-let core = null;          // the first build also compiles the core, which all sketches share. The others wait for it
+const cores = new Map();  // the first build for a board also compiles its core, which all sketches for this board share. The others wait for it. Without that, ten of them compile ten cores at once
+const ready = new Set();  // the boards with such a core. A sketch was finished with it, so it is a good one
 /** Which library has this header. These boards also have libraries that the ESP32 does not know. */
 const libraryWith = header => ({ 'TimerOne.h': 'TimerOne', 'LowPower.h': 'Low-Power' })[header] || knownHeaders[header];
 /** "DHT.h: No such file or directory" in words, and with what the page needs for its button "Install". */
@@ -157,17 +162,38 @@ const noLibrary = e => {
   return !header ? e : name ? { ...e, text: `The library "${name}" is missing. Install it in the tab "Libraries", or in the Arduino IDE.`, library: name }
     : { ...e, text: `"${header}" was not found. Look for its library in the tab "Libraries", or install it in the Arduino IDE.`, header };
 };
-/** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. */
-export async function buildFirmware(files, dir, report, { scheme, model, numbering, usb, place }) {
+/** The same question and the same answer as build() in build.mjs. "binary" is the start of the file names of the firmware. All windows with the same project share the folder "place", so only the first one waits for the libraries. limit: so many milliseconds the compiler may need. */
+export async function buildFirmware(files, dir, report, { scheme, model, numbering, usb, place, limit = 30 * 60000 }) {
   const board = builtAs(boardOf({ props: { model, numbering, usb } }), usb, Object.values(files).join('\n'));
   if (notReal(board)) return { ok: false, seconds: 0, warnings: [], libraries: [], errors: [{ file: '', line: 0, text: `${notReal(board)} Use the usual way for this board, without "Real hardware".` }] };
   // After "Stop" and "Start" the first build may still run. Two of them in one folder would disturb each other.
-  const mine = Promise.allSettled([last.get(place), core]).then(() => make(files, join(dir, 'real', ino), report, scheme, place, board));
-  last.set(place, mine); core ||= mine;
-  let good = false;
-  try { const r = await mine; good = r.ok; return r; } finally { if (last.get(place) === mine) last.delete(place); if (core === mine && !good) core = null; }
+  const before = last.get(place), mine = (async () => {
+    await before?.catch(() => {});
+    const name = nameFor(board, scheme, files);
+    while (cores.has(name)) await cores.get(name);
+    let done;
+    if (!ready.has(name)) cores.set(name, new Promise(r => done = r));
+    try { const r = await make(files, join(dir, 'real', ino), report, scheme, place, board, limit); if (r.ok && !r.same) ready.add(name); return r; } finally { if (done) { cores.delete(name); done(); } }
+  })();
+  last.set(place, mine);
+  try { return await mine; } finally { if (last.get(place) === mine) last.delete(place); }
 }
-async function make(files, binary, report = () => {}, scheme, place, board) {
+/**
+ * After a build that did not come to its end: arduino-cli packs the files of the core one by one. When it stops in the middle, it takes the half packed core for a good one
+ * the next time, and gives it to all sketches for this board. Then none of them compiles. So what it packed goes away. What it compiled stays, or a slow computer would never get to the end.
+ */
+async function tidy(source, { since, name }) {
+  const empty = async f => (await stat(f).catch(() => null))?.size === 0, real = async f => normalize(await realpath(f).catch(() => f)).toLowerCase(), mine = await real(source), all = join(built, 'sketches'), shared = join(built, 'cores'), start = `${name.replace(/[:=]/g, '_')}_`;
+  for (const d of await readdir(all).catch(() => [])) {
+    const { sketchLocation } = readAnswer(await readFile(join(all, d, 'build.options.json'), 'utf8').catch(() => ''));
+    if (!sketchLocation || await real(sketchLocation) !== mine) continue;
+    for (const f of await readdir(join(all, d), { recursive: true })) if (f.endsWith('.a') || f.endsWith('.o') && await empty(join(all, d, f))) await rm(join(all, d, f), { force: true });
+  }
+  if (ready.has(name)) return;   // other sketches may use the shared one now
+  // Its folder has the name of the board and 32 more characters, or only these, when the name is long.
+  for (const d of await readdir(shared).catch(() => [])) if (/^[\da-f]{32}$/.test(d.startsWith(start) ? d.slice(start.length) : d) && (await stat(join(shared, d, 'core.a')).catch(() => null))?.mtimeMs >= since) await rm(join(shared, d), { recursive: true, force: true });
+}
+async function make(files, binary, report = () => {}, scheme, place, board, limit) {
   const began = Date.now(), done = r => ({ seconds: (Date.now() - began) / 1000, errors: [], warnings: [], libraries: [], ...r }), tools = await find(board.chipId), wrong = (text, file = '') => done({ ok: false, errors: [{ file, line: 0, text }] });
   if (tools.need.length) return wrong(onlyReal(board) ? `The ${board.name} needs programs that are not complete on this computer. Press Start in the page: then it says what is missing. Or use this command: ${installReal(board)}` : 'Real hardware mode is not complete on this computer. Switch it off and on again: then the page says what is missing.');
   const main = mainOf(files), given = Object.entries(files);
@@ -180,14 +206,16 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
   await keep(place, [folder, '.written', '.last.json']);
   await fill(written, Object.fromEntries(given.filter(([f, text]) => files[f] !== text && f !== 'arduino_secrets.h')));
   // There is no "--build-path" here: arduino-cli only shares the compiled core between sketches in folders of its own. Every sketch folder has one.
-  const small = isAvr(board), pico = isPico(board), family = familyOf(board), ends = family ? family.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = schemesOf(board), [table, room, flash] = Object.hasOwn(schemes, scheme || '') ? schemes[scheme] : Object.values(schemes)[0] || [], own = libraries(), fqbn = fqbnOf(pico ? picoFor(board, table, Object.values(files).join('\n')) : board), wishes = family ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
+  const small = isAvr(board), pico = isPico(board), family = familyOf(board), ends = family ? family.ends : ['.bin', '.bootloader.bin', '.partitions.bin', '.elf'], schemes = schemesOf(board), [table, room, flash] = schemeFor(board, scheme), own = libraries(), fqbn = nameFor(board, scheme, files), wishes = family ? [warnings_] : [...changes, `build.partitions=${table}`, `upload.maximum_size=${room}`, ...(flash ? [`build.flash_size=${flash}MB`] : [])];
   // Nothing changed since the last time? Then the old answer is still right.
   const before = readAnswer(await readFile(note, 'utf8').catch(() => '')), state = used => stateOf(used, files, tools, own, wishes, fqbn).catch(() => ''), good = answer => done({ ...answer, binary, job: { ...answer.job, firmware: binary, model: board.name, cable: !!board.chip.otg && (/USBMode=default/.test(board.options) || /^\s*#\s*include\s*[<"]USB\w*\.h[>"]/m.test(Object.values(files).join('\n'))) } });
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary, ends).then(() => true, () => false)) return { ...good(before.answer), same: true };
   report('Compiling the real firmware');
-  await writeFile(note, JSON.stringify({ ...before, state: '' }));   // from here on, the old firmware is not complete any more
-  const build = () => new Promise(ready => execFile(tools.cli, ['compile', '--fqbn', fqbn, '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
-    { maxBuffer: 32 << 20, timeout: 900000, windowsHide: true, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } }, (error, stdout, stderr) => ready({ ok: !error, said: readAnswer(stdout), text: stderr || error?.message || '' })));
+  if (before.busy) await tidy(source, before.busy);
+  const noted = busy => writeFile(note, JSON.stringify({ ...before, state: '', busy }));
+  await noted({ since: Date.now(), name: fqbn });   // from here on, the old firmware is not complete any more
+  const build = () => new Promise(answer => execFile(tools.cli, ['compile', '--fqbn', fqbn, '--warnings', 'default', '--json', ...[...wishes, ...(tools.data || noCtags ? [helper] : [])].flatMap(c => ['--build-property', c]), ...own.args, source],
+    { maxBuffer: 32 << 20, timeout: limit, windowsHide: true, env: { ...process.env, ...settings(tools.data), ...own.env, ARDUINO_LOCALE: 'en' } }, (error, stdout, stderr) => answer({ ok: !error, late: !!error?.killed && error.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', said: readAnswer(stdout), text: stderr || error?.message || '' })));
   let r = await build();
   if (!r.ok && !tools.data && !noCtags && /[\\/]ctags(?:\.exe)?\b.*:/.test(r.text + (r.said.error || ''))) { noCtags = true; r = await build(); }
   const textOf = () => r.said.compiler_err || r.text.replace(/^.*discovery builtin:.*\n?/gm, '');
@@ -201,6 +229,8 @@ async function make(files, binary, report = () => {}, scheme, place, board) {
     await Promise.all(lost.map(([f]) => rm(join(r.said.builder_result.build_path, 'sketch', f))));
     r = await build(); text += textOf();
   }
+  if (Object.keys(r.said).length) await noted();   // it always answers at its end, also when the sketch has mistakes
+  if (r.late) return wrong(`The compiler needed more than ${Math.round(limit / 60000)} minutes, so it was stopped. Press Start again: it goes on where it was. It is faster when you close other programs.`);
   const said = new Set(), once = m => { const all = JSON.stringify(m); return !said.has(all) && !!said.add(all); };   // it compiles the .ino files every time
   const all = readErrors(text, main).filter(once), isMine = m => m.file in files;
   const used = r.said.builder_result?.used_libraries || [], names_ = used.map(l => [l.name, l.version].filter(Boolean).join(' ')), troubles = [...knownTroubles(used, files, board), ...(board.chip.core ? careful(files, board, Object.values(schemes).length ? filesOf(board, scheme).bytes : 0) : [])], strange = !r.ok && board.chip.core ? foreign(files, board) : [], warnings = all.filter(m => m.kind === 'warning' && isMine(m));

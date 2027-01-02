@@ -16,7 +16,7 @@ Read at the source on 26 and 27 December 2026. Check again before a release.
 | Our own code | MIT | Everything committed here |
 | The libraries of `examples/libraries.txt` | MIT, BSD, Apache-2.0, MPL-2.0, LGPL, one GPL-3.0 (Keypad) | Unmodified, never committed. The user downloads them, **or gets them with the Docker image** |
 | The libraries of `test/libraries.txt` | MIT, LGPL, one without a license (LiquidCrystal I2C) | Only for tests, never committed and **not in the image** |
-| Barlow, Barlow Condensed, JetBrains Mono | OFL-1.1 | The fonts of the page, in `web/fonts` with their licenses. Do not change the files, and do not sell them alone |
+| Geist, Barlow, JetBrains Mono | OFL-1.1 | The fonts of the page, in `web/fonts` with their licenses. Do not change the files, and do not sell them alone |
 | Debian, GCC, Node.js | GPL, LGPL, MIT and others | Only in the Docker image |
 
 The Docker image distributes copies. So:

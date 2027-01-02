@@ -2,12 +2,12 @@
 #views button[hidden] { display: none; }
 #view-computer { overflow: hidden; } #view-computer .note { max-width: 900px; }
 .desk { display: grid; grid-template-columns: minmax(0, 1.2fr) auto minmax(300px, 1fr); gap: 16px; height: 100%; }
-.desk .write { min-height: 0; overflow: auto; padding: 8px 12px; border-radius: 8px; background: #fbfcfa; color: #17262e; font: 18px/25px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.desk .write { min-height: 0; overflow: auto; padding: 8px 12px; border-radius: 12px; background: #fff; color: #0b1210; font: 18px/25px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .desk .write i { display: inline-block; width: 2px; height: 22px; margin: 0 -1px; vertical-align: text-bottom; background: #1267c4; } .desk mark { background: #b9d6f5; color: inherit; }
-.desk .draws { height: 100%; min-height: 0; aspect-ratio: 16 / 9; border-radius: 8px; background: #dfe8e4; } .desk .ink { fill: none; stroke: #13793b; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.desk .pointer path { fill: #17262e; stroke: #fff; stroke-width: 4; } .desk .pointer.pressed path { fill: #1267c4; }
+.desk .draws { height: 100%; min-height: 0; aspect-ratio: 16 / 9; border-radius: 12px; background: #e7ece6; } .desk .ink { fill: none; stroke: #0a6b3d; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.desk .pointer path { fill: #0b1210; stroke: #fff; stroke-width: 4; } .desk .pointer.pressed path { fill: #1267c4; }
 .desk .info { overflow: auto; } .desk .info p { min-height: 27px; } .desk .info small + :not(small) { margin-left: 4px; } .desk .music span { white-space: nowrap; }
-[data-lock][aria-pressed=true]::before { content: "● "; color: #6fd08c; } [data-lock][aria-pressed=false]::before { content: "○ "; }
+[data-lock][aria-pressed=true]::before { content: "● "; color: #2bd97c; } [data-lock][aria-pressed=false]::before { content: "○ "; }
 @media (max-width: 1500px) { #serial .tools [data-lock=num] { display: none; } .desk { gap: 12px; } .desk .write { font-size: 16px; line-height: 23px; } }
 @media (max-width: 1340px) { #views:has(#tab-computer:not([hidden])) button { padding: 8px 6px; } .bar:has(#tab-computer:not([hidden])) .tools { gap: 6px; } .bar:has(#tab-computer:not([hidden])) #send { gap: 6px; } }   /* one tab more must fit into the same row */
 @media (max-height: 860px) { .desk .info p { min-height: 0; margin: 0; font-size: 15px; line-height: 22px; } }   /* all lines at a glance in a low window */

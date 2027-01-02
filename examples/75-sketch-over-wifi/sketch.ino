@@ -1,6 +1,6 @@
 // The next sketch comes over Wi-Fi, straight from this window. Try it:
 // 1. Press Start, and wait for the word "Version" on the display.
-// 2. Change VERSION to 2. Do not press Start: choose More, "Send the sketch over Wi-Fi".
+// 2. Change VERSION to 2. Do not press Start: press the button "…", then "Send the sketch over Wi-Fi".
 // On your desk, the Arduino IDE shows such a board in its list of ports, with its name.
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
