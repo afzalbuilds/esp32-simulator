@@ -315,7 +315,7 @@ winget uninstall --id OpenJS.NodeJS.LTS
 | The address ends with `8033` instead of `8032` | The simulator is already running in another terminal. Both work. Stop the one that you do not need |
 | The page says `The simulator is not running any more.` | The terminal was closed or stopped. Start the simulator again, then load the page again |
 | `Waiting for another build…` at the top of the page | Another window compiles just now. Your sketch is next. This is no mistake |
-| `Waiting for another simulator…` at the top of the page | A second simulator in another terminal uses the same folder and compiles the same just now. If a simulator was closed by force a moment ago, for example in the Task Manager, this takes about 20 seconds, and then it goes on |
+| `Waiting for another simulator…` at the top of the page | A second simulator in another terminal uses the same folder and compiles the same just now. If a simulator was closed by force while it compiled, for example in the Task Manager or together with its terminal, this takes 20 to 40 seconds, and then it goes on |
 | `SIMULATOR_COMPILERS is "…". It must be a whole number from 1 to 100` | The [setting for a small computer](#on-a-small-computer) has a wrong value. Correct it, or leave it out |
 | `The library "…" is missing.` | Press the button in the red box. It installs the library. See also [Libraries](USE.md#libraries) |
 | `The computer did not start the sketch:` | A security program can block the freshly built sketch, for example [Smart App Control](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) in Windows 11. Do not switch your protection off for this. Use [Docker](DOCKER.md) |
