@@ -165,10 +165,16 @@ function told(id, place) {
   const s = sessions.get(String(id));
   if (s?.job && s.child && !onlyReal(s.circuit.model)) s.hint(place === 'ffat' ? 'In real hardware mode, the tab Files cannot change the files in FFat. With LittleFS it works.' : 'The board runs, so it gets the change in the tab Files at its next start. Press EN on the board.');
 }
-/** Every window has a folder for its program. The folders of windows that did not end in the usual way are deleted after some days. */
-async function tidy() {
-  const all = join(cache, 'sketches');
-  for (const name of await readdir(all).catch(() => [])) { const at = join(all, name), about = await stat(at).catch(() => null); if (about && Date.now() - about.mtimeMs > 7 * 86400000) await rm(at, { recursive: true, force: true }).catch(() => {}); }
+/**
+ * Every window has a folder for its program. The folders of windows that did not end in the usual way are deleted after some days. So are the answers of the compiler about the headers, when no
+ * build needed them in that time: after every change of a library there are new ones. And what a compiler left behind that was ended in the middle.
+ */
+export async function tidy(now = Date.now()) {
+  for (const [folder, which] of [['sketches', /./], ['headers', /./], ['obj', /\.part$/]]) for (const name of await readdir(join(cache, folder)).catch(() => [])) {
+    if (!which.test(name)) continue;
+    const at = join(cache, folder, name), about = await stat(at).catch(() => null);
+    if (about && now - about.mtimeMs > 7 * 86400000) await rm(at, { recursive: true, force: true }).catch(() => {});
+  }
 }
 /** Other web pages must not reach this program. A browser says in "Origin" which page asks, and in "Host" which address it uses. In a container the port outside can be another one. */
 export function allowed(req, port, inside = host !== '127.0.0.1') {

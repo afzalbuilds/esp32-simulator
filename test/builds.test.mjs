@@ -35,7 +35,7 @@ echo end >> "$out"; echo - >> "$here/log"
 chmodSync(tool, 0o755);
 Object.assign(process.env, { SIMULATOR_DATA: folder, SIMULATOR_CACHE: join(folder, '.cache'), SIMULATOR_COMPILERS: '2', ...(windows ? {} : { CXX: tool, CC: tool }) });
 const script = { skip: windows && 'Windows does not start a script in place of the compiler' };
-const { build, starts } = await import('../server/build.mjs'), { queue } = await import('../server/queue.mjs'), { launch } = await import('../server/launch.mjs'), { Session } = await import('../server/session.mjs');
+const { build, starts } = await import('../server/build.mjs'), { queue } = await import('../server/queue.mjs'), { launch } = await import('../server/launch.mjs'), { Session } = await import('../server/session.mjs'), { tidy } = await import('../server/http.mjs');
 
 const ino = (text, ...includes) => `${includes.map(i => `#include <${i}.h>\n`).join('')}void setup() { Serial.println("${text}"); }\nvoid loop() {}\n`, at = name => join(folder, 'work', name);
 const start = (name, files, options) => build(files, at(name), undefined, options), objects = () => readdirSync(join(folder, '.cache', 'obj'));
@@ -151,4 +151,16 @@ test('somebody kills the simulator: the guard ends arduino-cli and its compilers
   const child = spawn(process.execPath, ['--input-type=module', '-e', `import { launch } from ${JSON.stringify(new URL('../server/launch.mjs', import.meta.url).href)}; await launch(process.execPath, [${JSON.stringify(family)}, 'orphan'], { guard: true });`], { stdio: 'ignore' });
   const pids = [await works('orphan'), await works('orphan-child'), await works('orphan-far')]; child.kill('SIGKILL');
   while (pids.some(alive)) await pause(20);
+});
+
+test('old answers about headers and left-over files go away, and the ones in use stay', script, async () => {
+  const files = { 'sketch.ino': ino('tidy', 'TutsQueueShared') }; assert.ok((await start('tidy', files)).ok);
+  const headers = () => readdirSync(join(folder, '.cache', 'headers')), day = 86400000, old = new Date(Date.now() - 8 * day), used = headers().length; assert.ok(used);
+  for (const f of headers()) utimesSync(join(folder, '.cache', 'headers', f), old, old);
+  put('.cache/obj/left.o.1234.part'); utimesSync(join(folder, '.cache/obj/left.o.1234.part'), old, old); put('.cache/obj/fresh.o.1234.part'); put('.cache/obj/old.o'); utimesSync(join(folder, '.cache/obj/old.o'), old, old);
+  assert.ok((await start('tidy', { 'sketch.ino': ino('tidy again', 'TutsQueueShared') })).ok);   // this asks for its answer, so it is used
+  const kept = headers().filter(f => statSync(join(folder, '.cache', 'headers', f)).mtimeMs > Date.now() - day); assert.ok(kept.length >= 1 && kept.length < used);
+  await tidy();
+  assert.deepEqual(headers().sort(), kept.sort()); assert.ok(!existsSync(join(folder, '.cache/obj/left.o.1234.part'))); assert.ok(existsSync(join(folder, '.cache/obj/fresh.o.1234.part'))); assert.ok(existsSync(join(folder, '.cache/obj/old.o')));
+  await tidy(Date.now() + 8 * day); assert.deepEqual(headers(), []); assert.ok((await start('tidy', { 'sketch.ino': ino('tidy at last', 'TutsQueueShared') })).ok);
 });

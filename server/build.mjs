@@ -191,6 +191,7 @@ async function headersOf(work, file, more, sketch, near) {
 async function oldAnswers(name, stampOf) {
   for (const place of [cache, join(root, '.cache')]) try {   // the container brings the usual ones
     const { files, answers } = JSON.parse(await readFile(join(place, 'headers', name), 'utf8')), same = await Promise.all(files.map(async ([f, stamp]) => await stampOf(f) === stamp)), now = new Date();
+    await utimes(join(place, 'headers', name), now, now).catch(() => {});   // somebody still needs it, see tidy() in http.mjs
     return new Map(answers.filter(([, , reads]) => reads.every(i => same[i])).map(([f, missing, reads]) => [f, { missing, reads: reads.map(i => files[i][0]) }]));
   } catch { /* nobody asked before */ }
   return new Map();
