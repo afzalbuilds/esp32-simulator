@@ -1,7 +1,7 @@
 // Real hardware mode: the official package of the Arduino IDE for the board compiles the sketch to the same firmware that a real board gets.
 // arduino-cli does that, the program that also works inside of the Arduino IDE. Where it is, and what else is needed: install.mjs.
 import { createHash } from 'node:crypto';
-import { constants, existsSync } from 'node:fs';
+import { constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { copyFile, mkdir, open, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -155,14 +155,16 @@ async function fill(folder, files) {
 let noCtags = false;      // the ctags of the Arduino IDE cannot run on this computer
 /**
  * The first build for a board also compiles its core, which all sketches for this board share. The others wait for it, also those of another simulator program with the same folder. Without that,
- * ten of them compile ten cores at once. mark: a small file beside the core. It was made to its end, or a sketch was finished with it, so it is a good one.
+ * ten of them compile ten cores at once. mark: a small file beside the core. It says which one is good, with size and time: this one was made to its end, or a sketch was finished with it.
+ * arduino-cli can also write a new one in its place, for example after the package was installed again. That one is not known then.
  * ready: the same for a newer arduino-cli that has another place for its cores. Then only this program knows it.
  */
 const mark = '.good', ready = new Set();
 /** The folder of arduino-cli for the core of a board. platform: the folder of the package. arduino-cli makes the name from both, and it takes only the number when the name is long. */
 export function coreOf(fqbn, platform) { const md5 = text => createHash('md5').update(text).digest('hex'), name = `${fqbn.replace(/[:=]/g, '_')}_${md5(platform)}`; return join(built, 'cores', name.length > 100 ? md5(name) : name); }
-const hasCore = dir => existsSync(join(dir, 'core.a')) && existsSync(join(dir, mark)) || ready.has(dir);
-const keepCore = async dir => { if (existsSync(join(dir, 'core.a'))) await writeFile(join(dir, mark), '').catch(() => {}); else ready.add(dir); };
+const signOf = dir => { try { const { size, mtimeMs } = statSync(join(dir, 'core.a')); return `${size} ${mtimeMs}`; } catch { return ''; } };
+const hasCore = dir => { try { return readFileSync(join(dir, mark), 'utf8') === signOf(dir); } catch { return ready.has(dir); } };
+const keepCore = async dir => { const sign = signOf(dir); if (sign) await writeFile(join(dir, mark), sign).catch(() => {}); else ready.add(dir); };
 
 /** Which library has this header. These boards also have libraries that the ESP32 does not know. */
 const libraryWith = header => ({ 'TimerOne.h': 'TimerOne', 'LowPower.h': 'Low-Power' })[header] || knownHeaders[header];
@@ -233,7 +235,7 @@ async function make(files, binary, report, scheme, place, board, limit, work) {
   if (before.state && before.state === await state(before.used) && await bring(before.firmware, binary, ends).then(() => true, () => false)) return { ...good(before.answer), same: true };
   // The core of the board. Who waited for it can take the one that the other build has made.
   const shared = coreOf(fqbn, tools.platform);
-  let core = null, doubt = false;   // doubt: a core from a simulator that did not know the mark. Such a core could be a half one, and then no sketch for this board came to its end any more
+  let core = null, doubt = false;   // doubt: a core that nobody called good, for example from an older simulator. It can be a half one, and then no sketch for this board came to its end any more
   if (!hasCore(shared)) { core = work.core = await lock(join(built, 'locks', basename(shared)), { signal, waits }); waits(''); if (hasCore(shared)) { await core.free(); core = null; } else if (core.broken) await rm(shared, { recursive: true, force: true }); else doubt = existsSync(join(shared, 'core.a')); }
   const noted = busy => writeFile(note, JSON.stringify({ ...before, state: '', busy })), stops = core ? AbortSignal.any([signal, core.lost]) : signal;
   const build = async () => {
@@ -250,7 +252,7 @@ async function make(files, binary, report, scheme, place, board, limit, work) {
   await noted(true);   // from here on, the old firmware is not complete any more
   let r = await build();
   if (!r.ok && !tools.data && !noCtags && /[\\/]ctags(?:\.exe)?\b.*:/.test(r.text + (r.said.error || ''))) { noCtags = true; r = await build(); }
-  // The program could not be put together with the old core. That can be a mistake in the sketch, too. A new core says which of both it is, and it costs its time only once.
+  // The program could not be put together with this core. That can be a mistake in the sketch, too. A new core says which of both it is, and it costs its time only once.
   if (!r.ok && !r.late && doubt && /undefined reference|ld returned|core\.a/.test(r.text + (r.said.compiler_err || ''))) { await rm(shared, { recursive: true, force: true }); await tidy(source); doubt = false; r = await build(); }
   if (core && !doubt && !r.late && existsSync(join(shared, 'core.a'))) await keepCore(shared);
   const textOf = () => r.said.compiler_err || r.text.replace(/^.*discovery builtin:.*\n?/gm, '');

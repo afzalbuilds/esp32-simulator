@@ -97,6 +97,7 @@ test('a half core of an older simulator is made new, and a good one stays', scri
   const old = text => { mkdirSync(dirname(core()), { recursive: true }); writeFileSync(core(), text); };
   old('core core'); assert.ok((await start('a')).ok); assert.ok(whole(core())); assert.deepEqual(log().filter(l => /core/.test(l)), ['half core', 'core arduino:avr:uno']);
   rmSync(dirname(core()), { recursive: true }); old('core end'); assert.ok((await start('b')).ok); assert.equal(cores().length, 1, 'the good one is not made again');
+  writeFileSync(core(), 'core core'); assert.ok((await start('c')).ok); assert.ok(whole(core())); assert.equal(cores().length, 2, 'the mark was for another one');
 });
 
 test('a mistake in the sketch makes the core new only once', script, async () => {
