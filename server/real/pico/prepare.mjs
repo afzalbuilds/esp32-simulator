@@ -145,6 +145,9 @@ export function prepare(text) {
   change('  if ((self->waiting && CortexM0Core_checkForInterrupts(self))) {\n  (self->waiting = false);\n  }', '  chip_wake(self);', 1, 'CortexM0Core_setInterrupt');
   change('  if ((self->waiting && (((int32_t)(st->nvicEnabled[bank]) & (int32_t)(mask)) != 0))) {\n  (self->waiting = false);\n  }', '  chip_wake(self);', 1, 'CortexM33Core_setInterrupt');
   change('(RP2040_core0_get(rpchip)->interruptsUpdated = true);', '(RP2040_core0_get(rpchip)->interruptsUpdated = true); chip_wake(RP2040_core0_get(rpchip));', 1, 'RPPPB_fire');
+  //     And as on the RP2350 (change 2), SysTick has to start with its value, not with 0: the first tick came after 2^24 steps, 84 ms at 200 MHz.
+  change('  Timer32_enable_set(self->systickTimer,', '  if ((value & 1) && !Timer32_enable_get(self->systickTimer) && !Timer32_counter_get(self->systickTimer)) Timer32_set(self->systickTimer, self->systickReload, false);\n  Timer32_enable_set(self->systickTimer,', 1, 'RPPPB_writeUint32ViaCore');
+  change('Timer32_set(self->systickTimer, 0, false);', 'Timer32_set(self->systickTimer, Timer32_enable_get(self->systickTimer) ? self->systickReload : 0, false);\n  (self->systickCountFlag = false);', 1, 'RPPPB_writeUint32ViaCore');
   // 18. LDREX and STREX, the locks of the RP2350: a write of the other core ends the reservation of LDREX. Both cores could get the same lock. This is in locks.h, too.
   change('(core->exclusiveOpen = true);', '(core->exclusiveOpen = true); chip_reserve(core, base);', 2, 'executeThumb32');
   change('  storeSized(core, addr, size, value);', '  storeSized(core, addr, size, value);\n  chip_event(core);', 1, 'storeExclusive');

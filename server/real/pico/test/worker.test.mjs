@@ -185,6 +185,7 @@ on('locks', 'what ends the sleep of a core, and only one core gets a lock', {}, 
   if (newer) await nap('b', 'level', 3000, 0, 1, 'the same with BASEPRI'); else await nap('b', 'level', 1000, 1, 1, 'WFE: an interrupt that nobody holds back ends it');
   await nap('i', 'interrupt', 3000, 0, 1, 'WFI: an event does not end it, an interrupt does, and its handler waits');
   await nap('s', 'tick', 1000, 0, 0, 'the timer SysTick ends WFE');
+  const [, first, again] = await b.ask('f', /rounds (\d+) (\d+)/); near(+first, 1000, 5, 'the first round of SysTick'); near(+again, 1000, 5, 'its round after a new start');
   near(+(await b.ask('o', /own (\d+)/))[1], 0, 30, 'SEV is an event for the own core too');
   if (newer) near(+(await b.ask('x', /taken (\d+)/))[1], 0, 30, 'STREX is an event for its core');
   assert.equal(+(await b.ask('l', /count (\d+)/))[1], 100000, 'two cores that count with one lock');
