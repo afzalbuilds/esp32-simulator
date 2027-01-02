@@ -87,7 +87,7 @@ The simulated board sees one router:
 
 Use these two values in your sketch. Do not use the name and password of your own router. The internet connection behind it is the real one of your computer, so the sketch can reach real servers.
 
-The Arduino Uno R4 WiFi, the Raspberry Pi Pico W and the Pico 2 W use the same router. [What is different on these boards](BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w).
+The Arduino Uno R4 WiFi, the Raspberry Pi Pico W and the Pico 2 W use the same router. What is different there: [the Uno R4 WiFi](BOARDS.md#wi-fi-of-the-uno-r4-wifi), [the two Pico boards](BOARDS.md#wi-fi-of-the-pico-w-and-the-pico-2-w).
 
 Press **Wi-Fi** above the circuit. Switch off **Router** or **Internet**, or move **Signal**, to see what your sketch does in a bad network.
 

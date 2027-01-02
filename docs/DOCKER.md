@@ -91,6 +91,8 @@ The button **Real hardware** at the top of the page works here too. The first ti
 
 Real hardware mode was tested in the image for ARM, on a Mac. The image for Intel and AMD is **not tested** with it yet.
 
+An Arduino Uno, a Nano, an Uno R4, a Nano R4 and a Raspberry Pi Pico always run the real program. The first time, the page asks you, and then loads [what they need](INSTALL.md#real-hardware-mode-if-you-want-it) into the same folder. Their examples were tested in both images.
+
 ## Your keys, without a folder
 
 1. Copy the file with the keys out of the container:

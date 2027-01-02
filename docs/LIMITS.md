@@ -32,7 +32,7 @@ There are 130 examples for these things.
 ## How it was tested
 
 - Every example has an automatic test: it is compiled, buttons are pressed, and the test looks at the pins, the displays and the text.
-- The examples for the ESP32 also compile with the original tools for the real boards (core 3.3.7), without an error. The eight for the Arduino Uno and Nano are always made with the original tools (Arduino AVR Boards 1.8.7). So are the eight for the Pico boards (package rp2040:rp2040 6.5.0). And the eight for the Uno R4 and Nano R4 (Arduino UNO R4 Boards 1.6.0).
+- The examples for the ESP32 also compile with the original tools for the real boards (core 3.3.7), without an error. The eight for the Arduino Uno and Nano are always made with the original tools (Arduino AVR Boards 1.8.7). So are the ten for the Pico boards (package rp2040:rp2040 6.5.0). And the ten for the Uno R4 and Nano R4 (Arduino UNO R4 Boards 1.6.0).
 - **The real Arduino Cloud** was tested on a Mac, with a device of its own: the login, sensor values on a dashboard, and a switch on a dashboard that turns on a light. Also with the two files exactly as Arduino Cloud wrote them. With a wrong key the server answers `Error: 5` (not authorized), as it should. In [real hardware mode](REAL-HARDWARE.md), Arduino Cloud also sent new sketches to the board over the air. Colors, schedules, a break of the connection, and two boards that share a value were tested only with a small stand-in for Arduino Cloud.
 - The tests run on Windows, Ubuntu, both kinds of Mac, and in the Docker image, on [GitHub's computers](https://github.com/afzalbuilds/tuts-simulator/actions) after every change.
 
